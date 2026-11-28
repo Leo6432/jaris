@@ -59,9 +59,9 @@ const known = {
   machineGet: async () => ({ saved: null, connected: false, connecting: false, version: null, error: null, freeDiskGb: null, busy: null }),
   // Le Classement : les dix colonnes, avec des points de duel (et leur nombre de duels) dans les trois catégories.
   getModelOverview: async () => ({ vramGb: 8, codeModel: 'qwen2.5-coder:7b', entries: [
-    { model: 'ministral-3:3b', vramGb: 3, category: 'Rapide', readsImages: true, usedIn: ['Rapide', 'Médium'], toolCalling: '6/6', demands: '33/48', omniscience: -64, duels: { code: { points: 120.4, duels: 3 }, conversation: { points: 0, duels: 2 } } },
-    { model: 'qwen3:1.7b', vramGb: 2, category: 'Rapide', readsImages: false, usedIn: [], toolCalling: null, omniscience: -77.5, duels: { agent: { points: -10, duels: 10 } } },
-    { model: 'gemma4:31b', vramGb: 20, category: 'Puissant', readsImages: true, usedIn: ['Vision'], toolCalling: null, omniscience: -47.9, duels: { agent: { points: 64, duels: 25 } } }
+    { model: 'ministral-3:3b', vramGb: 3, category: 'Rapide', readsImages: true, usedIn: ['Rapide', 'Médium'], ugi: 13.5, omniscience: -64, duels: { code: { points: 120.4, duels: 3 }, conversation: { points: 0, duels: 2 } } },
+    { model: 'qwen3:1.7b', vramGb: 2, category: 'Rapide', readsImages: false, usedIn: [], ugi: null, omniscience: -77.5, duels: { agent: { points: -10, duels: 10 } } },
+    { model: 'gemma4:31b', vramGb: 20, category: 'Puissant', readsImages: true, usedIn: ['Vision'], ugi: 38.91, omniscience: -47.9, duels: { agent: { points: 64, duels: 25 } } }
   ] })
 }
 window.jaris = new Proxy(known, {
@@ -247,8 +247,8 @@ for (const scheme of ['dark', 'light']) {
     })
   })
 
-  // Étape 475 : onze colonnes, avec « Duels Vision ».
-  test(`${scheme} : à 760 px, les onze colonnes du Classement sont visibles, « Duels : 3 » d'un seul tenant`, options, async () => {
+  // Étape 475 : avec « Duels Vision ». Étape 533 : huit colonnes (la note UGI remplace nos quatre colonnes de scores).
+  test(`${scheme} : à 760 px, les huit colonnes du Classement sont visibles, « Duels : 3 » d'un seul tenant`, options, async () => {
     await withPage(scheme, 760, async (page) => {
       await openRanking(page)
       const table = await page.evaluate(() => {
@@ -261,7 +261,7 @@ for (const scheme of ['dark', 'light']) {
           counts: [...document.querySelectorAll('.options-menu__duel-count')].map(lines)
         }
       })
-      assert.equal(table.columns, 11)
+      assert.equal(table.columns, 8)
       assert.deepEqual(table.hidden, [], `colonnes cachées : ${table.hidden.join(', ')}`)
       assert.ok(table.counts.length >= 4 && table.counts.every((n) => n === 1), `« Duels : n » sur ${table.counts.join(', ')} lignes`)
     })

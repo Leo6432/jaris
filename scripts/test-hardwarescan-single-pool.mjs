@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { SCORES_WITHOUT_REMEASURE } from './verified-scores-for-tests.mjs'
+import { REAL_UGI_FILE, SCORES_WITHOUT_REMEASURE, ugiTable } from './verified-scores-for-tests.mjs'
 import { ALL_CANDIDATE_MODELS, withCodeForAll } from './scores-with-code.mjs'
 import { createRequire } from 'node:module'
 import { readFileSync } from 'node:fs'
@@ -28,7 +28,9 @@ const REAL_SCORES = SCORES_WITHOUT_REMEASURE
 /** Étape 463 : les vrais scores, avec un score de code pour chaque modèle (le test de code est proposé à tous). */
 const SCORES_CODE_FOR_ALL = withCodeForAll(REAL_SCORES)
 
-function setup({ vramMib, ramGb = 32, scores = REAL_SCORES } = {}) {
+// Étape 533 : `ugi` = les notes UGI qui choisissent les modèles ; `scores` (nos tests) ne servent plus qu'aux listes de
+// modèles à tester.
+function setup({ vramMib, ramGb = 32, scores = REAL_SCORES, ugi = REAL_UGI_FILE } = {}) {
   // Marque [util.promisify.custom] indispensable (voir test-hardwarescan-tiebreak.mjs) : sans elle, detectGpu()
   // ignorerait silencieusement la VRAM simulée.
   const exec = (_cmd, opts, cb) => (typeof opts === 'function' ? opts : cb)(null, `Fake GPU, ${vramMib}\n`, '')
@@ -38,6 +40,7 @@ function setup({ vramMib, ramGb = 32, scores = REAL_SCORES } = {}) {
     fs: {
       readFileSync: (path) => {
         if (String(path).includes('verified-tool-scores.md')) return scores
+        if (String(path).includes('ugi-scores.md')) return ugi
         const err = new Error('ENOENT')
         err.code = 'ENOENT'
         throw err
@@ -52,6 +55,16 @@ function setup({ vramMib, ramGb = 32, scores = REAL_SCORES } = {}) {
   vm.runInNewContext(source, { exports, module: { exports }, require: withI18n((name) => modules[name] ?? nodeRequire(name)) })
   // Étape 358 : les exemples réels de ce fichier testent la mécanique du choix avec des duels d'exemple (example-duels.mjs).
   return useExampleDuels(exports)
+}
+
+/**
+ * Étape 533 : une table « | modèle | 6/6 | » de ce fichier devient une table de notes UGI proportionnelles (6/6 → 20) :
+ * deux modèles à égalité le restent, et les duels d'exemple départagent comme avant.
+ */
+function asUgi(md) {
+  const scores = {}
+  for (const [, model, ok, total] of md.matchAll(/^\| ([^|]+?) \| (\d+)\/(\d+) \|$/gm)) scores[model] = Math.round((2000 * Number(ok)) / Number(total)) / 100
+  return ugiTable(scores)
 }
 
 async function picksFor(vramGb, ramGb) {
@@ -75,43 +88,31 @@ test('Rapide sur 8 Go, seuil de 50 % (Léo, 04/10/2026) : le plus intelligent pa
   // (qwen3.5:9b, 58,8, passe aussi mais il est moins fiable : 74/78).
   // Étape 471 : avec la mémoire réelle à 16 384, granite4.2:8b (8,3 Go) et qwen3.5:9b (7,7 Go) ne tiennent plus sur les
   // 7 Go utiles : granite4.2:3b (3,8 Go). Sans version d'Ollama connue, K2 Horizon est écarté (étape 312).
-  assert.equal(picks.flash, 'granite4.2:3b')
+  // Étape 533 : granite4.2:3b n'a pas de note UGI ; qwen3.5:4b, noté, assez rapide et le mieux noté de ceux qui tiennent.
+  assert.equal(picks.flash, 'qwen3.5:4b')
 })
 
-// 03/10/2026, Léo : « une vraie analyse, avec un algorithme qui sait faire un entre-deux entre intelligence et
-// appel d'outils ». Les deux sens comptent : une erreur sur 78 ne doit pas écarter un modèle bien plus
-// intelligent, mais un modèle peu fiable ne doit jamais gagner sur sa seule intelligence.
-test('fiabilité et intelligence en balance : ni le score exact, ni l’intelligence seule', async () => {
-  const md = (rows) => ['## Conversation', '| Modèle | Fiabilité |', '|---|---|', ...rows].join('\n')
-  const pick = async (rows) => (await setup({ vramMib: 24 * 1024, ramGb: 64, scores: md(rows) }).pickBestModelsFromBenchmark()).models.large
-  // 1 erreur sur 78 : qwen3.8:27b (33,7) bat qwen3.5:27b (22,9) parfait.
-  assert.equal(await pick(['| qwen3.5:27b | 78/78 |', '| qwen3.8:27b | 77/78 |']), 'qwen3.8:27b')
-  // 18 erreurs sur 78 : (60/78)^5 = 0,27, sa note tombe à 9 — le modèle parfait gagne.
-  assert.equal(await pick(['| qwen3.5:27b | 78/78 |', '| qwen3.8:27b | 60/78 |']), 'qwen3.5:27b')
+// Étape 533 (Léo : « on utilise UGI plus les duels ») : la note = force aux duels × note UGI — ni UGI seule, ni les duels
+// seuls. Duels d'exemple : qwen3.8:27b ×15 165, qwen3.5:27b ×6 412.
+test('étape 533 : note UGI et duels en balance — ni la note UGI seule, ni les duels seuls', async () => {
+  const pick = async (scores) => (await setup({ vramMib: 24 * 1024, ramGb: 64, ugi: ugiTable(scores) }).pickBestModelsFromBenchmark()).models.large
+  // 26,57 × 15 165 = 402 934 contre 35,83 × 6 412 = 229 742 : les duels passent devant une meilleure note UGI.
+  assert.equal(await pick({ 'qwen3.5:27b': 35.83, 'qwen3.8:27b': 26.57 }), 'qwen3.8:27b')
+  // 10 × 15 165 = 151 650 : avec une note UGI bien plus basse, les duels ne suffisent plus.
+  assert.equal(await pick({ 'qwen3.5:27b': 35.83, 'qwen3.8:27b': 10 }), 'qwen3.5:27b')
 })
 
-// Étape 241, Léo : faire compter les demandes complètes dans le choix (« tu les fusionnes ? »). Les deux tests sont
-// multipliés : un modèle parfait aux 78 questions mais qui rate les vraies demandes perd sa place.
-test('demandes complètes : multipliées à la note des rôles de conversation, jamais à Vision ni Code', async () => {
-  const md = (conversation, demands = []) =>
-    ['## Conversation', '| Modèle | Fiabilité |', '|---|---|', ...conversation, '## Demandes complètes', '| Modèle | Réussite |', '|---|---|', ...demands].join('\n')
+// Étape 533 : nos scores (verified-tool-scores.md) ne choisissent plus rien : avec, sans, ou inversés, mêmes modèles.
+test('étape 533 : nos scores ne changent plus aucun choix', async () => {
   const picks = async (scores) => {
-    const r = await setup({ vramMib: 24 * 1024, ramGb: 64, scores }).pickBestModelsFromBenchmark()
-    return { large: r.models.large, code: r.codeModel }
+    const r = await setup({ vramMib: 12 * 1024, ramGb: 32, scores }).pickBestModelsFromBenchmark()
+    return JSON.stringify([r.models, r.visionModel, r.codeModel])
   }
-  const both = ['| qwen3.5:27b | 78/78 |', '| qwen3.8:27b | 78/78 |']
-  // Sans demandes complètes : le plus intelligent (qwen3.8:27b, 33,7 contre 22,9).
-  assert.equal((await picks(md(both))).large, 'qwen3.8:27b')
-  // qwen3.8:27b ne réussit que 10 demandes sur 48 : 15,2 × 0,21 = 3,2 contre 6,4 × 46/48 = 6,1 (forces, étape 328).
-  const failing = await picks(md(both, ['| qwen3.5:27b | 46/48 |', '| qwen3.8:27b | 10/48 |']))
-  assert.equal(failing.large, 'qwen3.5:27b')
-  assert.equal(failing.code, 'qwen3.8:27b', 'le rôle Code ne regarde pas les demandes complètes')
-  // Un score d'un ANCIEN test de demandes (autre total) ne compte pas.
-  assert.equal((await picks(md(both, ['| qwen3.5:27b | 46/48 |', '| qwen3.8:27b | 10/40 |']))).large, 'qwen3.8:27b')
-  // Sans score de demandes, un modèle est estimé par son taux aux 78 questions, jamais compté parfait. Forces
-  // (étape 328, intelligence × part « n'invente pas ») : qwen3.8:27b 33,7 × 0,45 = 15,2 ; qwen3.5:27b 22,9 × 0,28 =
-  // 6,4. 60/78 → 15,2 × 0,27 × 0,77 = 3,1, battu par 6,4 × 27/48 = 3,6 (avec un ×1, il aurait gagné : 4,1).
-  assert.equal((await picks(md(['| qwen3.5:27b | 78/78 |', '| qwen3.8:27b | 60/78 |'], ['| qwen3.5:27b | 27/48 |']))).large, 'qwen3.5:27b')
+  const reversed = REAL_SCORES.replace(/\| (\d+)\/(\d+) \|/g, (_all, ok, total) => `| ${Number(total) - Number(ok)}/${total} |`)
+  assert.notEqual(reversed, REAL_SCORES)
+  const real = await picks(REAL_SCORES)
+  assert.equal(await picks(''), real)
+  assert.equal(await picks(reversed), real)
 })
 
 /**
@@ -124,7 +125,7 @@ test('Rapide : un modèle nettement plus intelligent et un peu plus lent l’emp
   // 51,7. Même règle avec les vitesses du 21/10/2026 : gemma4:12b (114,9, 58 % de ministral-3:3b à 197,9) est bien
   // plus fort (14,2 contre 4,8) ; qwen3.5:9b (64,4, 33 %) reste trop lent pour compter comme « rapide ».
   const scores = ['## Conversation', '| Modèle | Fiabilité |', '|---|---|', '| ministral-3:3b | 6/6 |', '| gemma4:12b | 6/6 |', '| qwen3.5:9b | 6/6 |'].join('\n')
-  const r = await setup({ vramMib: 12 * 1024, scores }).pickBestModelsFromBenchmark()
+  const r = await setup({ vramMib: 12 * 1024, ugi: asUgi(scores) }).pickBestModelsFromBenchmark()
   assert.equal(r.models.flash, 'gemma4:12b', 'un peu plus lent mais bien plus intelligent : il doit gagner')
   assert.notEqual(r.models.flash, 'qwen3.5:9b')
 })
@@ -132,15 +133,7 @@ test('Rapide : un modèle nettement plus intelligent et un peu plus lent l’emp
 test('Rapide : un modèle plus intelligent mais bien plus lent ne passe JAMAIS devant', async () => {
   const scores = ['## Conversation', '| Modèle | Fiabilité |', '|---|---|', '| ministral-3:3b | 6/6 |', '| qwen3.5:9b | 6/6 |', '| granite4.2:8b | 6/6 |'].join('\n')
   // Étape 471 : 10 Go, pour que les trois tiennent vraiment sur la carte (qwen3.5:9b 7,7 Go, granite4.2:8b 8,3 Go chargés).
-  const r = await setup({ vramMib: 10 * 1024, scores }).pickBestModelsFromBenchmark()
-  assert.equal(r.models.flash, 'ministral-3:3b')
-})
-
-test('Rapide : la fiabilité passe avant tout, même devant un modèle plus rapide ET plus intelligent', async () => {
-  // Étape 328 : granite4.2:3b invente bien moins (force 9,1 × 0,43 = 3,9 contre 4,8 × 0,18 = 0,9 pour ministral) ;
-  // une erreur sur 6 ne suffit plus à le faire perdre ((5/6)^5 = 0,40 → 1,6). Deux erreurs sur 6 si : 3,9 × 0,13 = 0,5.
-  const scores = ['## Conversation', '| Modèle | Fiabilité |', '|---|---|', '| ministral-3:3b | 6/6 |', '| granite4.2:3b | 4/6 |'].join('\n')
-  const r = await setup({ vramMib: 8 * 1024, scores }).pickBestModelsFromBenchmark()
+  const r = await setup({ vramMib: 10 * 1024, ugi: asUgi(scores) }).pickBestModelsFromBenchmark()
   assert.equal(r.models.flash, 'ministral-3:3b')
 })
 
@@ -153,7 +146,8 @@ test('Rapide et Médium ne débordent JAMAIS sur la RAM, même avec beaucoup de 
   assert.ok(vramOf(r.models.medium) <= 7, `Médium ${r.models.medium} ne tient pas sur la carte`)
   // Étape 166 : granite4.2:8b (17/17) passe devant qwen3.5:9b (16/17) — la fiabilité départage d'abord.
   // Étape 471 : avec la mémoire réelle à 16 384, ni l'un ni l'autre ne tient sur 8 Go (8,3 et 7,7 Go chargés).
-  assert.equal(r.models.medium, 'granite4.2:3b', 'Médium = le plus fiable, puis le plus intelligent, qui tient ENTIÈREMENT sur la carte')
+  // Étape 533 : granite4.2:3b n'a pas de note UGI — qwen3.5:4b, le mieux noté qui tient entièrement sur la carte.
+  assert.equal(r.models.medium, 'qwen3.5:4b', 'Médium = la meilleure note qui tient ENTIÈREMENT sur la carte')
 })
 
 test('Médium peut être un « gros » modèle quand la carte le permet (plus de liste réservée)', async () => {
@@ -168,18 +162,6 @@ test('Vision ne choisit QUE parmi les modèles qui lisent une image', async () =
   const r = await scan.pickBestModelsFromBenchmark()
   const overview = await scan.getModelOverview()
   assert.equal(overview.entries.find((e) => e.model === r.visionModel)?.readsImages, true, `${r.visionModel} ne lit pas les images`)
-})
-
-test('un 3/3 au test de code vaut un 6/6 au test de conversation (comparés en proportion, pas en nombre brut)', async () => {
-  // Étape 328 : le rôle Code se départage par Terminal-Bench 2.1. qwen3.6:27b (60,7) a 3/3 au test de code,
-  // qwen3.6:35b-a3b (44,9) 6/6 en conversation : en nombre brut, 6 > 3 l'aurait fait gagner ; en proportion, les
-  // deux sont à 100 % et Terminal-Bench départage.
-  const scores2 = ['## Conversation', '| Modèle | Fiabilité |', '|---|---|', '| qwen3.6:35b-a3b | 6/6 |', '## Code', '| Modèle | Fiabilité |', '|---|---|', '| qwen3.6:27b | 3/3 |'].join('\n')
-  assert.equal((await setup({ vramMib: 24 * 1024, ramGb: 64, scores: scores2 }).pickBestModelsFromBenchmark()).codeModel, 'qwen3.6:27b')
-  // Et un 3/3 bat un 2/3, même face à un meilleur Terminal-Bench : 44,9 contre 60,7 × (2/3)^5 = 8,0.
-  const onlyCode = ['## Code', '| Modèle | Fiabilité |', '|---|---|', '| qwen3.6:35b-a3b | 3/3 |', '| qwen3.6:27b | 2/3 |'].join('\n')
-  const r2 = await setup({ vramMib: 24 * 1024, ramGb: 64, scores: onlyCode }).pickBestModelsFromBenchmark()
-  assert.equal(r2.codeModel, 'qwen3.6:35b-a3b', 'un 3/3 doit battre un 2/3')
 })
 
 test('repli en direct : le modèle choisi est gardé tant qu\'il tient dans la VRAM libre', () => {
@@ -197,35 +179,21 @@ test('« Tous les modèles » : chaque modèle une seule fois, avec son étiquet
   assert.equal(new Set(models).size, models.length)
   assert.ok(overview.entries.every((e) => ['Rapide', 'Moyen', 'Puissant'].includes(e.category)))
   assert.equal(overview.groups, undefined, 'plus de groupes par palier')
-  // Étape 243 : le score des demandes complètes est affiché à côté de celui des questions (lu dans le vrai fichier).
+  // Étape 533 : la note UGI de chaque modèle, lue dans le vrai fichier ; plus aucun de nos scores affiché.
   const byModel = new Map(overview.entries.map((e) => [e.model, e]))
-  const real = (model) => REAL_SCORES.slice(REAL_SCORES.indexOf('## Demandes')).match(new RegExp(`\\| ${model.replace(/[.:]/g, '\\$&')} \\| (\\d+/48) \\|`))?.[1]
-  assert.equal(byModel.get('granite4.2:8b').demands, real('granite4.2:8b'))
-  assert.match(byModel.get('granite4.2:8b').demands, /^\d+\/48$/)
-  // Étape 462 : GLM-4.6V-Flash retiré — un modèle de vision dont on retire ici les scores d'outils fait l'exemple.
-  const VL = 'qwen3-vl:8b'
-  const withoutVlTools = REAL_SCORES.replace(/^\| qwen3-vl:8b \| \d+\/(78|48) \|\r?\n/gm, '')
-  assert.ok(withoutVlTools.length < REAL_SCORES.length, 'lignes d’outils de qwen3-vl:8b introuvables')
-  const bare = new Map((await setup({ vramMib: 8 * 1024, scores: withoutVlTools }).getModelOverview()).entries.map((e) => [e.model, e]))
-  assert.equal(bare.get(VL).demands, null, 'sans score de demandes : rien d’affiché')
-  // Étape 446 : les trois scores, chacun de SA table du vrai fichier, pour les colonnes séparées du Classement.
-  const tableScore = (section, model) => {
-    const start = REAL_SCORES.indexOf(`## ${section}`)
-    const next = REAL_SCORES.indexOf('\n## ', start + 1)
-    return REAL_SCORES.slice(start, next < 0 ? undefined : next).match(new RegExp(`\\| ${model.replace(/[.:]/g, '\\$&')} \\| (\\d+/\\d+) \\|`))?.[1] ?? null
+  const realUgi = (model) => Number(REAL_UGI_FILE.match(new RegExp(`^\\| ${model.replace(/[.:]/g, '\\$&')} \\| ([\\d.]+) \\|`, 'm'))?.[1])
+  assert.equal(byModel.get('gemma4:31b').ugi, realUgi('gemma4:31b'))
+  assert.ok(realUgi('gemma4:31b') > 30)
+  assert.equal(byModel.get('granite4.2:8b').ugi, null, 'UGI ne note pas granite4.2:8b')
+  for (const entry of overview.entries) {
+    for (const key of ['toolCalling', 'toolScores', 'demands']) assert.equal(key in entry, false, `${entry.model} : ${key}`)
   }
-  const vl = byModel.get('qwen3-vl:8b')
-  assert.deepEqual({ ...vl.toolScores }, { conversation: tableScore('Conversation', 'qwen3-vl:8b'), vision: tableScore('Vision', 'qwen3-vl:8b'), code: tableScore('Code', 'qwen3-vl:8b') })
-  // Étape 470 : qwen3-vl:8b a depuis son score de code (4/5).
-  assert.match(vl.toolScores.code, /^\d+\/5$/)
-  assert.match(vl.toolScores.vision, /^\d+\/34$/, 'score de vision de qwen3-vl:8b')
-  assert.match(vl.toolScores.conversation, /^\d+\/78$/, 'son appel d’outils reste celui du test de conversation')
-  assert.equal(bare.get(VL).toolScores.conversation, null, 'pas encore de score de conversation : la colonne affiche « — »')
-  assert.match(bare.get(VL).toolScores.vision, /^\d+\/34$/)
   // La carte « Modèles utilisés sur ta machine » aussi, que le modèle soit le choix idéal ou celui du profil.
   const scan = setup({ vramMib: 8 * 1024 })
-  assert.equal((await scan.getMyModelPicks()).large.demands, real((await scan.getMyModelPicks()).large.model))
-  assert.equal((await scan.getMyModelPicks({ models: { large: 'qwen3.5:27b' } })).large.demands, real('qwen3.5:27b'))
+  const ideal = await scan.getMyModelPicks()
+  assert.equal(ideal.large.ugi, realUgi(ideal.large.model))
+  assert.equal((await scan.getMyModelPicks({ models: { large: 'qwen3.5:27b' } })).large.ugi, realUgi('qwen3.5:27b'))
+  assert.equal((await scan.getMyModelPicks({ models: { large: 'granite4.2:30b' } })).large.ugi, null)
 })
 
 // Étape 168 : la liste que teste le bouton « Tester les modèles ». Étape 230 : rôle par rôle, et un score de
@@ -317,7 +285,7 @@ test('Médium : les modèles vraiment lents sont écartés (moins de 20 %), Puis
   const scores = ['## Conversation', '| Modèle | Fiabilité |', '|---|---|', '| ministral-3:3b | 78/78 |', '| qwen3.5:4b | 78/78 |'].join('\n')
   // Étape 471 : 10 Go — sur 8 Go, la carte serait plus petite que « deux fois le plus léger » (qwen3.5:4b, 4,3 Go chargé)
   // et le repli des petites cartes (étape 332) déciderait à la place des planchers de vitesse testés ici.
-  const r = await setup({ vramMib: 10 * 1024, scores }).pickBestModelsFromBenchmark()
+  const r = await setup({ vramMib: 10 * 1024, ugi: asUgi(scores) }).pickBestModelsFromBenchmark()
   // qwen3.5:4b est plus fort (13,1 × 0,21 = 2,7 contre 4,8 × 0,18 = 0,9) mais à 22, sous le plancher de 38,8.
   assert.equal(r.models.medium, 'ministral-3:3b')
   assert.equal(r.models.large, 'qwen3.5:4b')
@@ -326,7 +294,7 @@ test('Médium : les modèles vraiment lents sont écartés (moins de 20 %), Puis
 test('Médium : un modèle sans vitesse publiée reste candidat (choix de Léo), contrairement à Rapide', async () => {
   const scores = ['## Conversation', '| Modèle | Fiabilité |', '|---|---|', '| ministral-3:3b | 78/78 |', '| granite4.1:8b | 78/78 |'].join('\n')
   // Étape 471 : 10 Go, pour que granite4.1:8b (8,3 Go chargé) tienne vraiment sur la carte.
-  const r = await setup({ vramMib: 10 * 1024, scores }).pickBestModelsFromBenchmark()
+  const r = await setup({ vramMib: 10 * 1024, ugi: asUgi(scores) }).pickBestModelsFromBenchmark()
   // granite4.1:8b (6,6, aucune vitesse publiée) bat ministral-3:3b (4,8) en Médium, mais ne peut pas être Rapide.
   assert.equal(r.models.medium, 'granite4.1:8b')
   assert.equal(r.models.flash, 'ministral-3:3b')
@@ -476,7 +444,7 @@ test('modèles à tester : « model not found » reste à faire même après un 
 // score, Jaris garde ses scores pour choisir en attendant, et une fois TOUT passé, le bouton ne le propose plus,
 // 78 questions comprises (avant, seules les demandes, la vision et le code étaient suivies dans le fichier du test).
 // Étape 323 : la 3.7B est remesurée et la section du vrai fichier est vide ; elle y est remise pour ce test.
-test('modèle à remesurer : proposé au test, toujours choisi en attendant, plus proposé une fois tout passé', async () => {
+test('modèle à remesurer : proposé au test, plus proposé une fois tout passé', async () => {
   const k2 = 'hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M'
   const scores = SCORES_CODE_FOR_ALL.replace(/(## À remesurer[^\n]*\n[\s\S]*?\|---\|---\|\r?\n)/, `$1| ${k2} | exemple |\n`)
   assert.notEqual(scores, SCORES_CODE_FOR_ALL, 'section « À remesurer » introuvable dans le vrai fichier')
@@ -488,8 +456,9 @@ test('modèle à remesurer : proposé au test, toujours choisi en attendant, plu
   assert.ok(scan.parseModelsToRemeasure().has(k2))
   assert.match(REAL_SCORES, /^\| hf\.co\/IFM\/K2-Horizon-3\.7B-GGUF:Q4_K_M \| \d+\/78 \|/m, 'ses scores restent dans le fichier')
   assert.deepEqual(notAwaiting(scan.getUnscoredModels()), [k2], 'seul modèle proposé')
+  // Étape 533 : nos scores ne choisissent plus ; K2 Horizon n'a pas de note UGI, il n'est donc pas choisi sans duels.
   const { models } = await scan.pickBestModelsFromBenchmark()
-  assert.equal(models.flash, k2, 'toujours choisi en attendant (carte de 8 Go)')
+  assert.notEqual(models.flash, k2)
   const lines = [{ type: 'campagne', versions: { conversation: scan.CONVERSATION_TEST_VERSION, demandes: scan.SCENARIO_TEST_VERSION, vision: scan.VISION_TEST_VERSION, code: scan.CODE_TEST_VERSION } }]
   for (let index = 0; index < 26; index++) for (let pass = 1; pass <= 3; pass++) lines.push({ type: 'question', model: k2, index, pass, ok: true })
   for (let i = 0; i < scan.SCENARIO_TEST_TOTAL; i++) lines.push({ type: 'demande', model: k2, id: `d${i % 24}`, pass: i < 24 ? 1 : 2, ok: true, turns: [], calls: [] })
@@ -507,11 +476,11 @@ test('« n’invente pas » départage gemma4:12b et granite4.2:8b sur 12 Go', a
   // Étape 340 : vérifié sur Moyen, où la vitesse ne compte presque pas (plancher de 20 %), pour que ce test ne dépende
   // pas des vitesses publiées, qui changent souvent.
   const scores = ['## Conversation', '| Modèle | Fiabilité |', '|---|---|', '| gemma4:12b | 6/6 |', '| granite4.2:8b | 6/6 |'].join('\n')
-  const r = await setup({ vramMib: 12 * 1024, ramGb: 32, scores }).pickBestModelsFromBenchmark()
+  const r = await setup({ vramMib: 12 * 1024, ramGb: 32, ugi: asUgi(scores) }).pickBestModelsFromBenchmark()
   assert.equal(r.models.medium, 'granite4.2:8b')
 })
 
-test('sans carte graphique, le Code ne tombe pas sur K2 Horizon 0.9B (1/5 au test de code) grâce au plancher', async () => {
+test('sans carte graphique, le Code ne tombe pas sur K2 Horizon 0.9B (1/5 au test de code)', async () => {
   // Ollama 0.40.5 : sinon K2 Horizon serait écarté d'office (étape 312) et le test ne prouverait rien.
   const scan = setup({ vramMib: 0, ramGb: 16 })
   scan.setOllamaVersionSource(() => '0.40.5')
@@ -519,7 +488,9 @@ test('sans carte graphique, le Code ne tombe pas sur K2 Horizon 0.9B (1/5 au tes
   // Étape 466 : qwen3.5:0.8b a désormais son vrai score de code (0/5) ; qwen3:1.7b (5/5) le remplace.
   // Étape 471 : mémoire réelle à 16 384 — le gabarit des petits (deux fois K2 Horizon 0.9B, 1,7 Go chargé) va jusqu'à
   // 3,4 Go ; la meilleure note de code y est celle de LFM2.5-2.6B (2,1 Go, 4/5). Jamais K2 Horizon 0.9B.
-  assert.equal(r.codeModel, 'hf.co/LiquidAI/LFM2.5-2.6B-GGUF:Q4_K_M')
+  // Étape 533 : K2 Horizon 0.9B et LFM2.5-2.6B n'ont pas de note UGI ; dans le gabarit des petits notés (deux fois
+  // qwen3.5:0.8b), qwen3.5:2b a la meilleure note de code avec les duels d'exemple.
+  assert.equal(r.codeModel, 'qwen3.5:2b')
 })
 
 test('machine de Léo (8 Go, 32 Go de RAM) : modèles attendus', async () => {
@@ -533,8 +504,9 @@ test('machine de Léo (8 Go, 32 Go de RAM) : modèles attendus', async () => {
     // passée de 47,1 à 97,3 tokens/s le 23/10/2026).
     // Étape 471 (Léo : la mémoire réelle « aussi pour les choix ») : granite4.2:8b (8,3 Go) et K2 Horizon 7B (8,3 Go)
     // chargés avec un contexte de 16 384 dépassent les 7 Go utiles et débordaient sur le processeur.
-    flash: 'hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M',
-    medium: 'hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M',
+    // Étape 533 : K2 Horizon 3.7B n'a pas de note UGI ; qwen3.5:4b, le mieux noté qui tient sur la carte.
+    flash: 'qwen3.5:4b',
+    medium: 'qwen3.5:4b',
     large: 'qwen3.8:27b',
     vision: 'qwen3.8:27b',
     code: 'qwen3.8:27b'

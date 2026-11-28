@@ -810,16 +810,6 @@ export function pickSafeVisionModel(freeVramGb: number, installedModels: string[
   return pickSafeAmong(ALL_MODELS.filter((c) => READS_IMAGES.has(c.model)), freeVramGb, installedModels, fallbackModel)
 }
 
-/**
- * Résultat connu d'un modèle pour un rôle. Depuis l'étape 166, il vient uniquement de
- * scripts/verified-tool-scores.md (l'analyse locale a été retirée) : `speedTokPerSec` reste donc toujours
- * `null` — la vitesse affichée est celle mesurée sur ce PC (localSpeedOf).
- */
-export interface LocalBenchmarkEntry {
-  speedTokPerSec: number | null
-  toolCalling: string | null
-}
-
 /** Les trois paliers couverts par scripts/verified-tool-scores.md, voir parseVerifiedToolScores. */
 /**
  * `scenarios` (étape 232) : « Demandes complètes », jouées de bout en bout par scripts/benchmark-scenarios.mjs. Lues
@@ -835,6 +825,8 @@ export type VerifiedTier = 'conversation' | 'vision' | 'code' | 'scenarios'
  * modèle : `qwen3.5:4b` (et `gemma4:e4b`) sont candidats à la fois en Conversation et en Vision — un score
  * conversation ne doit jamais être confondu avec, ni écraser, un score vision pour le même nom de modèle
  * (bug déjà rencontré une fois dans benchmark-results.md avant qu'on ne le corrige ici).
+ * Étape 533 : ces scores ne choisissent plus les modèles (notes UGI puis duels, parseUgiScores) ; ils restent lus pour
+ * la liste des modèles à tester par le script (describeModelsToTest), gardée pour plus tard.
  */
 export function parseVerifiedToolScores(): Record<VerifiedTier, Map<string, string>> {
   const results: Record<VerifiedTier, Map<string, string>> = {
@@ -876,6 +868,37 @@ export function parseVerifiedToolScores(): Record<VerifiedTier, Map<string, stri
   }
   return results
 }
+
+/**
+ * Étape 533 (Léo : « on utilise UGI plus les duels ») : les notes UGI (« NatInt ») des modèles de Jaris, relues dans
+ * scripts/ugi-scores.md (section « ## UGI », voir son en-tête : source, licence, ligne choisie pour chaque modèle). Le
+ * point de départ du choix des modèles, que les duels corrigent (computeModelPicks). Fichier illisible : aucune note —
+ * jamais une note inventée.
+ */
+export function parseUgiScores(): Map<string, number> {
+  const scores = new Map<string, number>()
+  let raw: string
+  try {
+    raw = readFileSync(join(resourcesRoot(), 'scripts', UGI_SCORES_FILE), 'utf-8')
+  } catch {
+    return scores
+  }
+  let inSection = false
+  for (const line of raw.split(/\r?\n/)) {
+    if (line.startsWith('## ')) {
+      inSection = line.slice(3).trim().toLowerCase().startsWith('ugi')
+      continue
+    }
+    if (!inSection || !line.startsWith('|') || line.includes('---') || line.includes('Modèle')) continue
+    const [model, value] = line.split('|').map((c) => c.trim()).filter(Boolean)
+    const ugi = Number(value)
+    if (model && Number.isFinite(ugi) && ugi > 0) scores.set(model, ugi)
+  }
+  return scores
+}
+
+/** Nom du fichier des notes UGI (scripts/, livré avec Jaris : electron-builder.yml). */
+export const UGI_SCORES_FILE = 'ugi-scores.md'
 
 /**
  * Étape 322, Léo : « ça change pas mon pc et ton pc pour les scores tu es sûr ? », puis « oui » pour retester.
@@ -1096,15 +1119,11 @@ export function campaignCompletion(tracesText: string): CampaignCompletion {
 }
 
 /**
- * Nombre d'actions d'affilée d'une demande typique, pour mettre en balance fiabilité et intelligence
- * (03/10/2026, Léo : « on choisit qwen3.5:35b qui a 78/78 et 19 d'intelligence et pas qwen3.8:27b qui a 77/78
- * et 33 », puis « une vraie analyse, pas un calcul bête qui autorise 1-2 points d'écart »).
- * Note d'un modèle = intelligence × (taux de réussite aux outils)^N : la chance de réussir N actions de suite
- * sans erreur, multipliée par la qualité de ce qu'il dit. Une demande de Jaris enchaîne souvent plusieurs
- * outils (chercher puis lire, ouvrir puis écrire ; jusqu'à 10 tours dans converse()) : avec N = 5, 1 erreur
- * sur 78 coûte 6 % de la note, 1 erreur sur 10 en coûte 41 %. La vision ne fait qu'une lecture par demande : N = 1.
+ * Étape 533 : part de la meilleure note UGI (parmi les modèles qui tiennent) qu'un modèle doit avoir pour donner la vitesse
+ * de référence de Faible et Moyen (speedReference, computeModelPicks). Avant UGI, c'étaient les plus fiables aux outils :
+ * un petit modèle très rapide mais faible ne doit pas relever la barre de vitesse pour tout le monde.
  */
-export const TOOL_CHAIN_LENGTH = 5
+export const SPEED_REFERENCE_NOTE_SHARE = 0.5
 
 /**
  * Étape 355 (Duel, Léo : « on vote, à la place d'Artificial Analysis ») : la force que les votes donnent à chaque
@@ -1218,7 +1237,6 @@ export function duelStrength(pool: DuelPool): (model: string) => number {
 function votedStanding(pool: DuelPool, model: string): DuelVotedStanding | undefined {
   return duelStandings(pool).get(model)
 }
-const VISION_CHAIN_LENGTH = 1
 
 /**
  * Étape 331, Léo (« revoit tous les modèles et doit mettre s'il est Q4 ou pas ») : version compressée réellement
@@ -1393,59 +1411,34 @@ function duelPointsOf(model: string): NonNullable<ModelOverviewEntry['duels']> {
 }
 
 /**
- * Note d'un modèle pour un rôle : force × (taux de réussite)^chain × part des demandes complètes. LA formule qui
- * choisit les modèles (noteOf, computeModelPicks) ET celle qu'affiche « Voir le calcul » (noteBreakdown, étape 329) :
- * une seule définition, pour que l'écran ne puisse jamais montrer un autre calcul que celui réellement fait.
+ * Note d'un modèle pour un rôle (étape 533) : force aux duels × note UGI. LA formule qui choisit les modèles (noteOf,
+ * computeModelPicks) ET celle qu'affiche « Voir le calcul » (noteBreakdown, étape 329) : une seule définition, pour que
+ * l'écran ne puisse jamais montrer un autre calcul que celui réellement fait. `null` sans note UGI — jamais un zéro.
  */
-function modelNote(strength: number | null, toolCalling: string | null, chain: number, demands?: number): number | null {
-  if (strength === null) return null
-  return strength * Math.pow(Math.max(0, parseToolScore(toolCalling)), chain) * (demands ?? 1)
-}
-
-/**
- * Part « demandes complètes » (étape 241) : le score du test ACTUEL, sinon estimée sur le taux du test d'outils —
- * jamais 1, qui avantagerait un modèle pas encore passé aux demandes sur ceux qui l'ont été.
- */
-function demandsFactor(demandScore: string | null, toolCalling: string | null): { value: number; estimated: boolean } {
-  // Seulement un score du test ACTUEL (sur SCENARIO_TEST_TOTAL), comme currentDemandScore : un ancien score ne compte pas.
-  const rate = demandScore?.endsWith(`/${SCENARIO_TEST_TOTAL}`) ? parseToolScore(demandScore) : -1
-  return rate >= 0 ? { value: rate, estimated: false } : { value: Math.max(0, parseToolScore(toolCalling)), estimated: true }
+function modelNote(strength: number, ugi: number | null | undefined): number | null {
+  return ugi === null || ugi === undefined ? null : strength * ugi
 }
 
 /** Rôle au sens de la note : Faible, Moyen et Élevé partagent la même formule (« conversation »). */
 export type NoteRole = 'conversation' | 'vision' | 'code'
 
 /**
- * Étape 329, Léo (« ça utilise combien de pourcentage, Artificial Analysis combien, appel d'outils… ») : la note
- * d'un modèle pour un rôle, facteur par facteur. `total` vient de modelNote, la formule du choix : jamais recalculé
- * à part. `toolCalling` est le score qui compte pour ce rôle (test de code, sinon de conversation, pour Code).
+ * Étape 329, Léo (« ça utilise combien de pourcentage… ») : la note d'un modèle pour un rôle, facteur par facteur.
+ * `total` vient de modelNote, la formule du choix : jamais recalculé à part. Étape 533 : force aux duels × note UGI.
  */
 export function noteBreakdown(
   model: string,
   role: NoteRole,
-  toolCalling: string | null,
-  demandScore: string | null,
   // Étape 504 : les votes qui comptent pour ce rôle — Faible : `conversation` ; Moyen et Élevé : `actions`.
-  conversationPool: DuelPool = 'conversation'
+  conversationPool: DuelPool = 'conversation',
+  ugiScores: ReadonlyMap<string, number> = parseUgiScores()
 ): ModelNoteBreakdown {
-  const chain = role === 'vision' ? VISION_CHAIN_LENGTH : TOOL_CHAIN_LENGTH
-  // Étape 358 : Faible, Moyen, Élevé et Code sont notés par les duels seuls (0 point = force 1 sans vote). Étape 475
-  // (Léo : « pourquoi il y a encore Intelligence 33,7 sur Vision ? », puis « ajoute un Duel Vision ») : Vision aussi,
-  // par les duels Vision — la même source que son choix (computeModelPicks).
+  // Étape 358 : la force vient des duels du rôle (0 point = force 1 sans vote) — la même source que son choix.
   const voted = votedStanding(role === 'code' ? 'code' : role === 'vision' ? 'vision' : conversationPool, model)
   const strength = voted?.strength ?? 1
   const base: ModelNoteBreakdown['base'] = { kind: 'duel', value: strength, duels: voted?.duels ?? 0, points: Math.log(strength) * DUEL_POINTS_PER_UNIT }
-  const rate = parseToolScore(toolCalling)
-  const demands = role === 'conversation' ? demandsFactor(demandScore, toolCalling) : null
-  return {
-    base,
-    toolsShare: rate >= 0 ? Math.pow(rate, chain) : null,
-    chain,
-    demandsShare: demands?.value ?? null,
-    demandsEstimated: demands?.estimated ?? false,
-    // Un modèle jamais testé n'est pas noté (pickRole l'écarte) : pas de note plutôt qu'un zéro.
-    total: rate >= 0 ? modelNote(strength, toolCalling, chain, demands?.value) : null
-  }
+  const ugi = ugiScores.get(model) ?? null
+  return { base, ugi, total: modelNote(strength, ugi) }
 }
 
 /**
@@ -1633,9 +1626,9 @@ export function describeModelsToTest(
  * qu'il lise les images, et les rôles où Jaris l'utilise. Trié du plus léger au plus lourd (Léo, étape 132).
  */
 export async function getModelOverview(profile?: Profile | null): Promise<ModelOverviewResult> {
-  const verifiedToolScores = parseVerifiedToolScores()
+  const ugiScores = parseUgiScores()
   const { vramGb } = await detectGpu()
-  const picks = computeModelPicks(vramGb, detectRamGb(), verifiedToolScores)
+  const picks = computeModelPicks(vramGb, detectRamGb(), ugiScores)
   const activeModels = {
     flash: profile?.models?.flash ?? picks.flash.model,
     medium: profile?.models?.medium ?? picks.medium.model,
@@ -1655,17 +1648,6 @@ export async function getModelOverview(profile?: Profile | null): Promise<ModelO
   addUsage(activeModels.vision, t('role.vision'))
   addUsage(activeModels.code, t('app.mode.code'))
 
-  // Fiabilité affichée : le test de conversation quand le modèle l'a passé (le cas général), sinon celui de
-  // code, sinon celui de vision.
-  // Chaque table reste lue séparément (VerifiedTier) : un score vision ne remplace jamais un score conversation.
-  const scoreOf = (model: string): { toolCalling: string | null } => {
-    for (const tier of ['conversation', 'code', 'vision'] as VerifiedTier[]) {
-      const toolCalling = verifiedToolScores[tier].get(model) ?? null
-      if (toolCalling) return { toolCalling }
-    }
-    return { toolCalling: null }
-  }
-
   // Étape 471 : « VRAM nécessaire » = la mémoire réelle avec un contexte de 16 384 (MODEL_MEMORY_16K_GB).
   const entries: ModelOverviewEntry[] = [...ALL_MODELS]
     .sort((a, b) => memoryNeedGb(a) - memoryNeedGb(b))
@@ -1675,13 +1657,8 @@ export async function getModelOverview(profile?: Profile | null): Promise<ModelO
       category: modelCategory(c.vramGb),
       readsImages: READS_IMAGES.has(c.model),
       usedIn: usageByModel.get(c.model) ?? [],
-      ...scoreOf(c.model),
-      toolScores: {
-        conversation: verifiedToolScores.conversation.get(c.model) ?? null,
-        vision: verifiedToolScores.vision.get(c.model) ?? null,
-        code: verifiedToolScores.code.get(c.model) ?? null
-      },
-      demands: currentDemandScore(verifiedToolScores, c.model),
+      // Étape 533 : la note UGI (point de départ du choix) ; nos scores ne s'affichent plus.
+      ugi: ugiScores.get(c.model) ?? null,
       ...shownMeasures(c.model)
     }))
 
@@ -1696,60 +1673,22 @@ export async function getModelOverview(profile?: Profile | null): Promise<ModelO
 }
 
 /**
- * Résultat connu pour UN candidat donné : sa fiabilité mesurée (verified-tool-scores.md, valable pour tout le
- * monde) — `undefined` si rien de connu du tout (jamais de chiffre inventé).
- * Utilisé par computeModelPicks (pickBestFrom l'utilise pour départager les candidats).
- */
-/** Score de demandes complètes affiché (« 46/48 »), seulement sur le total du test actuel ; `null` sinon (étape 243). */
-function currentDemandScore(verifiedToolScores: Record<VerifiedTier, Map<string, string>>, model: string): string | null {
-  const score = verifiedToolScores.scenarios.get(model)
-  return score?.endsWith(`/${SCENARIO_TEST_TOTAL}`) ? score : null
-}
-
-function resolveBenchmarkResult(
-  candidate: ModelCandidate,
-  tier: VerifiedTier,
-  verifiedToolScores: Record<VerifiedTier, Map<string, string>>
-): LocalBenchmarkEntry | undefined {
-  const verifiedTool = verifiedToolScores[tier].get(candidate.model)
-  if (!verifiedTool) return undefined
-  // Pas de vitesse : elle n'était qu'estimée par formule, et n'est plus affichée depuis l'étape 131.
-  return { speedTokPerSec: null, toolCalling: verifiedTool }
-}
-
-/**
- * "6/6" -> 1, "5/6" -> 0,83, absent/invalide -> -1 (toujours perdant face à un vrai score). En PROPORTION
- * depuis l'étape 160 : le rôle Code compare désormais des modèles testés au test de code (sur 3) et d'autres
- * au test de conversation (sur 6) — en nombre brut, un 6/6 aurait toujours battu un 3/3 pourtant parfait.
- */
-function parseToolScore(toolCalling: string | null): number {
-  if (!toolCalling) return -1
-  const [correct, total] = toolCalling.split('/').map(Number)
-  if (!Number.isFinite(correct)) return -1
-  return Number.isFinite(total) && total > 0 ? correct / total : correct
-}
-
-/**
- * Cœur PUR (aucun accès disque/réseau ici — verifiedToolScores déjà lus par l'appelant) du
- * choix du meilleur modèle de chaque palier (+ vision) pour un profil matériel donné (vramGb/ramGb/gpuName)
- * — partagé par pickBestModelsFromBenchmark (ce qui est téléchargé) et getMyModelPicks (ce qui est affiché),
- * pour que les deux ne puissent jamais diverger.
+ * Cœur PUR (aucun accès disque/réseau ici — notes UGI déjà lues par l'appelant) du choix du meilleur modèle de chaque
+ * rôle pour un profil matériel donné (vramGb/ramGb) — partagé par pickBestModelsFromBenchmark (ce qui est téléchargé) et
+ * getMyModelPicks (ce qui est affiché), pour que les deux ne puissent jamais diverger.
  *
- * D'après de vraies mesures — la fiabilité mesurée par Léo (parseVerifiedToolScores, valable pour tout le
- * monde, elle ne dépend pas du matériel) — jamais en
- * supposant que le plus gros qui rentre est forcément le meilleur. Priorité à la fiabilité, la VRAM du
- * candidat ne départageant qu'à égalité (le plus gros gagne, pas le plus rapide — voir pickBestFrom
- * ci-dessous). Repli sur pickForBudget (par taille) si aucun candidat n'a de
- * résultat exploitable pour ce palier (jamais mesuré) — renvoie alors une
- * entrée sans fiabilité connue plutôt qu'un chiffre inventé.
+ * Étape 533 (Léo : « on utilise UGI plus les duels, et quand on va avoir assez de duels on va faire full duels ») : la
+ * note d'un modèle pour un rôle = sa force aux duels de ce rôle × sa note UGI (scripts/ugi-scores.md, modelNote). Nos
+ * scores (verified-tool-scores.md : appels d'outils, demandes complètes, vision, code) ne choisissent plus rien. Un
+ * modèle sans note UGI n'est pas choisi d'office : il entre en duel, et passe devant seulement quand ses duels prouvent
+ * qu'il est meilleur que le choix (provenBetter). La VRAM ne départage qu'à note égale (le plus gros gagne).
  *
- * Renvoie l'entrée COMPLÈTE (pas juste le nom du modèle) pour chaque palier : getMyModelPicks en a
- * besoin pour afficher les scores publiés et la fiabilité à côté de chaque modèle, pas seulement son nom.
+ * Renvoie l'entrée COMPLÈTE (pas juste le nom du modèle) pour chaque rôle : getMyModelPicks l'affiche.
  */
 function computeModelPicks(
   vramGb: number | null,
   ramGb: number,
-  verifiedToolScores: Record<VerifiedTier, Map<string, string>>,
+  ugiScores: ReadonlyMap<string, number>,
   exclude: ReadonlySet<string> = new Set(),
   // Étape 360 : les modèles déjà en service, gardés sauf preuve qu'un autre est meilleur (provenBetter).
   current: Partial<Record<'flash' | 'medium' | 'large' | 'code' | 'vision', string>> = {}
@@ -1769,28 +1708,16 @@ function computeModelPicks(
   const ramOffloadBudgetGb = budgetGb + Math.max(0, ramGb - RESOURCE_SAFETY_MARGIN_GB)
   const budgetForCandidate = (model: string): number => (LARGE_RAM_OFFLOAD_MODELS.has(model) ? ramOffloadBudgetGb : budgetGb)
 
-  const resultFor = (candidate: ModelCandidate, tier: VerifiedTier): LocalBenchmarkEntry | undefined =>
-    resolveBenchmarkResult(candidate, tier, verifiedToolScores)
-
-  const entryOf = (model: string, vramGbOfModel: number, result: LocalBenchmarkEntry | undefined): ModelOverviewEntry => ({
+  const entryOf = (model: string, vramGbOfModel: number): ModelOverviewEntry => ({
     model,
     vramGb: vramGbOfModel,
-    toolCalling: result?.toolCalling ?? null,
-    demands: currentDemandScore(verifiedToolScores, model),
+    ugi: ugiScores.get(model) ?? null,
     ...shownMeasures(model)
   })
 
-  /**
-   * `demands` (étape 241) : taux de réussite aux demandes complètes (sur SCENARIO_TEST_TOTAL), pour les rôles de
-   * conversation seulement. Absent pour Vision et Code, dont le test mesure autre chose.
-   */
-  type Scored = { model: string; vramGb: number; result: LocalBenchmarkEntry; demands?: number; strength: number | null }
+  type Scored = { model: string; vramGb: number; ugi: number; strength: number }
 
-  /**
-   * À fiabilité et force égales : le plus gros (étape 125). Étape 498 : plus d'Intelligence Index d'Artificial
-   * Analysis ; étape 499 (Léo : « il faut qu'on garde seulement les éléments visibles dans le tableau ») : plus de
-   * MMLU-Pro non plus — la mémoire (colonne VRAM) est la seule chose qui reste pour départager.
-   */
+  /** À note égale : le plus gros (étape 125). La mémoire (colonne VRAM) est la seule chose qui reste pour départager. */
   const smartestFirst = (a: Scored, b: Scored): number => b.vramGb - a.vramGb
 
   /**
@@ -1807,230 +1734,161 @@ function computeModelPicks(
     return a.vramGb - b.vramGb
   }
 
+  /** Note d'un modèle pour un rôle : force aux duels × note UGI (modelNote, la même formule que « Voir le calcul »). */
+  const noteOf = (c: Scored): number => modelNote(c.strength, c.ugi) ?? 0
+
   /**
-   * Rôle Rapide (étape 161, Léo : « il ne faut pas le plus rapide sans regarder l'intelligence, par exemple
-   * un modèle qui a 5 points d'intelligence en plus mais ne perd que 3 points de vitesse »). Parmi les modèles
-   * qui restent au moins à RAPIDE_MIN_SPEED_RATIO de la vitesse du plus rapide, le plus INTELLIGENT (à
-   * intelligence égale, le plus rapide). Un modèle sans vitesse mesurée ne peut pas prouver qu'il est rapide :
-   * écarté tant qu'au moins un modèle en a une ; si aucun des plus fiables n'en a, la meilleure note parmi ceux qui
-   * tiennent, comme pour Médium (étape 318).
-   * Étape 498 (plus de vitesse publiée) : si AUCUN modèle n'a encore été mesuré sur ce PC (premier lancement), la
-   * légèreté est le seul repère de vitesse — la meilleure note parmi les « petits » (bestOfLightest : jusqu'à deux fois
-   * le poids du plus léger qui tient), et non la meilleure note de tous, qui aurait donné à Faible le même gros modèle
-   * que Moyen.
+   * Étape 533 : les modèles qui donnent la vitesse de référence de Faible et Moyen. Avant, « les plus fiables aux
+   * outils » (un test, indépendant des duels) : sans quoi un petit modèle très rapide mais faible relevait la barre pour
+   * tout le monde. Même idée avec UGI : ceux qui ont au moins SPEED_REFERENCE_NOTE_SHARE de la meilleure note UGI parmi
+   * ceux qui tiennent — la note UGI seule, comme l'était la fiabilité : les duels départagent ensuite, au-dessus du
+   * plancher.
    */
-  const fastEnoughThenSmartest = (scored: Scored[], chain: number): Scored[] => {
-    // Le plancher de vitesse se calcule sur les modèles les plus fiables (sans quoi un petit modèle très rapide
-    // mais peu fiable relèverait la barre pour tout le monde) ; le classement se fait ensuite sur TOUS ceux qui
-    // le passent, par note (intelligence × fiabilité).
-    const top = Math.max(...scored.map((c) => parseToolScore(c.result.toolCalling)))
-    const reference = scored.filter((c) => parseToolScore(c.result.toolCalling) === top)
-    if (scored.every((c) => speedFor(c.model) === undefined)) return bestOfLightest(scored, chain)
-    const speeds = reference.map((c) => speedFor(c.model)).filter((v): v is number => v !== undefined)
-    if (!speeds.length) return bestNote(scored, chain)
-    const floor = Math.max(...speeds) * RAPIDE_MIN_SPEED_RATIO
-    return scored
-      .filter((c) => (speedFor(c.model) ?? -1) >= floor)
-      .sort((a, b) => bestNoteFirstOrNull(a, b, chain) ?? fastestFirst(a, b))
+  const speedReference = (scored: Scored[]): Scored[] => {
+    const top = Math.max(...scored.map((c) => c.ugi))
+    return scored.filter((c) => c.ugi >= top * SPEED_REFERENCE_NOTE_SHARE)
   }
 
   /**
-   * Médium : le plus intelligent parmi ceux qui gardent au moins MEDIUM_MIN_SPEED_RATIO de la vitesse du plus
-   * rapide (plancher calculé comme pour Rapide). Un modèle sans vitesse mesurée n'est PAS écarté. Si le plancher
-   * écartait tout le monde, on retombe sur le classement sans vitesse plutôt que sur rien.
+   * Rôle Rapide (étape 161, Léo : « il ne faut pas le plus rapide sans regarder l'intelligence »). Parmi les modèles qui
+   * restent au moins à RAPIDE_MIN_SPEED_RATIO de la vitesse de référence, la meilleure note (à note égale, le plus
+   * rapide). Un modèle sans vitesse mesurée ne peut pas prouver qu'il est rapide : écarté tant qu'au moins un modèle en a
+   * une ; si aucun modèle de référence n'en a, la meilleure note parmi ceux qui tiennent, comme pour Médium (étape 318).
+   * Étape 498 : si AUCUN modèle n'a encore été mesuré sur ce PC (premier lancement), la légèreté est le seul repère de
+   * vitesse — la meilleure note parmi les « petits » (bestOfLightest).
    */
-  const notTooSlowThenSmartest = (scored: Scored[], chain: number): Scored[] => {
-    const top = Math.max(...scored.map((c) => parseToolScore(c.result.toolCalling)))
-    const speeds = scored
-      .filter((c) => parseToolScore(c.result.toolCalling) === top)
+  const fastEnoughThenSmartest = (scored: Scored[]): Scored[] => {
+    if (scored.every((c) => speedFor(c.model) === undefined)) return bestOfLightest(scored)
+    const speeds = speedReference(scored)
       .map((c) => speedFor(c.model))
       .filter((v): v is number => v !== undefined)
-    if (!speeds.length) return bestNote(scored, chain)
+    if (!speeds.length) return bestNote(scored)
+    const floor = Math.max(...speeds) * RAPIDE_MIN_SPEED_RATIO
+    return scored.filter((c) => (speedFor(c.model) ?? -1) >= floor).sort((a, b) => noteOf(b) - noteOf(a) || fastestFirst(a, b))
+  }
+
+  /**
+   * Médium : la meilleure note parmi ceux qui gardent au moins MEDIUM_MIN_SPEED_RATIO de la vitesse de référence. Un
+   * modèle sans vitesse mesurée n'est PAS écarté. Si le plancher écartait tout le monde, classement sans vitesse.
+   */
+  const notTooSlowThenSmartest = (scored: Scored[]): Scored[] => {
+    const speeds = speedReference(scored)
+      .map((c) => speedFor(c.model))
+      .filter((v): v is number => v !== undefined)
+    if (!speeds.length) return bestNote(scored)
     const floor = Math.max(...speeds) * MEDIUM_MIN_SPEED_RATIO
     const kept = scored.filter((c) => {
       const speed = speedFor(c.model)
       return speed === undefined || speed >= floor
     })
-    return bestNote(kept.length ? kept : scored, chain)
+    return bestNote(kept.length ? kept : scored)
   }
 
-  /**
-   * Note d'un modèle pour un rôle : intelligence × (taux de réussite)^chain (voir TOOL_CHAIN_LENGTH), puis, pour
-   * les rôles de conversation, × le taux de réussite aux demandes complètes (étape 241). Les deux tests sont
-   * MULTIPLIÉS et non remplacés l'un par l'autre : les 78 questions mesurent chaque appel d'outil isolé, les
-   * 48 demandes la tâche entière — un modèle doit être bon aux deux. Remplacer la fiabilité par les seules
-   * demandes (sans la puissance 5) a été mesuré avant d'être écarté : sur 4 Go de VRAM, MiniCPM5-2B (35/48)
-   * battait granite4.2:3b (44/48) sur sa seule intelligence. `null` sans intelligence publiée — jamais un zéro.
-   * Étape 328 : « intelligence » est la FORCE du modèle pour ce rôle (`strength`, voir strengthFor) — plus
-   * seulement l'Intelligence Index : il intègre « n'invente pas » en conversation, et Terminal-Bench 2.1 en Code.
-   */
-  const noteOf = (c: Scored, chain: number): number | null => modelNote(c.strength, c.result.toolCalling, chain, c.demands)
-
-  /** Meilleure note d'abord ; un modèle sans note passe après ; `null` si la note ne départage pas. */
-  const bestNoteFirstOrNull = (a: Scored, b: Scored, chain: number): number | null => {
-    const aNote = noteOf(a, chain)
-    const bNote = noteOf(b, chain)
-    if (aNote !== null && bNote !== null && aNote !== bNote) return bNote - aNote
-    if (aNote !== null && bNote === null) return -1
-    if (aNote === null && bNote !== null) return 1
-    return null
-  }
+  /** Élevé, Vision, Code : la meilleure note parmi TOUS les modèles notés qui tiennent ; à égalité, le plus gros. */
+  const bestNote = (scored: Scored[]): Scored[] => [...scored].sort((a, b) => noteOf(b) - noteOf(a) || smartestFirst(a, b))
 
   /**
-   * Médium, Puissant, Vision, Code : la meilleure note parmi TOUS les modèles testés qui tiennent. Sans
-   * note pour personne, retour à l'ancienne règle (la meilleure fiabilité, puis le plus gros).
-   */
-  const bestNote = (scored: Scored[], chain: number): Scored[] => {
-    if (scored.every((c) => noteOf(c, chain) === null)) {
-      const top = Math.max(...scored.map((c) => parseToolScore(c.result.toolCalling)))
-      return scored.filter((c) => parseToolScore(c.result.toolCalling) === top).sort(smartestFirst)
-    }
-    return [...scored].sort((a, b) => {
-      const byNote = bestNoteFirstOrNull(a, b, chain)
-      if (byNote !== null) return byNote
-      const byScore = parseToolScore(b.result.toolCalling) - parseToolScore(a.result.toolCalling)
-      return byScore !== 0 ? byScore : smartestFirst(a, b)
-    })
-  }
-
-  /**
-   * Étape 318, Léo (« oui » à « prendre le meilleur des petits modèles au lieu du plus léger ») : quand AUCUN
-   * modèle noté ne tient (pas de carte graphique), Jaris prenait le PLUS LÉGER, sans regarder sa note. Depuis que
-   * K2 Horizon 0.9B est noté (0/48 aux demandes, 1/5 en code), c'était lui partout, au lieu de qwen3.5:0.8b
-   * (13/48). La légèreté reste un critère — sans budget qui tienne, c'est le seul repère de vitesse —, mais
-   * seulement pour délimiter les « petits » : jusqu'à deux fois le poids du plus léger, le même gabarit. Parmi
-   * eux, la meilleure note. Réservé à ce repli : quand des modèles tiennent, c'est la note seule qui décide.
+   * Étape 318 : quand AUCUN modèle noté ne tient (pas de carte graphique), la légèreté délimite les « petits » (jusqu'à
+   * deux fois le poids du plus léger, le même gabarit) ; parmi eux, la meilleure note. Réservé à ce repli et au
+   * premier lancement de Faible : quand des modèles tiennent, c'est la note seule qui décide.
    */
   const SMALL_CLASS_FACTOR = 2
   // Étape 346 : `anchor` = le plus léger des modèles notés AVANT d'écarter ceux qu'Ollama ne sait pas encore charger —
   // sans lui, une version d'Ollama pas encore connue changeait le gabarit des « petits », donc le modèle choisi.
-  const bestOfLightest = (scored: Scored[], chain: number, anchor?: number): Scored[] => {
+  const bestOfLightest = (scored: Scored[], anchor?: number): Scored[] => {
     const own = Math.min(...scored.map((c) => c.vramGb))
     const inClass = (lightest: number): Scored[] => scored.filter((c) => c.vramGb <= lightest * SMALL_CLASS_FACTOR)
     const anchored = anchor !== undefined ? inClass(anchor) : []
-    return bestNote(anchored.length ? anchored : inClass(own), chain)
+    return bestNote(anchored.length ? anchored : inClass(own))
   }
 
   /**
    * Un rôle = une question posée à TOUS les modèles (étape 160) :
    * - `pool` : les modèles capables de ce rôle (tous, sauf Vision qui exige de lire une image) ;
-   * - `resultOf` : le score de fiabilité qui compte pour ce rôle — critère de validité, jamais départagé ;
-   * - `allowRam` : le modèle peut-il déborder sur la RAM (LARGE_RAM_OFFLOAD_MODELS) ? Non pour Rapide et
-   *   Médium, qui doivent répondre sans à-coups ;
-   * - `rank` : le classement du rôle sur tous les modèles testés qui tiennent (fiabilité ET intelligence) ;
-   * - `chain` : nombre d'actions d'affilée qui pèse sur la fiabilité (TOOL_CHAIN_LENGTH) ;
-   * - `withDemands` : la note tient aussi compte des demandes complètes (rôles de conversation, étape 241). Un
-   *   modèle pas encore passé aux demandes complètes est estimé par son taux aux 78 questions : jamais ×1, qui
-   *   l'avantagerait sur les modèles testés.
+   * - `allowRam` : le modèle peut-il déborder sur la RAM (LARGE_RAM_OFFLOAD_MODELS) ? Non pour Rapide et Médium ;
+   * - `rank` : le classement du rôle sur tous les modèles notés qui tiennent ;
+   * - `strengthOf` : la force aux duels qui compte pour ce rôle (duelStrength) ;
+   * - `incumbent` : le modèle en service et le groupe de votes qui peut prouver qu'un autre est meilleur.
    */
   const pickRole = (
     pool: ModelCandidate[],
-    resultOf: (c: ModelCandidate) => LocalBenchmarkEntry | undefined,
     allowRam: boolean,
-    rank: (scored: Scored[], chain: number) => Scored[],
-    chain: number = TOOL_CHAIN_LENGTH,
-    withDemands = false,
-    // Étape 498 : la force vient toujours des duels (duelStrength) ; plus aucune note publiée par défaut.
-    strengthOf: (model: string) => number | null = () => null,
-    incumbent?: { model: string | undefined; category: DuelPool }
+    rank: (scored: Scored[]) => Scored[],
+    strengthOf: (model: string) => number,
+    incumbent: { model: string | undefined; category: DuelPool }
   ): ModelOverviewEntry => {
-    // `exclude` (étape 136) : modèles dont le téléchargement vient d'échouer sur CETTE machine (voir
-    // runQuickSetup, benchmarkRunner.ts) — retirés AVANT tout calcul, repli ultime compris. Jamais la liste
-    // entière : si tout était exclu, on garde la liste d'origine.
+    // `exclude` (étape 136) : modèles dont le téléchargement vient d'échouer sur CETTE machine — retirés AVANT tout
+    // calcul, repli ultime compris. Jamais la liste entière : si tout était exclu, on garde la liste d'origine.
     // Étape 312 : un modèle que la version d'Ollama installée ne sait pas charger n'est jamais choisi non plus.
     const filtered = pool.filter((c) => !exclude.has(c.model) && !tooNewForOllama.has(c.model))
     const candidates = filtered.length ? filtered : pool
     const budgetOf = (c: ModelCandidate): number => (allowRam ? budgetForCandidate(c.model) : budgetGb)
-    const scored = candidates
-      .filter((c) => c.vramGb <= budgetOf(c))
-      .map((c) => ({ model: c.model, vramGb: c.vramGb, result: resultOf(c), strength: strengthOf(c.model) }))
-      .filter((c): c is Scored => c.result?.toolCalling != null)
-      .map((c) => (withDemands ? { ...c, demands: demandsFactor(currentDemandScore(verifiedToolScores, c.model), c.result.toolCalling).value } : c))
+    const fits = candidates.filter((c) => c.vramGb <= budgetOf(c))
+    const toScored = (c: ModelCandidate): Scored | null => {
+      const ugi = ugiScores.get(c.model)
+      return ugi === undefined ? null : { model: c.model, vramGb: c.vramGb, ugi, strength: strengthOf(c.model) }
+    }
+    const scored = fits.map(toScored).filter((c): c is Scored => c !== null)
 
-    // Repli : aucun modèle testé ne tient (ex. pas de carte graphique du tout). Le plus gros modèle qui tient,
-    // sinon le plus petit — parmi ceux qui ont un score pour ce rôle quand il y en a, pour ne jamais tomber
-    // sur un modèle jamais testé pour ça.
-    // Étape 332 : même repli quand la carte est trop petite pour le gabarit des plus petits modèles notés (deux fois
-    // le plus léger). Avec les vraies tailles, une carte de 2 Go ne laissait tenir que K2 Horizon 0.9B (0/48 aux
-    // demandes) : il était choisi partout, alors qu'un petit modèle à peine plus lourd (qwen3:1.7b, 1,4 Go) fait
-    // bien mieux en débordant de quelques centaines de Mo.
-    const knownCandidates = candidates.filter((c) => resultOf(c)?.toolCalling != null)
-    // Étape 346 : le gabarit des « petits » se mesure AVANT d'écarter les modèles trop récents pour Ollama — sinon une
-    // version d'Ollama pas encore connue (démarrage en cours) changeait ce gabarit, et donc le choix sur une petite machine.
-    const knownInPool = pool.filter((c) => !exclude.has(c.model) && resultOf(c)?.toolCalling != null)
+    // Étape 533 : un modèle sans note UGI qui tient passe devant le choix seulement sur preuve des duels (au moins
+    // DUEL_MIN_FOR_SWITCH duels et plus de DUEL_SWITCH_PROBABILITY de chances d'être meilleur). Le plus fort aux duels
+    // parmi ceux qui ont cette preuve.
+    const provenUnscored = (against: string): ModelOverviewEntry | null => {
+      const proven = fits
+        .filter((c) => !ugiScores.has(c.model) && provenBetter(incumbent.category, c.model, against))
+        .sort((a, b) => strengthOf(b.model) - strengthOf(a.model) || b.vramGb - a.vramGb)[0]
+      return proven ? entryOf(proven.model, proven.vramGb) : null
+    }
+
+    // Repli : aucun modèle noté ne tient (ex. pas de carte graphique du tout), ou la carte est trop petite pour le
+    // gabarit des plus petits modèles notés (étape 332 : deux fois le plus léger) — le meilleur des plus légers parmi
+    // les modèles notés, sinon le plus gros modèle qui tient (pickForBudget), jamais un chiffre inventé.
+    const knownCandidates = candidates.filter((c) => ugiScores.has(c.model))
+    // Étape 346 : le gabarit des « petits » se mesure AVANT d'écarter les modèles trop récents pour Ollama.
+    const knownInPool = pool.filter((c) => !exclude.has(c.model) && ugiScores.has(c.model))
     const lightestKnown = Math.min(...(knownInPool.length ? knownInPool : knownCandidates).map((c) => c.vramGb))
-    // Les deux conditions : la carte est trop petite ET rien de plus gros ne tient (Puissant et Code peuvent déborder
-    // sur la RAM : sans carte graphique, gpt-oss:20b reste le bon choix pour eux).
     const tinyClass = lightestKnown * SMALL_CLASS_FACTOR
     const onlyTinyFit = scored.length > 0 && budgetGb < tinyClass && scored.every((c) => c.vramGb <= tinyClass)
     if (!scored.length || onlyTinyFit) {
-      const known = knownCandidates
-      // Étape 318 : parmi les modèles notés, aucun ne tient — le meilleur des plus légers, et non plus le plus léger.
-      if (known.length) {
-        const ranked = known
-          .map((c) => ({ model: c.model, vramGb: c.vramGb, result: resultOf(c) as LocalBenchmarkEntry, strength: strengthOf(c.model) }))
-          .map((c) => (withDemands ? { ...c, demands: demandsFactor(currentDemandScore(verifiedToolScores, c.model), c.result.toolCalling).value } : c))
-        const best = bestOfLightest(ranked, chain, lightestKnown)[0]
-        return entryOf(best.model, best.vramGb, best.result)
+      if (knownCandidates.length) {
+        const ranked = knownCandidates.map(toScored).filter((c): c is Scored => c !== null)
+        const best = bestOfLightest(ranked, lightestKnown)[0]
+        return provenUnscored(best.model) ?? entryOf(best.model, best.vramGb)
       }
       const model = pickForBudget(candidates, budgetGb)
       const candidate = candidates.find((c) => c.model === model)
-      return entryOf(model, candidate?.vramGb ?? 0, candidate ? resultOf(candidate) : undefined)
+      return entryOf(model, candidate?.vramGb ?? 0)
     }
 
-    // Fiabilité et intelligence mises en balance (TOOL_CHAIN_LENGTH), plus de « meilleur score exact d'abord ».
-    const winner = rank(scored, chain)[0] ?? scored[0]
-    // Étape 360 : un modèle en service qui tient toujours n'est remplacé que sur preuve.
-    const kept = incumbent?.model && incumbent.model !== winner.model ? scored.find((c) => c.model === incumbent.model) : undefined
-    // La preuve ne porte que sur ce que disent les DUELS : si le gagnant passe devant même sans eux (meilleure fiabilité,
-    // modèle en service qui ne tient plus aussi bien…), il remplace le modèle en service comme avant l'étape 360.
-    const withoutDuels = (c: Scored): number => modelNote(1, c.result.toolCalling, chain, c.demands) ?? 0
-    if (kept && withoutDuels(winner) <= withoutDuels(kept)) {
-      const winnerNote = noteOf(winner, chain) ?? 0
-      const keptNote = noteOf(kept, chain) ?? 0
-      const proven = provenBetter(incumbent!.category, winner.model, kept.model) && winnerNote >= keptNote * DUEL_SWITCH_MIN_GAIN
-      if (!proven) return entryOf(kept.model, kept.vramGb, kept.result)
+    let winner = rank(scored)[0] ?? scored[0]
+    // Étape 360 : un modèle en service qui tient toujours n'est remplacé que sur preuve des duels — sauf si le gagnant
+    // passe devant même sans eux (meilleure note UGI).
+    const kept = incumbent.model && incumbent.model !== winner.model ? scored.find((c) => c.model === incumbent.model) : undefined
+    if (kept && winner.ugi <= kept.ugi) {
+      const proven = provenBetter(incumbent.category, winner.model, kept.model) && noteOf(winner) >= noteOf(kept) * DUEL_SWITCH_MIN_GAIN
+      if (!proven) winner = kept
     }
-    return entryOf(winner.model, winner.vramGb, winner.result)
+    return provenUnscored(winner.model) ?? entryOf(winner.model, winner.vramGb)
   }
 
-  const smartest = bestNote
-  const conversation = (c: ModelCandidate): LocalBenchmarkEntry | undefined => resultFor(c, 'conversation')
-  // Code : le test de code quand le modèle l'a passé, sinon son test de conversation (il suit déjà des
-  // consignes précises : c'est ce qui permet à un modèle Puissant, jamais passé par le test de code, d'être
-  // choisi — Léo : « le meilleur pour le code, ça peut être des modèles puissants »).
-  const code = (c: ModelCandidate): LocalBenchmarkEntry | undefined => resultFor(c, 'code') ?? resultFor(c, 'conversation')
-
-  // Étape 355 : la force d'un modèle déjà passé en duel vient de ses votes, plus d'Artificial Analysis. Étape 504 : Faible
-  // par la Discussion ; Moyen et Élevé, qui agissent, par la Discussion ET l'Agentique.
+  // Étape 355 : la force aux duels ; Faible par la Discussion ; Moyen et Élevé, qui agissent, par la Discussion ET
+  // l'Agentique (étape 504) ; Code et Vision par les leurs.
   const conversationNote = duelStrength('conversation')
   const actionsNote = duelStrength('actions')
-  const codeNote = duelStrength('code')
 
-  // Étape 471 : chaque candidat avec la mémoire qu'il prend VRAIMENT une fois chargé (MODEL_MEMORY_16K_GB), pas la
-  // taille de son fichier — sinon un modèle « qui tient » débordait sur le processeur (granite4.2:8b : 5,3 → 8,3 Go).
+  // Étape 471 : chaque candidat avec la mémoire qu'il prend VRAIMENT une fois chargé (MODEL_MEMORY_16K_GB).
   const SIZED = ALL_MODELS.map((c) => ({ ...c, vramGb: memoryNeedGb(c) }))
   return {
-    // Rapide : le plus intelligent parmi les quasi aussi rapides que le plus rapide, sur la carte seule.
-    flash: pickRole(SIZED, conversation, false, fastEnoughThenSmartest, TOOL_CHAIN_LENGTH, true, conversationNote, { model: current.flash, category: 'conversation' }),
-    // Médium : le plus intelligent qui tient entièrement sur la carte, parmi ceux qui ne sont pas trop lents.
-    medium: pickRole(SIZED, conversation, false, notTooSlowThenSmartest, TOOL_CHAIN_LENGTH, true, actionsNote, { model: current.medium, category: 'actions' }),
-    // Puissant : le plus intelligent de tous, même en débordant sur la RAM.
-    large: pickRole(SIZED, conversation, true, smartest, TOOL_CHAIN_LENGTH, true, actionsNote, { model: current.large, category: 'actions' }),
-    // Vision : le plus fort parmi ceux qui lisent une image. Étape 475 (Léo : « ajoute un Duel Vision ») : sa force
-    // vient des duels Vision, comme les autres rôles (0 point tant qu'il n'a pas été voté), plus d'Artificial Analysis.
-    vision: pickRole(
-      SIZED.filter((c) => READS_IMAGES.has(c.model)),
-      (c) => resultFor(c, 'vision'),
-      true,
-      smartest,
-      VISION_CHAIN_LENGTH,
-      false,
-      duelStrength('vision'),
-      { model: current.vision, category: 'vision' }
-    ),
-    // Code : le plus fort de tous en code, même lent (choix de Léo, étape 160) — Terminal-Bench 2.1 depuis l'étape 328.
-    code: pickRole(SIZED, code, true, smartest, TOOL_CHAIN_LENGTH, false, codeNote, { model: current.code, category: 'code' })
+    // Rapide : la meilleure note parmi les quasi aussi rapides que la référence, sur la carte seule.
+    flash: pickRole(SIZED, false, fastEnoughThenSmartest, conversationNote, { model: current.flash, category: 'conversation' }),
+    // Médium : la meilleure note qui tient entièrement sur la carte, parmi ceux qui ne sont pas trop lents.
+    medium: pickRole(SIZED, false, notTooSlowThenSmartest, actionsNote, { model: current.medium, category: 'actions' }),
+    // Puissant : la meilleure note de tous, même en débordant sur la RAM.
+    large: pickRole(SIZED, true, bestNote, actionsNote, { model: current.large, category: 'actions' }),
+    // Vision : la meilleure note parmi ceux qui lisent une image, avec les duels Vision (étape 475).
+    vision: pickRole(SIZED.filter((c) => READS_IMAGES.has(c.model)), true, bestNote, duelStrength('vision'), { model: current.vision, category: 'vision' }),
+    // Code : la meilleure note de tous en code, même lent (choix de Léo, étape 160), avec les duels Code.
+    code: pickRole(SIZED, true, bestNote, duelStrength('code'), { model: current.code, category: 'code' })
   }
 }
 
@@ -2044,8 +1902,7 @@ function inServiceModels(profile: Profile | null | undefined): Partial<Record<'f
 export async function pickBestModelsFromBenchmark(exclude: ReadonlySet<string> = new Set(), profile?: Profile | null): Promise<CapacityScanResult> {
   const { name, vramGb } = await detectGpu()
   const ramGb = detectRamGb()
-  const scores = parseVerifiedToolScores()
-  const picks = computeModelPicks(vramGb, ramGb, scores, exclude, inServiceModels(profile))
+  const picks = computeModelPicks(vramGb, ramGb, parseUgiScores(), exclude, inServiceModels(profile))
   const models = { flash: picks.flash.model, medium: picks.medium.model, large: picks.large.model }
   return {
     gpuName: name,
@@ -2115,17 +1972,10 @@ async function assessDuelModels(category: DuelCategory, profile?: Profile | null
   // Moyen sur la carte » ne laissait alors que deux ou trois gros modèles, et le Duel disait « pas assez de modèles ».
   const cardless = vramGb === null
   const cardlessBudgetGb = Math.max(ramOffloadBudgetGb, ramGb - CARDLESS_RAM_RESERVE_GB)
-  const scores = parseVerifiedToolScores()
+  const ugiScores = parseUgiScores()
   const tooNew = machine ? modelsNeedingNewerOllama(machine.ollamaVersion) : modelsNeedingNewerOllama()
   // Un téléchargement bloqué sur CE PC (Ollama trop ancien pour un import hf.co/) ne dit rien d'une autre machine.
   const blocked = new Set(machine ? [] : Object.keys(profile?.blockedModels ?? {}))
-  // Étape 475 : en Vision, le score du test de vision (le Duel Vision ne propose que les modèles qui lisent une image).
-  const toolScore = (model: string): string | null =>
-    (category === 'code'
-      ? scores.code.get(model) ?? scores.conversation.get(model)
-      : category === 'vision'
-        ? scores.vision.get(model)
-        : scores.conversation.get(model)) ?? null
   const reasonFor = (c: ModelCandidate): DuelUnavailableReason | null => {
     if (tooNew.has(c.model)) return { kind: 'ollama', version: MIN_OLLAMA_VERSION[c.model] ?? '' }
     if (blocked.has(c.model)) return { kind: 'blocked' }
@@ -2140,11 +1990,11 @@ async function assessDuelModels(category: DuelCategory, profile?: Profile | null
   }
   // Étape 475 : un Duel Vision ne met face à face que des modèles qui lisent une image.
   const pool = category === 'vision' ? ALL_MODELS.filter((c) => READS_IMAGES.has(c.model)) : ALL_MODELS
-  return { scores, toolScore, budgetGb, cardless, assessed: pool.map((c) => ({ c, reason: reasonFor(c) })) }
+  return { ugiScores, budgetGb, cardless, assessed: pool.map((c) => ({ c, reason: reasonFor(c) })) }
 }
 
 export async function getDuelCandidates(category: DuelCategory, profile?: Profile | null, machine?: DuelMachineOverride): Promise<DuelCandidate[]> {
-  const { scores, toolScore, budgetGb, cardless, assessed } = await assessDuelModels(category, profile, machine)
+  const { ugiScores, budgetGb, cardless, assessed } = await assessDuelModels(category, profile, machine)
   const standings = duelStandings(category)
   const strengthOf = duelStrength(category)
   const used =
@@ -2155,12 +2005,11 @@ export async function getDuelCandidates(category: DuelCategory, profile?: Profil
         : Object.values(profile?.models ?? {})
   const inUse = new Set(used.filter((m): m is string => Boolean(m)))
   return assessed.filter(({ reason }) => reason === null).map(({ c }) => {
-    const tools = toolScore(c.model)
-    const demands = category === 'code' || category === 'vision' ? undefined : demandsFactor(currentDemandScore(scores, c.model), tools).value
     return {
       model: c.model,
       vramGb: c.vramGb,
-      note: modelNote(strengthOf(c.model), tools, category === 'vision' ? VISION_CHAIN_LENGTH : TOOL_CHAIN_LENGTH, demands),
+      // Étape 533 : la même note que le choix des modèles (force aux duels × UGI) ; `null` sans note UGI.
+      note: modelNote(strengthOf(c.model), ugiScores.get(c.model)),
       duels: standings.get(c.model)?.duels ?? 0,
       inUse: inUse.has(c.model),
       // Conversation et Vocal : Faible et Moyen doivent tenir sur la carte, Élevé peut déborder sur la RAM — une session
@@ -2197,7 +2046,7 @@ export async function pickModelsForDuelCategory(
   profile?: Profile | null
 ): Promise<{ flash: string; medium: string; large: string; code: string; vision: string }> {
   const { vramGb } = await detectGpu()
-  const picks = computeModelPicks(vramGb, detectRamGb(), parseVerifiedToolScores(), new Set(), inServiceModels(profile))
+  const picks = computeModelPicks(vramGb, detectRamGb(), parseUgiScores(), new Set(), inServiceModels(profile))
   return { flash: picks.flash.model, medium: picks.medium.model, large: picks.large.model, code: picks.code.model, vision: picks.vision.model }
 }
 
@@ -2210,7 +2059,7 @@ export async function pickModelsForDuelCategory(
  */
 export async function pickBestCodeModel(): Promise<string> {
   const { vramGb } = await detectGpu()
-  const picks = computeModelPicks(vramGb, detectRamGb(), parseVerifiedToolScores())
+  const picks = computeModelPicks(vramGb, detectRamGb(), parseUgiScores())
   return picks.code.model
 }
 
@@ -2231,10 +2080,10 @@ export async function pickBestCodeModel(): Promise<string> {
 export async function getMyModelPicks(profile?: Profile | null): Promise<MyModelPicks> {
   const { name, vramGb } = await detectGpu()
   const ramGb = detectRamGb()
-  const verifiedToolScores = parseVerifiedToolScores()
+  const ugiScores = parseUgiScores()
   // Étape 360 : le « meilleur choix » signalé est celui qui remplacerait vraiment le modèle en service (preuve par
   // les duels), jamais un modèle seulement un peu devant.
-  const ideal = computeModelPicks(vramGb, ramGb, verifiedToolScores, new Set(), inServiceModels(profile))
+  const ideal = computeModelPicks(vramGb, ramGb, ugiScores, new Set(), inServiceModels(profile))
 
   // Étape 138, Léo : "dans le palier rapide j'ai G9v3-3B mais il utilise pas G9v3-3B ça a rien telecharger".
   // La carte affichait le modèle IDÉAL, alors que Jaris utilise celui enregistré dans le profil — les deux
@@ -2249,15 +2098,6 @@ export async function getMyModelPicks(profile?: Profile | null): Promise<MyModel
     vision: profile?.visionModel ?? ideal.vision.model,
     code: profile?.codeModel ?? ideal.code.model
   }
-  // Code : même repli que le calcul (`code` dans computeModelPicks) — un modèle de conversation choisi pour le
-  // code n'a jamais passé le test de code, sa ligne affiche alors son score de conversation, jamais « — ».
-  const tierOf: Record<ModelRole, VerifiedTier[]> = {
-    flash: ['conversation'],
-    medium: ['conversation'],
-    large: ['conversation'],
-    vision: ['vision'],
-    code: ['code', 'conversation']
-  }
   // Étape 329 : la note affichée est celle du rôle (Faible, Moyen et Élevé : même formule).
   const noteRole: Record<ModelRole, NoteRole> = { flash: 'conversation', medium: 'conversation', large: 'conversation', vision: 'vision', code: 'code' }
   // Étape 504 : les votes qui comptent pour chaque rôle de conversation (Moyen et Élevé : Discussion + Agentique).
@@ -2266,9 +2106,8 @@ export async function getMyModelPicks(profile?: Profile | null): Promise<MyModel
   const entries = {} as Record<ModelRole, ModelOverviewEntry>
   for (const role of Object.keys(inUse) as ModelRole[]) {
     const model = inUse[role]
-    const entry = model === ideal[role].model ? ideal[role] : entryForModel(model, tierOf[role], verifiedToolScores)
-    const demandScore = noteRole[role] === 'conversation' ? currentDemandScore(verifiedToolScores, model) : null
-    entries[role] = { ...entry, note: noteBreakdown(model, noteRole[role], entry.toolCalling, demandScore, notePool[role]) }
+    const entry = model === ideal[role].model ? ideal[role] : entryForModel(model, ugiScores)
+    entries[role] = { ...entry, note: noteBreakdown(model, noteRole[role], notePool[role], ugiScores) }
     if (model !== ideal[role].model) {
       upgrades[role] = { model: ideal[role].model, blockedReason: profile?.blockedModels?.[ideal[role].model] ?? null }
     }
@@ -2313,18 +2152,13 @@ export async function isUnusedInstalledModel(model: string, profile?: Profile | 
   return picks.installCheck?.otherInstalled.includes(model) ?? false
 }
 
-/** Entrée complète (scores publiés, fiabilité connue) pour un modèle quelconque — le modèle du profil n'est
- * pas forcément le gagnant du calcul, mais sa ligne doit afficher ses VRAIS scores, pas ceux de l'idéal. */
-function entryForModel(
-  model: string,
-  tiers: VerifiedTier[],
-  verifiedToolScores: Record<VerifiedTier, Map<string, string>>
-): ModelOverviewEntry {
+/** Entrée complète (note UGI, mesures) pour un modèle quelconque — le modèle du profil n'est pas forcément le gagnant
+ * du calcul, mais sa ligne doit afficher SES chiffres, pas ceux de l'idéal. */
+function entryForModel(model: string, ugiScores: ReadonlyMap<string, number>): ModelOverviewEntry {
   return {
     model,
     vramGb: ALL_MODELS.find((c) => c.model === model)?.vramGb ?? 0,
-    toolCalling: tiers.map((t) => verifiedToolScores[t].get(model)).find(Boolean) ?? null,
-    demands: currentDemandScore(verifiedToolScores, model),
+    ugi: ugiScores.get(model) ?? null,
     ...shownMeasures(model)
   }
 }

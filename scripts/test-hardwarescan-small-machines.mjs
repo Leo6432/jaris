@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { SCORES_WITHOUT_REMEASURE } from './verified-scores-for-tests.mjs'
+import { REAL_UGI_FILE, SCORES_WITHOUT_REMEASURE } from './verified-scores-for-tests.mjs'
 import { createRequire } from 'node:module'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
@@ -13,6 +13,8 @@ import { useExampleDuels } from './example-duels.mjs'
  * Étape 318, Léo (« oui » à « prendre le meilleur des petits modèles au lieu du plus léger ») : sur une petite
  * machine, Jaris prenait le PLUS LÉGER des modèles notés sans regarder sa note — K2 Horizon 0.9B (0/48 aux demandes
  * complètes, 1/5 en code) partout sans carte graphique, et en Rapide sur une carte de 2 Go. Vrais scores du dépôt.
+ * Étape 533 : le choix part des vraies notes UGI (scripts/ugi-scores.md) × les duels d'exemple ; K2 Horizon n'a pas de
+ * note UGI, il n'est donc jamais choisi sans preuve des duels. La mécanique (gabarit des petits, repli) est la même.
  */
 const nodeRequire = createRequire(import.meta.url)
 const source = ts.transpileModule(readFileSync(new URL('../electron/services/hardwareScan.ts', import.meta.url), 'utf8'), {
@@ -31,6 +33,7 @@ function setup({ scores, vramMib, ramGb = 32, ollamaVersion }) {
     fs: {
       readFileSync: (path) => {
         if (String(path).includes('verified-tool-scores.md')) return scores
+        if (String(path).includes('ugi-scores.md')) return REAL_UGI_FILE
         throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' })
       }
     },
@@ -54,8 +57,8 @@ const picks = async (vramMib, ramGb) => {
 }
 
 test('sans carte graphique : jamais le modèle qui rate toutes les demandes complètes, le meilleur des petits', async () => {
-  // Étape 442 : une demande rejouée réussie (1/48), elle rate toujours presque tout.
-  assert.match(REAL_SCORES, /\| hf\.co\/IFM\/K2-Horizon-0\.9B-GGUF:Q4_K_M \| 1\/48 \|/, 'la 0.9B rate bien presque toutes les demandes')
+  // Étape 533 : la 0.9B n'a pas de note UGI (jamais choisie sans duels).
+  assert.doesNotMatch(REAL_UGI_FILE, /K2-Horizon-0\.9B/, 'la 0.9B n’est pas notée par UGI')
   for (const ramGb of [8, 16]) {
     const chosen = await picks(0, ramGb)
     for (const role of ['flash', 'medium', 'large', 'code']) {
@@ -66,7 +69,9 @@ test('sans carte graphique : jamais le modèle qui rate toutes les demandes comp
       // Étape 471 : avec la mémoire réelle à 16 384, le gabarit des petits (deux fois K2 Horizon 0.9B, 1,7 Go chargé) va
       // jusqu'à 3,4 Go ; les meilleures notes y sont MiniCPM5-2B (2,4 Go, 37/48) en conversation, LFM2.5-2.6B (2,1 Go,
       // 4/5) en code.
-      assert.equal(chosen[role], role === 'code' ? 'hf.co/LiquidAI/LFM2.5-2.6B-GGUF:Q4_K_M' : 'hf.co/openbmb/MiniCPM5-2B-GGUF:Q4_K_M', `${role} avec ${ramGb} Go de RAM`)
+      // Étape 533 : parmi les petits notés par UGI (deux fois qwen3.5:0.8b, le plus léger), Nanbeige 4.1 3B a la
+      // meilleure note avec les duels d'exemple ; en Code (duels d'exemple du Code), qwen3.5:2b.
+      assert.equal(chosen[role], role === 'code' ? 'qwen3.5:2b' : 'hf.co/mradermacher/Nanbeige4.1-3B-GGUF:Q4_K_M', `${role} avec ${ramGb} Go de RAM`)
     }
   }
 })
@@ -74,16 +79,16 @@ test('sans carte graphique : jamais le modèle qui rate toutes les demandes comp
 test('petite carte (1 à 2 Go) : Rapide prend la meilleure note, plus le plus léger des plus fiables aux questions', async () => {
   // Étape 332 : sur 2 Go, seule K2 Horizon 0.9B (0/48) tient ; le gabarit des petits est appliqué quand même.
   // Étape 471 : MiniCPM5-2B (2,4 Go chargé), le meilleur du gabarit des petits avec la mémoire réelle (voir plus haut).
-  for (const vramMib of [1024, 2048]) assert.equal((await picks(vramMib, 8)).flash, 'hf.co/openbmb/MiniCPM5-2B-GGUF:Q4_K_M', `${vramMib} Mo`)
-  // 3 Go : MiniCPM5-2B (37/48, plus léger) plutôt que qwen3:1.7b (28/48), qui avait seulement le meilleur score aux questions.
-  assert.equal((await picks(3072, 16)).flash, 'hf.co/openbmb/MiniCPM5-2B-GGUF:Q4_K_M')
+  // Étape 533 : le meilleur du gabarit des petits notés par UGI (voir plus haut).
+  for (const vramMib of [1024, 2048]) assert.equal((await picks(vramMib, 8)).flash, 'hf.co/mradermacher/Nanbeige4.1-3B-GGUF:Q4_K_M', `${vramMib} Mo`)
+  assert.equal((await picks(3072, 16)).flash, 'hf.co/mradermacher/Nanbeige4.1-3B-GGUF:Q4_K_M')
 })
 
 test('le gabarit « deux fois le plus léger » ne sert QUE quand rien ne tient : une carte de 6 Go garde un modèle qui tient', async () => {
   const chosen = await picks(6144, 16)
-  // Étape 471 : K2 Horizon 3.7B prend 5,8 Go chargé, plus que les 5 Go utiles : granite4.2:3b (3,8 Go), qui tient.
-  assert.equal(chosen.flash, 'granite4.2:3b')
-  assert.equal(chosen.medium, 'granite4.2:3b')
+  // Étape 533 : qwen3.5:4b (noté par UGI) tient dans les 5 Go utiles : il est gardé, pas le gabarit des petits.
+  assert.equal(chosen.flash, 'qwen3.5:4b')
+  assert.equal(chosen.medium, 'qwen3.5:4b')
 })
 
 test('la machine de Léo (8 Go de VRAM, 63 Go de RAM) : modèles attendus', async () => {
@@ -91,8 +96,9 @@ test('la machine de Léo (8 Go de VRAM, 63 Go de RAM) : modèles attendus', asyn
     // Étape 340 : granite4.2:8b → qwen3.5:9b en Faible ; étape 348 : retour à granite4.2:8b (sa vitesse publiée est
     // passée de 47,1 à 97,3 tokens/s le 23/10/2026).
     // Étape 471 : avec la mémoire réelle à 16 384, granite4.2:8b et K2 Horizon 7B (8,3 Go chargés) ne tiennent plus.
-    flash: 'hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M',
-    medium: 'hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M',
+    // Étape 533 : K2 Horizon 3.7B n'a pas de note UGI ; qwen3.5:4b, le mieux noté qui tient sur la carte.
+    flash: 'qwen3.5:4b',
+    medium: 'qwen3.5:4b',
     large: 'qwen3.8:27b',
     vision: 'qwen3.8:27b',
     code: 'qwen3.8:27b'
@@ -101,7 +107,7 @@ test('la machine de Léo (8 Go de VRAM, 63 Go de RAM) : modèles attendus', asyn
 
 test('étape 332 : sans carte graphique mais avec beaucoup de RAM, Élevé et Code gardent un vrai modèle (pas le gabarit des petits)', async () => {
   const chosen = await picks(0, 32)
-  assert.equal(chosen.flash, 'hf.co/openbmb/MiniCPM5-2B-GGUF:Q4_K_M')
+  assert.equal(chosen.flash, 'hf.co/mradermacher/Nanbeige4.1-3B-GGUF:Q4_K_M')
   assert.equal(chosen.large, 'gpt-oss:20b')
   // Étape 471 : devstral-small-2:24b prend 18,4 Go chargé, plus que les 16 Go de RAM utiles ; gpt-oss:20b (14,5 Go) tient.
   assert.equal(chosen.code, 'gpt-oss:20b')

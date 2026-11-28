@@ -161,38 +161,6 @@ function dedupeAudioOutputs(devices: MediaDeviceInfo[]): MediaDeviceInfo[] {
   return result
 }
 
-/**
- * "3/3", "6/6" etc. en petit badge coloré (vert = parfait, ambre = partiel, rouge = raté) plutôt qu'en
- * texte brut au milieu du tableau — un coup d'œil suffit pour repérer les bons/mauvais élèves, pas besoin
- * de lire chaque cellule. "—" (jamais testé) reste un texte neutre, pas un badge. Exporté : réutilisé par
- * MyModelPicks.tsx (modèles choisis pour ta machine) et AllModelsOverview.tsx, pas seulement ici.
- */
-/**
- * `label` (étape 243) : le nom du test devant le score (« Questions 77/78 », « Demandes 45/48 ») — deux scores
- * côte à côte sans leur nom seraient impossibles à distinguer.
- */
-export function ReliabilityBadge({ value, label }: { value: string | null; label?: string }): JSX.Element {
-  const prefix = label ? `${label} ` : ''
-  if (!value) return <span className="options-menu__badge options-menu__badge--none">{prefix}—</span>
-  const match = /^(\d+)\/(\d+)$/.exec(value)
-  if (!match) return <span className="options-menu__badge options-menu__badge--none">{prefix}{value}</span>
-  const [, correctStr, totalStr] = match
-  const correct = Number(correctStr)
-  const total = Number(totalStr)
-  const level = total === 0 ? 'none' : correct === total ? 'good' : correct === 0 ? 'bad' : 'mid'
-  return <span className={`options-menu__badge options-menu__badge--${level}`}>{prefix}{value}</span>
-}
-
-/**
- * Nom du test d'après le total du score (étape 243) : un rôle peut afficher le test de conversation, de vision ou
- * de code (le rôle Code retombe sur la conversation quand le modèle n'a pas passé le test de code).
- */
-export function scoreTestLabel(value: string | null): string | undefined {
-  const total = value?.split('/')[1]
-  return total === '78' ? t('options.score.questions') : total === '48' ? t('options.score.requests') : total === '34' ? t('options.score.images') : total === '5' ? t('options.score.code') : undefined
-}
-
-
 interface OptionsMenuProps {
   /**
    * Design v2 (maquette « Jaris v2.dc.html ») : Options est un écran du rail de gauche, affiché dans la zone

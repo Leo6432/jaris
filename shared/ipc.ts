@@ -477,19 +477,13 @@ export interface ModelOverviewEntry {
   category?: ModelCategory
   /** Le modèle lit les images (seuls ceux-là peuvent tenir le rôle Vision). */
   readsImages?: boolean
-  toolCalling: string | null
   /**
-   * Étape 446 (Léo : « il y a un score vision ? », puis « oui, et mets une croix quand le modèle n'a pas de vision ») :
-   * les trois scores vérifiés, chacun de SA table (verified-tool-scores.md), pour les colonnes séparées du Classement.
-   * `toolCalling` ci-dessus garde son repli conversation → code → vision (carte « Mes modèles »). `null` : pas de score.
+   * Étape 533 (Léo : « on utilise UGI plus les duels ») : note de départ du modèle, sa note « NatInt » du classement UGI
+   * (scripts/ugi-scores.md), multipliée par sa force aux duels pour le choisir. `null` : UGI ne le note pas — il entre en
+   * duel, et Jaris le prend seulement quand ses duels prouvent qu'il est meilleur. Nos propres scores (appel d'outils,
+   * demandes complètes, vision, code) ne s'affichent plus et ne choisissent plus rien.
    */
-  toolScores?: { conversation: string | null; vision: string | null; code: string | null }
-  /**
-   * Étape 243, Léo (« il y a seulement les questions visibles le score et pas le score de demandes ») : réussite
-   * aux demandes complètes (« 46/48 »), lue dans verified-tool-scores.md, seulement sur le total du test ACTUEL.
-   * Compte dans le choix de Faible, Moyen et Élevé (étape 241), jamais de Vision ni de Code. `null` sans score.
-   */
-  demands?: string | null
+  ugi: number | null
   /**
    * Étape 367 : vitesse (tokens/s) de ce modèle sur CE PC — celle qui sert au choix de Faible et Moyen, mesurée par le
    * test de vitesse depuis l'étape 514 (`localSpeedKind` = `measured`). `null` si elle n'a pas encore été mesurée ici. Étape 498 :
@@ -518,18 +512,11 @@ export interface ModelOverviewEntry {
  * modèles (noteOf, hardwareScan.ts). Une part est ce qu'une mesure GARDE de la note : 1 = rien perdu.
  */
 export interface ModelNoteBreakdown {
-  /**
-   * Mesure de départ : la force donnée par les votes des duels (étape 355, avec leur nombre et leurs points) — la seule
-   * depuis l'étape 498 (Intelligence Index, Terminal-Bench et Omniscience d'Artificial Analysis retirés).
-   */
+  /** La force donnée par les votes des duels du rôle (étape 355, avec leur nombre et leurs points) ; 1 sans vote. */
   base: { kind: 'duel'; value: number; duels?: number; points?: number } | null
-  /** Part gardée selon le test d'appel d'outils : taux de réussite puissance `chain` (actions d'affilée). */
-  toolsShare: number | null
-  chain: number
-  /** Part gardée selon les demandes complètes (Faible, Moyen, Élevé) ; estimée sur le test d'outils sans score. */
-  demandsShare: number | null
-  demandsEstimated: boolean
-  /** Le produit ; `null` si une mesure manque (le modèle passe alors après ceux qui ont une note). */
+  /** Étape 533 : la note UGI du modèle (point de départ) ; `null` si UGI ne le note pas. */
+  ugi: number | null
+  /** Force × note UGI ; `null` sans note UGI (le modèle n'est alors choisi que sur preuve des duels). */
   total: number | null
 }
 

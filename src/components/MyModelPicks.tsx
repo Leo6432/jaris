@@ -1,12 +1,12 @@
 import { Fragment, useState } from 'react'
 import type { ModelOverviewEntry, MyModelPicks as MyModelPicksData } from '../../shared/ipc'
 import { formatModelName } from '../lib/formatModelName'
-import { ReliabilityBadge, scoreTestLabel } from './OptionsMenu'
 import { PILOT_MODEL_LABEL } from '../../shared/pilotModel'
-import { formatDecimal, formatPercent, t } from '@/lib/i18n'
+import { formatDecimal, t } from '@/lib/i18n'
 import type { MessageKey } from '../../shared/i18n'
 import { shownSpeed, speedSourceLabel } from '../lib/shownSpeed'
 import { imageDownloadGb } from '../../shared/imageModel'
+import { UgiSource } from './UgiSource'
 
 interface MyModelPicksProps {
   picks: MyModelPicksData
@@ -24,9 +24,6 @@ interface MyModelPicksProps {
 
 /** Cellule sans valeur (« — » ou vide) : masquée quand la carte passe sur deux lignes par rôle (index.css). */
 const EMPTY = ' capacity-scan__tier-empty'
-
-/** Rôles dont le choix tient compte des demandes complètes (étape 241). */
-const CONVERSATION_ROLES = new Set(['flash', 'medium', 'large'])
 
 const ROLES: { key: 'flash' | 'medium' | 'large' | 'vision' | 'code'; label: MessageKey }[] = [
   { key: 'flash', label: 'role.flash' },
@@ -58,32 +55,26 @@ function formatMeasure(entry: ModelOverviewEntry): { text: string; empty: boolea
   return { text: t('picks.duel', { value: formatDuelPoints(base.points ?? 0) }), empty: false, title: t('picks.duel.title', { count: base.duels ?? 0 }) }
 }
 
+/** Étape 533 : la note UGI du modèle (point de départ du choix), « — » quand UGI ne le note pas. */
+export function formatUgi(ugi: number | null): string {
+  return ugi === null ? '—' : t('picks.ugi', { value: formatDecimal(ugi, 1) })
+}
+
 /**
- * Étape 329, Léo : « ça utilise combien de pourcentage, Artificial Analysis combien, appel d'outils… ». La note du
- * modèle pour ce rôle, facteur par facteur : sa mesure de départ × chaque part qu'il garde. Les chiffres viennent du
- * calcul qui a choisi le modèle (noteBreakdown, hardwareScan.ts), jamais refaits ici.
+ * Étape 329, Léo : « ça utilise combien de pourcentage… ». La note du modèle pour ce rôle, facteur par facteur. Étape
+ * 533 : force aux duels × note UGI. Les chiffres viennent du calcul qui a choisi le modèle (noteBreakdown,
+ * hardwareScan.ts), jamais refaits ici.
  */
 export function formatNoteCalc(entry: ModelOverviewEntry): string | null {
   const note = entry.note
   if (!note) return null
-  if (note.toolsShare === null) return t('picks.calc.untested')
+  if (note.ugi === null) return t('picks.calc.noUgi')
   if (note.total === null || note.base === null) return null
   const base = note.base
-  const parts = [t('picks.calc.duel', { points: formatDuelPoints(base.points ?? 0), value: formatDecimal(base.value, 2), count: base.duels ?? 0 })]
-  parts.push(
-    t('picks.calc.tools', {
-      percent: formatPercent(note.toolsShare),
-      test: scoreTestLabel(entry.toolCalling) ?? t('models.sort.tools'),
-      score: entry.toolCalling ?? ''
-    })
-  )
-  if (note.demandsShare !== null) {
-    parts.push(
-      note.demandsEstimated
-        ? t('picks.calc.demandsEstimated', { percent: formatPercent(note.demandsShare) })
-        : t('picks.calc.demands', { percent: formatPercent(note.demandsShare), score: entry.demands ?? '' })
-    )
-  }
+  const parts = [
+    t('picks.calc.ugi', { value: formatDecimal(note.ugi, 1) }),
+    t('picks.calc.duel', { points: formatDuelPoints(base.points ?? 0), value: formatDecimal(base.value, 2), count: base.duels ?? 0 })
+  ]
   return t('picks.calc.line', { note: formatDecimal(note.total, 1), parts: parts.join(' × ') })
 }
 
@@ -164,11 +155,9 @@ export default function MyModelPicks({ picks, title = t('picks.title'), onDelete
                     <td className={`capacity-scan__tier-intelligence${measure.empty ? EMPTY : ''}`} title={measure.title}>
                       {measure.text}
                     </td>
-                    {/* Étape 243, Léo : « il y a seulement les questions visibles et pas le score de demandes ». Les
-                        demandes comptent pour Faible, Moyen et Élevé seulement : elles ne s'affichent que là. */}
-                    <td className="capacity-scan__tier-scores">
-                      <ReliabilityBadge value={entry.toolCalling} label={scoreTestLabel(entry.toolCalling)} />
-                      {CONVERSATION_ROLES.has(key) && <ReliabilityBadge value={entry.demands ?? null} label={t('options.score.requests')} />}
+                    {/* Étape 533 : la note UGI (point de départ), à la place de nos scores (appel d'outils, demandes). */}
+                    <td className={`capacity-scan__tier-scores${entry.ugi === null ? EMPTY : ''}`} title={t('picks.ugi.title')}>
+                      {formatUgi(entry.ugi)}
                     </td>
                   </tr>
                   {calc && (
@@ -283,7 +272,7 @@ export default function MyModelPicks({ picks, title = t('picks.title'), onDelete
         </table>
         {/* Étape 329 : le calcul n'est montré qu'à la demande — cinq lignes de chiffres de plus, toujours affichées,
             noieraient la carte. Le bouton est visible (leçon de l'étape 129 : ce qui ne se voit pas n'existe pas). */}
-        {showCalc && <p className="capacity-scan__calc-hint">{t('picks.calc.hint', { full: formatPercent(1) })}</p>}
+        {showCalc && <p className="capacity-scan__calc-hint">{t('picks.calc.hint')}</p>}
         <button type="button" className="options-menu__action capacity-scan__calc-toggle" aria-expanded={showCalc} onClick={() => setShowCalc((open) => !open)}>
           {showCalc ? t('picks.calc.hide') : t('picks.calc.show')}
         </button>
@@ -327,6 +316,7 @@ export default function MyModelPicks({ picks, title = t('picks.title'), onDelete
         </div>
       )}
       <p className="capacity-scan__tier-legend">{t('picks.legend')}</p>
+      <UgiSource />
     </div>
   )
 }

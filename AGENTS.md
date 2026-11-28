@@ -26,7 +26,7 @@ dépôt GitHub), Image (Z-Image-Turbo, niveaux Q2 à Q8 selon la carte), Vidéo 
   par la transcription, `wake_confirmation.py`) et `tts_server.py` (Supertonic) ; `transcriptCorrector.ts`.
 - Ollama : Jaris a SON Ollama (`ollamaEngine.ts`, port 11435) ; appels dans `ollama.ts`. Choix des modèles par rôle
   (Faible/Moyen/Élevé, Vision, Code, Image, Vidéo, pilotage) : `hardwareScan.ts`, scores dans
-  `scripts/verified-tool-scores.md`, tests des modèles `scripts/benchmark-*.mjs`, duels `duelSession.ts`/`shared/duel.ts`.
+  `scripts/ugi-scores.md` (notes UGI), tests des modèles `scripts/benchmark-*.mjs`, duels `duelSession.ts`/`shared/duel.ts`.
 - Web : `webSearch.ts` (DuckDuckGo puis Startpage dans une fenêtre cachée, plus de Docker), `webPage.ts`.
 - Outils MCP (serveurs de Léo, Options → Outils MCP) : `mcpHub.ts`, `shared/mcp.ts`, `McpSettings.tsx` ; branchés à
   `converse()` par `setExtraToolSource` (jamais en duel ni depuis le téléphone).
@@ -147,8 +147,10 @@ python scripts/test-wake-confirmation.py   # mot d'activation
 - Ne jamais garder un Ollama de mesure sur le port 11434 pendant `npm test`.
 
 **Modèles**
-- Jaris ne choisit jamais un modèle sans score : les scores vérifiés sont dans `scripts/verified-tool-scores.md`
-  (seule source). Relire TOUTES les réponses d'un test (justes comprises) avant de recopier un score.
+- Depuis l'étape 533 (choix de Léo, temporaire avant « full duels ») : la note de départ d'un modèle est sa note UGI
+  (`scripts/ugi-scores.md`, seule source, licence Apache 2.0 citée à l'écran) × sa force aux duels ; nos scores
+  (`verified-tool-scores.md`) ne choisissent plus rien. Un modèle sans note UGI n'est choisi que sur preuve des duels.
+  Ne jamais reprendre de notes d'Artificial Analysis (conditions : pas de redistribution sans licence payante).
 - Taille d'un modèle : lue dans le registre, jamais de mémoire. Vérifier licence, architecture supportée par
   Ollama, et digest du tag avant d'ajouter un modèle. Après tout changement, comparer les choix sur une grille
   de machines types.

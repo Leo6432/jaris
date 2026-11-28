@@ -33,24 +33,24 @@ import { setLanguage } from './shared/i18n'
 if (window.__lang) setLanguage(window.__lang.code, window.__lang.messages)
 
 // Étape 498 : plus aucune note d'Artificial Analysis ; la vitesse est celle mesurée sur ce PC (« — » sans mesure).
-const e = (model, tool, speed, demands = null) => ({
-  model, vramGb: 8, usedIn: [],
-  toolCalling: tool, demands, intelligence: null, localSpeed: speed, localSpeedKind: speed === null ? null : 'measured'
+// Étape 533 : la note de départ est la note UGI (« — » quand UGI ne note pas le modèle).
+const e = (model, ugi, speed) => ({
+  model, vramGb: 8, usedIn: [], ugi, localSpeed: speed, localSpeedKind: speed === null ? null : 'measured'
 })
-// La note d'un rôle (noteBreakdown, hardwareScan.ts) : la force des duels × chaque part.
-const note = (points, duels, tools, chain, demands, estimated) => {
+// La note d'un rôle (noteBreakdown, hardwareScan.ts) : la force des duels × la note UGI.
+const note = (points, duels, ugi) => {
   const value = Math.pow(10, points / 400)
-  return { base: { kind: 'duel', value, duels, points }, toolsShare: tools, chain, demandsShare: demands, demandsEstimated: estimated, total: tools === null ? null : value * tools * (demands ?? 1) }
+  return { base: { kind: 'duel', value, duels, points }, ugi, total: ugi === null ? null : value * ugi }
 }
 
 const picks = {
   gpuName: 'NVIDIA GeForce RTX 3070', vramGb: window.__vramGb ?? 8, ramGb: 32,
-  flash: { ...e('hf.co/bartowski/ai9stars_G9v3-3B-GGUF', '62/78', null, '26/48'), note: note(0, 0, Math.pow(62 / 78, 5), 5, 26 / 48, false) },
-  medium: { ...e('qwen3.5:4b', '74/78', 17.7, '38/48'), note: note(120, 14, Math.pow(74 / 78, 5), 5, 38 / 48, false) },
-  large: { ...e('qwen3.8:27b', '77/78', 46, '45/48'), note: note(85, 9, Math.pow(77 / 78, 5), 5, 45 / 48, false) },
-  vision: { ...e('qwen3-vl:4b', '30/34', 109), note: note(-40, 5, 30 / 34, 1, null, false) },
-  // Ni vitesse mesurée ni calcul de note : « — », jamais un chiffre inventé.
-  code: e('qwen2.5-coder:14b', '5/5', null),
+  flash: { ...e('qwen3:1.7b', 12.04, null), note: note(0, 0, 12.04) },
+  medium: { ...e('qwen3.5:4b', 23.88, 17.7), note: note(120, 14, 23.88) },
+  large: { ...e('qwen3.8:27b', 26.57, 46), note: note(85, 9, 26.57) },
+  vision: { ...e('qwen3-vl:4b', 15.11, 109), note: note(-40, 5, 15.11) },
+  // Ni vitesse mesurée, ni note UGI, ni calcul de note : « — », jamais un chiffre inventé.
+  code: e('qwen2.5-coder:14b', null, null),
   // Étape 138 : Médium a un meilleur choix pas encore installé (il suffit de retester), Vision un meilleur
   // choix BLOQUÉ au téléchargement.
   upgrades: {
@@ -62,13 +62,12 @@ const picks = {
 }
 // Étape 329, Léo : « ça utilise combien de pourcentage ». Chaque rôle avec le calcul de sa note, facteur par facteur.
 if (window.__scenario === 'calc') {
-  picks.flash = { ...e('granite4.2:8b', '78/78', 62, '47/48'), note: note(0, 0, 1, 5, 47 / 48, false) }
-  // Pas encore passé aux demandes complètes : la part est estimée sur les questions, et l'écran le dit.
-  picks.medium = { ...e('hf.co/IFM/K2-Horizon-7B-GGUF:Q4_K_M', '76/78', null, null), note: note(120, 14, Math.pow(76 / 78, 5), 5, 76 / 78, true) }
-  picks.large = { ...e('qwen3.8:27b', '77/78', 46, '47/48'), note: note(400, 30, Math.pow(77 / 78, 5), 5, 47 / 48, false) }
-  // Jamais testé : pas de note, jamais un zéro.
-  picks.vision = { ...e('qwen3-vl:4b', null, 109), note: note(0, 0, null, 1, null, false) }
-  picks.code = { ...e('qwen3.8:27b', '77/78', 46), note: note(-100, 6, Math.pow(77 / 78, 5), 5, null, false) }
+  // Pas de note UGI : jamais un zéro, la carte dit pourquoi.
+  picks.flash = { ...e('granite4.2:8b', null, 62), note: note(0, 0, null) }
+  picks.medium = { ...e('qwen3.5:9b', 30.98, null), note: note(120, 14, 30.98) }
+  picks.large = { ...e('qwen3.8:27b', 26.57, 46), note: note(400, 30, 26.57) }
+  picks.vision = { ...e('qwen3-vl:4b', 15.11, 109), note: note(0, 0, 15.11) }
+  picks.code = { ...e('qwen3.8:27b', 26.57, 46), note: note(-100, 6, 26.57) }
   picks.upgrades = {}
 }
 window.__deleted = []
@@ -136,7 +135,7 @@ test('chaque rôle affiche son modèle, sa vitesse mesurée et ses points de due
       trs.map((tr) => [...tr.querySelectorAll('td')].slice(0, 4).map((td) => td.textContent?.trim()))
     )
     assert.deepEqual(JSON.parse(JSON.stringify(rows)), [
-      ['Faible', 'G9v3-3B', '—', 'Duels 0'],
+      ['Faible', 'qwen3:1.7b', '—', 'Duels 0'],
       ['Moyen', 'qwen3.5:4b', '17,7 tok/s', 'Duels +120'],
       ['Élevé', 'qwen3.8:27b', '46 tok/s', 'Duels +85'],
       ['Vision', 'qwen3-vl:4b', '109 tok/s', 'Duels -40'],
@@ -278,23 +277,18 @@ test("pilotage d'écran : carte trop petite = aucun modèle, et le modèle Visio
   }, 760, undefined, pilot)
 })
 
-// Étape 243, Léo : « il y a seulement les questions visibles le score et pas le score de demandes ».
-test('Faible, Moyen et Élevé montrent les deux scores, chacun avec son nom ; Vision et Code seulement le leur', options, async () => {
+// Étape 533 : chaque rôle montre sa note UGI (point de départ du choix), « — » quand UGI ne note pas le modèle — plus
+// nos scores (Questions, Demandes, Images, Code).
+test('chaque rôle montre sa note UGI, « — » sans note ; plus aucun de nos scores', options, async () => {
   await withPreview(async (page) => {
-    const scores = await page.$$eval('.capacity-scan__tier-scores', (tds) => tds.map((td) => [...td.querySelectorAll('.options-menu__badge')].map((b) => b.textContent?.trim())))
-    assert.deepEqual(JSON.parse(JSON.stringify(scores.slice(0, 5))), [
-      ['Questions 62/78', 'Demandes 26/48'],
-      ['Questions 74/78', 'Demandes 38/48'],
-      ['Questions 77/78', 'Demandes 45/48'],
-      // Vision : les demandes ne comptent pas dans son choix — jamais affichées, même si le modèle en a un score.
-      ['Images 30/34'],
-      ['Code 5/5']
-    ])
-    const legend = await page.$eval('.capacity-scan__tier-legend', (el) => el.textContent ?? '')
-    assert.match(legend, /Demandes/)
-    // En largeur normale, les deux scores tiennent côte à côte, sur la même ligne.
-    const tops = await page.$$eval('.capacity-scan__tier-scores', (tds) => [...tds[0].querySelectorAll('.options-menu__badge')].map((b) => Math.round(b.getBoundingClientRect().top)))
-    assert.equal(tops[0], tops[1])
+    const scores = await page.$$eval('.capacity-scan__tier-scores', (tds) => tds.map((td) => td.textContent?.trim()))
+    assert.deepEqual(JSON.parse(JSON.stringify(scores.slice(0, 5).map(spaces))), ['UGI 12,0', 'UGI 23,9', 'UGI 26,6', 'UGI 15,1', '—'])
+    assert.equal(await page.$$eval('.options-menu__badge', (els) => els.length), 0, 'plus de badges « Questions 77/78 »')
+    const text = await page.$eval('.capacity-scan__tiers', (el) => el.textContent ?? '')
+    assert.doesNotMatch(text, /Questions|Demandes|\d+\/78|\d+\/48/)
+    // La source est citée, avec un lien vers le classement UGI.
+    assert.match(spaces(await page.$eval('.ugi-source', (el) => el.textContent ?? '')), /classement UGI \(licence Apache 2\.0\), version du 28 novembre 2026\. Voir le classement UGI/)
+    assert.equal(await page.$eval('.ugi-source a', (a) => a.getAttribute('href')), 'https://huggingface.co/spaces/DontPlanToEnd/UGI-Leaderboard')
   })
   // Fenêtre la plus étroite permise par Jaris (480 px, main.ts) : les scores passent l'un sous l'autre, rien n'est coupé.
   for (const width of [420, 480]) {
@@ -356,13 +350,13 @@ test('carte sur deux lignes par rôle : aucun « — » orphelin, les vraies val
       for (const value of ['Duels 0', '17,7 tok/s', 'Duels +120', '109 tok/s', 'Duels -40']) {
         assert.ok(visible.includes(value), `à ${width} px, « ${value} » a disparu`)
       }
-      // Code : ni vitesse mesurée ni note, mais son score reste.
+      // Code : ni vitesse mesurée ni note UGI — aucun « — » orphelin.
       const code = await page.$$eval('.capacity-scan__tier-table tr', (trs) =>
         trs
           .filter((tr) => tr.querySelector('.capacity-scan__tier-slot')?.textContent === 'Code')
           .map((tr) => [...tr.querySelectorAll('td')].filter((td) => td.getClientRects().length > 0).map((td) => td.textContent.trim()))
       )
-      assert.deepEqual(JSON.parse(JSON.stringify(code)), [['Code', 'qwen2.5-coder:14b', 'Code 5/5']])
+      assert.deepEqual(JSON.parse(JSON.stringify(code)), [['Code', 'qwen2.5-coder:14b']])
     }, width)
   }
 })
@@ -381,17 +375,17 @@ test('« Voir le calcul » : caché par défaut, puis la note de chaque rôle fa
       assert.deepEqual(await calcButton(page), { text: 'Voir le calcul des notes', expanded: 'false', cursor: 'pointer' })
       await page.click('.capacity-scan__calc-toggle')
       assert.deepEqual((await calcLines(page)).map(spaces), [
-        'Note 1,0 = Duels 0 pts = ×1,00 (votes : 0) × 100 % (Questions 78/78) × 97,9 % (Demandes 47/48)',
-        'Note 1,7 = Duels +120 pts = ×2,00 (votes : 14) × 87,8 % (Questions 76/78) × 97,4 % (Demandes : pas encore testé, estimé sur les questions)',
-        'Note 9,2 = Duels +400 pts = ×10,00 (votes : 30) × 93,8 % (Questions 77/78) × 97,9 % (Demandes 47/48)',
-        "Pas de note : ce modèle n'a pas encore été testé par Jaris.",
-        'Note 0,5 = Duels -100 pts = ×0,56 (votes : 6) × 93,8 % (Questions 77/78)'
+        "Pas de note UGI : Jaris prend ce modèle seulement quand ses duels prouvent qu'il est meilleur.",
+        'Note 61,8 = UGI 31,0 × Duels +120 pts = ×2,00 (votes : 14)',
+        'Note 265,7 = UGI 26,6 × Duels +400 pts = ×10,00 (votes : 30)',
+        'Note 15,1 = UGI 15,1 × Duels 0 pts = ×1,00 (votes : 0)',
+        'Note 14,9 = UGI 26,6 × Duels -100 pts = ×0,56 (votes : 6)'
       ])
       // Chaque calcul est juste sous la ligne de SON rôle.
       const under = await page.$$eval('.capacity-scan__tier-calc', (trs) => trs.map((tr) => tr.previousElementSibling?.querySelector('.capacity-scan__tier-slot')?.textContent))
       assert.deepEqual(JSON.parse(JSON.stringify(under)), ['Faible', 'Moyen', 'Élevé', 'Vision', 'Code'])
       const hint = spaces(await page.$eval('.capacity-scan__calc-hint', (el) => el.textContent ?? ''))
-      assert.match(hint, /100 % = rien perdu/)
+      assert.match(hint, /la note UGI du modèle × la force de tes duels \(×1 sans vote\)/)
       // Une explication, pas une alerte : pas la couleur or des lignes « meilleur choix ».
       const [calcColor, hintColor] = await page.evaluate(() => [getComputedStyle(document.querySelector('.capacity-scan__tier-calc td:last-child')).color, getComputedStyle(document.querySelector('.capacity-scan__calc-hint')).color])
       assert.equal(calcColor, hintColor)
@@ -407,7 +401,7 @@ test('le calcul suit la langue (« 45% », « Score ») et ne déborde jamais, m
   await withPreview(
     async (page) => {
       await page.click('.capacity-scan__calc-toggle')
-      assert.equal((await calcLines(page))[2], 'Score 9.2 = Duels +400 pts = ×10.00 (votes: 30) × 93.8% (Questions 77/78) × 97.9% (Requests 47/48)')
+      assert.equal((await calcLines(page))[2], 'Score 265.7 = UGI 26.6 × Duels +400 pts = ×10.00 (votes: 30)')
     },
     760, undefined, undefined, 'en', undefined, 'calc'
   )

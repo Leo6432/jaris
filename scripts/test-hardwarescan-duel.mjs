@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { SCORES_WITHOUT_REMEASURE } from './verified-scores-for-tests.mjs'
+import { REAL_UGI_FILE, SCORES_WITHOUT_REMEASURE, ugiTable } from './verified-scores-for-tests.mjs'
 import { createRequire } from 'node:module'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
@@ -29,7 +29,7 @@ const K2_7B = 'hf.co/IFM/K2-Horizon-7B-GGUF:Q4_K_M'
 // Étape 471 : le Moyen de Léo avec la mémoire réelle à 16 384 (K2 Horizon 7B, 8,3 Go chargé, ne tient plus sur 8 Go).
 const K2_37B = 'hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M'
 
-function setup(votes, { vramMib = 8 * 1024, ramGb = 32 } = {}) {
+function setup(votes, { vramMib = 8 * 1024, ramGb = 32, ugi = REAL_UGI_FILE } = {}) {
   const exec = (_cmd, opts, cb) => (typeof opts === 'function' ? opts : cb)(null, `Fake GPU, ${vramMib}\n`, '')
   exec[promisify.custom] = () => Promise.resolve({ stdout: `Fake GPU, ${vramMib}\n`, stderr: '' })
   const modules = {
@@ -37,6 +37,7 @@ function setup(votes, { vramMib = 8 * 1024, ramGb = 32 } = {}) {
     fs: {
       readFileSync: (path) => {
         if (String(path).includes('verified-tool-scores.md')) return REAL_SCORES
+        if (String(path).includes('ugi-scores.md')) return ugi
         const err = new Error('ENOENT')
         err.code = 'ENOENT'
         throw err
@@ -56,11 +57,18 @@ function setup(votes, { vramMib = 8 * 1024, ramGb = 32 } = {}) {
   return exports
 }
 
+/**
+ * Étape 533 : pour les tests de la PREUVE par les duels (modèle en service), tous les modèles notés par UGI ont la même
+ * note (30) : seuls les duels départagent, comme quand nos scores étaient à égalité. Les autres tests prennent les vraies
+ * notes UGI (scripts/ugi-scores.md).
+ */
+const EQUAL_UGI = ugiTable(Object.fromEntries([...REAL_UGI_FILE.matchAll(/^\| ([^|\s]+) \| [\d.]+ \|/gm)].map(([, model]) => [model, 30])))
+
 let nextId = 0
 const wins = (n, winner, loser, category) =>
   Array.from({ length: n }, () => ({ id: `v${nextId++}`, category, at: nextId, sessionId: 's', modelA: winner, modelB: loser, outcome: 'a', prompt: '' }))
 
-test('sans vote (étape 358) : tous à 0 point, le choix ne dépend plus d’Artificial Analysis mais de la fiabilité', async () => {
+test('sans vote (étape 358) : tous à 0 point, le choix vient des notes UGI (étape 533)', async () => {
   const none = await setup(null).pickBestModelsFromBenchmark()
   const empty = await setup([]).pickBestModelsFromBenchmark()
   assert.deepEqual(JSON.parse(JSON.stringify(empty)), JSON.parse(JSON.stringify(none)))
@@ -70,10 +78,12 @@ test('sans vote (étape 358) : tous à 0 point, le choix ne dépend plus d’Art
   // chez Léo : il n'est jamais choisi (sans vitesse mesurée, Faible = le meilleur des « petits », LFM2.5).
   // Étape 498 : à note égale (78/78, 48/48), qwen3.6:27b passe devant qwen3.5:27b — l'Intelligence Index d'Artificial
   // Analysis ne départage plus (retiré) ; étape 499 : MMLU-Pro non plus — le plus gros.
-  assert.deepEqual(JSON.parse(JSON.stringify(none.models)), { flash: 'hf.co/LiquidAI/LFM2.5-2.6B-GGUF:Q4_K_M', medium: 'qwen3.5:4b', large: 'qwen3.6:27b' })
-  assert.equal(none.codeModel, 'ornith-1.5:35b')
-  // Étape 475 : Vision a ses duels ; sans vote, sa fiabilité au test de vision départage (0 point pour tous).
-  assert.equal(none.visionModel, LARGE)
+  // Étape 533 : vraies notes UGI — Faible (sans vitesse mesurée) le meilleur des petits notés, qwen3:1.7b ; Élevé et Code
+  // la meilleure note qui tient en débordant sur la RAM, Muse Glimmer 30B (36,4).
+  assert.deepEqual(JSON.parse(JSON.stringify(none.models)), { flash: 'qwen3:1.7b', medium: 'qwen3.5:4b', large: 'muse-glimmer:30b' })
+  assert.equal(none.codeModel, 'muse-glimmer:30b')
+  // Étape 475 : Vision a ses duels ; sans vote, la meilleure note UGI parmi ceux qui lisent une image.
+  assert.equal(none.visionModel, 'muse-glimmer:30b')
   assert.equal(none.voiceModels, undefined, 'la voix et le Chat partagent leurs modèles')
 })
 
@@ -82,12 +92,12 @@ test('Discussion : sans modèle en service, les votes décident tout de suite (l
   assert.equal(picks.models.large, LARGE)
   assert.equal(picks.voiceModels, undefined, 'étape 504 : plus de modèles « Vocal » à part')
   // Le Code, lui, n'est pas concerné par des votes de Conversation.
-  assert.equal(picks.codeModel, 'ornith-1.5:35b')
+  assert.equal(picks.codeModel, 'muse-glimmer:30b')
 })
 
 test('modèle en service (étape 360) : remplacé seulement s’il est PROUVÉ meilleur (5 duels, plus de 95 %, note devant)', async () => {
   const inService = { models: { flash: 'granite4.2:8b', medium: 'granite4.2:8b', large: 'qwen3.5:27b' }, codeModel: 'ornith-1.5:35b' }
-  const pick = async (votes) => (await setup(votes).pickBestModelsFromBenchmark(new Set(), inService)).models.large
+  const pick = async (votes) => (await setup(votes, { ugi: EQUAL_UGI }).pickBestModelsFromBenchmark(new Set(), inService)).models.large
   // Aucun vote : le modèle en service reste (il est déjà le meilleur choix).
   assert.equal(await pick([]), 'qwen3.5:27b')
   // Trois victoires : devant, mais pas prouvé — rien ne change.
@@ -105,14 +115,14 @@ test('modèle en service (étape 360) : remplacé seulement s’il est PROUVÉ m
   // Assez de victoires : prouvé, le modèle change.
   assert.equal(await pick(wins(8, LARGE, 'qwen3.5:27b', 'conversation')), LARGE)
   // Le même modèle en service pour le Code : des victoires Code tout juste ne suffisent pas non plus.
-  const code = async (n) => (await setup(wins(n, LARGE, 'ornith-1.5:35b', 'code')).pickBestModelsFromBenchmark(new Set(), inService)).codeModel
+  const code = async (n) => (await setup(wins(n, LARGE, 'ornith-1.5:35b', 'code'), { ugi: EQUAL_UGI }).pickBestModelsFromBenchmark(new Set(), inService)).codeModel
   assert.equal(await code(3), 'ornith-1.5:35b')
   assert.equal(await code(8), LARGE)
 })
 
 test('étape 504 : modèle en service, Agentique — la preuve se calcule sur Discussion ET Agentique ensemble', async () => {
   const inService = { models: { flash: 'granite4.2:8b', medium: 'granite4.2:8b', large: 'qwen3.5:27b' }, codeModel: 'ornith-1.5:35b' }
-  const pick = async (votes) => (await setup(votes).pickBestModelsFromBenchmark(new Set(), inService)).models.large
+  const pick = async (votes) => (await setup(votes, { ugi: EQUAL_UGI }).pickBestModelsFromBenchmark(new Set(), inService)).models.large
   // 8 victoires Agentique : prouvé pour Élevé, comme 8 victoires Discussion.
   assert.equal(await pick(wins(8, LARGE, 'qwen3.5:27b', 'agent')), LARGE)
   // 4 + 4 : aucune des deux catégories seule ne prouve rien, ensemble elles prouvent.
@@ -123,15 +133,15 @@ test('étape 504 : modèle en service, Agentique — la preuve se calcule sur Di
 })
 
 test('modèle en service : moins de 5 duels ne suffit jamais, même avec une probabilité donnée à 99 %', async () => {
-  const m = setup(wins(4, LARGE, 'qwen3.5:27b', 'conversation'))
+  const m = setup(wins(4, LARGE, 'qwen3.5:27b', 'conversation'), { ugi: EQUAL_UGI })
   m.setDuelProbability(() => 0.99)
   const inService = { models: { flash: 'granite4.2:8b', medium: 'granite4.2:8b', large: 'qwen3.5:27b' }, codeModel: 'ornith-1.5:35b' }
   assert.equal((await m.pickBestModelsFromBenchmark(new Set(), inService)).models.large, 'qwen3.5:27b')
 })
 
-test('modèle en service : prouvé meilleur en duel mais à peine devant une fois la fiabilité comptée, il reste', async () => {
+test('modèle en service : prouvé meilleur en duel mais à peine devant une fois la note UGI comptée, il reste', async () => {
   // Force donnée à la main : on cherche la plus petite force de qwen3.8:27b qui le fait choisir sans modèle en service.
-  const m = setup(null)
+  const m = setup(null, { ugi: EQUAL_UGI })
   m.setDuelProbability(() => 0.99)
   const withStrength = (x) =>
     m.setDuelStrengthSource((pool) => new Map(pool === 'actions' ? [[LARGE, { strength: x, duels: 20 }], [CHALLENGER, { strength: 1, duels: 20 }]] : []))
@@ -152,7 +162,7 @@ test('modèle en service : prouvé meilleur en duel mais à peine devant une foi
 })
 
 test('modèle en service : sans la probabilité branchée, rien n’est jamais remplacé', async () => {
-  const m = setup(wins(20, LARGE, 'qwen3.5:27b', 'conversation'))
+  const m = setup(wins(20, LARGE, 'qwen3.5:27b', 'conversation'), { ugi: EQUAL_UGI })
   m.setDuelProbability(null)
   const inService = { models: { flash: 'granite4.2:8b', medium: 'granite4.2:8b', large: 'qwen3.5:27b' }, codeModel: 'ornith-1.5:35b' }
   assert.equal((await m.pickBestModelsFromBenchmark(new Set(), inService)).models.large, 'qwen3.5:27b')
@@ -161,21 +171,25 @@ test('modèle en service : sans la probabilité branchée, rien n’est jamais r
 // Étape 504 (Léo : « Discussion plus Agentique ») : Faible répond vite à des demandes simples — seuls les votes
 // Discussion le choisissent ; Moyen et Élevé font les vraies tâches — votes Discussion ET Agentique.
 test('étape 504 : les votes Agentique choisissent Moyen et Élevé, jamais Faible', async () => {
-  const LFM = 'hf.co/LiquidAI/LFM2.5-2.6B-GGUF:Q4_K_M'
+  const SMALL = 'qwen3:1.7b'
   const none = (await setup([]).pickBestModelsFromBenchmark()).models
-  assert.equal(none.flash, LFM)
-  // Agentique : K2 Horizon 3.7B bat qwen3.5:4b — Moyen et Élevé changent, Faible ne bouge pas.
-  const agent = (await setup(wins(8, K2_37B, 'qwen3.5:4b', 'agent')).pickBestModelsFromBenchmark()).models
-  assert.deepEqual([agent.flash, agent.medium, agent.large], [LFM, K2_37B, K2_37B])
-  // Faible : des défaites de LFM2.5 en Agentique ne le touchent pas ; les mêmes en Discussion, si.
-  assert.equal((await setup(wins(8, 'qwen3.5:4b', LFM, 'agent')).pickBestModelsFromBenchmark()).models.flash, LFM)
-  assert.notEqual((await setup(wins(8, 'qwen3.5:4b', LFM, 'conversation')).pickBestModelsFromBenchmark()).models.flash, LFM)
+  assert.equal(none.flash, SMALL)
+  // Agentique : K2 Horizon 3.7B (sans note UGI) bat qwen3.5:4b, le Moyen en service, 8 fois — prouvé meilleur que lui
+  // (étape 533), il devient le Moyen. Faible ne bouge pas, et Élevé (Muse Glimmer, jamais battu par lui) non plus. Les
+  // modèles en service entrent toujours dans les duels de leur catégorie (selectDuelModels) : c'est contre eux que la
+  // preuve se fait.
+  const inService = { models: { flash: SMALL, medium: 'qwen3.5:4b', large: 'muse-glimmer:30b' } }
+  const agent = (await setup(wins(8, K2_37B, 'qwen3.5:4b', 'agent')).pickBestModelsFromBenchmark(new Set(), inService)).models
+  assert.deepEqual([agent.flash, agent.medium, agent.large], [SMALL, K2_37B, 'muse-glimmer:30b'])
+  // Faible : des défaites de qwen3:1.7b en Agentique ne le touchent pas ; les mêmes en Discussion, si.
+  assert.equal((await setup(wins(8, 'qwen3.5:4b', SMALL, 'agent')).pickBestModelsFromBenchmark()).models.flash, SMALL)
+  assert.notEqual((await setup(wins(8, 'qwen3.5:4b', SMALL, 'conversation')).pickBestModelsFromBenchmark()).models.flash, SMALL)
 })
 
 test('Code : les votes Code décident du modèle Code, pas des rôles de conversation', async () => {
   const picks = await setup(wins(8, LARGE, 'ornith-1.5:35b', 'code')).pickBestModelsFromBenchmark()
   assert.equal(picks.codeModel, LARGE)
-  assert.equal(picks.models.large, 'qwen3.6:27b', 'les rôles de conversation ne bougent pas')
+  assert.equal(picks.models.large, 'muse-glimmer:30b', 'les rôles de conversation ne bougent pas')
 })
 
 // Étape 475 (Léo : « ajoute un Duel Vision ») : les votes Vision décident du modèle Vision, et de lui seul.
@@ -183,9 +197,9 @@ test('étape 475 : les votes Vision choisissent le modèle Vision ; seuls les mo
   const VL = 'qwen3-vl:4b'
   const voted = await setup(wins(8, VL, LARGE, 'vision')).pickBestModelsFromBenchmark()
   assert.equal(voted.visionModel, VL, '8 victoires en Vision : il prend le rôle Vision')
-  assert.equal(voted.models.large, 'qwen3.6:27b', 'les rôles de conversation ne bougent pas')
-  // Des votes d'une AUTRE catégorie ne touchent pas à la Vision.
-  assert.equal((await setup(wins(8, VL, LARGE, 'conversation')).pickBestModelsFromBenchmark()).visionModel, LARGE)
+  assert.equal(voted.models.large, 'muse-glimmer:30b', 'les rôles de conversation ne bougent pas')
+  // Des votes d'une AUTRE catégorie ne touchent pas à la Vision (sans vote Vision : la meilleure note UGI).
+  assert.equal((await setup(wins(8, VL, LARGE, 'conversation')).pickBestModelsFromBenchmark()).visionModel, 'muse-glimmer:30b')
   // Le Duel Vision ne met face à face que des modèles qui lisent une image.
   const m = setup([])
   const readers = new Set((await m.getModelOverview()).entries.filter((e) => e.readsImages).map((e) => e.model))
@@ -215,9 +229,11 @@ test('le calcul affiché dit d’où vient la note : les duels (points et nombre
   assert.deepEqual([picks.code.note.base.kind, picks.code.note.base.duels], ['duel', 0])
   // Étape 475 : Vision a désormais ses duels — sans vote Vision, 0 point aussi (plus d'Artificial Analysis).
   assert.deepEqual([picks.vision.note.base.kind, picks.vision.note.base.duels, picks.vision.note.base.points], ['duel', 0, 0])
-  // Le produit des parts affichées fait toujours la note.
+  // Étape 533 : la note affichée = force aux duels × note UGI.
   const note = picks.large.note
-  assert.ok(Math.abs(note.base.value * note.toolsShare * (note.demandsShare ?? 1) - note.total) < 1e-9)
+  assert.ok(note.ugi > 0)
+  assert.ok(Math.abs(note.base.value * note.ugi - note.total) < 1e-9)
+  assert.equal('toolsShare' in note, false, 'plus de part « appel d’outils »')
 })
 
 test('candidats d’une session : ceux qui tiennent sur CE PC, Ollama capable, quel que soit le test d’outils, et les deux groupes', async () => {

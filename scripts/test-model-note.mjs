@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { SCORES_WITHOUT_REMEASURE } from './verified-scores-for-tests.mjs'
+import { REAL_UGI_FILE, SCORES_WITHOUT_REMEASURE } from './verified-scores-for-tests.mjs'
 import { createRequire } from 'node:module'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
@@ -14,6 +14,7 @@ import { withI18n } from './i18n-test-module.mjs'
  * hardwareScan.ts) : la mesure de départ et la part que garde chaque mesure. Ce fichier vérifie, sur les VRAIS
  * scores du dépôt, que ce calcul affiché est bien celui qui choisit les modèles — jamais un second calcul refait à
  * côté, qui pourrait un jour montrer autre chose que ce que Jaris a réellement fait.
+ * Étape 533 : la note = force aux duels × note UGI (scripts/ugi-scores.md) ; nos scores ne comptent plus.
  */
 const nodeRequire = createRequire(import.meta.url)
 const source = ts.transpileModule(readFileSync(new URL('../electron/services/hardwareScan.ts', import.meta.url), 'utf8'), {
@@ -31,6 +32,7 @@ function setup({ vramMib, ramGb = 32 } = {}) {
     fs: {
       readFileSync: (path) => {
         if (String(path).includes('verified-tool-scores.md')) return REAL_SCORES
+        if (String(path).includes('ugi-scores.md')) return REAL_UGI_FILE
         const err = new Error('ENOENT')
         err.code = 'ENOENT'
         throw err
@@ -48,31 +50,19 @@ function setup({ vramMib, ramGb = 32 } = {}) {
 
 const close = (actual, expected, message) => assert.ok(Math.abs(actual - expected) < 1e-9, `${message} : ${actual} au lieu de ${expected}`)
 const ROLES = ['flash', 'medium', 'large', 'vision', 'code']
-/** Le produit des parts affichées, tel que l'écran l'écrit (« Note = base × parts »). */
-const product = (note) => note.base.value * note.toolsShare * (note.demandsShare ?? 1)
+/** Le produit des parts affichées, tel que l'écran l'écrit (« Note = UGI × duels »). */
+const product = (note) => note.base.value * note.ugi
+const realUgi = (model) => Number(REAL_UGI_FILE.match(new RegExp(`^\\| ${model.replace(/[.:]/g, '\\$&')} \\| ([\\d.]+) \\|`, 'm'))?.[1])
 
 test('machine de Léo (8 Go, 32 Go) : chaque mesure du calcul vient de la bonne source, et le produit fait la note', async () => {
-  // Étape 358 : sans vote de duel, Faible, Moyen, Élevé et Code partent tous de 0 point (force 1) — plus
-  // d'Artificial Analysis ni de Terminal-Bench ; seule la fiabilité les sépare. Vision aussi depuis l'étape 475 (Duel Vision).
+  // Sans vote de duel, tous les rôles partent de 0 point (force 1) : seule la note UGI les sépare (étape 533).
   const picks = await setup({ vramMib: 8 * 1024 }).getMyModelPicks(null)
   const large = picks.large
-  // Étape 498 : à note égale, qwen3.6:27b (plus gros) passe devant qwen3.5:27b — plus d'Intelligence Index pour départager.
-  assert.equal(large.model, 'qwen3.6:27b')
+  assert.equal(large.model, 'muse-glimmer:30b', 'la meilleure note UGI qui tient en débordant sur la RAM')
   assert.deepEqual(JSON.parse(JSON.stringify(large.note.base)), { kind: 'duel', value: 1, duels: 0, points: 0 })
-  assert.equal('omniscienceShare' in large.note, false, 'étape 498 : plus de part « n’invente pas »')
-  close(large.note.toolsShare, Math.pow(78 / 78, 5), 'Élevé : 78/78, sur 5 actions de suite')
-  assert.equal(large.note.demandsEstimated, false)
-
-  // Code : 0 point aussi, et le score de code (ou de conversation) — jamais les demandes.
-  const code = picks.code
-  assert.deepEqual([code.note.base.kind, code.note.base.value], ['duel', 1])
-  assert.equal(code.note.demandsShare, null)
-
-  // Vision : étape 475, les duels Vision (0 point sans vote), une seule lecture par demande (chaîne de 1).
-  assert.deepEqual([picks.vision.note.base.kind, picks.vision.note.base.value], ['duel', 1])
-  assert.equal(picks.vision.note.chain, 1)
-  close(picks.vision.note.toolsShare, 1, 'Vision : 34/34')
-
+  close(large.note.ugi, realUgi('muse-glimmer:30b'), 'la note UGI du vrai fichier')
+  for (const key of ['toolsShare', 'chain', 'demandsShare', 'demandsEstimated', 'omniscienceShare']) assert.equal(key in large.note, false, key)
+  for (const role of ['code', 'vision']) assert.deepEqual([picks[role].note.base.kind, picks[role].note.base.value], ['duel', 1], role)
   for (const role of ROLES) close(picks[role].note.total, product(picks[role].note), `${role} : le produit des parts affichées`)
 })
 
@@ -83,40 +73,29 @@ test('le calcul affiché classe les modèles comme le choix réel : aucun modèl
     const m = setup({ vramMib: vram * 1024, ramGb: ram })
     m.setOllamaVersionSource(() => '0.40.5')
     const winner = (await m.getMyModelPicks(null)).large
-    const onCard = (await m.getModelOverview()).entries.filter((entry) => entry.vramGb <= vram - 1 && entry.toolCalling?.endsWith('/78'))
+    const onCard = (await m.getModelOverview()).entries.filter((entry) => entry.vramGb <= vram - 1 && entry.ugi !== null)
     assert.ok(onCard.length >= 5, `${vram} Go : trop peu de modèles comparés (${onCard.length}) pour que le test serve`)
     for (const entry of onCard) {
-      const other = m.noteBreakdown(entry.model, 'conversation', entry.toolCalling, entry.demands ?? null)
-      if (other.total === null) continue
+      const other = m.noteBreakdown(entry.model, 'conversation', 'actions')
       assert.ok(winner.note.total >= other.total - 1e-9, `${vram} Go : ${entry.model} (${other.total}) bat ${winner.model} (${winner.note.total})`)
     }
   }
 })
 
-test('cas sans note : jamais testé, mesure non publiée — jamais un zéro ; demandes estimées signalées comme telles', () => {
+test('cas sans note : un modèle que UGI ne note pas n’a pas de note — jamais un zéro', () => {
   const { noteBreakdown } = setup({ vramMib: 8 * 1024 })
-  const untested = noteBreakdown('granite4.2:8b', 'conversation', null, null)
-  assert.equal(untested.toolsShare, null)
-  assert.equal(untested.total, null, 'un modèle jamais testé n’a pas de note (pickRole l’écarte), pas 0')
-  // Étape 358 : un modèle sans rien de publié (qwen2.5-coder:14b) a quand même sa note : 0 point de duel, force 1.
-  const unpublished = noteBreakdown('qwen2.5-coder:14b', 'code', '5/5', null)
-  assert.deepEqual([unpublished.base.kind, unpublished.base.value], ['duel', 1])
-  close(unpublished.total, 1, 'force 1 × 5/5')
-  // Étape 475 : Vision aussi part de 0 point de duel (force 1), publié ou non — jamais un zéro.
-  close(noteBreakdown('qwen2.5-coder:14b', 'vision', '5/5', null).total, 1, 'force 1 × 5/5 (chaîne de 1)')
-  // Sans score de demandes du test actuel : la part est estimée sur le test d'outils (jamais 1), et dite estimée.
-  const estimated = noteBreakdown('granite4.2:8b', 'conversation', '70/78', null)
-  assert.equal(estimated.demandsEstimated, true)
-  close(estimated.demandsShare, 70 / 78, 'demandes estimées sur les questions')
-  // Un score de demandes d'un ancien test (autre total) ne compte pas : estimé aussi.
-  assert.equal(noteBreakdown('granite4.2:8b', 'conversation', '70/78', '10/17').demandsEstimated, true)
+  const unnoted = noteBreakdown('granite4.2:8b', 'conversation')
+  assert.equal(unnoted.ugi, null)
+  assert.equal(unnoted.total, null, 'pas de note (choisi seulement sur preuve des duels), pas 0')
+  assert.deepEqual([unnoted.base.kind, unnoted.base.value], ['duel', 1], '0 point de duel, force 1')
+  close(noteBreakdown('qwen3.5:9b', 'vision').total, realUgi('qwen3.5:9b'), 'force 1 × note UGI')
 })
 
 test('une seule formule : la note du choix (noteOf) et celle du calcul affiché passent par modelNote', () => {
   const file = readFileSync(new URL('../electron/services/hardwareScan.ts', import.meta.url), 'utf8')
-  assert.match(file, /const noteOf = \(c: Scored, chain: number\): number \| null => modelNote\(c\.strength, c\.result\.toolCalling, chain, c\.demands\)/)
-  assert.match(file, /total: rate >= 0 \? modelNote\(strength, toolCalling, chain, demands\?\.value\) : null/)
-  assert.equal((file.match(/Math\.pow\(Math\.max\(0, parseToolScore\(/g) ?? []).length, 1, 'la formule n’est écrite qu’une fois')
+  assert.match(file, /const noteOf = \(c: Scored\): number => modelNote\(c\.strength, c\.ugi\) \?\? 0/)
+  assert.match(file, /return \{ base, ugi, total: modelNote\(strength, ugi\) \}/)
+  assert.equal((file.match(/strength \* ugi/g) ?? []).length, 1, 'la formule n’est écrite qu’une fois')
 })
 
 test('étape 498 : « Tous les modèles » ne montre plus ni Omniscience ni Terminal-Bench (Artificial Analysis retiré)', async () => {

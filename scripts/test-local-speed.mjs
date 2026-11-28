@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { SCORES_WITHOUT_REMEASURE } from './verified-scores-for-tests.mjs'
+import { REAL_UGI_FILE, SCORES_WITHOUT_REMEASURE } from './verified-scores-for-tests.mjs'
 import { createRequire } from 'node:module'
 import * as fs from 'node:fs'
 import * as fsp from 'node:fs/promises'
@@ -82,7 +82,7 @@ test('étape 514 : plus aucune vitesse enregistrée pendant l’usage (des quest
   assert.doesNotMatch(main, /setSpeedRecorder|recordModelSpeed/)
 })
 
-// Choix des modèles, sur les VRAIS scores du dépôt et la machine de Léo (8 Go, 32 Go).
+// Choix des modèles, sur les VRAIES notes UGI du dépôt (étape 533) et la machine de Léo (8 Go, 32 Go).
 const nodeRequire = createRequire(import.meta.url)
 const scanSource = ts.transpileModule(readFileSync(new URL('../electron/services/hardwareScan.ts', import.meta.url), 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
@@ -98,6 +98,7 @@ function scan(measured, vramMib = 8192, published) {
     fs: {
       readFileSync: (p) => {
         if (String(p).includes('verified-tool-scores.md')) return REAL_SCORES
+        if (String(p).includes('ugi-scores.md')) return REAL_UGI_FILE
         throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' })
       }
     },
@@ -122,7 +123,7 @@ test('choix : sans mesure, Faible = le meilleur des plus légers ; une vitesse m
   const overview = await scan(null, 24 * 1024).getModelOverview()
   const memory = new Map(overview.entries.map((e) => [e.model, e.vramGb]))
   assert.notEqual(before.models.flash, before.models.medium, 'Faible n’est pas le modèle de Moyen')
-  assert.ok(memory.get(before.models.flash) <= 2 * Math.min(...overview.entries.filter((e) => e.toolCalling).map((e) => e.vramGb)), 'un « petit »')
+  assert.ok(memory.get(before.models.flash) <= 2 * Math.min(...overview.entries.filter((e) => e.ugi !== null).map((e) => e.vramGb)), 'un « petit »')
   // Mesuré sur ce PC : tous les modèles à 60 tok/s, sauf le Faible actuel, 20 fois plus lent.
   const fast = before.models.flash
   const measured = Object.fromEntries(overview.entries.map((e) => [e.model, e.model === fast ? 3 : 60]))

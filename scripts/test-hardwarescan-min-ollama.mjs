@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { SCORES_WITHOUT_REMEASURE } from './verified-scores-for-tests.mjs'
+import { REAL_UGI_FILE, SCORES_WITHOUT_REMEASURE, ugiTable } from './verified-scores-for-tests.mjs'
 import { withCodeForAll } from './scores-with-code.mjs'
 import { createRequire } from 'node:module'
 import { readFileSync } from 'node:fs'
@@ -36,7 +36,9 @@ const INKLING = 'inkling-2-mini:26b-a5b-iq4_NL'
 const NANBEIGE = 'hf.co/bartowski/Nanbeige_Nanbeige4.3-33B-GGUF:Q4_K_M'
 const onlyK2 = (models) => [...models].filter((m) => ALL_K2.includes(m)).sort()
 
-function setup({ scores, vramMib, ramGb = 32, ollamaVersion }) {
+// Étape 533 : le choix des modèles part des notes UGI (`ugi`) ; nos scores (`scores`) ne servent plus qu'à la liste des
+// modèles à tester.
+function setup({ scores, ugi = REAL_UGI_FILE, vramMib, ramGb = 32, ollamaVersion }) {
   // Même marque que les autres tests de ce module : sans elle, promisify(exec) résout vers un tableau et la VRAM
   // simulée est ignorée en silence.
   const exec = (_cmd, opts, cb) => (typeof opts === 'function' ? opts : cb)(null, `Fake GPU, ${vramMib}\n`, '')
@@ -46,6 +48,7 @@ function setup({ scores, vramMib, ramGb = 32, ollamaVersion }) {
     fs: {
       readFileSync: (path) => {
         if (String(path).includes('verified-tool-scores.md')) return scores
+        if (String(path).includes('ugi-scores.md')) return ugi
         throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' })
       }
     },
@@ -99,16 +102,17 @@ test('Ollama 0.40.3 : aucun rôle ne tombe sur K2 Horizon, quelle que soit la ca
 })
 
 test('dès Ollama 0.40.4, K2 Horizon redevient un candidat comme les autres', async () => {
-  // Seul score de code connu : K2 Horizon 3.7B (5/5) devant qwen2.5-coder:7b (3/5).
-  const scores = ['## Code', '| Modèle | Fiabilité |', '|---|---|', `| ${K2.small} | 5/5 |`, '| qwen2.5-coder:7b | 3/5 |'].join('\n')
-  const tooOld = setup({ scores, vramMib: 8192, ollamaVersion: '0.40.3' })
+  // Étape 533 : notes UGI fictives (UGI ne note pas K2 Horizon) — K2 Horizon 3.7B devant qwen2.5-coder:7b.
+  const scores = ''
+  const ugi = ugiTable({ [K2.small]: 30, 'qwen2.5-coder:7b': 14 })
+  const tooOld = setup({ scores, ugi, vramMib: 8192, ollamaVersion: '0.40.3' })
   assert.equal((await tooOld.pickBestModelsFromBenchmark()).codeModel, 'qwen2.5-coder:7b')
   assert.equal(await tooOld.pickBestCodeModel(), 'qwen2.5-coder:7b')
-  const recent = setup({ scores, vramMib: 8192, ollamaVersion: '0.40.4-rc1' })
+  const recent = setup({ scores, ugi, vramMib: 8192, ollamaVersion: '0.40.4-rc1' })
   assert.equal((await recent.pickBestModelsFromBenchmark()).codeModel, K2.small)
   assert.equal(await recent.pickBestCodeModel(), K2.small)
   // Version inconnue : prudence, comme une version trop ancienne.
-  const unknown = setup({ scores, vramMib: 8192, ollamaVersion: null })
+  const unknown = setup({ scores, ugi, vramMib: 8192, ollamaVersion: null })
   assert.equal(await unknown.pickBestCodeModel(), 'qwen2.5-coder:7b')
 })
 

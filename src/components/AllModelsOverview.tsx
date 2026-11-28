@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import type { ModelCategory, ModelOverviewEntry, ModelOverviewResult } from '../../shared/ipc'
 import { formatModelName } from '../lib/formatModelName'
-import { ReliabilityBadge } from './OptionsMenu'
-import UnscoredModelsTest from './UnscoredModelsTest'
+import { UgiSource } from './UgiSource'
 import SpeedTest from './SpeedTest'
 import { filterModels } from '../lib/filterModels'
 import { formatDecimal, t } from '@/lib/i18n'
@@ -65,17 +64,14 @@ const CATEGORY_LABELS: Record<ModelCategory, MessageKey> = { Rapide: 'role.flash
  * comptent dans le choix depuis l'étape 328 ont leur colonne — Omniscience (« n'invente pas », Faible/Moyen/Élevé)
  * et Terminal-Bench 2.1 (Code) —, triables comme les autres, du meilleur au moins bon au premier clic.
  */
-type SortKey = 'vramGb' | 'toolCalling' | 'demands' | 'vision' | 'code' | 'duelConversation' | 'duelAgent' | 'duelCode' | 'duelVision' | 'localSpeed'
+type SortKey = 'vramGb' | 'ugi' | 'duelConversation' | 'duelAgent' | 'duelCode' | 'duelVision' | 'localSpeed'
 type SortState = { key: SortKey; dir: 'asc' | 'desc' } | null
 
 /** Sens de lecture "utile" au premier clic sur chaque colonne : VRAM du plus léger au plus lourd, les 3
  * autres du meilleur au moins bon (Léo : "le plus rapide, le plus inteligent, le plus appelle outils"). */
 const DEFAULT_SORT_DIR: Record<SortKey, 'asc' | 'desc'> = {
   vramGb: 'asc',
-  toolCalling: 'desc',
-  demands: 'desc',
-  vision: 'desc',
-  code: 'desc',
+  ugi: 'desc',
   duelConversation: 'desc',
   duelCode: 'desc',
   duelAgent: 'desc',
@@ -85,10 +81,7 @@ const DEFAULT_SORT_DIR: Record<SortKey, 'asc' | 'desc'> = {
 
 const SORT_LABELS: Record<SortKey, MessageKey> = {
   vramGb: 'models.sort.vram',
-  toolCalling: 'models.sort.tools',
-  demands: 'models.sort.demands',
-  vision: 'role.vision',
-  code: 'options.score.code',
+  ugi: 'models.sort.ugi',
   duelConversation: 'models.sort.duelConversation',
   duelCode: 'models.sort.duelCode',
   duelAgent: 'models.sort.duelAgent',
@@ -100,10 +93,7 @@ const SORT_LABELS: Record<SortKey, MessageKey> = {
  * ("Intelligence (Artificial Analysis)") sont bien trop longs pour tenir en pastilles sur une seule ligne. */
 const SORT_CHIP_LABELS: Record<SortKey, MessageKey> = {
   vramGb: 'models.chip.vram',
-  toolCalling: 'models.sort.tools',
-  demands: 'options.score.requests',
-  vision: 'role.vision',
-  code: 'options.score.code',
+  ugi: 'models.sort.ugi',
   duelConversation: 'models.sort.duelConversation',
   duelCode: 'models.sort.duelCode',
   duelAgent: 'models.sort.duelAgent',
@@ -111,19 +101,7 @@ const SORT_CHIP_LABELS: Record<SortKey, MessageKey> = {
   localSpeed: 'models.chip.speed'
 }
 
-const SORT_KEYS: SortKey[] = ['vramGb', 'toolCalling', 'demands', 'vision', 'code', 'duelConversation', 'duelAgent', 'duelCode', 'duelVision', 'localSpeed']
-
-/**
- * "6/6" -> 1, "2/3" -> 0,67, absent ou illisible -> null (toujours en fin de tri, jamais confondu avec un vrai
- * 0). En proportion depuis l'étape 160 : la liste unique mélange des tests sur 6 (conversation) et sur 3
- * (code, vision) — en nombre brut, un 5/6 serait passé devant un 3/3 parfait.
- */
-function toolScoreValue(toolCalling: string | null): number | null {
-  if (!toolCalling) return null
-  const [correct, total] = toolCalling.split('/').map(Number)
-  if (!Number.isFinite(correct)) return null
-  return Number.isFinite(total) && total > 0 ? correct / total : correct
-}
+const SORT_KEYS: SortKey[] = ['vramGb', 'ugi', 'duelConversation', 'duelAgent', 'duelCode', 'duelVision', 'localSpeed']
 
 /** Étape 367 : vitesse du test sur CE PC, sinon (étape 517) celle publiée par Jaris ; « — » sans l'une ni l'autre. */
 function SpeedCell({ entry }: { entry: ModelOverviewEntry }) {
@@ -136,36 +114,13 @@ function SpeedCell({ entry }: { entry: ModelOverviewEntry }) {
   )
 }
 
-/** Score d'appel d'outils de la colonne : celui du test de conversation seul (vision et code ont leur colonne). */
-const conversationScore = (entry: ModelOverviewEntry): string | null =>
-  entry.toolScores ? entry.toolScores.conversation : entry.toolCalling
-
-/**
- * Étape 446 : colonne Vision — une croix pour un modèle qui ne lit pas les images (il ne peut pas tenir ce rôle), sinon
- * son score du test de vision (lire une capture, cliquer au bon endroit), ou « — » s'il n'est pas encore testé.
- */
-function VisionCell({ entry }: { entry: Pick<ModelOverviewEntry, 'readsImages' | 'toolScores'> }): JSX.Element {
-  if (!entry.readsImages) {
-    return (
-      <td className="options-menu__col-num">
-        <span className="options-menu__no-vision" role="img" aria-label={t('models.vision.none')} title={t('models.vision.none')}>
-          ✕
-        </span>
-      </td>
-    )
-  }
-  return (
-    <td className="options-menu__col-num">
-      <ReliabilityBadge value={entry.toolScores?.vision ?? null} />
-    </td>
-  )
+/** Étape 533 : la note UGI (point de départ du choix), « — » quand UGI ne note pas le modèle. */
+function UgiCell({ ugi }: { ugi: number | null }): JSX.Element {
+  return <td className="options-menu__col-num">{ugi === null ? '—' : formatDecimal(ugi, 1)}</td>
 }
 
 function sortValue(entry: ModelOverviewEntry, key: SortKey): number | null {
-  if (key === 'toolCalling') return toolScoreValue(conversationScore(entry))
-  if (key === 'vision') return entry.readsImages ? toolScoreValue(entry.toolScores?.vision ?? null) : null
-  if (key === 'code') return toolScoreValue(entry.toolScores?.code ?? null)
-  if (key === 'demands') return toolScoreValue(entry.demands ?? null)
+  if (key === 'ugi') return entry.ugi ?? null
   // `?? null` : une mesure absente (y compris d'une réponse plus ancienne sans ce champ) reste toujours en fin de liste.
   if (key === 'localSpeed') return shownSpeed(entry).value
   if (key === 'duelConversation') return entry.duels?.conversation?.points ?? null
@@ -364,7 +319,7 @@ export default function ModelsRanking({ active = true }: { active?: boolean }): 
                     </p>
                   )}
 
-                  {overview && <UnscoredModelsTest reloadKey={listsKey} />}
+                  {/* Étape 533 : plus de « Modèles à tester » — nos tests ne choisissent plus les modèles (notes UGI, puis duels). */}
                   {overview && <SpeedTest reloadKey={listsKey} onTested={() => setRefresh((n) => n + 1)} />}
                   {overview && (
                     <SortBar sort={sort} onSort={toggleSort} onReset={() => setSort(null)} query={query} onQuery={setQuery} />
@@ -386,19 +341,9 @@ export default function ModelsRanking({ active = true }: { active?: boolean }): 
                               <th className="options-menu__col-num">
                                 <SortButton sortKey="vramGb" sort={sort} onSort={toggleSort} />
                               </th>
-                              <th className="options-menu__col-num">
-                                <SortButton sortKey="toolCalling" sort={sort} onSort={toggleSort} />
-                              </th>
-                              {/* Étape 243 : les 48 vraies demandes de bout en bout, à côté des questions isolées. */}
-                              <th className="options-menu__col-num" title={t('models.col.demands.title')}>
-                                <SortButton sortKey="demands" sort={sort} onSort={toggleSort} />
-                              </th>
-                              {/* Étape 446 : les scores de vision et de code, chacun sa colonne. */}
-                              <th className="options-menu__col-num" title={t('models.col.vision.title')}>
-                                <SortButton sortKey="vision" sort={sort} onSort={toggleSort} />
-                              </th>
-                              <th className="options-menu__col-num" title={t('models.col.code.title')}>
-                                <SortButton sortKey="code" sort={sort} onSort={toggleSort} />
+                              {/* Étape 533 : la note UGI (point de départ du choix) remplace nos quatre colonnes de scores. */}
+                              <th className="options-menu__col-num" title={t('models.col.ugi.title')}>
+                                <SortButton sortKey="ugi" sort={sort} onSort={toggleSort} />
                               </th>
                               {/* Étape 370 (Léo : « tout enlever ») : plus aucune colonne d'Artificial Analysis — ce sont
                                   les points de duel qui décident, une colonne par catégorie de duel. */}
@@ -432,16 +377,7 @@ export default function ModelsRanking({ active = true }: { active?: boolean }): 
                                   </span>
                                 </td>
                                 <td className="options-menu__col-num">{t('unit.gb', { value: formatDecimal(entry.vramGb) })}</td>
-                                <td className="options-menu__col-num">
-                                  <ReliabilityBadge value={conversationScore(entry)} />
-                                </td>
-                                <td className="options-menu__col-num">
-                                  <ReliabilityBadge value={entry.demands ?? null} />
-                                </td>
-                                <VisionCell entry={entry} />
-                                <td className="options-menu__col-num">
-                                  <ReliabilityBadge value={entry.toolScores?.code ?? null} />
-                                </td>
+                                <UgiCell ugi={entry.ugi ?? null} />
                                 <DuelCell cell={entry.duels?.conversation} />
                                 {/* Étape 504 : Agentique à la place de Vocal (fusionné dans la Discussion). */}
                                 <DuelCell cell={entry.duels?.agent} />
@@ -467,16 +403,7 @@ export default function ModelsRanking({ active = true }: { active?: boolean }): 
                                 <td className="options-menu__col-num">
                                   {entry.vramGb === null ? '—' : t('unit.gb', { value: formatDecimal(entry.vramGb) })}
                                 </td>
-                                <td className="options-menu__col-num">
-                                  <ReliabilityBadge value={null} />
-                                </td>
-                                <td className="options-menu__col-num">
-                                  <ReliabilityBadge value={null} />
-                                </td>
-                                <VisionCell entry={entry} />
-                                <td className="options-menu__col-num">
-                                  <ReliabilityBadge value={null} />
-                                </td>
+                                <UgiCell ugi={null} />
                                 {/* Quatre duels (Discussion, Agentique, Code, Vision — étape 475) et la vitesse : une case chacun. Étape 519 :
                                     une croix en Duels Vision pour un modèle qui ne lit pas les images, comme les autres lignes. */}
                                 <td className="options-menu__col-num">—</td>
@@ -502,7 +429,7 @@ export default function ModelsRanking({ active = true }: { active?: boolean }): 
                                     })}
                                   </span>
                                 </th>
-                                <td colSpan={5} />
+                                <td colSpan={2} />
                                 {(['conversation', 'agent', 'code', 'vision'] as const).map((category) => (
                                   <td key={category} className="options-menu__col-num options-menu__totals-count">
                                     {formatDecimal(overview.duelTotals?.[category] ?? 0)}
@@ -516,6 +443,7 @@ export default function ModelsRanking({ active = true }: { active?: boolean }): 
                       </div>
                     </div>
                   )}
+                  {overview && <UgiSource />}
                 </div>
               </section>
             </div>

@@ -13386,3 +13386,44 @@ doit terminer ».
 - Tests (mordent) : test-ollama-chat-stream (suite affichée à la suite, fenêtre doublée, au plus 2 suites),
   test-benchmark-cases (page continuée 16 384 → 32 768 → 65 536 avec la partie écrite ; question continuée),
   test-hardwarescan-single-pool (règle et liste identiques des deux côtés).
+
+## Étape 533 — Notes UGI + duels à la place de nos scores (plus de machine louée) (0.82.0)
+
+Léo ne peut plus louer de machine OVH pour refaire les analyses des 54 modèles : « on va enlever nos scores,
+temporairement on met leur score, et on attend beaucoup de duels », puis, après les recherches : « on utilise UGI plus
+les duels, et quand on va avoir assez de duels on va faire full duels ». Décision récente de Léo : elle l'emporte sur la
+règle « Jaris ne choisit jamais un modèle sans score vérifié » (CLAUDE.md mis à jour).
+- **Recherches (7 agents, sources primaires seulement)** : seul Artificial Analysis note presque tous nos modèles en
+  testant lui-même (Progress Index : 48/54, sorti en octobre 2026, et que le site lui-même déconseille pour CHOISIR
+  un modèle) — mais ses conditions interdisent de récupérer ses données et l'offre gratuite de son API est « usage
+  interne, pas de redistribution » : écarté (Léo proposait de cacher les chiffres : refusé, le code est public et Jaris
+  est sur le Store). Ollama et LM Studio n'ont pas de benchmark à eux (pages inexistantes ; les fiches recopient les
+  fabricants). llm-stats (38/54) recopie les fabricants ; son GPQA (26/54) ressemble moins à nos tests (rang : 0,68 sur
+  les demandes) qu'UGI (30/54, tests privés faits par UGI, Apache-2.0, 0,83). Détail : scratchpad de la session.
+- **Données** : `scripts/ugi-scores.md` (livré, electron-builder.yml), colonne « NatInt » (connaissances ; la note
+  « UGI » principale récompense l'absence de censure), vérifiée ligne à ligne sur `ugi-leaderboard-data.csv` du Space
+  (commit 49fd7a4). Ligne prise = modèle officiel réglé comme Jaris : réflexion activée (niveau medium quand il y en a
+  plusieurs) pour les modèles qui réfléchissent dans Ollama (badges du registre ; `qwen3-vl:Nb` = Thinking, même
+  digest), sans réflexion pour Ministral 3, Mistral Small 3.2, Devstral Small 2, Qwen3-Coder, Qwen2.5-Coder. 24
+  modèles absents d'UGI (Granite, K2 Horizon, LFM, Phi-4 Mini, Nemotron…).
+- **Choix** (`computeModelPicks`) : note = force aux duels × note UGI (`modelNote`, la même formule que « Voir le
+  calcul »). Plus de puissance 5 ni de demandes complètes. Un modèle sans note UGI n'est pris que s'il est prouvé
+  meilleur que le choix par ses duels (`provenBetter` : 5 duels, plus de 95 %) — en vrai, les modèles en service
+  entrent toujours dans les duels de leur catégorie. La vitesse de référence de Faible et Moyen vient des modèles qui
+  ont au moins la moitié de la meilleure note UGI (`SPEED_REFERENCE_NOTE_SHARE`) — la note UGI seule, comme l'était la
+  fiabilité : essayé avec la note × duels, un petit modèle rapide mais faible aux duels sortait de la référence et
+  Faible devenait un modèle bien plus lent. Nos scores restent lus pour la seule liste des modèles à tester (gardée).
+- **Écran** : « Mes modèles » montre « UGI 36,4 » (et « Note 36,4 = UGI 36,4 × Duels … » dans le calcul) au lieu de
+  Questions/Demandes ; le Classement a une colonne « Note UGI » au lieu des 4 colonnes de nos scores, et plus le bloc
+  « Modèles à tester ». La source est citée sous les deux (`UgiSource`, lien, licence, date — même date que le fichier,
+  vérifiée par test). Textes dans les 24 langues (13 clés retirées, 8 ajoutées, 4 réécrites). Captures (8 Go / 32 Go,
+  aucun duel) montrées à Léo : « Je valide ».
+- **Grille de machines (sans duel ni vitesse mesurée)** : Faible qwen3:1.7b partout (meilleur des petits notés, comme
+  avant granite4.2:3b) ; Moyen qwen3.5:4b (≤ 8 Go), qwen3.5:9b (12–16 Go), Muse Glimmer (24 Go), Gemma 4 31B (32 Go et
+  plus) ; Élevé, Vision, Code : gpt-oss:20b (16 Go de RAM), Muse Glimmer 30B (8–24 Go de carte avec 32–64 Go de RAM),
+  Gemma 4 31B au-delà.
+- Tests : 8 fichiers de choix réécrits pour UGI (mêmes propriétés : égalités → le plus gros, preuve des duels, petites
+  machines, versions d'Ollama, planchers de vitesse) ; nouveau test-hardwarescan-ugi.mjs (mord : un modèle sans note
+  pris d'office, la preuve des duels retirée, les duels ignorés — chacun le fait échouer).
+- Note de CI locale : trois tests du script de test échouaient faute de disque libre dans le conteneur (5,2 Go pour 5 de
+  marge) — rien à voir avec ce changement (même échec sans lui) ; place libérée, ils passent.

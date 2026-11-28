@@ -6,6 +6,7 @@ import vm from 'node:vm'
 import { promisify } from 'node:util'
 import ts from 'typescript'
 import { withI18n } from './i18n-test-module.mjs'
+import { ugiTable } from './verified-scores-for-tests.mjs'
 
 /**
  * Reproduit la question de Léo ("pourquoi on regarde pas les vrais benchmarks pour départager les 6/6 ?") :
@@ -13,13 +14,14 @@ import { withI18n } from './i18n-test-module.mjs'
  * comportement départageait par MMLU-Pro puis par VRAM. L'Intelligence Index d'Artificial Analysis est passé devant un
  * temps, puis a été retiré (étape 498), MMLU-Pro aussi (étape 499, Léo : « il faut qu'on garde seulement les éléments
  * visibles dans le tableau ») : seule la VRAM départage. Mêmes mocks no-op qu'ailleurs pour fs/child_process/systemResources.
+ * Étape 533 : l'égalité porte maintenant sur la note UGI (scripts/ugi-scores.md), toujours départagée par la VRAM.
  */
 const nodeRequire = createRequire(import.meta.url)
 const source = ts.transpileModule(readFileSync(new URL('../electron/services/hardwareScan.ts', import.meta.url), 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
 }).outputText
 
-function setup({ verifiedToolScoresMd = '', vramMib = 30 * 1024, ramGb = 32 } = {}) {
+function setup({ ugiMd = '', vramMib = 30 * 1024, ramGb = 32 } = {}) {
   // hardwareScan.ts appelle exec() via util.promisify (execAsync = promisify(exec)), qui résout normalement
   // vers {stdout, stderr} grâce à la marque [util.promisify.custom] posée par le VRAI child_process.exec de
   // Node — un mock sans cette marque fait résoudre promisify vers un tableau [stdout, stderr] à la place,
@@ -36,7 +38,7 @@ function setup({ verifiedToolScoresMd = '', vramMib = 30 * 1024, ramGb = 32 } = 
     child_process: { exec },
     fs: {
       readFileSync: (path) => {
-        if (String(path).includes('verified-tool-scores.md')) return verifiedToolScoresMd
+        if (String(path).includes('ugi-scores.md')) return ugiMd
         const err = new Error('ENOENT')
         err.code = 'ENOENT'
         throw err
@@ -59,12 +61,8 @@ function setup({ verifiedToolScoresMd = '', vramMib = 30 * 1024, ramGb = 32 } = 
   return exports
 }
 
-test('à 6/6 égalité, plus aucune note publiée : le plus gros', async () => {
-  const { pickBestModelsFromBenchmark } = setup({
-    verifiedToolScoresMd: ['## Conversation', '| Modèle | Fiabilité |', '| --- | --- |', '| qwen3.5:27b | 6/6 |', '| qwen3.8:27b | 6/6 |'].join(
-      '\n'
-    )
-  })
+test('à note UGI égale : le plus gros', async () => {
+  const { pickBestModelsFromBenchmark } = setup({ ugiMd: ugiTable({ 'qwen3.5:27b': 30, 'qwen3.8:27b': 30 }) })
   const result = await pickBestModelsFromBenchmark()
   // Étape 498 : l'Intelligence Index d'Artificial Analysis (qui donnait qwen3.8:27b) est retiré ; étape 499 : MMLU-Pro
   // (qui donnait qwen3.5:27b) aussi. Le plus gros chargé l'emporte : qwen3.8:27b (19,6 Go contre 19,3).
@@ -72,11 +70,9 @@ test('à 6/6 égalité, plus aucune note publiée : le plus gros', async () => {
   assert.doesNotMatch(source, /MMLU_PRO/, 'plus de table MMLU-Pro')
 })
 
-test('à fiabilité ET force EXACTEMENT égales, en Code aussi : le plus gros', async () => {
-  // granite4.2:3b et gpt-oss:20b, même 3/3 en code et aucun duel : seule la taille départage (étape 125).
-  const { pickBestModelsFromBenchmark } = setup({
-    verifiedToolScoresMd: ['## Code', '| Modèle | Fiabilité |', '| --- | --- |', '| granite4.2:3b | 3/3 |', '| gpt-oss:20b | 3/3 |'].join('\n')
-  })
+test('à note UGI ET force EXACTEMENT égales, en Code aussi : le plus gros', async () => {
+  // qwen3.5:4b et gpt-oss:20b, même note et aucun duel : seule la taille départage (étape 125).
+  const { pickBestModelsFromBenchmark } = setup({ ugiMd: ugiTable({ 'qwen3.5:4b': 20, 'gpt-oss:20b': 20 }) })
   const result = await pickBestModelsFromBenchmark()
   assert.equal(result.codeModel, 'gpt-oss:20b')
 })

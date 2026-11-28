@@ -180,9 +180,9 @@ const overrides = {
     duelTotals: { conversation: 8, agent: 5, code: 64, vision: 12 },
     // Étape 160 : une seule liste de modèles, chacun avec son étiquette (repère affiché seulement).
     entries: window.__overviewEntries ?? [
-      { model: 'ministral-3:3b', vramGb: 3.0, category: 'Rapide', readsImages: true, usedIn: ['Rapide', 'Médium'], toolCalling: '6/6', toolScores: { conversation: '6/6', vision: '30/34', code: '4/5' }, demands: '33/48', intelligence: null, artificialAnalysisIndex: 4.8, omniscience: -64, terminalBench: 0, duels: { code: { points: 120.4, duels: 3 }, conversation: { points: 0, duels: 2 } } },
-      { model: 'qwen3:1.7b', vramGb: 2, category: 'Rapide', readsImages: false, usedIn: [], toolCalling: null, intelligence: null, artificialAnalysisIndex: null, omniscience: -77.5, duels: { agent: { points: -10, duels: 10 } } },
-      { model: 'gemma4:31b', vramGb: 20, category: 'Puissant', readsImages: true, usedIn: ['Vision'], toolCalling: '29/34', toolScores: { conversation: null, vision: '29/34', code: null }, intelligence: null, artificialAnalysisIndex: null, omniscience: -47.9, terminalBench: 43.4, duels: { agent: { points: 64, duels: 25 } } }
+      { model: 'ministral-3:3b', vramGb: 3.0, category: 'Rapide', readsImages: true, usedIn: ['Rapide', 'Médium'], ugi: 13.5, intelligence: null, artificialAnalysisIndex: 4.8, omniscience: -64, terminalBench: 0, duels: { code: { points: 120.4, duels: 3 }, conversation: { points: 0, duels: 2 } } },
+      { model: 'qwen3:1.7b', vramGb: 2, category: 'Rapide', readsImages: false, usedIn: [], ugi: null, intelligence: null, artificialAnalysisIndex: null, omniscience: -77.5, duels: { agent: { points: -10, duels: 10 } } },
+      { model: 'gemma4:31b', vramGb: 20, category: 'Puissant', readsImages: true, usedIn: ['Vision'], ugi: 38.91, intelligence: null, artificialAnalysisIndex: null, omniscience: -47.9, terminalBench: 43.4, duels: { agent: { points: 64, duels: 25 } } }
     ]
   })
 }
@@ -498,18 +498,9 @@ test('« Tous les modèles » a quitté les Options : c’est l’écran « Clas
     assert.equal(metas[1], 'Faible', `modèle non utilisé : la catégorie seule (${metas[1]})`)
     assert.equal(metas[2], 'Élevé · Utilisé par Jaris : Vision', `catégorie et rôles : ${metas[2]}`)
     assert.ok(rows[0][1].includes('3'), `VRAM du premier modèle : ${rows[0][1]}`)
-    // Étape 243 : la colonne des demandes complètes, à côté de l'appel d'outils ; « — » sans score.
-    assert.equal(rows[0][3], '33/48', `score de demandes attendu : ${rows[0][3]}`)
-    assert.equal(rows[1][3], '—', `pas de score de demandes : ${rows[1][3]}`)
-    // Étape 446 (Léo : « il y a un score vision ? » puis « oui, et mets une croix quand le modèle n'a pas de vision ») :
-    // colonnes Vision et Code, chacune de SON test ; une croix pour un modèle qui ne lit pas les images. L'appel
-    // d'outils ne montre plus que le test de conversation (gemma4:31b : « — », pas son score de vision).
-    assert.equal(rows[0][4], '30/34', `score de vision : ${rows[0][4]}`)
-    assert.equal(rows[1][4], '✕', `croix pour un modèle sans vision : ${rows[1][4]}`)
-    assert.equal(rows[2][4], '29/34')
-    assert.equal(rows[2][2], '—', `appel d'outils sans le score de vision : ${rows[2][2]}`)
-    assert.equal(rows[0][5], '4/5', `score de code : ${rows[0][5]}`)
-    assert.equal(rows[1][5], '—')
+    // Étape 533 : la note UGI à la place de nos quatre colonnes de scores (appel d'outils, demandes, vision, code) ;
+    // « — » quand UGI ne note pas le modèle.
+    assert.deepEqual([rows[0][2], rows[1][2], rows[2][2]], ['13,5', '—', '38,9'])
     assert.equal(
       await page.$eval('.options-page--models tbody tr:nth-child(2) .options-menu__no-vision', (el) => el.getAttribute('aria-label')),
       'Ne lit pas les images : ne peut pas servir de modèle Vision'.replace(' :', '\u00a0:'),
@@ -519,14 +510,15 @@ test('« Tous les modèles » a quitté les Options : c’est l’écran « Clas
     // catégorie (étape 504 : Discussion, Agentique, Code, Vision), « — » pour un modèle jamais passé en duel.
     const headers = await page.$$eval('.options-page--models thead th', (els) => els.map((el) => el.textContent?.trim() ?? ''))
     assert.ok(!headers.some((h) => /Intelligence|Omniscience|Terminal|Artificial/.test(h)), `colonnes d'Artificial Analysis encore là : ${headers}`)
-    assert.ok(headers[4].startsWith('Vision') && headers[5].startsWith('Code'), `colonnes Vision et Code : ${headers}`)
-    assert.ok(headers[6].startsWith('Duels Discussion') && headers[7].startsWith('Duels Agentique') && headers[8].startsWith('Duels Code') && headers[9].startsWith('Duels Vision'), `colonnes de duels : ${headers}`)
+    assert.ok(headers[2].startsWith('Note UGI'), `colonne UGI : ${headers}`)
+    assert.ok(!headers.some((h) => /Appel d'outils|Demandes|^Vision|^Code/.test(h)), `colonnes de nos scores encore là : ${headers}`)
+    assert.ok(headers[3].startsWith('Duels Discussion') && headers[4].startsWith('Duels Agentique') && headers[5].startsWith('Duels Code') && headers[6].startsWith('Duels Vision'), `colonnes de duels : ${headers}`)
     // Étape 371 : le nombre de duels s'affiche sous les points (plus seulement en infobulle).
-    assert.equal(rows[0][6], '0Duels : 2', `points de duel Discussion : ${rows[0][6]}`)
-    assert.equal(rows[0][8], '+120Duels : 3', `points de duel Code : ${rows[0][8]}`)
-    assert.equal(rows[0][7], '—', `jamais en duel Agentique : ${rows[0][7]}`)
-    assert.equal(rows[1][8], '—', `jamais en duel : ${rows[1][8]}`)
-    assert.equal(await page.$eval('.options-page--models tbody tr td:nth-child(9) .options-menu__duel-count', (el) => getComputedStyle(el).display), 'block', 'nombre de duels sur sa propre ligne')
+    assert.equal(rows[0][3], '0Duels : 2', `points de duel Discussion : ${rows[0][3]}`)
+    assert.equal(rows[0][5], '+120Duels : 3', `points de duel Code : ${rows[0][5]}`)
+    assert.equal(rows[0][4], '—', `jamais en duel Agentique : ${rows[0][4]}`)
+    assert.equal(rows[1][5], '—', `jamais en duel : ${rows[1][5]}`)
+    assert.equal(await page.$eval('.options-page--models tbody tr td:nth-child(6) .options-menu__duel-count', (el) => getComputedStyle(el).display), 'block', 'nombre de duels sur sa propre ligne')
     // Étape 378 (Léo : « en rouge quand il y a très peu de duels, plus c'est vert plus c'est bon ») : la teinte de la
     // note suit le nombre de duels — rouge à 2, vert franc à partir de 20, entre les deux à 10. Mesurée, pas relue.
     const hueOf = (selector) =>
@@ -539,15 +531,15 @@ test('« Tous les modèles » a quitté les Options : c’est l’écran « Clas
         const h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4
         return (h * 60 + 360) % 360
       })
-    const few = await hueOf('.options-page--models tbody tr:nth-child(1) td:nth-child(7) .options-menu__duel-points')
-    const many = await hueOf('.options-page--models tbody tr:nth-child(3) td:nth-child(8) .options-menu__duel-points')
-    const half = await hueOf('.options-page--models tbody tr:nth-child(2) td:nth-child(8) .options-menu__duel-points')
+    const few = await hueOf('.options-page--models tbody tr:nth-child(1) td:nth-child(4) .options-menu__duel-points')
+    const many = await hueOf('.options-page--models tbody tr:nth-child(3) td:nth-child(5) .options-menu__duel-points')
+    const half = await hueOf('.options-page--models tbody tr:nth-child(2) td:nth-child(5) .options-menu__duel-points')
     assert.ok(few !== null && few < 25, `2 duels : rouge attendu, teinte ${few}`)
     assert.ok(many !== null && many > 120 && many < 160, `25 duels : vert attendu, teinte ${many}`)
     assert.ok(half !== null && half > few + 30 && half < many - 30, `10 duels : entre les deux, teinte ${half}`)
-    assert.match(await page.$eval('.options-page--models tbody tr:nth-child(1) td:nth-child(7)', (el) => el.title), /à partir de 20 duels/)
+    assert.match(await page.$eval('.options-page--models tbody tr:nth-child(1) td:nth-child(4)', (el) => el.title), /à partir de 20 duels/)
     // Vitesse : « — » sans mesure.
-    assert.equal(rows[0][10], '—', `Vitesse doit rester "—" sans mesure publiée : ${rows[0][10]}`)
+    assert.equal(rows[0][7], '—', `Vitesse doit rester "—" sans mesure publiée : ${rows[0][7]}`)
     // Un modèle non retenu : sa ligne sous le nom ne donne que la catégorie (vérifié plus haut, metas[1]).
 
   })
@@ -568,7 +560,7 @@ const LONG_OVERVIEW = [
 ].map((model, i) => ({
   model, vramGb: Math.round((1 + i * 0.4) * 10) / 10, category: i < 11 ? 'Rapide' : 'Moyen',
   readsImages: /vl|gemma|ministral|GLM/.test(model), usedIn: model === 'granite4.2:8b' ? ['Faible', 'Moyen'] : [],
-  toolCalling: `${50 + i}/78`, demands: /vl|coder|GLM/.test(model) ? null : `${20 + i}/48`, intelligence: null,
+  ugi: i % 3 === 0 ? null : Math.round((5 + i * 1.37) * 100) / 100, intelligence: null,
   artificialAnalysisIndex: i % 5 === 0 ? null : 5 + i / 3, artificialAnalysisSpeed: i % 2 ? 100 + i : null,
   omniscience: i % 7 === 0 ? null : -77.5 + i * 2.3, terminalBench: i % 6 === 0 ? null : 10 + i * 2.9,
   duels: i % 4 === 0 ? {} : { conversation: { points: -345 + i * 31, duels: i }, code: { points: 1234 - i * 97, duels: i }, agent: { points: -9 * i, duels: i } },
@@ -627,8 +619,9 @@ test('étape 331 : la version compressée s’affiche en entier sous chaque nom,
 
 test('dans une fenêtre étroite, le tableau défile DANS sa carte : le fond arrondi ne s’arrête plus au milieu', options, async () => {
   await withOptions(async (page) => {
-    // Étape 446 : à 760 px toutes les colonnes tiennent désormais ; 620 px force encore le débordement.
-    const m = await measureModelsTable(page, 620, 700)
+    // Étape 446 : à 760 px toutes les colonnes tiennent désormais. Étape 533 : huit colonnes au lieu de onze, 620 px ne
+    // déborde plus — 520 px force encore le débordement.
+    const m = await measureModelsTable(page, 520, 700)
     assert.ok(m.table.width > m.card.clientWidth, `le cas étroit doit vraiment déborder pour que le test serve : ${m.table.width} <= ${m.card.clientWidth}`)
     assert.equal(m.card.overflowX, 'auto', 'la carte elle-même doit porter le défilement')
     assert.ok(m.wrapper.scrollWidth <= m.wrapper.clientWidth + 1, `rien ne doit déborder de la carte (${m.wrapper.scrollWidth} > ${m.wrapper.clientWidth})`)
@@ -738,87 +731,15 @@ test('« Retester la configuration » : la même barre et la taille que l’écr
   })
 })
 
-// Étape 168, Léo : « remets le bouton pour Lightning et qwen2.5-coder:14b ».
-test('« Tester ces modèles » : nomme les modèles, confirme, puis suit le test modèle par modèle', options, async () => {
+// Étape 533 (Léo : « on utilise UGI plus les duels ») : nos tests ne choisissent plus les modèles — plus de bloc
+// « Modèles à tester » dans le Classement ; le test de vitesse, lui, reste.
+test('étape 533 : plus de « Modèles à tester » dans le Classement, le test de vitesse reste, la source UGI est citée', options, async () => {
   await withOptions(async (page) => {
     await openRanking(page)
-    await page.waitForSelector('.options-menu__unscored:not(.options-menu__speed-test)')
-    const title = await page.textContent('.options-menu__unscored:not(.options-menu__speed-test) .options-menu__unscored-title')
-    assert.match(title, /\(2\)/)
-    // Étape 431 : chaque modèle dit ce qui lui manque.
-    const list = await page.locator('.options-menu__unscored:not(.options-menu__speed-test) .options-menu__unscored-list li').allTextContents()
-    assert.equal(list.length, 2)
-    // Étape 433 : avec sa durée estimée (arrondie aux 5 min au-delà de 10 min), puis le total.
-    assert.match(list[0], /qwen2\.5-coder:14b.* : outils, vision — environ 1 h 35$/i)
-    assert.match(list[1], /lightning.* : outils \(quelques questions à refaire\) — environ 7 min$/i)
-    assert.match(await page.textContent('.options-menu__unscored:not(.options-menu__speed-test) .options-menu__unscored-total'), /^Durée estimée en tout : environ 1 h 40, sans les téléchargements/)
-
-    // Rien ne démarre avant la confirmation, et Annuler ne lance rien.
-    await page.click('.options-menu__unscored:not(.options-menu__speed-test) button:has-text("Tester ces modèles")')
-    // Étape 230 : la durée réelle (plusieurs heures) et la reprise après coupure sont annoncées AVANT de lancer.
-    const confirm = await page.textContent('.options-menu__unscored:not(.options-menu__speed-test) .options-menu__unscored-confirm')
-    assert.match(confirm, /plusieurs heures/)
-    assert.match(confirm, /40 demandes complètes, dont 8 rejouées/)
-    assert.match(confirm, /Microsoft Edge/)
-    assert.match(confirm, /reprend/)
-    await page.click('.options-menu__unscored:not(.options-menu__speed-test) button:has-text("Annuler")')
-    assert.equal(await page.evaluate(() => window.__testCalls ?? 0), 0)
-
-    await page.click('.options-menu__unscored:not(.options-menu__speed-test) button:has-text("Tester ces modèles")')
-    await page.click('.options-menu__unscored:not(.options-menu__speed-test) button:has-text("Lancer le test")')
-    await page.waitForFunction(() => window.__testCalls === 1 && typeof window.__benchLine === 'function')
-    await page.evaluate(() => {
-      window.__benchLine('##PULL_MODEL_PROGRESS## nemotron-3.5-lightning:30b 40')
-      window.__benchLine('##PROGRESS## 5 10')
-    })
-    await page.waitForSelector('.options-menu__unscored:not(.options-menu__speed-test) .options-menu__progress-label:has-text("40 %")')
-    const width = await page.$eval('.options-menu__unscored:not(.options-menu__speed-test) .options-menu__progress-bar-fill', (el) => el.style.width)
-    assert.equal(width, '50%')
-    await page.evaluate(() => {
-      window.__benchLine('##MODEL_DONE## nemotron-3.5-lightning:30b 76 78')
-      window.__benchLine('##MODEL_SKIPPED## qwen2.5-coder:14b téléchargement impossible : pull model manifest: file does not exist')
-      window.__finishTest()
-    })
-    await page.waitForSelector('.options-menu__unscored:not(.options-menu__speed-test) button:has-text("Ouvrir le fichier des résultats")')
-    const results = await page.textContent('.options-menu__unscored:not(.options-menu__speed-test) .options-menu__unscored-results')
-    assert.match(results, /76\/78/)
-    assert.match(results, /sauté — téléchargement impossible : pull model manifest: file does not exist/)
-    // Habillé par le CSS de Jaris (carte), pas du texte nu.
-    assert.equal(await page.$eval('.options-menu__unscored:not(.options-menu__speed-test)', (el) => getComputedStyle(el).borderStyle), 'solid')
-    assert.equal(await page.evaluate(() => window.__testedModels), null, '« Tout tester » : aucune sélection envoyée')
-  })
-})
-
-// Étape 436 (Léo : « pouvoir choisir : tout tester, ou choisir comme les duels, avec le temps — gros modèles quand j'ai
-// le temps, petits sinon »).
-test('« Choisir les modèles » : cases à cocher avec la durée, total de la sélection, seule la sélection est testée', options, async () => {
-  await withOptions(async (page) => {
-    await openRanking(page)
-    await page.waitForSelector('.options-menu__unscored:not(.options-menu__speed-test)')
-    const modes = page.locator('.options-menu__unscored:not(.options-menu__speed-test) .options-menu__unscored-mode [role="radio"]')
-    assert.deepEqual(await modes.allTextContents(), ['Tout tester', 'Choisir les modèles'])
-    assert.equal(await page.getAttribute('.options-menu__unscored:not(.options-menu__speed-test) .options-menu__unscored-mode [role="radio"]:has-text("Tout tester")', 'aria-checked'), 'true', 'par défaut : tout, comme avant')
-    await page.click('.options-menu__unscored:not(.options-menu__speed-test) .options-menu__unscored-mode [role="radio"]:has-text("Choisir les modèles")')
-
-    const picks = page.locator('.options-menu__unscored:not(.options-menu__speed-test) .options-menu__unscored-picks [role="checkbox"]')
-    assert.equal(await picks.count(), 2)
-    assert.match(await picks.nth(0).textContent(), /qwen2\.5-coder:14b.*outils, vision — environ 1 h 35/i)
-    assert.equal(await page.locator('.options-menu__unscored:not(.options-menu__speed-test) .options-menu__unscored-picks [aria-checked="true"]').count(), 0, 'rien de coché au départ')
-    assert.match(await page.textContent('.options-menu__unscored:not(.options-menu__speed-test) .options-menu__unscored-total'), /^Modèles choisis : 0$/)
-    assert.equal(await page.isDisabled('.options-menu__unscored:not(.options-menu__speed-test) button:has-text("Tester la sélection")'), true, 'rien de coché : rien à lancer')
-
-    // Peu de temps : seulement le petit.
-    await picks.nth(1).click()
-    assert.equal(await picks.nth(1).getAttribute('aria-checked'), 'true')
-    assert.match(await page.textContent('.options-menu__unscored:not(.options-menu__speed-test) .options-menu__unscored-total'), /^Modèles choisis : 1 — environ 7 min$/)
-    // Les cases du duel, habillées par le CSS de Jaris (pas des boutons nus du navigateur).
-    assert.equal(await picks.nth(1).evaluate((el) => getComputedStyle(el.querySelector('.duel-pick__box')).borderStyle), 'solid')
-
-    await page.click('.options-menu__unscored:not(.options-menu__speed-test) button:has-text("Tester la sélection")')
-    await page.click('.options-menu__unscored:not(.options-menu__speed-test) button:has-text("Lancer le test")')
-    await page.waitForFunction(() => Array.isArray(window.__testedModels))
-    assert.deepEqual(await page.evaluate(() => window.__testedModels), ['nemotron-3.5-lightning:30b'])
-    await page.evaluate(() => window.__finishTest())
+    await page.waitForSelector('.options-menu__speed-test')
+    assert.equal(await page.locator('.options-menu__unscored:not(.options-menu__speed-test)').count(), 0)
+    assert.equal(await page.locator('button:has-text("Tester ces modèles")').count(), 0)
+    assert.match(await page.textContent('.options-page--models .ugi-source'), /classement UGI \(licence Apache 2\.0\)/)
   })
 })
 
@@ -828,13 +749,13 @@ test('Classement : la colonne Vitesse dit d’où vient chaque vitesse (publiée
   await withOptions(async (page) => {
     await openRanking(page)
     await page.waitForSelector('.options-page--models .options-menu__model-overview')
-    const cell = (model) => page.$eval(`.options-page--models tbody tr:has(.options-menu__model-name[title="${model}"]) td:nth-child(11)`, (td) => ({ text: td.textContent.trim(), title: td.getAttribute('title') }))
+    const cell = (model) => page.$eval(`.options-page--models tbody tr:has(.options-menu__model-name[title="${model}"]) td:nth-child(8)`, (td) => ({ text: td.textContent.trim(), title: td.getAttribute('title') }))
     assert.deepEqual(await cell('ministral-3:3b'), { text: '88,2', title: 'Mesurée par Jaris sur une RTX 3070 (8 Go), avec le test de vitesse' })
     assert.deepEqual(await cell('qwen3:1.7b'), { text: '160', title: 'Mesurée sur ton PC (test de vitesse)' })
-    const header = await page.$eval('.options-page--models thead th:nth-child(11)', (th) => th.textContent.trim())
+    const header = await page.$eval('.options-page--models thead th:nth-child(8)', (th) => th.textContent.trim())
     assert.match(header, /^Vitesse/)
-    assert.equal(await page.getAttribute('.options-page--models thead th:nth-child(11)', 'title'), 'Vitesse de génération (tokens/s)')
-  }, "window.__overviewEntries = [{ model: 'ministral-3:3b', vramGb: 3, category: 'Rapide', usedIn: [], toolCalling: '6/6', intelligence: null, localSpeed: 88.2, localSpeedKind: 'published' }, { model: 'qwen3:1.7b', vramGb: 2, category: 'Rapide', usedIn: [], toolCalling: null, intelligence: null, localSpeed: 160, localSpeedKind: 'measured' }]")
+    assert.equal(await page.getAttribute('.options-page--models thead th:nth-child(8)', 'title'), 'Vitesse de génération (tokens/s)')
+  }, "window.__overviewEntries = [{ model: 'ministral-3:3b', vramGb: 3, category: 'Rapide', usedIn: [], ugi: 13.5, intelligence: null, localSpeed: 88.2, localSpeedKind: 'published' }, { model: 'qwen3:1.7b', vramGb: 2, category: 'Rapide', usedIn: [], ugi: null, intelligence: null, localSpeed: 160, localSpeedKind: 'measured' }]")
 })
 
 // Étape 519 (Léo : « à la place d'avoir — mets des croix dans Duels Vision ») : un modèle qui ne lit pas les images a une
@@ -843,8 +764,8 @@ test('Classement : croix en Duels Vision pour un modèle sans vision, « — » 
   await withOptions(async (page) => {
     await openRanking(page)
     await page.waitForSelector('.options-page--models .options-menu__model-overview')
-    const duelVision = (model) => page.$eval(`.options-page--models tbody tr:has(.options-menu__model-name[title="${model}"]) td:nth-child(10)`, (td) => ({ text: td.textContent.trim(), title: td.querySelector('[title]')?.getAttribute('title') ?? null }))
-    const header = await page.$eval('.options-page--models thead th:nth-child(10)', (th) => th.textContent.trim())
+    const duelVision = (model) => page.$eval(`.options-page--models tbody tr:has(.options-menu__model-name[title="${model}"]) td:nth-child(7)`, (td) => ({ text: td.textContent.trim(), title: td.querySelector('[title]')?.getAttribute('title') ?? null }))
+    const header = await page.$eval('.options-page--models thead th:nth-child(7)', (th) => th.textContent.trim())
     assert.match(header, /^Duels\s*Vision/)
     const cross = await duelVision('qwen3:1.7b')
     assert.equal(cross.text, '✕')
@@ -961,13 +882,13 @@ test('test de vitesse : tout est mesuré → seulement « Choisir », jamais une
 // rien ne le SIGNALAIT : un titre cliquable avait exactement la même police, la même couleur et la même
 // taille qu'un titre normal. Ce test vérifie la COMMANDE VISIBLE, pas seulement le mécanisme — c'est
 // précisément la distinction qui manquait pour attraper le problème avant livraison.
-test('une barre "Trier par" VISIBLE propose les 10 critères, sans avoir à deviner que les titres sont cliquables', options, async () => {
+test('une barre "Trier par" VISIBLE propose les 7 critères, sans avoir à deviner que les titres sont cliquables', options, async () => {
   await withOptions(async (page) => {
     await openRanking(page)
     await page.waitForSelector('.options-page--models .options-menu__model-overview')
 
     const chips = await page.$$eval('.options-page--models .options-menu__sort-chip', (els) => els.map((el) => el.textContent?.trim()))
-    assert.deepEqual(chips, ['VRAM', "Appel d'outils", 'Demandes', 'Vision', 'Code', 'Duels Discussion', 'Duels Agentique', 'Duels Code', 'Duels Vision', 'Vitesse', 'Par défaut'], `pastilles de tri attendues : ${chips.join(', ')}`)
+    assert.deepEqual(chips, ['VRAM', 'Note UGI', 'Duels Discussion', 'Duels Agentique', 'Duels Code', 'Duels Vision', 'Vitesse', 'Par défaut'], `pastilles de tri attendues : ${chips.join(', ')}`)
 
     // Réellement habillées par le CSS de Jaris (famille des onglets), pas laissées au style par défaut du
     // navigateur — même piège que le bouton resté gris d'une étape précédente, vérifié par MESURE.
@@ -1009,17 +930,9 @@ test('cliquer une colonne trie "Tous les modèles" ; une seconde fois inverse le
     await page.locator('.options-menu__sort-button', { hasText: 'VRAM nécessaire' }).first().click()
     assert.deepEqual(await models(), ['gemma4:31b', 'ministral-3:3b', 'qwen3:1.7b'], 'un second clic doit inverser le sens du tri')
 
-    // "Appel d'outils" : décroissant par défaut. Un score absent finit toujours en dernier, jamais en tête.
-    await page.locator('.options-menu__sort-button', { hasText: "Appel d'outils" }).first().click()
-    const byTools = await models()
-    assert.equal(byTools[0], 'ministral-3:3b', 'le seul modèle testé doit passer en tête')
-
-    // Étape 243 : « Demandes complètes » se trie pareil, un modèle sans score de demandes en dernier (en partant
-    // d'un tri par VRAM croissante, qui met qwen3:1.7b en tête).
-    await page.locator('.options-menu__sort-button', { hasText: 'VRAM nécessaire' }).first().click()
-    assert.equal((await models())[0], 'qwen3:1.7b')
-    await page.locator('.options-menu__sort-button', { hasText: 'Demandes complètes' }).first().click()
-    assert.equal((await models())[0], 'ministral-3:3b', 'le seul modèle avec un score de demandes doit passer en tête')
+    // Étape 533 : « Note UGI » décroissante par défaut ; un modèle sans note UGI finit toujours en dernier.
+    await page.locator('.options-menu__sort-button', { hasText: 'Note UGI' }).first().click()
+    assert.deepEqual(await models(), ['gemma4:31b', 'ministral-3:3b', 'qwen3:1.7b'], 'du mieux noté au moins bien noté, sans note en dernier')
 
     // Étape 370 : les points de duel se trient du meilleur au moins bon ; un modèle jamais en duel finit en dernier,
     // mais 0 point (déjà en duel, à égalité) reste une vraie valeur.
@@ -1402,7 +1315,8 @@ test('Classement : titres et valeurs des colonnes chiffrées centrés l’un sou
           return { name: th.textContent.trim(), cell: Math.round(center(td)), title: Math.round(center(title)), value: Math.round(center(value)) }
         })
     })
-    assert.ok(columns.length >= 8, `colonnes chiffrées trouvées : ${columns.length}`)
+    // Étape 533 : VRAM, Note UGI, quatre colonnes de duels, Vitesse.
+    assert.equal(columns.length, 7, `colonnes chiffrées trouvées : ${columns.length}`)
     for (const c of columns) {
       assert.ok(Math.abs(c.value - c.cell) <= 3, `${c.name} : valeur décalée dans sa colonne (${c.value} pour un centre à ${c.cell})`)
       assert.ok(Math.abs(c.title - c.cell) <= 3, `${c.name} : titre décalé dans sa colonne (${c.title} pour un centre à ${c.cell})`)
@@ -1448,31 +1362,19 @@ test('étape 486 : dernière ligne du tableau — chaque nombre de duels sous SA
   })
 })
 
-// Étape 522 (capture de Léo : Ollama mis à jour en 0.40.18, Inkling 2 Mini absent de « Modèles à tester » et de « Vitesse
-// à mesurer ») : les deux listes n'étaient lues qu'une fois. Une nouvelle version d'Ollama les fait relire.
-test('étape 522 : Ollama mis à jour, Classement ouvert — « Modèles à tester » et « Vitesse à mesurer » relues', options, async () => {
+// Étape 522 (capture de Léo : Ollama mis à jour en 0.40.18, Inkling 2 Mini absent de « Vitesse à mesurer ») : la liste
+// n'était lue qu'une fois. Une nouvelle version d'Ollama la fait relire. Étape 533 : « Modèles à tester » n'existe plus.
+test('étape 522 : Ollama mis à jour, Classement ouvert — « Vitesse à mesurer » relue', options, async () => {
   await withOptions(async (page) => {
     await openRanking(page)
     await page.waitForSelector('.options-menu__speed-test')
-    await page.waitForSelector('.options-menu__unscored:not(.options-menu__speed-test) .options-menu__unscored-list li')
-    const lists = () =>
-      page.evaluate(() => ({
-        unscored: [...document.querySelectorAll('.options-menu__unscored:not(.options-menu__speed-test) .options-menu__unscored-list li')].map((li) => li.textContent),
-        speed: [...document.querySelectorAll('.options-menu__speed-test .options-menu__unscored-list li')].map((li) => li.textContent)
-      }))
-    const before = await lists()
-    assert.ok(!before.unscored.some((x) => /inkling/i.test(x)) && !before.speed.some((x) => /inkling/i.test(x)))
+    const speed = () => page.evaluate(() => [...document.querySelectorAll('.options-menu__speed-test .options-menu__unscored-list li')].map((li) => li.textContent))
+    assert.ok(!(await speed()).some((x) => /inkling/i.test(x)))
     await page.evaluate(() => {
       const ink = 'inkling-2-mini:26b-a5b-iq4_NL'
-      window.__unscored = [{ model: ink, needs: [{ test: 'tools', reason: 'missing' }], estimatedMs: 60 * 60_000 }]
       window.__speedModels = [{ model: ink, sizeGb: 18.3, installed: false, speed: null, testedAt: null }]
       window.__emitOllamaStatus({ current: '0.40.18', latest: '0.40.18', outdated: false, embedded: true })
     })
-    await page.waitForFunction(() =>
-      [...document.querySelectorAll('.options-menu__unscored-list li')].filter((li) => /inkling/i.test(li.textContent)).length === 2
-    )
-    const after = await lists()
-    assert.ok(after.unscored.some((x) => /inkling/i.test(x)), after.unscored.join(' | '))
-    assert.ok(after.speed.some((x) => /inkling/i.test(x)), after.speed.join(' | '))
+    await page.waitForFunction(() => [...document.querySelectorAll('.options-menu__speed-test .options-menu__unscored-list li')].some((li) => /inkling/i.test(li.textContent)))
   })
 })

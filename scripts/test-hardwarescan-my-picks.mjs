@@ -6,6 +6,7 @@ import vm from 'node:vm'
 import { promisify } from 'node:util'
 import ts from 'typescript'
 import { withI18n } from './i18n-test-module.mjs'
+import { ugiTable } from './verified-scores-for-tests.mjs'
 
 /**
  * Choix des modèles pour la machine RÉELLE (hardwareScan.ts).
@@ -16,11 +17,22 @@ import { withI18n } from './i18n-test-module.mjs'
  * est téléchargé (pickBestModelsFromBenchmark). Ce fichier vérifie que les deux ne divergent jamais, que la
  * vraie RAM compte (un choix personnalisé, contrairement aux anciens paliers identiques pour tous), et que
  * deux machines de VRAM proche obtiennent le même modèle tant qu'aucun seuil réel ne les sépare.
+ *
+ * Étape 533 : le choix part des notes UGI (scripts/ugi-scores.md), plus de nos scores. Les tables de ce fichier gardent
+ * leur forme « 6/6 » pour se lire facilement ; elles deviennent ici des notes UGI (6/6 → 20, 5/6 → 16,7) : deux modèles à
+ * égalité le restent, un modèle moins bon le reste aussi.
  */
 const nodeRequire = createRequire(import.meta.url)
 const source = ts.transpileModule(readFileSync(new URL('../electron/services/hardwareScan.ts', import.meta.url), 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
 }).outputText
+
+/** « | modèle | 5/6 | » → note UGI proportionnelle (sur 20). */
+function asUgi(md) {
+  const scores = {}
+  for (const [, model, ok, total] of md.matchAll(/^\| ([^|]+?) \| (\d+)\/(\d+) \|$/gm)) scores[model] = Math.round((2000 * Number(ok)) / Number(total)) / 100
+  return ugiTable(scores)
+}
 
 function setup({ verifiedToolScoresMd = '', vramMib, ramGb = 32, installed = null } = {}) {
   // Voir le même commentaire dans test-hardwarescan-tiebreak.mjs : execAsync = promisify(exec) a besoin de la
@@ -36,7 +48,7 @@ function setup({ verifiedToolScoresMd = '', vramMib, ramGb = 32, installed = nul
     child_process: { exec },
     fs: {
       readFileSync: (path) => {
-        if (String(path).includes('verified-tool-scores.md')) return verifiedToolScoresMd
+        if (String(path).includes('ugi-scores.md')) return asUgi(verifiedToolScoresMd)
         const err = new Error('ENOENT')
         err.code = 'ENOENT'
         throw err
@@ -95,7 +107,7 @@ test('une VRAM au-delà du seuil suivant obtient le modèle Médium suivant (gem
 // qwen3.5:9b (16/17) et qwen3.5:4b (15/17) ne sont pas à égalité : voir l'étape 222 dans CLAUDE.md.
 // Étape 498 : l'Intelligence Index d'Artificial Analysis (13,1 contre 11,2, qui donnait qwen3.5:4b) est retiré de
 // Jaris ; étape 499 : MMLU-Pro aussi. À fiabilité égale, seule la taille (colonne VRAM) départage : le plus gros.
-test('étape 499 : à fiabilité égale, le plus gros (qwen3.5:9b) — plus aucune note publiée', async () => {
+test('étape 499 : à note égale, le plus gros (qwen3.5:9b)', async () => {
   const md = ['## Conversation', '| Modèle | Fiabilité |', '| --- | --- |', '| qwen3.5:4b | 6/6 |', '| qwen3.5:9b | 6/6 |'].join('\n')
   const { pickBestModelsFromBenchmark } = setup({ verifiedToolScoresMd: md, vramMib: 12 * 1024 })
   assert.equal((await pickBestModelsFromBenchmark()).models.medium, 'qwen3.5:9b')
@@ -157,11 +169,12 @@ test('étape 360 : à note égale (aucun vote, même fiabilité), le modèle en 
 
 // 03/10/2026, Léo : « qwen3.8:27b 46 tok/s Intelligence 33,7 — » sur la ligne Code. Un modèle de conversation
 // choisi pour le code n'a pas de score de code : sa ligne doit montrer son score de conversation.
-test('ligne Code : un modèle de conversation affiche son score de conversation, jamais « — »', async () => {
+test('ligne Code : le modèle du profil affiche SA note UGI (étape 533), jamais « — »', async () => {
   const { getMyModelPicks } = setup({ verifiedToolScoresMd: VERIFIED_MD, vramMib: 12 * 1024 })
   const picks = await getMyModelPicks({ name: 'Léo', codeModel: 'qwen3.5:4b' })
   assert.equal(picks.code.model, 'qwen3.5:4b')
-  assert.equal(picks.code.toolCalling, '6/6')
+  assert.equal(picks.code.ugi, 20)
+  assert.equal(picks.code.note.total, 20, 'force 1 (aucun vote) × 20')
 })
 
 test('un meilleur modèle bloqué au téléchargement est signalé avec sa raison', async () => {

@@ -38,6 +38,8 @@ extraResources:
     to: scripts
     filter:
       - verified-tool-scores.md
+      # Étape 533 : notes UGI, point de départ du choix des modèles (parseUgiScores, hardwareScan.ts).
+      - ugi-scores.md
       # Étape 369 : votes des duels de Léo, comptés pour tout le monde (loadSharedDuelVotes, duelStore.ts).
       - shared-duel-votes.json
       - benchmark-models.mjs
