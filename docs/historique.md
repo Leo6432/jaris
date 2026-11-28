@@ -13488,3 +13488,6 @@ mêmes modèles l'un contre l'autre, qui peut biaiser le classement ? » — pui
 - Tests (mordent tous les deux) : test-duel.mjs (paires jamais jouées d'abord, « :latest » = même paire) et
   test-duel-session.mjs (session réelle : la seule paire jamais jouée sort au premier duel, 4 fois de suite ; des votes
   d'une autre catégorie ne comptent pas).
+- Question de Léo ensuite : les modèles de Jaris (Faible, Moyen, Élevé) ont déjà beaucoup de votes, pourquoi les
+  reprendre ? Réponse : un nouveau doit les battre pour les remplacer, et leurs duels entre eux passent maintenant en
+  dernier. Choix proposé (1 seul, garder les 3, aucun) : **« Garder les 3 »** — rien ne change.
