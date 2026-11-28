@@ -286,7 +286,7 @@ export default function ModelEffortPicker({ mode, disabled = false }: Props): JS
                   <button type="button" className="effort-picker__option" onClick={() => void chooseModel(AUTO)}>
                     <span className="effort-picker__option-text">
                       <span className="effort-picker__option-title">{t('picker.auto')}</span>
-                      <span className="effort-picker__option-sub">{info?.autoModel ? formatModelName(info.autoModel, { quant: false }) : t('picker.auto.hint')}</span>
+                      {info?.autoModel && <span className="effort-picker__option-sub">{formatModelName(info.autoModel, { quant: false })}</span>}
                     </span>
                     {selected === AUTO && <CheckIcon />}
                   </button>

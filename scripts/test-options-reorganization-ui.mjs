@@ -295,9 +295,9 @@ test('chaque page de réglages a son titre + sous-titre de la maquette (repéré
       await page.click(`.options-menu__tab:has-text("${tabName}")`)
       await page.waitForSelector('.options-page__tab-header h3')
       const heading = await page.textContent('.options-page__tab-header h3')
-      const sub = await page.textContent('.options-page__tab-header p')
       assert.equal(heading, title, `titre de la page ${tabName}`)
-      assert.equal(sub, subtitle, `sous-titre de la page ${tabName}`)
+      // Étape 534 (Léo : « plein de petits textes ») : plus de sous-titre (gardé dans docs/textes-retires.md).
+      assert.equal(await page.locator('.options-page__tab-header p').count(), 0, `pas de sous-titre : ${subtitle}`)
     }
     // "Ce que Jaris sait faire" garde sa propre intro DANS sa section (étape 111), jamais ce gabarit.
     await page.click('.options-menu__tab:has-text("Ce que Jaris sait faire")')

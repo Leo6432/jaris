@@ -63,7 +63,6 @@ export default function RuntimeSetup({ onDone }: { onDone: () => void }): JSX.El
     <div className="app">
       <div className="runtime-setup">
         <h1>{t('runtime.title')}</h1>
-        <p className="runtime-setup__intro">{t('runtime.intro')}</p>
 
         {/* Étape 234 (bêta) : un échec s'affichait DEUX fois (ici et dans la liste en dessous), et la barre
             continuait d'animer une fois tout arrêté — ce qui se lit comme « ça travaille encore ». */}

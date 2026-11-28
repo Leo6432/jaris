@@ -267,11 +267,11 @@ test('accueil : quatre catégories (Discussion, Agentique, Code, Vision), le nom
     await page.waitForSelector('.duel-category')
     assert.deepEqual(await page.locator('.duel-category__name').allTextContents(), ['Discussion', 'Agentique', 'Code', 'Vision'])
     assert.equal(await page.locator('.duel-category[aria-checked="true"] .duel-category__name').textContent(), 'Discussion')
-    assert.match(await page.textContent('.duel-home__facts'), /agissent vraiment sur ton PC/)
+    assert.match(await page.textContent('.duel-home__facts'), /agissent vraiment sur ton PC/, 'un avertissement : gardé (étape 534)')
     // Étape 475 : en Vision, rien n'est fait sur le PC — pas d'avertissement à ce sujet.
     await page.click('.duel-category:has-text("Vision")')
     await page.waitForFunction(() => window.__calls.some((c) => c[0] === 'plan' && c[1] === 'vision'))
-    assert.doesNotMatch(await page.textContent('.duel-home__facts'), /agissent vraiment/)
+    assert.equal(await page.locator('.duel-home__facts').count(), 0)
     // Étape 476 : en Vision, la clé Claude (facultative) pour son avis avant le vote — et ce qui part chez Anthropic.
     // Étape 534 : dans « Réglages du duel », replié par défaut.
     assert.equal(await page.locator('#duel-advice-title').count(), 0, 'replié par défaut')
@@ -290,7 +290,7 @@ test('accueil : quatre catégories (Discussion, Agentique, Code, Vision), le nom
     // Étape 358, comme Arena : points (tous partent de 0), marge à 95 % et rangs possibles.
     assert.match(await page.textContent('.duel-ranking__list'), /granite4\.2.*\+120 pts ± 310 · Rang 1 à 2/s)
     assert.match(await page.textContent('.duel-ranking__list'), /qwen3\.5.*-120 pts ± 310/s)
-    assert.match(await page.textContent('.duel-ranking'), /Tous les modèles partent de 0 point/)
+    assert.doesNotMatch(await page.textContent('.duel-ranking'), /Tous les modèles partent de 0 point/, 'étape 534 : plus de légende')
     assert.equal(await page.locator('.duel-ranking__pending').count(), 0, 'rien en attente : pas de ligne')
     // Changer de catégorie redemande ce que la session téléchargerait.
     await page.click('.duel-category:has-text("Code")')
@@ -1591,7 +1591,7 @@ test('étape 484 : série Vision — « Série (je vote plus tard) » en Vision,
     await openSettings(page)
     await page.waitForSelector('#duel-series-title')
     await page.click('.duel-series__mode .duel-size:has-text("Série")')
-    assert.match(await page.textContent('.duel-home__section:has(#duel-series-title)'), /images tirées au hasard parmi les images proposées/)
+    // Étape 534 : plus de petits textes d'explication sous « Série ».
     await page.click('.duel-home__start, button:has-text("Lancer la série")')
     await page.waitForFunction(() => window.__calls.some((c) => c[0] === 'start' && c[1] === 'vision'))
     const call = (await page.evaluate(() => window.__calls)).find((c) => c[0] === 'start' && c[1] === 'vision')
@@ -1623,7 +1623,7 @@ test('étape 488 : « Faire voter Claude » dans la liste — modèle et effort 
   await withPage(async (page) => {
     await page.waitForSelector('.duel-autovote')
     const box = page.locator('.duel-autovote')
-    assert.match(await box.textContent(), /Ses votes comptent tout de suite/, 'Léo sait que les votes comptent sans lui')
+    assert.match(await box.textContent(), /Ses votes comptent tout de suite/, 'Léo sait que les votes comptent sans lui (gardé : données et coût)')
     assert.match(await box.textContent(), /payé avec ta clé/, 'et ce que ça coûte')
     // Le bouton annonce les duels prêts (pas celui déjà voté) ; il est visible sans défiler, au-dessus de la liste.
     const start = box.locator('.duel-autovote__start')
@@ -1708,8 +1708,8 @@ test('étape 504 : « Lire les réponses à voix haute » — seulement en Discu
     await page.click('.duel-category:has-text("Agentique")')
     await page.waitForFunction(() => window.__calls.some((c) => c[0] === 'plan' && c[1] === 'agent'))
     assert.equal(await page.locator('.duel-spoken').count(), 0, 'pas de voix en Agentique')
-    assert.match(await page.textContent('.duel-home'), /Rien ne se passe sur ton vrai PC : tout est simulé/)
-    assert.doesNotMatch(await page.textContent('.duel-home__facts'), /agissent vraiment/)
+    // Étape 534 : plus de petits textes ; et pas d'avertissement « agissent vraiment » (PC simulé).
+    assert.equal(await page.locator('.duel-home__facts').count(), 0)
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/504-agentique.png`, fullPage: true })
     await page.click('.duel-home__start')
     await page.waitForFunction(() => window.__calls.some((c) => c[0] === 'start'))
@@ -1723,16 +1723,17 @@ test('étape 504 : « Lire les réponses à voix haute » — seulement en Discu
     await page.waitForFunction(() => window.__calls.some((c) => c[0] === 'start'))
     assert.deepEqual(await page.evaluate(() => [window.__calls.find((c) => c[0] === 'start')[1], window.__spoken]), ['conversation', true])
   })
-  // À 760 px : la case tient sur la largeur, son explication passe à la ligne au lieu de déborder.
+  // À 760 px : la case tient sur la largeur, sans déborder.
   await withPage(
     async (page) => {
       await openSettings(page)
       await page.waitForSelector('.duel-spoken')
       const box = await page.evaluate(() => {
         const el = document.querySelector('.duel-spoken')
-        const hint = document.querySelector('.duel-spoken__hint').getBoundingClientRect()
+        // Étape 534 : plus d'explication sous la case (petits textes retirés) — le libellé seul.
+        const label = document.querySelector('.duel-spoken__label').getBoundingClientRect()
         const r = el.getBoundingClientRect()
-        return { overflow: el.scrollWidth - el.clientWidth, inside: hint.right <= r.right + 0.5, page: document.documentElement.scrollWidth - document.documentElement.clientWidth }
+        return { overflow: el.scrollWidth - el.clientWidth, inside: label.right <= r.right + 0.5, page: document.documentElement.scrollWidth - document.documentElement.clientWidth }
       })
       assert.deepEqual(box, { overflow: 0, inside: true, page: 0 })
       if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/504-discussion-760.png`, fullPage: true })
@@ -1830,7 +1831,7 @@ test('étape 506 : « Une tâche au hasard » (rien de choisi) ; et la série en
     await openSettings(page)
     await page.waitForSelector('#duel-series-title')
     await page.click('.duel-series__mode .duel-size:has-text("Série")')
-    assert.match(await page.textContent('.duel-home__section:has(#duel-series-title)'), /tâches tirées au hasard et jouées sur un PC simulé/)
+    // Étape 534 : plus de petits textes d'explication sous « Série ».
     // La couleur du bouton choisi s'anime : la capture attend la fin.
     if (process.env.SHOTS) {
       await page.waitForTimeout(400)

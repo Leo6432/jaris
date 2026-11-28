@@ -302,7 +302,8 @@ for (const scheme of ['light', 'dark']) {
         const row = [...document.querySelectorAll('.options-menu__row')].find((el) => el.querySelector('select'))
         const count = (el) => { const r = document.createRange(); r.selectNodeContents(el); return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size }
         const select = row.querySelector('select').getBoundingClientRect()
-        return { label: count(row.querySelector('.options-menu__row-label')), description: count(row.querySelector('.options-menu__row-description')), selectRight: Math.round(select.right), rowRight: Math.round(row.getBoundingClientRect().right) }
+        const description = row.querySelector('.options-menu__row-description')
+        return { label: count(row.querySelector('.options-menu__row-label')), description: description ? count(description) : 0, selectRight: Math.round(select.right), rowRight: Math.round(row.getBoundingClientRect().right) }
       })
       assert.equal(lines.label, 1, `« Micro utilisé » sur ${lines.label} lignes`)
       assert.ok(lines.description <= 3, `description sur ${lines.description} lignes`)

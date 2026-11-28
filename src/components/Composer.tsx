@@ -328,7 +328,7 @@ export default function Composer({
   // dans la barre, accompagne maintenant l'entrée « Image » du menu.
   const menuItems: ComposerAddItem[] = [
     ...(imagesAllowed
-      ? [{ id: 'image', label: t('composer.attachImage'), hint: t('composer.attachImage.hint'), icon: <AttachIcon />, onSelect: () => void pick() }]
+      ? [{ id: 'image', label: t('composer.attachImage'), icon: <AttachIcon />, onSelect: () => void pick() }]
       : []),
     ...addItems
   ]

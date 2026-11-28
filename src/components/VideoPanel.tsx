@@ -316,7 +316,6 @@ export default function VideoPanel(): JSX.Element {
       <div className="image-panel image-install">
         <div className="image-install__card">
           <h2>{t('video.install.title')}</h2>
-          <p className="image-install__lead">{t('video.install.lead')}</p>
           {!status.supported ? (
             <p className="code-panel__error">{t('video.install.windowsOnly')}</p>
           ) : !status.capable ? (

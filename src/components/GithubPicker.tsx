@@ -185,7 +185,6 @@ export default function GithubPicker({ repo, onOpenRepo, onCloseRepo, disabled =
                     {lostConnectionMessage(status.lost)}
                   </p>
                 )}
-                <p className="github-picker__text">{t('github.login.intro')}</p>
                 <button type="button" className="github-picker__primary" onClick={() => void connect()} disabled={connecting} aria-busy={connecting || undefined}>
                   {connecting ? t('github.login.connecting') : t('github.login.button')}
                 </button>

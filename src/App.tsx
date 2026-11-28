@@ -852,7 +852,7 @@ export default function App(): JSX.Element {
             {newModels.length > 0 && (
               <div className="app__new-models">
                 <p>
-                  {tn('app.newModels', newModels.length)} <strong>{newModels.join(', ')}</strong>. {t('app.newModels.hint')}
+                  {tn('app.newModels', newModels.length)} <strong>{newModels.join(', ')}</strong>.
                 </p>
                 <button onClick={dismissNewModels}>{t('common.close')}</button>
               </div>
@@ -945,9 +945,6 @@ export default function App(): JSX.Element {
                   </div>
 
                   <div className="app__voice-footer">
-                    <div className="app__hint app__hint--small">
-                      {t('app.voice.hint')}
-                    </div>
 
                     {setupStatus && !setupStatus.ready && (
                       <div className="app__setup-warning">

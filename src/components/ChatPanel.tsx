@@ -105,17 +105,16 @@ export default function ChatPanel(): JSX.Element {
   }
   useEffect(refreshServices, [])
   const menuItems: ComposerAddItem[] = [
-    { id: 'draw', label: t('composer.menu.draw'), hint: t('composer.menu.draw.hint'), icon: <DrawIcon />, prefix: t('composer.menu.draw.prefix') },
-    { id: 'web', label: t('composer.menu.web'), hint: t('composer.menu.web.hint'), icon: <GlobeIcon />, prefix: t('composer.menu.web.prefix') },
-    { id: 'screen', label: t('composer.menu.screen'), hint: t('composer.menu.screen.hint'), icon: <ScreenIcon />, prefix: t('composer.menu.screen.prefix') },
-    { id: 'reminder', label: t('composer.menu.reminder'), hint: t('composer.menu.reminder.hint'), icon: <BellIcon />, prefix: t('composer.menu.reminder.prefix') },
+    { id: 'draw', label: t('composer.menu.draw'), icon: <DrawIcon />, prefix: t('composer.menu.draw.prefix') },
+    { id: 'web', label: t('composer.menu.web'), icon: <GlobeIcon />, prefix: t('composer.menu.web.prefix') },
+    { id: 'screen', label: t('composer.menu.screen'), icon: <ScreenIcon />, prefix: t('composer.menu.screen.prefix') },
+    { id: 'reminder', label: t('composer.menu.reminder'), icon: <BellIcon />, prefix: t('composer.menu.reminder.prefix') },
     ...services.map((server): ComposerAddItem => {
       const entry = catalogEntry(server.catalogId)
       const logo = entry ? MCP_LOGOS[entry.logo ?? entry.id] : undefined
       return {
         id: `mcp:${server.id}`,
         label: server.name,
-        hint: t('composer.menu.service.hint', { name: server.name }),
         icon: logo ? <img className="composer__menu-logo" src={logo} alt="" width={18} height={18} /> : <GlobeIcon />,
         prefix: t('composer.menu.service.prefix', { name: server.name })
       }

@@ -142,9 +142,6 @@ export default function RepoChanges({ repo, busy, committed, defaultMessage, onC
               {t('repo.commit')}
             </button>
           </div>
-          <p className="repo-panel__note">
-            {t('repo.commit.note', { branch: repo.branch })}
-          </p>
         </>
       )}
     </div>

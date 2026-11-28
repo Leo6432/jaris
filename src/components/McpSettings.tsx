@@ -162,7 +162,6 @@ function CustomServer({ onAdded, onCancel }: { onAdded: (list: McpServerView[]) 
   return (
     <section className="mcp-add" aria-label={t('mcp.add.title')}>
       <h3 className="mcp-add__title">{t('mcp.add.title')}</h3>
-      <p className="mcp-add__description">{t('mcp.add.description')}</p>
       <textarea
         className="mcp-add__input"
         value={pasted}

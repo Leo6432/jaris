@@ -82,7 +82,6 @@ export default function CapacityScan({ onDone }: CapacityScanProps): JSX.Element
 
         {!result && !installing && !error && (
           <>
-            <p>{t('setup.intro')}</p>
             {/* Étape 534 (Léo : « à l'installation il doit demander équilibré, rapide… ») : le choix de la mémoire, avant de
                 voir les modèles prévus — ils changent avec lui. */}
             <MemoryModeChoice onChanged={loadPicks} />
@@ -154,7 +153,6 @@ export default function CapacityScan({ onDone }: CapacityScanProps): JSX.Element
                 <p>{t('setup.pilot.error', { error: result.pilot.error })}</p>
               </div>
             )}
-            <p className="capacity-scan__hint">{t('setup.hint')}</p>
             {result.skippedModels && result.skippedModels.length > 0 && (
               <div className="capacity-scan__warning">
                 <p>{tn('setup.skipped', result.skippedModels.length)}</p>

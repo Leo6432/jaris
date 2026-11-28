@@ -84,7 +84,6 @@ export default function MachinePanel(): JSX.Element {
     <div className="machine-page">
       <div className="machine-page__inner">
         <h1 className="machine-page__title">{t('machine.title')}</h1>
-        <p className="machine-page__lead">{t('machine.lead')}</p>
 
         {connected && view ? (
           <section className="machine-page__card machine-page__card--on" aria-live="polite">
@@ -102,7 +101,6 @@ export default function MachinePanel(): JSX.Element {
               </p>
             )}
             {view.freeDiskGb !== null && <p className="machine-page__note">{t('machine.free', { gb: formatDecimal(view.freeDiskGb) })}</p>}
-            <p className="machine-page__note">{t('machine.connectedHint')}</p>
             <div className="machine-page__actions">
               <button type="button" className="duel-btn" onClick={() => void disconnect()} disabled={connecting || view.busy === 'test'}>
                 {t('machine.disconnect')}

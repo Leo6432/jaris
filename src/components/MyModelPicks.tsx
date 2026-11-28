@@ -272,7 +272,6 @@ export default function MyModelPicks({ picks, title = t('picks.title'), onDelete
         </table>
         {/* Étape 329 : le calcul n'est montré qu'à la demande — cinq lignes de chiffres de plus, toujours affichées,
             noieraient la carte. Le bouton est visible (leçon de l'étape 129 : ce qui ne se voit pas n'existe pas). */}
-        {showCalc && <p className="capacity-scan__calc-hint">{t('picks.calc.hint')}</p>}
         <button type="button" className="options-menu__action capacity-scan__calc-toggle" aria-expanded={showCalc} onClick={() => setShowCalc((open) => !open)}>
           {showCalc ? t('picks.calc.hide') : t('picks.calc.show')}
         </button>
@@ -315,7 +314,6 @@ export default function MyModelPicks({ picks, title = t('picks.title'), onDelete
           )}
         </div>
       )}
-      <p className="capacity-scan__tier-legend">{t('picks.legend')}</p>
       <UgiSource />
     </div>
   )

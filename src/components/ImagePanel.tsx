@@ -266,7 +266,6 @@ export default function ImagePanel(): JSX.Element {
       <div className="image-panel image-install">
         <div className="image-install__card">
           <h2>{t('image.install.title')}</h2>
-          <p className="image-install__lead">{t('image.install.lead')}</p>
           {!status.supported ? (
             <p className="code-panel__error">{t('image.install.windowsOnly')}</p>
           ) : !status.capable ? (

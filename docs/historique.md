@@ -13455,3 +13455,20 @@ tout Jaris, mais tu les gardes pour toi dans le GitHub, pas visibles ».
 - Tests : test-hardwarescan-memory.mjs (mord : « Le plus rapide » ou « Le plus de modèles » cassés le font échouer),
   test-memory-mode-ui.mjs (installation à 760 et 1280 px, Options, choix gardé, modèles relus, une seule ligne), et
   test-duel-panel-ui (accueil simplifié ; les tests du choix des modèles retirés).
+
+## Étape 534 bis — Plus de petits textes d'explication dans Jaris (0.84.0)
+
+Léo, sur les captures : « tu mets partout plein de petits textes, tu peux les enlever de tout Jaris, mais tu les gardes
+pour toi dans le GitHub, pas visibles » ; réponses : « tout Jaris », « garder les importants ».
+- **Retirés (71)** : sous-titres des pages d'Options et explications sous les réglages, petites lignes des menus du
+  champ de saisie, textes d'introduction (installation, Image, Vidéo, GitHub, Machine, Téléphone, MCP), légende et
+  calcul de « Mes modèles », texte du Classement, phrase de l'accueil vocal, et dans le Duel : phrase d'accueil, textes
+  sous les modes, sous la voix, sous la série, sous « Qui vote », légende du classement, débuts d'historique et de
+  résumé. Chaque texte français est recopié dans `docs/textes-retires.md` (clé + texte + écran), puis retiré des 24
+  langues (aucune clé morte : test-i18n-unused-keys).
+- **Gardés** : erreurs, avertissements (« les modèles agissent vraiment sur ton PC », PC à laisser allumé, disque,
+  coût de l'avis de Claude, machine arrêtée), l'accord des rapports d'erreurs et son lien, la citation d'UGI, et
+  « Claude… vote à ta place… envoyé à Anthropic et payé avec ta clé » (données qui sortent et coût : un avertissement,
+  retiré par erreur puis remis). Les messages d'état (enregistrement en cours, micro absent, Ollama…) restent.
+- Captures (Options → Voix et Modèles, Duel, installation) : « Je valide ». Tests : 14 tests qui vérifiaient ces textes
+  vérifient maintenant qu'ils ne s'affichent plus.

@@ -310,7 +310,6 @@ export default function ModelsRanking({ active = true }: { active?: boolean }): 
                 <div className="options-page__content">
                   <div className="options-page__tab-header">
                     <h3>{t('models.candidates')}</h3>
-                    <p>{t('models.candidates.hint')}</p>
                   </div>
                   {loading && <p className="capacity-scan__status">{t('common.loading')}</p>}
                   {error && (

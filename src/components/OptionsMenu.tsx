@@ -127,19 +127,19 @@ export function groupWakeHeard(heard: WakeTestHeardPayload[]): WakeTestRow[] {
 type Tab = 'capacites' | 'voix' | 'modeles' | 'telephone' | 'mcp' | 'general'
 
 /**
- * Titre + sous-titre en tête de chaque page de réglages (design importé, "Options Jaris.dc.html") —
+ * Titre (étape 534 : plus de sous-titre, Léo ne veut plus de petits textes — voir docs/textes-retires.md) en tête de chaque page de réglages (design importé, "Options Jaris.dc.html") —
  * absents du code jusqu'ici : les 3 comparaisons précédentes (v0.14.6 à v0.14.9) s'étaient concentrées sur
  * le contenu DES cartes, jamais sur ce qui vit AU-DESSUS d'elles, repéré seulement quand Léo a renvoyé une
  * capture de la page COMPLÈTE plutôt que juste le panneau recadré ("non tu a pas compris ma demande...").
  * "Ce que Jaris sait faire" (capacites) garde sa propre phrase d'intro DANS sa section (étape 111), pas ce
  * gabarit — seuls les 3 onglets de réglages en ont besoin.
  */
-const TAB_META: Partial<Record<Tab, { title: MessageKey; subtitle: MessageKey }>> = {
-  voix: { title: 'options.tab.voice', subtitle: 'options.tab.voice.subtitle' },
-  modeles: { title: 'options.tab.models', subtitle: 'options.tab.models.subtitle' },
-  telephone: { title: 'options.tab.phone', subtitle: 'options.tab.phone.subtitle' },
-  mcp: { title: 'options.tab.mcp', subtitle: 'options.tab.mcp.subtitle' },
-  general: { title: 'options.tab.general', subtitle: 'options.tab.general.subtitle' }
+const TAB_META: Partial<Record<Tab, { title: MessageKey }>> = {
+  voix: { title: 'options.tab.voice' },
+  modeles: { title: 'options.tab.models' },
+  telephone: { title: 'options.tab.phone' },
+  mcp: { title: 'options.tab.mcp' },
+  general: { title: 'options.tab.general' }
 }
 
 /**
@@ -867,7 +867,6 @@ export default function OptionsMenu({ embedded = false, navSlot = null }: Option
         {TAB_META[tab] && (
           <div className="options-page__tab-header">
             <h3>{t(TAB_META[tab]!.title)}</h3>
-            <p>{t(TAB_META[tab]!.subtitle)}</p>
           </div>
         )}
         {tab === 'capacites' && (
@@ -946,7 +945,6 @@ export default function OptionsMenu({ embedded = false, navSlot = null }: Option
                     />
                   ))}
                 </div>
-                <p className="options-menu__voice-hint">{t('options.voice.hint')}</p>
               </div>
             </div>
             </SettingGroup>
@@ -970,7 +968,7 @@ export default function OptionsMenu({ embedded = false, navSlot = null }: Option
                     ? t('options.sound.mic.none')
                     : savingAudioDevice
                       ? t('options.sound.mic.saving')
-                      : t('options.sound.mic.hint')
+                      : undefined
                 }
               >
                 <select
@@ -988,7 +986,7 @@ export default function OptionsMenu({ embedded = false, navSlot = null }: Option
                 </select>
               </SettingRow>
 
-              <SettingRow label={t('options.sound.speaker')} description={t('options.sound.speaker.hint')}>
+              <SettingRow label={t('options.sound.speaker')}>
                 <select
                   className="options-menu__select"
                   value={profile?.audioOutputDeviceId || ''}
@@ -1004,21 +1002,21 @@ export default function OptionsMenu({ embedded = false, navSlot = null }: Option
                 </select>
               </SettingRow>
 
-              <SettingRow label={t('options.sound.beeps')} description={t('options.sound.beeps.hint')}>
+              <SettingRow label={t('options.sound.beeps')}>
                 <Toggle
                   label={t('options.sound.beeps')}
                   checked={profile?.soundEffectsEnabled !== false}
                   onChange={(next) => void toggleSoundEffects(next)}
                 />
               </SettingRow>
-              <SettingRow label={t('options.sound.correct')} description={t('options.sound.correct.hint')}>
+              <SettingRow label={t('options.sound.correct')}>
                 <Toggle
                   label={t('options.sound.correct')}
                   checked={profile?.voiceCorrectionEnabled !== false}
                   onChange={(next) => void toggleVoiceCorrection(next)}
                 />
               </SettingRow>
-              <SettingRow label={t('options.sound.micTest')} description={t('options.sound.micTest.hint')}>
+              <SettingRow label={t('options.sound.micTest')}>
                 <button
                   className={`options-menu__action${micTesting ? ' options-menu__action--danger' : ''}`}
                   onClick={toggleMicTest}
@@ -1056,15 +1054,15 @@ export default function OptionsMenu({ embedded = false, navSlot = null }: Option
               )}
             </SettingGroup>
 
-            <SettingGroup title={t('options.wake.group')} description={t('options.wake.group.hint')}>
-              <SettingRow label={t('options.wake.key')} description={t('options.wake.key.hint')}>
+            <SettingGroup title={t('options.wake.group')}>
+              <SettingRow label={t('options.wake.key')}>
                 <Toggle
                   label={t('options.wake.key')}
                   checked={profile?.activationKeyEnabled !== false}
                   onChange={(next) => void toggleActivationKey(next)}
                 />
               </SettingRow>
-              <SettingRow label={t('options.wake.orb')} description={t('options.wake.orb.hint')}>
+              <SettingRow label={t('options.wake.orb')}>
                 <Toggle
                   label={t('options.wake.orb')}
                   checked={profile?.activationOrbClickEnabled !== false}
@@ -1073,7 +1071,7 @@ export default function OptionsMenu({ embedded = false, navSlot = null }: Option
               </SettingRow>
               <SettingRow
                 label={t('options.wake.word')}
-                description={savingWakewordSetting ? t('options.wake.word.saving') : t('options.wake.word.hint')}
+                description={savingWakewordSetting ? t('options.wake.word.saving') : undefined}
               >
                 <Toggle
                   label={t('options.wake.word')}
@@ -1084,7 +1082,6 @@ export default function OptionsMenu({ embedded = false, navSlot = null }: Option
               </SettingRow>
               <SettingRow
                 label={t('options.wakeTest.label')}
-                description={t('options.wakeTest.hint')}
               >
                 <button
                   className={`options-menu__action${wakeTesting ? ' options-menu__action--danger' : ''}`}
@@ -1142,7 +1139,6 @@ export default function OptionsMenu({ embedded = false, navSlot = null }: Option
               )}
               <SettingRow
                 label={t('options.retest.label')}
-                description={t('options.retest.hint')}
               >
                 <button className="options-menu__action" onClick={() => void handleRetestConfiguration()} disabled={retestingConfig}>
                   {retestingConfig ? t('options.retest.running') : t('options.retest.label')}
@@ -1156,7 +1152,6 @@ export default function OptionsMenu({ embedded = false, navSlot = null }: Option
               {profile?.codeModel && (
                 <SettingRow
                   label={t('options.codeModel.label')}
-                  description={t('options.codeModel.hint')}
                 >
                   <strong>{formatModelName(profile.codeModel)}</strong>
                 </SettingRow>
@@ -1183,7 +1178,7 @@ export default function OptionsMenu({ embedded = false, navSlot = null }: Option
                 pour l'activer/désactiver »). L'état affiché est celui que Windows a réellement enregistré,
                 relu après chaque bascule (voir launchAtStartup.ts), jamais supposé. */}
             <SettingGroup title={t('language.label')}>
-              <SettingRow label={t('language.label')} description={savingLanguage ? t('language.saving') : t('language.description')}>
+              <SettingRow label={t('language.label')} description={savingLanguage ? t('language.saving') : undefined}>
                 <select
                   className="options-menu__select"
                   value={languageSetting}
@@ -1217,7 +1212,7 @@ export default function OptionsMenu({ embedded = false, navSlot = null }: Option
                     ? t('options.startup.unsupported')
                     : launchAtStartup?.blockedByWindows
                       ? t('options.startup.blocked')
-                      : t('options.startup.hint')
+                      : undefined
                 }
               >
                 <Toggle
@@ -1360,7 +1355,6 @@ export default function OptionsMenu({ embedded = false, navSlot = null }: Option
 
               <SettingRow
                 label={t('options.folder.label')}
-                description={t('options.folder.hint')}
               >
                 <button className="options-menu__action" onClick={handleChooseModelsLocation} disabled={movingModelsLocation}>
                   {movingModelsLocation ? t('options.folder.moving') : t('options.folder.move')}
@@ -1404,7 +1398,7 @@ export default function OptionsMenu({ embedded = false, navSlot = null }: Option
               {history !== null && (
                 <SettingRow
                   label={t('options.history.folder')}
-                  description={confirmClearHistory ? t('options.history.confirmClear') : t('options.history.folder.hint')}
+                  description={confirmClearHistory ? t('options.history.confirmClear') : undefined}
                 >
                   <button className="options-menu__action" onClick={() => void window.jaris.openConversationHistoryFile()}>
                     {t('common.openFolder')}
@@ -1433,7 +1427,7 @@ export default function OptionsMenu({ embedded = false, navSlot = null }: Option
             </SettingGroup>
 
             <SettingGroup title={t('options.journal.label')}>
-              <SettingRow label={t('options.journal.label')} description={t('options.journal.hint')}>
+              <SettingRow label={t('options.journal.label')}>
                 <button className="options-menu__action" onClick={() => void window.jaris.openRequestJournal(false)}>
                   {t('options.journal.open')}
                 </button>

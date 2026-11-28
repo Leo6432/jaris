@@ -60,7 +60,7 @@ test('page Machine : explique, pré-remplit, envoie les réglages tapés, puis m
     const page = await browser.newPage({ viewport: { width: 760, height: 900 } })
     await page.setContent(buildPage())
     await page.waitForSelector('.machine-page__steps')
-    assert.match(await page.textContent('.machine-page__lead'), /Tant qu'elle est connectée, le Duel et l'Analyse font tourner leurs modèles dessus/)
+    assert.equal(await page.locator('.machine-page__lead').count(), 0, 'étape 534 : plus de petits textes')
     assert.match(await page.textContent('.machine-page__steps'), /Rien n'est téléchargé tout de suite/)
     assert.equal(await page.locator('.machine-page__steps li').count(), 4)
     assert.match(await page.textContent('.machine-page__steps'), /«\sOllama\s»/)
@@ -76,7 +76,7 @@ test('page Machine : explique, pré-remplit, envoie les réglages tapés, puis m
     assert.match(card, /Connectée à http:\/\/10\.0\.0\.5:11434 — Ollama 0\.40\.4/)
     assert.match(card, /Place libre estimée sur la machine : 61,5 Go/)
     assert.match(card, /Le Duel et l'Analyse tournent sur cette machine/)
-    assert.match(card, /Chat, Vocal et Code restent sur ton PC/)
+    assert.doesNotMatch(card, /Chat, Vocal et Code restent sur ton PC/, 'étape 534 : plus de petits textes')
     assert.equal(await page.locator('.machine-page__models').count(), 0, 'plus de liste de modèles téléchargés')
     // Les champs disparaissent une fois connectée ; seul « Déconnecter » reste.
     assert.equal(await page.locator('.machine-page__fields').count(), 0)

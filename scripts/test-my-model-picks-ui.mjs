@@ -182,11 +182,9 @@ test('les nombres suivent la langue : « 17.7 » et « 7.8 GB » en anglais, « 
 // Étape 517 : la vitesse vient du test de vitesse (mêmes questions pour tous), publiée par Jaris ou mesurée ici.
 test('la légende dit d’où vient la vitesse : le test de vitesse, mêmes questions pour tous', options, async () => {
   await withPreview(async (page) => {
-    const legend = await page.$eval('.capacity-scan__tier-legend', (el) => el.textContent ?? '')
-    assert.match(legend, /Vitesse : mesurée par Jaris avec le test de vitesse \(les mêmes questions pour tous les modèles\)\.$/)
-    assert.doesNotMatch(legend, /à chaque réponse/, 'plus aucune mesure pendant l’usage (étape 514)')
-    assert.match(legend, /Vision prend la meilleure note parmi ceux qui lisent les images \(ses propres duels\)/)
-    assert.doesNotMatch(legend, /≈|Artificial Analysis/)
+    // Étape 534 (Léo : « plein de petits textes ») : plus de légende ; la vitesse dit sa source en infobulle.
+    assert.equal(await page.locator('.capacity-scan__tier-legend').count(), 0)
+    assert.doesNotMatch(await page.textContent('.capacity-scan__tiers'), /≈|Artificial Analysis/)
   })
 })
 
@@ -384,11 +382,7 @@ test('« Voir le calcul » : caché par défaut, puis la note de chaque rôle fa
       // Chaque calcul est juste sous la ligne de SON rôle.
       const under = await page.$$eval('.capacity-scan__tier-calc', (trs) => trs.map((tr) => tr.previousElementSibling?.querySelector('.capacity-scan__tier-slot')?.textContent))
       assert.deepEqual(JSON.parse(JSON.stringify(under)), ['Faible', 'Moyen', 'Élevé', 'Vision', 'Code'])
-      const hint = spaces(await page.$eval('.capacity-scan__calc-hint', (el) => el.textContent ?? ''))
-      assert.match(hint, /la note UGI du modèle × la force de tes duels \(×1 sans vote\)/)
-      // Une explication, pas une alerte : pas la couleur or des lignes « meilleur choix ».
-      const [calcColor, hintColor] = await page.evaluate(() => [getComputedStyle(document.querySelector('.capacity-scan__tier-calc td:last-child')).color, getComputedStyle(document.querySelector('.capacity-scan__calc-hint')).color])
-      assert.equal(calcColor, hintColor)
+      assert.equal(await page.locator('.capacity-scan__calc-hint').count(), 0, 'étape 534 : plus de petits textes')
       assert.deepEqual(await calcButton(page), { text: 'Masquer le calcul', expanded: 'true', cursor: 'pointer' })
       await page.click('.capacity-scan__calc-toggle')
       assert.equal((await calcLines(page)).length, 0, 'un second clic referme le calcul')

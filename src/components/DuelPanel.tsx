@@ -58,13 +58,6 @@ const CATEGORY_LABEL: Record<DuelCategory, MessageKey> = {
   vision: 'duel.category.vision'
 }
 
-const CATEGORY_HINT: Record<DuelCategory, MessageKey> = {
-  conversation: 'duel.category.conversation.hint',
-  agent: 'duel.category.agent.hint',
-  code: 'duel.category.code.hint',
-  vision: 'duel.category.vision.hint'
-}
-
 const CATEGORY_ICON: Record<DuelCategory, string> = {
   conversation: 'M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z',
   // Étape 504 : le pointeur de la souris — le modèle agit sur un PC (simulé).
@@ -146,7 +139,6 @@ function AgentAsk({
     <div className="duel-agent-start">
       <EmptyState
         title={t('duel.agent.title')}
-        description={t('duel.agent.lead')}
         suggestions={texts}
         onSuggestion={(text) => {
           if (busy) return
@@ -203,7 +195,7 @@ function pickIdeas(category: DuelCategory, shown: readonly MessageKey[] = [], co
 function DuelAsk({ category, onPick }: { category: DuelCategory; onPick: (text: string) => void }): JSX.Element {
   const [ideas, setIdeas] = useState(() => pickIdeas(category))
   return (
-    <EmptyState title={t('duel.ask.title')} description={t('duel.ask.hint')} suggestions={ideas.map((key) => t(key))} onSuggestion={onPick}>
+    <EmptyState title={t('duel.ask.title')} suggestions={ideas.map((key) => t(key))} onSuggestion={onPick}>
       <button type="button" className="empty-state__more" onClick={() => setIdeas(pickIdeas(category, ideas))}>
         {t('duel.suggest.more')}
       </button>
@@ -244,7 +236,6 @@ function DuelBatchEditor({
   return (
     <div className="duel-batch-editor">
       <h2 className="duel-batch-editor__title">{t('duel.batch.open')}</h2>
-      <p className="duel-home__note">{t('duel.batch.lead')}</p>
       <ol className="duel-batch-editor__rows">
         {rows.map((row, index) => (
           <li key={index} className="duel-batch-editor__row">
@@ -525,6 +516,7 @@ function AutoVoteBox({ view, ready, keySaved, onChanged }: { view: DuelSessionVi
           )}
           {ready > 0 && (
             <>
+              {/* Étape 534 : gardé malgré « plus de petits textes » — il dit que les duels partent chez Anthropic et sont payés. */}
               <p className="duel-home__note">{t('duel.autoVote.lead')}</p>
               <div className="duel-advice__controls">
                 <AdviceChoiceFields choice={choice} disabled={pending} />
@@ -568,7 +560,6 @@ function DuelBatchList({
       <SeriesStatus view={view} />
       <SeriesMoveBox view={view} onMoved={onMoved} />
       <AutoVoteBox view={view} ready={batch.filter((item) => batchStatus(item) === 'ready').length} keySaved={claudeKeySaved} onChanged={onMoved} />
-      <p className="duel-home__note">{t('duel.batch.hint')}</p>
       <ol className="duel-batch__list">
         {batch.map((item) => {
           const status = batchStatus(item)
@@ -1207,7 +1198,6 @@ function DuelHistory({ onBack }: { onBack: () => void }): JSX.Element {
           </p>
         )}
         <h1 className="duel-summary__title">{t('duel.history.title')}</h1>
-        <p className="duel-summary__lead">{t('duel.history.lead')}</p>
 
         <div className="duel-history__filters" role="radiogroup" aria-label={t('duel.history.title')}>
           {(['all', ...DUEL_CATEGORIES] as const).map((id) => (
@@ -1611,7 +1601,6 @@ function DuelReviewScreen({ onBack }: { onBack: () => void }): JSX.Element {
           {reviews && reviews.length > 0 && <span className="duel-review__count">{t('judge.review.left', { count: reviews.length })}</span>}
         </div>
         <h1 className="duel-summary__title">{t('judge.review.title')}</h1>
-        <p className="duel-summary__lead">{t('judge.review.lead')}</p>
         {error && <p className="duel__error">{error}</p>}
         {reviews === null && !error ? (
           <p className="duel-home__note">{t('common.loading')}</p>
@@ -1773,7 +1762,6 @@ function VisionDuelAsk({ busy, onSend, onError }: { busy: boolean; onSend: (imag
   return (
     <div className="duel-vision-ask">
       <h2 className="duel-vision-ask__title">{t('duel.vision.title')}</h2>
-      <p className="duel-vision-ask__hint">{t('duel.vision.hint')}</p>
       <div
         className={`duel-vision-drop${over ? ' duel-vision-drop--over' : ''}${image ? ' duel-vision-drop--filled' : ''}`}
         role="button"
@@ -2387,7 +2375,7 @@ export default function DuelPanel(): JSX.Element {
     content = (
       <div className="duel__scroll">
         <div className="duel-home">
-          <EmptyState title={t('app.mode.duel.title')} description={t('duel.lead')} />
+          <EmptyState title={t('app.mode.duel.title')} />
 
           <section className="duel-home__section" aria-labelledby="duel-category-title">
             <h2 id="duel-category-title" className="duel-home__label">
@@ -2407,13 +2395,11 @@ export default function DuelPanel(): JSX.Element {
                     <LineIcon d={CATEGORY_ICON[id]} />
                   </span>
                   <span className="duel-category__name">{t(CATEGORY_LABEL[id])}</span>
-                  <span className="duel-category__hint">{t(CATEGORY_HINT[id])}</span>
                 </button>
               ))}
             </div>
           </section>
 
-          {category === 'agent' && <p className="duel-home__note">{t('duel.agent.note')}</p>}
           <DuelMachineNote remote={plan?.remote} />
 
           {/* Étape 534 (Léo : « juste les 4 modes et on lance ») : plus de choix des modèles — Jaris les prend au hasard. */}
@@ -2467,7 +2453,6 @@ export default function DuelPanel(): JSX.Element {
                   </span>
                   <span className="duel-spoken__text">
                     <span className="duel-spoken__label">{t('duel.spoken.label')}</span>
-                    <span className="duel-spoken__hint">{t('duel.spoken.hint')}</span>
                   </span>
                 </button>
               )}
@@ -2492,7 +2477,6 @@ export default function DuelPanel(): JSX.Element {
                   </div>
                   {seriesMode && (
                     <>
-                      <p className="duel-home__note">{t(category === 'vision' ? 'duel.series.leadVision' : category === 'agent' ? 'duel.series.leadAgent' : 'duel.series.lead')}</p>
                       <div className="duel-series__count">
                         <span className="duel-series__count-label" id="duel-series-count">
                           {t('duel.series.perModel')}
@@ -2578,7 +2562,6 @@ export default function DuelPanel(): JSX.Element {
                   )}
                   {judgeMode && (
                     <>
-                      <p className="duel-home__note">{t('judge.lead')}</p>
                       <JudgeKeyBox status={claudeKey} onChanged={setClaudeKey} />
                       <div className="duel-series__count">
                         <span className="duel-series__count-label" id="duel-judge-count">
@@ -2624,7 +2607,6 @@ export default function DuelPanel(): JSX.Element {
                           )}
                         </span>
                         <span className="duel-pick__name">{t('judge.screens.label')}</span>
-                        <span className="duel-pick__meta">{t('judge.screens.hint')}</span>
                       </button>
                       <p className="duel-home__note">{t(judgeScreens ? 'judge.privacy.screens' : 'judge.privacy')}</p>
                     </>
@@ -2641,12 +2623,13 @@ export default function DuelPanel(): JSX.Element {
             </button>
           )}
 
-          <ul className="duel-home__facts">
-            {/* Étape 475 : en Vision, les modèles ne font rien sur le PC (ils décrivent une image, sans outil). Étape 504 :
-                en Agentique non plus — le PC est simulé (duel.agent.note le dit). */}
-            {category !== 'vision' && category !== 'agent' && <li>{t('duel.realActions')}</li>}
-            <li>{t('duel.anonymous')}</li>
-          </ul>
+          {/* Étape 475 : en Vision, les modèles ne font rien sur le PC (ils décrivent une image, sans outil). Étape 504 :
+              en Agentique non plus — le PC est simulé. Étape 534 : seul cet avertissement reste (plus de petits textes). */}
+          {category !== 'vision' && category !== 'agent' && (
+            <ul className="duel-home__facts">
+              <li>{t('duel.realActions')}</li>
+            </ul>
+          )}
 
           <section className="duel-home__section duel-ranking" aria-labelledby="duel-ranking-title">
             <div className="duel-ranking__head">
@@ -2672,7 +2655,6 @@ export default function DuelPanel(): JSX.Element {
             {ranking && ranking.pending > 0 && (
               <p className="duel-home__note duel-ranking__pending">{t('duel.ranking.pending', { count: ranking.pending })}</p>
             )}
-            <p className="duel-home__note">{t('duel.ranking.legend')}</p>
           </section>
         </div>
       </div>
@@ -3098,7 +3080,6 @@ export default function DuelPanel(): JSX.Element {
       <div className="duel__scroll">
         <div className="duel-summary">
           <h1 className="duel-summary__title">{t('duel.summary.title')}</h1>
-          <p className="duel-summary__lead">{t('duel.summary.lead')}</p>
           {view.error && <p className="duel-home__note duel-home__note--warn">{view.error}</p>}
 
           {!summary ? (

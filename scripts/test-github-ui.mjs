@@ -224,7 +224,7 @@ test('sans application GitHub configurée, aucun bouton GitHub', options, async 
 test('connexion : le code à coller s’affiche, puis la liste des dépôts du compte', options, async () => {
   await withPage(async (page) => {
     await page.click('.repo-picker__trigger')
-    assert.match(await page.textContent('.github-picker__panel'), /Connecte ton compte GitHub/)
+    assert.doesNotMatch(await page.textContent('.github-picker__panel'), /Connecte ton compte GitHub/, 'étape 534 : plus de petits textes')
     await page.click('.github-picker__primary')
     await page.waitForSelector('.github-picker__code')
     assert.equal(await page.textContent('.github-picker__code'), 'ABCD-1234')

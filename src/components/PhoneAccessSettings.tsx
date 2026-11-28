@@ -112,11 +112,10 @@ export default function PhoneAccessSettings(): JSX.Element {
     <div className="options-menu__section phone-access">
       <SettingGroup
         title={t('phone.group')}
-        description={t('phone.group.hint')}
       >
         <SettingRow
           label={t('phone.access')}
-          description={status.state === 'unsupported' ? status.message : t('phone.access.hint')}
+          description={status.state === 'unsupported' ? status.message : undefined}
         >
           <Toggle
             label={t('phone.access')}
@@ -213,7 +212,6 @@ export default function PhoneAccessSettings(): JSX.Element {
           )}
           <SettingRow
             label={t('phone.logout')}
-            description={t('phone.logout.hint')}
           >
             {confirmLogout ? (
               <span className="phone-access__confirm">
