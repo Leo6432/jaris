@@ -596,20 +596,35 @@ export function pairKey(a: string, b: string): string {
 }
 
 /**
- * Le prochain duel d'une session : la paire la moins jouée dans cette session (toutes les paires y passent avant
- * qu'une revienne), jamais deux fois de suite la même quand c'est possible, et A/B tirés au hasard — un modèle ne
- * doit pas être toujours « A ». `random` injectable pour les tests.
+ * Étape 535 : combien de fois deux modèles se sont affrontés — dans cette session (`played`) ET avant elle (`pastPairs`,
+ * clés de `countDuelPairs`, sans « :latest »).
+ */
+export function duelPairCount(
+  played: ReadonlyMap<string, number>,
+  pastPairs: ReadonlyMap<string, number>,
+  a: string,
+  b: string
+): number {
+  return (played.get(pairKey(a, b)) ?? 0) + (pastPairs.get(pairKey(baseModelTag(a), baseModelTag(b))) ?? 0)
+}
+
+/**
+ * Le prochain duel d'une session : la paire qui s'est le moins affrontée, en comptant cette session ET les duels déjà
+ * votés avant (étape 535, Léo : « pour pas tout le temps avoir deux mêmes modèles l'un contre l'autre »), jamais deux
+ * fois de suite la même quand c'est possible, et A/B tirés au hasard — un modèle ne doit pas être toujours « A ».
+ * `random` injectable pour les tests.
  */
 export function nextDuelPair(
   models: readonly string[],
   played: ReadonlyMap<string, number>,
   last: readonly [string, string] | null,
-  random: () => number = Math.random
+  random: () => number = Math.random,
+  pastPairs: ReadonlyMap<string, number> = new Map()
 ): [string, string] | null {
   if (models.length < DUEL_MIN_MODELS) return null
   const all: Array<[string, string]> = []
   for (let i = 0; i < models.length; i++) for (let j = i + 1; j < models.length; j++) all.push([models[i], models[j]])
-  const count = (p: [string, string]): number => played.get(pairKey(p[0], p[1])) ?? 0
+  const count = (p: [string, string]): number => duelPairCount(played, pastPairs, p[0], p[1])
   const fewest = Math.min(...all.map(count))
   let pool = all.filter((p) => count(p) === fewest)
   if (last && pool.length > 1) {

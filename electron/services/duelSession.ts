@@ -73,6 +73,7 @@ import {
   planDuelSeries,
   baseModelTag,
   countDuelPairs,
+  duelPairCount,
   countDuelsByModel,
   canRunDuelTogether,
   duelActionFromLog,
@@ -236,6 +237,8 @@ interface Session {
    */
   dropReason: string | null
   played: Map<string, number>
+  /** Étape 535 : combien de fois chaque paire s'est déjà affrontée AVANT cette session (votes et avis de Claude). */
+  pastPairs: Map<string, number>
   last: [string, string] | null
   round: RoundState | null
   /**
@@ -716,6 +719,7 @@ export async function startDuel(
     dropped: 0,
     dropReason: null,
     played: new Map(),
+    pastPairs: countDuelPairs([...getAllDuelVotes(), ...getDuelReviews()], category),
     last: null,
     round: null,
     batch: null,
@@ -816,7 +820,7 @@ async function prepare(current: Session, missing: string[], sizeOf: Map<string, 
 }
 
 function nextRound(current: Session): void {
-  const pair = nextDuelPair(current.models, current.played, current.last)
+  const pair = nextDuelPair(current.models, current.played, current.last, Math.random, current.pastPairs)
   if (!pair) {
     current.round = null
     return
@@ -1091,7 +1095,7 @@ export function startDuelBatch(prompts: readonly unknown[]): DuelSessionView {
   let last = current.last
   const rounds: RoundState[] = []
   for (const [index, prompt] of texts.entries()) {
-    const pair = nextDuelPair(current.models, planned, last)
+    const pair = nextDuelPair(current.models, planned, last, Math.random, current.pastPairs)
     if (!pair) break
     planned.set(pairKey(pair[0], pair[1]), (planned.get(pairKey(pair[0], pair[1])) ?? 0) + 1)
     last = pair
@@ -1786,6 +1790,7 @@ export async function restoreDuelSeries(): Promise<boolean> {
     dropped: snapshot.dropped,
     dropReason: snapshot.dropReason,
     played: new Map(),
+    pastPairs: countDuelPairs([...getAllDuelVotes(), ...getDuelReviews()], category),
     last: null,
     round: null,
     batch: rounds,
@@ -2316,7 +2321,7 @@ export function swapDuelModel(sideName: DuelSide): DuelSessionView {
   const index = sideName === 'a' ? 0 : 1
   // Comme pour un duel ordinaire, la paire (avec le modèle gardé) la moins jouée passe d'abord.
   const kept = round.pair[1 - index]
-  const count = (model: string): number => current.played.get(pairKey(model, kept)) ?? 0
+  const count = (model: string): number => duelPairCount(current.played, current.pastPairs, model, kept)
   const least = Math.min(...candidates.map(count))
   const tied = candidates.filter((model) => count(model) === least)
   const model = tied[Math.floor(Math.random() * tied.length)]

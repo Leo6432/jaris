@@ -276,6 +276,34 @@ test('ordre des duels : toutes les paires passent avant qu’une revienne, jamai
   assert.equal(duel.pairKey(...duel.nextDuelPair(['x', 'y'], new Map([[duel.pairKey('x', 'y'), 3]]), ['x', 'y'])), duel.pairKey('x', 'y'))
 })
 
+test('étape 535 : les duels déjà votés AVANT la session comptent — les paires qui se sont le moins affrontées passent d’abord', () => {
+  const models = ['m1', 'm2', 'm3', 'm4']
+  // m1/m2 se sont déjà battus 20 fois, m3/m4 5 fois (avant cette session, clés sans « :latest ») ; les 4 autres jamais.
+  const past = new Map([
+    [duel.pairKey('m1', 'm2'), 20],
+    [duel.pairKey('m3', 'm4'), 5]
+  ])
+  const played = new Map()
+  let last = null
+  const seen = []
+  let seed = 11
+  const random = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280)
+  for (let round = 0; round < 8; round++) {
+    const pair = duel.nextDuelPair(models, played, last, random, past)
+    const key = duel.pairKey(pair[0], pair[1])
+    played.set(key, (played.get(key) ?? 0) + 1)
+    seen.push(key)
+    last = pair
+  }
+  const old = [duel.pairKey('m1', 'm2'), duel.pairKey('m3', 'm4')]
+  // Les 4 paires jamais jouées passent d'abord (deux fois chacune), m1/m2 et m3/m4 n'arrivent pas en 8 duels.
+  assert.equal(new Set(seen.slice(0, 4)).size, 4)
+  assert.ok(seen.every((key) => !old.includes(key)), 'une paire déjà beaucoup jouée revient avant les autres')
+  // « :latest » ne fait pas une paire différente.
+  assert.equal(duel.duelPairCount(new Map(), past, 'm1:latest', 'm2'), 20)
+  assert.equal(duel.duelPairCount(new Map([[duel.pairKey('m1', 'm2'), 2]]), past, 'm2', 'm1'), 22)
+})
+
 test('actions sur le PC : lues dans la ligne du journal, avec ce qu’il faut vérifier', () => {
   // Le format exact écrit par assistant.ts (« Outil appelé : nom(arguments JSON) »).
   const line = (tool, args) => `Outil appelé : ${tool}(${JSON.stringify(args)})`

@@ -13472,3 +13472,19 @@ pour toi dans le GitHub, pas visibles » ; réponses : « tout Jaris », « gard
   retiré par erreur puis remis). Les messages d'état (enregistrement en cours, micro absent, Ollama…) restent.
 - Captures (Options → Voix et Modèles, Duel, installation) : « Je valide ». Tests : 14 tests qui vérifiaient ces textes
   vérifient maintenant qu'ils ne s'affichent plus.
+
+## Étape 535 — Duel : les paires qui se sont le moins affrontées passent d'abord, toutes sessions comprises (0.84.1)
+
+Léo : « le mode duel choisit bien les modèles qui se sont le moins battus contre, pour pas tout le temps avoir deux
+mêmes modèles l'un contre l'autre, qui peut biaiser le classement ? » — puis « oui » au correctif.
+- **Avant** : le choix des 5 modèles prenait bien ceux qui ont le moins de duels, mais l'ordre des paires ne comptait
+  que la session en cours (`played` vide au départ) : une paire déjà jouée 20 fois pouvait revenir en premier. Seules
+  les séries (étape 455) comptaient les duels passés.
+- **Maintenant** : chaque session lit au départ combien de fois chaque paire s'est déjà affrontée (`pastPairs` =
+  `countDuelPairs` des votes ET des avis de Claude à vérifier, dans la catégorie, sans « :latest »). `nextDuelPair` et
+  `duelPairCount` additionnent session + passé : duel suivant, file de duels Code, et « changer de modèle » d'un côté.
+  Une seule règle, posée dans `shared/duel.ts`.
+- Le classement n'était pas faussé (il compte les votes par paire), mais des duels étaient gaspillés.
+- Tests (mordent tous les deux) : test-duel.mjs (paires jamais jouées d'abord, « :latest » = même paire) et
+  test-duel-session.mjs (session réelle : la seule paire jamais jouée sort au premier duel, 4 fois de suite ; des votes
+  d'une autre catégorie ne comptent pas).

@@ -2378,3 +2378,23 @@ test('étape 531 : avis de Claude en Agentique — tous les outils de chaque mes
     delete globalThis.__duelAgentRun
   }
 })
+
+test('étape 535 : une session ordinaire compte les duels déjà votés — la paire jamais jouée passe en premier', async () => {
+  const vote = (a, b) => ({ id: `v-${a}-${b}-${Math.random()}`, category: 'conversation', at: 0, sessionId: 'ancienne', modelA: a, modelB: b, outcome: 'a' })
+  const [alpha, bravo, charlie, delta] = MODELS
+  const pairs = [[alpha, bravo], [alpha, charlie], [alpha, delta], [bravo, charlie], [bravo, delta]]
+  // 10 duels déjà faits pour chaque paire, sauf charlie/delta (jamais) ; des votes Code ne comptent pas.
+  const priorVotes = pairs.flatMap(([a, b]) => Array.from({ length: 10 }, () => vote(a, b)))
+  priorVotes.push(...Array.from({ length: 30 }, () => ({ ...vote(charlie, delta), category: 'code' })))
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const env = setup({ installed: MODELS, priorVotes })
+    await readySession(env, 4)
+    env.session.askDuel('Ouvre le Bloc-notes')
+    await waitFor(() => env.session.getDuelView().round.a.status === 'done', 'A a fini')
+    env.session.runDuelB()
+    await waitFor(() => env.session.getDuelView().round.b.status === 'done', 'B a fini')
+    const { revealed } = (await env.session.voteDuel('a')).round
+    assert.deepEqual([revealed.a, revealed.b].sort(), [charlie, delta].sort(), 'la paire jamais jouée passe d’abord')
+    await env.session.endDuel(true)
+  }
+})
