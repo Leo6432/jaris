@@ -249,6 +249,13 @@ async function withPage(run, init = '', size = { width: 1280, height: 860 }) {
 }
 
 const options = { skip: chromium ? false : 'Playwright indisponible dans cet environnement' }
+
+/** Étape 534 : la voix, le vote de Claude, les séries et la clé Claude sont dans « Réglages du duel », replié par défaut. */
+async function openSettings(page) {
+  const toggle = page.locator('.duel-home__settings-toggle')
+  await toggle.waitFor()
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click()
+}
 const NAMES = ['qwen3.5', 'granite4.2', 'ministral', 'gemma4', 'Qwen3.5', 'Granite']
 
 /** Laisse React finir son rendu après un évènement simulé (piège noté à l'étape 324). */
@@ -266,17 +273,18 @@ test('accueil : quatre catégories (Discussion, Agentique, Code, Vision), le nom
     await page.waitForFunction(() => window.__calls.some((c) => c[0] === 'plan' && c[1] === 'vision'))
     assert.doesNotMatch(await page.textContent('.duel-home__facts'), /agissent vraiment/)
     // Étape 476 : en Vision, la clé Claude (facultative) pour son avis avant le vote — et ce qui part chez Anthropic.
+    // Étape 534 : dans « Réglages du duel », replié par défaut.
+    assert.equal(await page.locator('#duel-advice-title').count(), 0, 'replié par défaut')
+    await page.click('.duel-home__settings-toggle')
     assert.match(await page.textContent('#duel-advice-title'), /Avis de Claude/)
     assert.match(await page.textContent('.duel-judge'), /envoyées à Anthropic/)
     assert.equal(await page.locator('.duel-judge .duel-judge__key-input').count(), 1)
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/vision-0-accueil-cle.png`, fullPage: true })
     await page.click('.duel-category:has-text("Discussion")')
-    await page.waitForSelector('.duel-size')
-    assert.deepEqual(await page.locator('.duel-sizes:not(.duel-pickmode):not(.duel-remote__mode):not(.duel-judge__modes) .duel-size').allTextContents(), ['4', '5', '6'])
-    assert.equal(await page.locator('.duel-sizes:not(.duel-pickmode):not(.duel-remote__mode):not(.duel-judge__modes) .duel-size[aria-checked="true"]').textContent(), '5', '5 modèles par défaut')
-    assert.match(await page.textContent('.duel-home'), /Modèles à télécharger : 2 \(9,8 Go\)/)
-    await page.click('.duel-size:has-text("4")')
-    assert.match(await page.textContent('.duel-home'), /Modèles à télécharger : 1 \(5,2 Go\)/)
+    // Étape 534 (Léo : « juste les 4 modes et on lance ») : plus de choix du nombre de modèles — 5 au hasard, dit en une ligne.
+    await page.waitForFunction(() => /5 modèles au hasard/.test(document.querySelector('.duel-home__status')?.textContent ?? ''))
+    assert.equal((await page.textContent('.duel-home__status')).replace(/\u202f|\u00a0/g, ' '), '5 modèles au hasard · Modèles à télécharger : 2 (9,8 Go).')
+    assert.equal(await page.locator('.duel-pickmode, .duel-pick, #duel-size-title').count(), 0)
     // Le classement des votes déjà donnés, avec les noms : ce sont des duels passés, plus rien n'est anonyme.
     assert.match(await page.textContent('.duel-ranking__list'), /granite4\.2.*Victoires 2 · Défaites 0 · Égalités 1/s)
     // Étape 358, comme Arena : points (tous partent de 0), marge à 95 % et rangs possibles.
@@ -291,14 +299,14 @@ test('accueil : quatre catégories (Discussion, Agentique, Code, Vision), le nom
     // Étape 430 : les votes de ce PC pas encore envoyés ne comptent pas, et l'écran le dit.
     assert.match(await page.textContent('.duel-ranking__pending'), /Votes pas encore envoyés : 2\. Ils compteront dans le classement/)
     await page.click('.duel-home__start')
-    assert.deepEqual((await page.evaluate(() => window.__calls)).find((c) => c[0] === 'start'), ['start', 'code', 4])
+    assert.deepEqual((await page.evaluate(() => window.__calls)).find((c) => c[0] === 'start'), ['start', 'code', 5])
   })
 })
 
 test('accueil : pas assez de place sur le disque ou pas assez de modèles — on ne peut pas lancer, et on sait pourquoi', options, async () => {
   await withPage(
     async (page) => {
-      await page.waitForSelector('.duel-size')
+      await page.waitForSelector('.duel-home__status')
       assert.match(await page.textContent('.duel-home__note--warn'), /Pas assez de place sur le disque \(libre : 3 Go\)/)
       assert.equal(await page.isDisabled('.duel-home__start'), true)
     },
@@ -801,168 +809,28 @@ test('historique : accessible aussi pendant un duel, sans rien perdre du duel en
   }, init, { width: 760, height: 700 })
 })
 
-test('étape 363 : « Je choisis » montre tous les modèles, grise ceux que le PC ne peut pas, et exige au moins 4', options, async () => {
+// Étape 534 (Léo : « on ne va plus pouvoir choisir les modèles qu'on veut, on va juste avoir les 4 modes et on lance ») :
+// l'accueil = 4 modes, une ligne, « Lancer », et « Réglages du duel » replié (voix, qui vote, séries).
+test('étape 534 : accueil simplifié — 4 modes, Lancer (5 modèles au hasard), réglages repliés', options, async () => {
   await withPage(async (page) => {
-    await page.waitForSelector('.duel-pickmode')
-    await page.getByRole('radio', { name: 'Je choisis' }).click()
-    await page.waitForSelector('.duel-pick')
-    const rows = await page.$$eval('.duel-pick', (els) => els.map((el) => ({ text: el.textContent, disabled: el.disabled })))
-    assert.equal(rows.length, 7, 'tous les modèles, même ceux que le PC ne peut pas faire tourner')
-    const big = rows.find((r) => r.text.includes('Devstral') || r.text.includes('devstral'))
-    assert.equal(big.disabled, true)
-    assert.match(big.text, /Trop gros pour ce PC/)
-    // Étape 376 : un score d'appel d'outils ne grise plus rien ; une version d'Ollama trop ancienne, oui.
-    const tooNew = rows.find((r) => /bolt/i.test(r.text))
-    assert.equal(tooNew.disabled, true)
-    assert.match(tooNew.text, /0\.40\.10/)
-    // Grisé pour de vrai (style calculé), et un clic dessus ne coche rien.
-    const greyed = await page.$eval('.duel-pick--unavailable', (el) => getComputedStyle(el).color)
-    const normal = await page.$eval('.duel-pick:not(.duel-pick--unavailable)', (el) => getComputedStyle(el).color)
-    assert.notEqual(greyed, normal)
-    await page.locator('.duel-pick--unavailable').first().click({ force: true })
-    assert.equal(await page.$$eval('.duel-pick[aria-checked="true"]', (els) => els.length), 0)
-
-    const start = page.locator('.duel-home__start')
-    const enabled = [0, 1, 2]
-    for (const i of enabled) await page.locator('.duel-pick:not(:disabled)').nth(i).click()
-    assert.equal(await start.isDisabled(), true, 'moins de 4 : on ne peut pas lancer')
-    assert.match(await page.textContent('.duel-home'), /Modèles choisis : 3 \(minimum 4\)/)
-    await page.locator('.duel-pick:not(:disabled)').nth(3).click()
-    assert.match(await page.textContent('.duel-home'), /Modèles choisis : 4/)
-    assert.match(await page.textContent('.duel-home'), /Modèles à télécharger : 2/)
-    assert.equal(await start.isDisabled(), false)
-    // La case cochée est habillée par le CSS de Jaris (fond d'accent), pas une case du navigateur.
-    const box = await page.$eval('.duel-pick--checked .duel-pick__box', (el) => getComputedStyle(el).backgroundColor)
-    assert.notEqual(box, 'rgba(0, 0, 0, 0)')
-    await start.click()
-    const call = await page.evaluate(() => window.__calls.find((c) => Array.isArray(c) && c[0] === 'start'))
-    assert.deepEqual(call, ['start', 'conversation', ['granite4.2:8b', 'qwen3.5:9b', 'ministral-3:8b', 'gemma4:12b']])
-  })
-})
-
-test('étape 414 : « Les plus rapides » — Jaris prend les N modèles les plus rapides sur ce PC, Léo choisit seulement combien', options, async () => {
-  const init = `window.__plan = { category: 'conversation', available: 5, freeDiskGb: 120, downloadBudgetGb: 115,
-      sizes: [{ count: 4, toDownload: 1, downloadGb: 5.2, fitsDisk: true }, { count: 5, toDownload: 2, downloadGb: 9.8, fitsDisk: true }],
-      models: [
-        { model: 'granite4.2:8b', vramGb: 5.2, reason: null, installed: true, speed: 81.4, speedKind: 'measured' },
-        { model: 'qwen3.5:9b', vramGb: 6.6, reason: null, installed: true, speed: 42, speedKind: 'measured' },
-        { model: 'ministral-3:8b', vramGb: 6, reason: null, installed: false, speed: 95, speedKind: 'measured' },
-        { model: 'gemma4:12b', vramGb: 8, reason: null, installed: false, speed: 30, speedKind: 'measured' },
-        { model: 'qwen3.8:27b', vramGb: 17, reason: null, installed: true, speed: 12, speedKind: 'measured' },
-        { model: 'phi4-mini', vramGb: 3, reason: null, installed: false, speed: null, speedKind: null },
-        { model: 'devstral-small-2:24b', vramGb: 15, reason: { kind: 'tooBig', needGb: 15, budgetGb: 7 }, speed: 200, speedKind: 'measured' }
-      ] }`
-  await withPage(async (page) => {
-    await page.waitForSelector('.duel-pickmode')
-    const modes = await page.$$eval('.duel-pickmode [role=radio]', (els) => els.map((el) => el.textContent))
-    assert.deepEqual(modes, ['Au hasard', 'Les plus rapides', 'Je choisis'])
-    await page.getByRole('radio', { name: 'Les plus rapides' }).click()
-    await page.waitForSelector('.duel-fast__item')
-    // 5 par défaut ; du plus rapide au plus lent ; ni le modèle de vitesse inconnue, ni le trop gros.
-    const rows = await page.$$eval('.duel-fast__item', (els) => els.map((el) => el.textContent))
-    assert.equal(rows.length, 5)
-    assert.match(rows[0], /95 tok\/s/)
-    assert.match(rows[1], /81 tok\/s/)
-    // Étape 498 : plus de vitesse estimée (« ≈ ») à partir d'une vitesse publiée — seulement des mesures de ce PC.
-    assert.ok(!rows.some((r) => r.includes('≈')))
-    assert.match(rows[4], /12 tok\/s/)
-    assert.ok(!rows.some((r) => /phi4|Phi/i.test(r) || /devstral/i.test(r)))
-    assert.match(await page.getAttribute('.duel-fast__item .duel-pick__speed', 'title'), /Mesurée sur ton PC \(test de vitesse\)/)
-    // Pas de 6 : seulement 5 modèles ont une vitesse connue.
-    const six = page.locator('.duel-home [role=radiogroup][aria-label="Les plus rapides"] [role=radio]', { hasText: '6' })
-    assert.equal(await six.isDisabled(), true)
-    await page.locator('.duel-home [role=radiogroup][aria-label="Les plus rapides"] [role=radio]', { hasText: '4' }).click()
-    assert.equal(await page.$$eval('.duel-fast__item', (els) => els.length), 4)
-    assert.match(await page.textContent('.duel-home'), /Modèles à télécharger : 2/)
-    // Lisible : la vitesse reste dans sa ligne, rien ne déborde.
-    const fits = await page.$$eval('.duel-fast__item', (els) => els.every((el) => {
-      const r = el.getBoundingClientRect()
-      return [...el.children].every((c) => { const b = c.getBoundingClientRect(); return b.left >= r.left - 0.5 && b.right <= r.right + 0.5 })
-    }))
-    assert.equal(fits, true)
-    // Le bouton 4 est vraiment celui choisi (couleur d'accent), 6 grisé.
-    const looks = await page.$$eval('.duel-home [role=radiogroup][aria-label="Les plus rapides"] [role=radio]', (els) =>
-      els.map((el) => ({ checked: el.getAttribute('aria-checked'), disabled: el.disabled })))
-    assert.deepEqual(looks.map((l) => l.checked), ['true', 'false', 'false'])
-    const style = (n) => page.$eval(`.duel-home [role=radiogroup][aria-label="Les plus rapides"] [role=radio]:nth-child(${n})`, (el) => getComputedStyle(el).borderTopStyle)
-    assert.equal(await style(3), 'dashed', '6 se voit impossible')
-    assert.equal(await style(2), 'solid')
-    if (process.env.JARIS_SHOT) {
-      await page.mouse.move(0, 0)
-      await page.waitForTimeout(400)
-      await page.screenshot({ path: process.env.JARIS_SHOT })
-    }
-    await page.locator('.duel-home__start').click()
-    const call = await page.evaluate(() => window.__calls.find((c) => Array.isArray(c) && c[0] === 'start'))
-    assert.deepEqual(call, ['start', 'conversation', ['ministral-3:8b', 'granite4.2:8b', 'qwen3.5:9b', 'gemma4:12b']])
-  }, init, { width: 760, height: 1100 })
-})
-
-test('étape 414 : « Les plus rapides » sans assez de vitesses connues, ou sur une autre machine — on sait pourquoi, rien ne part', options, async () => {
-  const few = `window.__plan = { category: 'conversation', available: 5, freeDiskGb: 120, downloadBudgetGb: 115,
-      sizes: [{ count: 4, toDownload: 0, downloadGb: 0, fitsDisk: true }],
-      models: ['a:1b', 'b:2b', 'c:3b', 'd:4b', 'e:5b'].map((model, i) => ({ model, vramGb: 2, reason: null, installed: true, speed: i < 2 ? 50 : null, speedKind: i < 2 ? 'measured' : null })) }`
-  await withPage(async (page) => {
-    await page.waitForSelector('.duel-pickmode')
-    await page.getByRole('radio', { name: 'Les plus rapides' }).click()
-    await page.waitForSelector('.duel-home__note--warn')
-    assert.match(await page.textContent('.duel-home'), /au moins 4 modèles dont la vitesse est connue \(ici : 2\)/)
-    assert.equal(await page.locator('.duel-home__start').isDisabled(), true)
-  }, few)
-  // Exactement 4 vitesses connues alors que 5 était choisi : c'est 4 qui est coché (jamais un nombre grisé coché), et ça part.
-  const four = few.replace('i < 2 ? 50 : null', 'i < 4 ? 50 - i : null').replace("i < 2 ? 'measured' : null", "i < 4 ? 'measured' : null")
-  await withPage(async (page) => {
-    await page.waitForSelector('.duel-pickmode')
-    await page.getByRole('radio', { name: 'Les plus rapides' }).click()
-    await page.waitForSelector('.duel-fast__item')
-    const looks = await page.$$eval('.duel-home [role=radiogroup][aria-label="Les plus rapides"] [role=radio]', (els) =>
-      els.map((el) => `${el.textContent}:${el.getAttribute('aria-checked')}:${el.disabled}`))
-    assert.deepEqual(looks, ['4:true:false', '5:false:true', '6:false:true'])
-    await page.locator('.duel-home__start').click()
-    const call = await page.evaluate(() => window.__calls.find((c) => Array.isArray(c) && c[0] === 'start'))
-    assert.deepEqual(call, ['start', 'conversation', ['a:1b', 'b:2b', 'c:3b', 'd:4b']])
-  }, four)
-  const away = `window.__plan = { category: 'conversation', available: 5, freeDiskGb: null, sizes: [{ count: 4, toDownload: 0, downloadGb: 0, fitsDisk: true }],
-      machine: { vramGb: 288, ramGb: 188 }, remote: { host: 'https://pod-11434.proxy.runpod.net', version: '0.40.10', error: null },
-      models: ['a:1b', 'b:2b', 'c:3b', 'd:4b'].map((model) => ({ model, vramGb: 2, reason: null, installed: true, speed: null, speedKind: null })) }`
-  await withPage(async (page) => {
-    await page.waitForSelector('.duel-pickmode')
-    await page.getByRole('radio', { name: 'Les plus rapides' }).click()
-    await page.waitForSelector('.duel-home__note--warn')
-    // Étape 464 (Léo : « une personne qui installe Jaris ne va pas comprendre ») : dit pourquoi, sans parler du PC.
-    assert.match(await page.textContent('.duel-home'), /Une machine louée est connectée : Jaris ne connaît pas encore la vitesse des modèles sur cette machine/)
-    assert.match(await page.textContent('.duel-home'), /Choisis plutôt « Au hasard » ou « Je choisis »\./)
-    assert.equal(await page.locator('.duel-home__start').isDisabled(), true)
-  }, away)
-})
-
-test('étape 414 : « Je choisis » montre aussi la vitesse de chaque modèle sur ce PC', options, async () => {
-  const init = `window.__plan = { category: 'conversation', available: 5, freeDiskGb: 120, downloadBudgetGb: 115,
-      sizes: [{ count: 4, toDownload: 1, downloadGb: 5.2, fitsDisk: true }, { count: 5, toDownload: 2, downloadGb: 9.8, fitsDisk: true }],
-      models: [
-        { model: 'granite4.2:8b', vramGb: 5.2, reason: null, installed: true, speed: 81.4, speedKind: 'measured' },
-        { model: 'qwen3.5:9b', vramGb: 6.6, reason: null, installed: true, speed: 42, speedKind: 'measured' },
-        { model: 'ministral-3:8b', vramGb: 6, reason: null, installed: false, speed: 95, speedKind: 'measured' },
-        { model: 'gemma4:12b', vramGb: 8, reason: null, installed: false, speed: 30, speedKind: 'measured' },
-        { model: 'qwen3.8:27b', vramGb: 17, reason: null, installed: true, speed: 12, speedKind: 'measured' },
-        { model: 'phi4-mini', vramGb: 3, reason: null, installed: false, speed: null, speedKind: null },
-        { model: 'devstral-small-2:24b', vramGb: 15, reason: { kind: 'tooBig', needGb: 15, budgetGb: 7 }, speed: 200, speedKind: 'measured' }
-      ] }`
-  await withPage(async (page) => {
-    await page.waitForSelector('.duel-pickmode')
-    await page.getByRole('radio', { name: 'Je choisis' }).click()
-    await page.waitForSelector('.duel-pick')
-    const granite = page.locator('.duel-pick', { hasText: /granite/i })
-    assert.match(await granite.textContent(), /81 tok\/s/)
-    assert.equal(await page.locator('.duel-pick', { hasText: /phi4/i }).locator('.duel-pick__speed').count(), 0, 'vitesse inconnue : rien d’inventé')
-  }, init)
-})
-
-test('étape 363 : « Au hasard » garde le nombre de modèles comme avant', options, async () => {
-  await withPage(async (page) => {
-    await page.waitForSelector('.duel-pickmode')
-    assert.equal(await page.getByRole('radio', { name: 'Au hasard' }).getAttribute('aria-checked'), 'true')
-    assert.equal(await page.$$eval('.duel-pick', (els) => els.length), 0)
+    await page.waitForSelector('.duel-home__status')
+    assert.equal(await page.locator('.duel-category').count(), 4)
+    assert.equal(await page.locator('.duel-pick, .duel-pickmode, .duel-size, .duel-fast__item').count(), 0, 'plus aucun choix de modèles')
+    const toggle = page.locator('.duel-home__settings-toggle')
+    assert.equal(await toggle.getAttribute('aria-expanded'), 'false')
+    assert.equal(await page.locator('.duel-spoken, .duel-judge').count(), 0, 'voix et vote repliés')
+    // Ordre de lecture : les modes, la ligne, le bouton, puis les réglages.
+    const top = (selector) => page.$eval(selector, (el) => el.getBoundingClientRect().top)
+    assert.ok((await top('.duel-categories')) < (await top('.duel-home__status')))
+    assert.ok((await top('.duel-home__status')) < (await top('.duel-home__start')))
+    assert.ok((await top('.duel-home__start')) < (await top('.duel-home__settings-toggle')))
+    // Le bouton prend toute la largeur des modes.
+    const [modes, start] = await page.evaluate(() => ['.duel-categories', '.duel-home__start'].map((s) => Math.round(document.querySelector(s).getBoundingClientRect().width)))
+    assert.equal(start, modes)
+    await toggle.click()
+    assert.equal(await toggle.getAttribute('aria-expanded'), 'true')
+    assert.equal(await page.locator('#duel-home-settings .duel-spoken').count(), 1)
+    assert.equal(await page.locator('#duel-home-settings .duel-judge').count(), 1)
     await page.locator('.duel-home__start').click()
     const call = await page.evaluate(() => window.__calls.find((c) => Array.isArray(c) && c[0] === 'start'))
     assert.deepEqual(call, ['start', 'conversation', 5])
@@ -1089,6 +957,7 @@ test('étape 382 : en Code, « Série » — nombre de duels par modèle réglab
   await withPage(async (page) => {
     await page.waitForSelector('.duel-category')
     // Pas de série hors Code : en Conversation, les modèles agissent sur le PC.
+    await openSettings(page)
     assert.equal(await page.locator('.duel-series__mode').count(), 0)
     await page.click('.duel-category:has-text("Code")')
     await page.waitForSelector('.duel-series__mode')
@@ -1115,54 +984,6 @@ test('étape 382 : en Code, « Série » — nombre de duels par modèle réglab
     await page.click('.duel-home__start')
     assert.deepEqual((await page.evaluate(() => window.__calls)).find((c) => c[0] === 'start'), ['start', 'code', 5, 11])
   })
-})
-
-test('étape 382 : « Tout cocher » prend tous les modèles disponibles, jamais ceux que le PC ne peut pas faire tourner', options, async () => {
-  await withPage(async (page) => {
-    await page.click('.duel-pickmode button:has-text("Je choisis")')
-    await page.waitForSelector('.duel-pick')
-    await page.click('button:has-text("Tout cocher")')
-    await settle(page)
-    assert.equal(await page.locator('.duel-pick[aria-checked="true"]').count(), 5)
-    assert.equal(await page.locator('.duel-pick--unavailable[aria-checked="true"]').count(), 0)
-    assert.equal(await page.locator('button:has-text("Tout cocher")').isDisabled(), true)
-    await page.click('button:has-text("Tout décocher")')
-    await settle(page)
-    assert.equal(await page.locator('.duel-pick[aria-checked="true"]').count(), 0)
-  })
-})
-
-test('étape 384 : en série, chaque modèle dit ses duels déjà faits et ce qu’il lui reste ; tout fait → départ bloqué et expliqué', options, async () => {
-  const plan = (duels) =>
-    `window.__plan = { category: 'code', available: 4, freeDiskGb: 120, downloadBudgetGb: 115, sizes: [{ count: 4, toDownload: 0, downloadGb: 0, fitsDisk: true }], machine: { vramGb: 8, ramGb: 32 }, models: [` +
-    `{ model: 'granite4.2:8b', vramGb: 5.2, reason: null, installed: true, duels: ${duels[0]} },` +
-    `{ model: 'qwen3.5:9b', vramGb: 6.6, reason: null, installed: true, duels: ${duels[1]} },` +
-    `{ model: 'ministral-3:8b', vramGb: 6, reason: null, installed: true, duels: ${duels[2]} },` +
-    `{ model: 'gemma4:12b', vramGb: 8, reason: null, installed: true, duels: ${duels[3]} }] }`
-  const open = async (page) => {
-    await page.click('.duel-category:has-text("Code")')
-    await page.click('.duel-pickmode button:has-text("Je choisis")')
-    await page.click('.duel-series__mode button:has-text("Série")')
-    await page.click('button:has-text("Tout cocher")')
-    await settle(page)
-  }
-  await withPage(async (page) => {
-    await open(page)
-    const lines = await page.locator('.duel-pick__duels').allTextContents()
-    assert.deepEqual(lines, ['Faits : 6 · à faire : 4', 'Faits : 10 · à faire : 0', 'Faits : 0 · à faire : 10', 'Faits : 12 · à faire : 0'])
-    // Moins de duels qu'en repartant de zéro (4 × 10 / 2 = 20).
-    const total = Number((await page.textContent('.duel-home')).match(/environ (\d+)/)[1])
-    assert.ok(total < 20 && total >= 10, `${total} duels`)
-    assert.equal(await page.locator('.duel-home__start').isDisabled(), false)
-    // Sur une ligne, dans la carte du modèle, sans déborder.
-    const fits = await page.locator('.duel-pick').first().evaluate((el) => el.scrollWidth <= el.clientWidth)
-    assert.ok(fits)
-  }, plan([6, 10, 0, 12]))
-  await withPage(async (page) => {
-    await open(page)
-    assert.match(await page.textContent('.duel-home'), /déjà 10 duels chacun/)
-    assert.equal(await page.locator('.duel-home__start').isDisabled(), true)
-  }, plan([10, 11, 12, 10]))
 })
 
 const SERIES_VIEW = (series) =>
@@ -1286,6 +1107,7 @@ const REVIEW = (id, prompt, outcome = 'a') =>
 
 test('étape 399 : « Qui vote ? » — Claude demande la clé, puis lance avec le nombre de duels par modèle', options, async () => {
   await withPage(async (page) => {
+    await openSettings(page)
     await page.waitForSelector('.duel-judge__mode')
     assert.deepEqual(await page.locator('.duel-judge__mode').allTextContents(), ['Moi', 'Claude (ma clé API)'])
     assert.equal(await page.locator('.duel-judge__mode[aria-checked="true"]').textContent(), 'Moi', 'Léo vote par défaut')
@@ -1316,6 +1138,7 @@ test('étape 399 : « Qui vote ? » — Claude demande la clé, puis lance avec 
 test('étape 399 : « Montrer mon écran à Claude » — cochée par défaut, décochée elle n’envoie aucune capture, et le texte le dit', options, async () => {
   await withPage(
     async (page) => {
+      await openSettings(page)
       await page.click('.duel-judge__mode:has-text("Claude")')
       await page.waitForSelector('.duel-judge__screens')
       assert.equal(await page.getAttribute('.duel-judge__screens', 'aria-checked'), 'true')
@@ -1338,6 +1161,7 @@ test('étape 399 : « Montrer mon écran à Claude » — cochée par défaut, d
 test('étape 399 : clé refusée — le vrai message s’affiche, rien n’est enregistré', options, async () => {
   await withPage(
     async (page) => {
+      await openSettings(page)
       await page.click('.duel-judge__mode:has-text("Claude")')
       await page.fill('.duel-judge__key-input', 'sk-ant-api03-abcdefghijklmnopqrstuvwxyz1234')
       await page.click('.duel-judge__key button[type=submit]')
@@ -1351,6 +1175,7 @@ test('étape 399 : clé refusée — le vrai message s’affiche, rien n’est e
 
 test('étape 399 : en Code, pas de juge Claude (Code garde la série)', options, async () => {
   await withPage(async (page) => {
+    await openSettings(page)
     await page.waitForSelector('.duel-judge__mode')
     await page.click('.duel-category:has-text("Code")')
     await page.waitForSelector('.duel-series__mode')
@@ -1361,6 +1186,7 @@ test('étape 399 : en Code, pas de juge Claude (Code garde la série)', options,
 test('étape 399 : vérification façon Tinder — un vote à la fois, Valider, ← pour refuser, puis le bilan', options, async () => {
   await withPage(
     async (page) => {
+      await openSettings(page)
       await page.waitForSelector('.duel-judge__review-open')
       assert.match(await page.textContent('.duel-judge__review-open'), /à vérifier : 2/)
       await page.click('.duel-judge__review-open')
@@ -1496,27 +1322,6 @@ test('étape 415 : en duel Code, un champ pour demander une modification aux deu
 })
 
 // Jusqu'à la version 0.49.1 : t('duel.series.allDone', { count }) écrivait « ont déjà 1 duels chacun ».
-test('série : « 1 duel chacun » au singulier, « 2 duels chacun » au pluriel', options, async () => {
-  const plan = (duels) =>
-    `window.__plan = { category: 'code', available: 4, freeDiskGb: 120, downloadBudgetGb: 115, sizes: [{ count: 4, toDownload: 0, downloadGb: 0, fitsDisk: true }], machine: { vramGb: 8, ramGb: 32 }, models: [` +
-    ['granite4.2:8b', 'qwen3.5:9b', 'ministral-3:8b', 'gemma4:12b'].map((model) => `{ model: '${model}', vramGb: 6, reason: null, installed: true, duels: ${duels} }`).join(',') +
-    `] }`
-  for (const [perModel, expected] of [[1, /déjà 1 duel chacun :/], [2, /déjà 2 duels chacun :/]]) {
-    await withPage(async (page) => {
-      await page.click('.duel-category:has-text("Code")')
-      await page.click('.duel-pickmode button:has-text("Je choisis")')
-      await page.click('.duel-series__mode button:has-text("Série")')
-      await page.click('button:has-text("Tout cocher")')
-      await settle(page)
-      // Le nombre de duels par modèle descend jusqu'à la valeur voulue.
-      while (Number(await page.textContent('.duel-series__value')) > perModel) await page.click('.duel-series__step >> nth=0')
-      await settle(page)
-      assert.match(await page.textContent('.duel-home'), expected)
-      assert.doesNotMatch(await page.textContent('.duel-home'), /1 duels/)
-    }, plan(5))
-  }
-})
-
 /** Étape 504 : une Discussion lue à voix haute (l'ancien duel Vocal) dont la réponse A a un son : il se joue tout seul, dès qu'il arrive (le test décide quand). */
 const VOICE_ROUND = `
   window.__category = 'conversation'
@@ -1766,6 +1571,7 @@ test('étape 480 : la clé Claude (facultative) sur l’accueil de chaque catég
   await withPage(async (page) => {
     await page.waitForSelector('.duel-category')
     // Conversation, « Moi » : la clé pour l'avis, sans rien changer à « Qui vote ? ».
+    await openSettings(page)
     assert.match(await page.textContent('.duel-judge'), /laquelle des deux réponses il préfère/)
     assert.equal(await page.locator('.duel-judge .duel-judge__key-input').count(), 1)
     await page.click('.duel-category:has-text("Code")')
@@ -1782,6 +1588,7 @@ test('étape 484 : série Vision — « Série (je vote plus tard) » en Vision,
   await withPage(async (page) => {
     await page.waitForSelector('.duel-category')
     await page.click('.duel-category:has-text("Vision")')
+    await openSettings(page)
     await page.waitForSelector('#duel-series-title')
     await page.click('.duel-series__mode .duel-size:has-text("Série")')
     assert.match(await page.textContent('.duel-home__section:has(#duel-series-title)'), /images tirées au hasard parmi les images proposées/)
@@ -1892,6 +1699,7 @@ test('étape 488 : l’historique dit quand c’est Claude qui a voté (et avec 
 // d'un bouton (pas de question à écrire), et le test automatique ne s'affiche qu'après le vote.
 test('étape 504 : « Lire les réponses à voix haute » — seulement en Discussion, envoyé au lancement', options, async () => {
   await withPage(async (page) => {
+    await openSettings(page)
     await page.waitForSelector('.duel-spoken')
     assert.equal(await page.getAttribute('.duel-spoken', 'aria-checked'), 'false')
     await page.click('.duel-spoken')
@@ -1908,6 +1716,7 @@ test('étape 504 : « Lire les réponses à voix haute » — seulement en Discu
     assert.equal(await page.evaluate(() => window.__spoken), false)
   })
   await withPage(async (page) => {
+    await openSettings(page)
     await page.waitForSelector('.duel-spoken')
     await page.click('.duel-spoken')
     await page.click('.duel-home__start')
@@ -1917,6 +1726,7 @@ test('étape 504 : « Lire les réponses à voix haute » — seulement en Discu
   // À 760 px : la case tient sur la largeur, son explication passe à la ligne au lieu de déborder.
   await withPage(
     async (page) => {
+      await openSettings(page)
       await page.waitForSelector('.duel-spoken')
       const box = await page.evaluate(() => {
         const el = document.querySelector('.duel-spoken')
@@ -2017,6 +1827,7 @@ test('étape 506 : « Une tâche au hasard » (rien de choisi) ; et la série en
   await withPage(async (page) => {
     await page.waitForSelector('.duel-category')
     await page.click('.duel-category:has-text("Agentique")')
+    await openSettings(page)
     await page.waitForSelector('#duel-series-title')
     await page.click('.duel-series__mode .duel-size:has-text("Série")')
     assert.match(await page.textContent('.duel-home__section:has(#duel-series-title)'), /tâches tirées au hasard et jouées sur un PC simulé/)

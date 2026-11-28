@@ -14,6 +14,7 @@ import type {
   ModelRole,
   DuelModelOption,
   DuelUnavailableReason,
+  MemoryMode,
   MyModelPicks,
   Profile,
   ModelToTest,
@@ -1628,7 +1629,7 @@ export function describeModelsToTest(
 export async function getModelOverview(profile?: Profile | null): Promise<ModelOverviewResult> {
   const ugiScores = parseUgiScores()
   const { vramGb } = await detectGpu()
-  const picks = computeModelPicks(vramGb, detectRamGb(), ugiScores)
+  const picks = computeModelPicks(vramGb, detectRamGb(), ugiScores, new Set(), {}, profile?.memoryMode)
   const activeModels = {
     flash: profile?.models?.flash ?? picks.flash.model,
     medium: profile?.models?.medium ?? picks.medium.model,
@@ -1691,7 +1692,9 @@ function computeModelPicks(
   ugiScores: ReadonlyMap<string, number>,
   exclude: ReadonlySet<string> = new Set(),
   // Étape 360 : les modèles déjà en service, gardés sauf preuve qu'un autre est meilleur (provenBetter).
-  current: Partial<Record<'flash' | 'medium' | 'large' | 'code' | 'vision', string>> = {}
+  current: Partial<Record<'flash' | 'medium' | 'large' | 'code' | 'vision', string>> = {},
+  // Étape 534 : la mémoire que les modèles ont le droit d'utiliser (MemoryMode, réglage de Léo).
+  memoryMode: MemoryMode = 'balanced'
 ): {
   flash: ModelOverviewEntry
   medium: ModelOverviewEntry
@@ -1706,7 +1709,13 @@ function computeModelPicks(
   // l'OS/les autres logiciels) — jamais pour les autres candidats, qui doivent tenir entièrement en VRAM
   // pour un usage voix/chat temps réel sans à-coups.
   const ramOffloadBudgetGb = budgetGb + Math.max(0, ramGb - RESOURCE_SAFETY_MARGIN_GB)
-  const budgetForCandidate = (model: string): number => (LARGE_RAM_OFFLOAD_MODELS.has(model) ? ramOffloadBudgetGb : budgetGb)
+  // Étape 534 : « Le plus de modèles » ouvre la RAM à tous les modèles ; sinon, seuls ceux faits pour déborder.
+  const budgetForCandidate = (model: string): number =>
+    memoryMode === 'models' || LARGE_RAM_OFFLOAD_MODELS.has(model) ? ramOffloadBudgetGb : budgetGb
+  // Étape 534 : « Le plus rapide » garde tous les rôles sur la carte — sauf sans carte graphique, où tout est déjà en
+  // RAM ; « Le plus de modèles » laisse tous les rôles déborder ; « Équilibré » garde le choix de chaque rôle.
+  const roleMayUseRam = (byDefault: boolean): boolean =>
+    memoryMode === 'fast' && vramGb !== null ? false : memoryMode === 'models' ? true : byDefault
 
   const entryOf = (model: string, vramGbOfModel: number): ModelOverviewEntry => ({
     model,
@@ -1822,7 +1831,8 @@ function computeModelPicks(
     // Étape 312 : un modèle que la version d'Ollama installée ne sait pas charger n'est jamais choisi non plus.
     const filtered = pool.filter((c) => !exclude.has(c.model) && !tooNewForOllama.has(c.model))
     const candidates = filtered.length ? filtered : pool
-    const budgetOf = (c: ModelCandidate): number => (allowRam ? budgetForCandidate(c.model) : budgetGb)
+    const mayUseRam = roleMayUseRam(allowRam)
+    const budgetOf = (c: ModelCandidate): number => (mayUseRam ? budgetForCandidate(c.model) : budgetGb)
     const fits = candidates.filter((c) => c.vramGb <= budgetOf(c))
     const toScored = (c: ModelCandidate): Scored | null => {
       const ugi = ugiScores.get(c.model)
@@ -1902,7 +1912,7 @@ function inServiceModels(profile: Profile | null | undefined): Partial<Record<'f
 export async function pickBestModelsFromBenchmark(exclude: ReadonlySet<string> = new Set(), profile?: Profile | null): Promise<CapacityScanResult> {
   const { name, vramGb } = await detectGpu()
   const ramGb = detectRamGb()
-  const picks = computeModelPicks(vramGb, ramGb, parseUgiScores(), exclude, inServiceModels(profile))
+  const picks = computeModelPicks(vramGb, ramGb, parseUgiScores(), exclude, inServiceModels(profile), profile?.memoryMode)
   const models = { flash: picks.flash.model, medium: picks.medium.model, large: picks.large.model }
   return {
     gpuName: name,
@@ -1983,7 +1993,15 @@ async function assessDuelModels(category: DuelCategory, profile?: Profile | null
     // duel (un modèle peut appeler les bons outils et mal répondre, et le Code n'en appelle aucun) : seuls le
     // matériel, la version d'Ollama et un téléchargement bloqué écartent un modèle. Le choix des modèles garde le
     // test d'appel d'outils, que tous les modèles passent (getUnscoredModels).
-    const limit = cardless ? cardlessBudgetGb : LARGE_RAM_OFFLOAD_MODELS.has(c.model) ? ramOffloadBudgetGb : budgetGb
+    // Étape 534 : le réglage de mémoire vaut aussi pour les duels (sur CE PC ; une machine louée garde la règle d'avant).
+    const memoryMode = machine ? 'balanced' : profile?.memoryMode ?? 'balanced'
+    const limit = cardless
+      ? cardlessBudgetGb
+      : memoryMode === 'fast'
+        ? budgetGb
+        : memoryMode === 'models' || LARGE_RAM_OFFLOAD_MODELS.has(c.model)
+          ? ramOffloadBudgetGb
+          : budgetGb
     // Étape 471 : la mémoire qu'il prend chargé, comme pour le choix des modèles.
     if (memoryNeedGb(c) > limit) return { kind: 'tooBig', needGb: memoryNeedGb(c), budgetGb: Math.max(0, Math.round(limit * 10) / 10) }
     return null
@@ -2046,7 +2064,7 @@ export async function pickModelsForDuelCategory(
   profile?: Profile | null
 ): Promise<{ flash: string; medium: string; large: string; code: string; vision: string }> {
   const { vramGb } = await detectGpu()
-  const picks = computeModelPicks(vramGb, detectRamGb(), parseUgiScores(), new Set(), inServiceModels(profile))
+  const picks = computeModelPicks(vramGb, detectRamGb(), parseUgiScores(), new Set(), inServiceModels(profile), profile?.memoryMode)
   return { flash: picks.flash.model, medium: picks.medium.model, large: picks.large.model, code: picks.code.model, vision: picks.vision.model }
 }
 
@@ -2057,9 +2075,9 @@ export async function pickModelsForDuelCategory(
  * ignorait complètement la taille de la machine. Même calcul que pickBestModelsFromBenchmark ci-dessus,
  * extrait à part : resolveCodeModel n'a besoin QUE du pick Code, pas des 4 autres paliers.
  */
-export async function pickBestCodeModel(): Promise<string> {
+export async function pickBestCodeModel(profile?: Profile | null): Promise<string> {
   const { vramGb } = await detectGpu()
-  const picks = computeModelPicks(vramGb, detectRamGb(), parseUgiScores())
+  const picks = computeModelPicks(vramGb, detectRamGb(), parseUgiScores(), new Set(), {}, profile?.memoryMode)
   return picks.code.model
 }
 
@@ -2083,7 +2101,7 @@ export async function getMyModelPicks(profile?: Profile | null): Promise<MyModel
   const ugiScores = parseUgiScores()
   // Étape 360 : le « meilleur choix » signalé est celui qui remplacerait vraiment le modèle en service (preuve par
   // les duels), jamais un modèle seulement un peu devant.
-  const ideal = computeModelPicks(vramGb, ramGb, ugiScores, new Set(), inServiceModels(profile))
+  const ideal = computeModelPicks(vramGb, ramGb, ugiScores, new Set(), inServiceModels(profile), profile?.memoryMode)
 
   // Étape 138, Léo : "dans le palier rapide j'ai G9v3-3B mais il utilise pas G9v3-3B ça a rien telecharger".
   // La carte affichait le modèle IDÉAL, alors que Jaris utilise celui enregistré dans le profil — les deux

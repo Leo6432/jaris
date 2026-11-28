@@ -13427,3 +13427,31 @@ règle « Jaris ne choisit jamais un modèle sans score vérifié » (CLAUDE.md 
   pris d'office, la preuve des duels retirée, les duels ignorés — chacun le fait échouer).
 - Note de CI locale : trois tests du script de test échouaient faute de disque libre dans le conteneur (5,2 Go pour 5 de
   marge) — rien à voir avec ce changement (même échec sans lui) ; place libérée, ils passent.
+
+## Étape 534 — Duel simplifié ; réglage « Mémoire des modèles » ; plus de petits textes (0.83.0)
+
+Léo : « on va refaire le mode duel plus simple, on ne va plus pouvoir choisir les modèles qu'on veut, on va juste avoir
+les 4 modes et on lance, et améliore le design » ; « c'est possible de choisir dans les paramètres le pourcentage de RAM
+à ajouter, ou juste 100 % VRAM pour être plus rapide, ou plus lent mais plus de modèles » ; « à l'installation il doit
+demander équilibré, rapide… » ; puis, sur les captures : « tu mets partout plein de petits textes, tu peux les enlever de
+tout Jaris, mais tu les gardes pour toi dans le GitHub, pas visibles ».
+- **Duel** : l'accueil = les 4 modes, une ligne (« 5 modèles au hasard · Modèles à télécharger : … », ou pourquoi on ne
+  peut pas lancer), un grand bouton « Lancer », et « Réglages du duel » replié (lecture à voix haute, qui vote — moi ou
+  Claude —, séries, clé Claude). Retirés : « Au hasard / Les plus rapides / Je choisis », le nombre 4/5/6, la liste à
+  cocher (ModelPicker, FastPicks, `fastestDuelModels`) et leurs 14 textes. Toujours DUEL_DEFAULT_SIZE (5) modèles, ou
+  moins si la machine n'en a pas assez. Captures montrées : « Je valide ».
+- **Mémoire des modèles** (`Profile.memoryMode`, 3 choix — réponse de Léo « 3 choix simples », « tous les rôles ») :
+  Le plus rapide (`fast` : tous les rôles sur la carte, sauf sans carte graphique où la RAM est la seule mémoire),
+  Équilibré (`balanced`, défaut = comportement d'avant : Faible et Moyen sur la carte, Élevé/Vision/Code débordent pour
+  les modèles faits pour), Le plus de modèles (`models` : carte + RAM pour tous les rôles et tous les modèles).
+  `computeModelPicks` (roleMayUseRam, budgetForCandidate) et les duels de CE PC (`assessDuelModels`) le suivent ; une
+  machine louée garde la règle d'avant. Demandé sur l'écran d'installation (au-dessus des modèles prévus, relus aussitôt)
+  et dans Options → Modèles (`MemoryModeChoice`). Grille 8 Go / 32 Go : Élevé qwen3.5:4b / Muse Glimmer 30B / Gemma 4
+  31B selon le réglage. Piège : l'écran d'installation centre ses enfants et donne aux boutons 44 px de haut et un fond
+  clair — sections et cartes écrasées (`align-self: stretch`, sélecteurs plus précis), vu sur capture, mesuré par test.
+- **Petits textes** (Léo : « garder les importants » — erreurs, avertissements, accord des rapports d'erreurs, citation
+  d'UGI) : premiers retirés dans ce changement (explications du réglage de mémoire). Le reste de Jaris suit à l'étape
+  suivante ; les textes retirés sont gardés dans `docs/textes-retires.md` (pas affichés).
+- Tests : test-hardwarescan-memory.mjs (mord : « Le plus rapide » ou « Le plus de modèles » cassés le font échouer),
+  test-memory-mode-ui.mjs (installation à 760 et 1280 px, Options, choix gardé, modèles relus, une seule ligne), et
+  test-duel-panel-ui (accueil simplifié ; les tests du choix des modèles retirés).

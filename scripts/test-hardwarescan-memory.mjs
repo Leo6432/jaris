@@ -1,0 +1,82 @@
+import assert from 'node:assert/strict'
+import { ugiTable } from './verified-scores-for-tests.mjs'
+import { createRequire } from 'node:module'
+import { readFileSync } from 'node:fs'
+import test from 'node:test'
+import vm from 'node:vm'
+import { promisify } from 'node:util'
+import ts from 'typescript'
+import { withI18n } from './i18n-test-module.mjs'
+
+/**
+ * Étape 534 (Léo : « choisir la RAM à ajouter, ou juste 100 % VRAM pour être plus rapide, ou plus lent mais plus de
+ * modèles », réponses : « 3 choix simples », « tous les rôles ») : Le plus rapide (carte seule), Équilibré (comme avant),
+ * Le plus de modèles (carte + RAM pour tous les rôles et tous les modèles). Notes UGI fictives, carte de 8 Go, 32 Go de RAM.
+ */
+const nodeRequire = createRequire(import.meta.url)
+const source = ts.transpileModule(readFileSync(new URL('../electron/services/hardwareScan.ts', import.meta.url), 'utf8'), {
+  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
+}).outputText
+
+// qwen3.5:4b tient sur la carte ; qwen3.5:9b (7,7 Go chargé) non ; gpt-oss:20b est fait pour déborder sur la RAM ;
+// gemma4:31b ne déborde qu'en « Le plus de modèles ».
+// qwen3.5:0.8b : le plus léger noté, pour que le repli des toutes petites cartes (étape 332) ne décide pas à la place.
+const UGI = ugiTable({ 'qwen3.5:0.8b': 6, 'qwen3.5:4b': 20, 'qwen3.5:9b': 25, 'gpt-oss:20b': 27, 'gemma4:31b': 39 })
+
+function setup({ vramMib = 8 * 1024, ramGb = 32 } = {}) {
+  const exec = (_cmd, opts, cb) => (typeof opts === 'function' ? opts : cb)(null, '', '')
+  exec[promisify.custom] = () => Promise.resolve({ stdout: vramMib === null ? '' : `Fake GPU, ${vramMib}\n`, stderr: '' })
+  const modules = {
+    child_process: { exec },
+    fs: {
+      readFileSync: (path) => {
+        if (String(path).includes('ugi-scores.md')) return UGI
+        throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' })
+      }
+    },
+    '../paths': { resourcesRoot: () => '/fake/resources' },
+    './dataLocation': { getDataRoot: () => '/fake/data' },
+    './systemResources': { RESOURCE_SAFETY_MARGIN_GB: 4, detectRamGb: () => ramGb },
+    './ollama': { getModelInfo: async () => null, getInstalledModelSizeBytes: async () => null, listInstalledModels: async () => [] }
+  }
+  const exports = {}
+  vm.runInNewContext(source, { exports, module: { exports }, require: withI18n((name) => modules[name] ?? nodeRequire(name)) })
+  exports.setOllamaVersionSource(() => '0.40.18')
+  return exports
+}
+
+const picks = async (memoryMode, machine) => {
+  const r = await setup(machine).pickBestModelsFromBenchmark(new Set(), memoryMode ? { name: 'Léo', memoryMode } : null)
+  return { medium: r.models.medium, large: r.models.large, vision: r.visionModel, code: r.codeModel }
+}
+
+test('étape 534 : Équilibré = comme avant (sans réglage), Moyen sur la carte, Élevé et Code débordent sur la RAM', async () => {
+  const before = await picks(undefined)
+  assert.deepEqual(await picks('balanced'), before, 'sans réglage = Équilibré')
+  assert.deepEqual(before, { medium: 'qwen3.5:4b', large: 'gpt-oss:20b', vision: 'qwen3.5:4b', code: 'gpt-oss:20b' })
+})
+
+test('étape 534 : Le plus rapide = tous les rôles sur la carte graphique', async () => {
+  assert.deepEqual(await picks('fast'), { medium: 'qwen3.5:4b', large: 'qwen3.5:4b', vision: 'qwen3.5:4b', code: 'qwen3.5:4b' })
+})
+
+test('étape 534 : Le plus de modèles = la RAM pour tous les rôles et tous les modèles', async () => {
+  assert.deepEqual(await picks('models'), { medium: 'gemma4:31b', large: 'gemma4:31b', vision: 'gemma4:31b', code: 'gemma4:31b' })
+})
+
+test('étape 534 : sans carte graphique, « Le plus rapide » ne bloque pas tout (la RAM est la seule mémoire)', async () => {
+  const cardless = { vramMib: null, ramGb: 32 }
+  assert.deepEqual(await picks('fast', cardless), await picks('balanced', cardless))
+})
+
+test('étape 534 : les duels suivent le réglage — Le plus rapide ne propose que ce qui tient sur la carte', async () => {
+  const m = setup()
+  const fits = async (memoryMode) =>
+    (await m.getDuelModelList('conversation', { name: 'Léo', memoryMode })).filter((o) => o.reason === null).map((o) => o.model)
+  const fast = await fits('fast')
+  const balanced = await fits('balanced')
+  const models = await fits('models')
+  assert.ok(!fast.includes('gpt-oss:20b') && balanced.includes('gpt-oss:20b'), 'gpt-oss:20b déborde : seulement hors « Le plus rapide »')
+  assert.ok(!balanced.includes('gemma4:31b') && models.includes('gemma4:31b'), 'gemma4:31b : seulement « Le plus de modèles »')
+  assert.ok(fast.length < balanced.length && balanced.length < models.length)
+})

@@ -766,7 +766,7 @@ export async function resolveCodeModel(onStatus: (message: string) => void, prof
   // Étape 201 (Léo) : le mode Code utilise TOUJOURS le modèle Code — plus de choix à la main (étape 141), même
   // un ancien choix enregistré est ignoré, comme le mode Image avec son modèle de dessin.
 
-  const model = savedCodeModel ?? (await pickBestCodeModel())
+  const model = savedCodeModel ?? (await pickBestCodeModel(profile))
 
   // Étape 286 (Léo : « enlève […] Modèle de code choisi automatiquement pour cette machine ») : rien à dire
   // quand le modèle est déjà là. Seul un téléchargement, long et visible, mérite une ligne.

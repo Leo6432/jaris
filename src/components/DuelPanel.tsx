@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { speedSourceLabel } from '../lib/shownSpeed'
 import { useReportActivity } from '@/lib/useReportActivity'
 import { CodeSource } from '@/components/CodeBrowser'
 import Composer from '@/components/Composer'
@@ -25,14 +24,10 @@ import {
   DUEL_CODE_IDEAS,
   DUEL_DEFAULT_SIZE,
   DUEL_MAX_FOLLOW_UPS,
-  DUEL_MIN_CHOSEN,
   DUEL_SERIES_DEFAULT,
   DUEL_SERIES_MAX,
   DUEL_SERIES_MIN,
-  DUEL_SESSION_SIZES,
-  fastestDuelModels,
   planDuelSeries,
-  baseModelTag,
   isDuelAdviceEffort,
   isDuelAdviceModel,
   type DuelAction,
@@ -45,7 +40,7 @@ import {
   type DuelVoteSide
 } from '../../shared/duel'
 import type { JarisEmotion } from '@/store/useJarisStore'
-import type { ClaudeKeyStatus, DuelActivity, DuelRoundView, DuelBatchItemView, DuelHistoryEntry, DuelModelOption, DuelPlan, DuelRankingView, DuelReviewView, DuelSessionView, DuelSideView, DuelStandingView, DuelSummary, DuelAdvice, PickedImageFile } from '../../shared/ipc'
+import type { ClaudeKeyStatus, DuelActivity, DuelRoundView, DuelBatchItemView, DuelHistoryEntry, DuelPlan, DuelRankingView, DuelReviewView, DuelSessionView, DuelSideView, DuelStandingView, DuelSummary, DuelAdvice, PickedImageFile } from '../../shared/ipc'
 import type { MessageKey } from '../../shared/i18n'
 
 /**
@@ -722,94 +717,6 @@ function keepSize(plan: DuelPlan, current: number): number {
 
 const gb = (value: number): string => t('unit.gb', { value: formatDecimal(value) })
 
-/** Étape 363 : pourquoi un modèle est grisé dans la liste à cocher. */
-function unavailableText(option: DuelModelOption): string {
-  const reason = option.reason
-  if (!reason) return ''
-  switch (reason.kind) {
-    case 'tooBig':
-      return t('duel.pick.reason.tooBig', { need: gb(reason.needGb), budget: gb(reason.budgetGb) })
-    case 'ollama':
-      return t('duel.pick.reason.ollama', { version: reason.version })
-    case 'blocked':
-      return t('duel.pick.reason.blocked')
-  }
-}
-
-/** Étape 414 : « 42 tok/s », mesurée sur ce PC (étape 498 : plus de vitesse publiée ni estimée), comme « Tous les modèles ». */
-function formatSpeed(option: DuelModelOption): string {
-  return option.speed == null ? '—' : `${formatDecimal(Math.round(option.speed))} tok/s`
-}
-
-function speedTitle(option: DuelModelOption): string | undefined {
-  return speedSourceLabel(option.speedKind)
-}
-
-/**
- * Étape 414 (Léo : « filtrer les plus rapides, si on n'a pas trop le temps ») : Jaris prend lui-même les N modèles qui
- * écrivent le plus vite sur ce PC ; Léo choisit seulement combien. Un modèle de vitesse inconnue n'est jamais pris.
- */
-function FastPicks({ plan, size, known, onSize, chosen }: { plan: DuelPlan; size: number; known: number; onSize: (n: number) => void; chosen: string[] }): JSX.Element {
-  const models = plan.models ?? []
-  const byName = new Map(models.map((m) => [m.model, m]))
-  if (plan.remote) return <p className="duel-home__note duel-home__note--warn">{t('duel.pick.fast.remote')}</p>
-  return (
-    <>
-      <p className="duel-home__note">{t('duel.pick.fast.lead')}</p>
-      <div className="duel-sizes" role="radiogroup" aria-label={t('duel.pick.fast')}>
-        {DUEL_SESSION_SIZES.map((count) => (
-          <button
-            key={count}
-            type="button"
-            role="radio"
-            aria-checked={size === count}
-            disabled={count > known}
-            className={`duel-size${size === count ? ' duel-size--selected' : ''}`}
-            onClick={() => onSize(count)}
-          >
-            {count}
-          </button>
-        ))}
-      </div>
-      {chosen.length > 0 && (
-        <ol className="duel-picks duel-fast" aria-label={t('duel.pick.fast')}>
-          {chosen.map((model) => {
-            const option = byName.get(model) as DuelModelOption
-            return (
-              <li key={model} className="duel-pick duel-pick--checked duel-fast__item" title={model}>
-                <span className="duel-pick__name">{formatModelName(model)}</span>
-                <span className="duel-pick__speed" title={speedTitle(option)}>
-                  {formatSpeed(option)}
-                </span>
-                <span className="duel-pick__meta">{option.installed ? t('duel.pick.installed') : gb(option.vramGb)}</span>
-              </li>
-            )
-          })}
-        </ol>
-      )}
-      {chosen.length < DUEL_MIN_CHOSEN && (
-        <p className="duel-home__note duel-home__note--warn" role="status">
-          {t('duel.pick.fast.tooFew', { count: known, min: DUEL_MIN_CHOSEN })}
-        </p>
-      )}
-    </>
-  )
-}
-
-interface ModelPickerProps {
-  plan: DuelPlan
-  picked: string[]
-  onToggle: (model: string) => void
-  onSetAll: (models: string[]) => void
-  /** Étape 384 : en série, ce que chaque modèle a déjà fait et ce qu'il lui reste (`null` hors série). */
-  seriesPerModel: number | null
-}
-
-/**
- * Étape 363, Léo : « choisir les modèles qu'on veut, minimum 4, et on doit voir tous les modèles de Jaris ; si le PC
- * ne peut pas, il est en gris mais il est quand même présent ». Boutons à cocher (role="checkbox") plutôt que des
- * <input> : la règle générale des champs de saisie leur imposerait un cadre carré.
- */
 /**
  * Étape 377, puis 437 : la machine des modèles ne se règle plus ici (page Machine, barre de gauche). Le Duel dit
  * seulement où ils tournent, et pourquoi la machine connectée ne répond pas.
@@ -828,72 +735,6 @@ function DuelMachineNote({ remote }: { remote: DuelPlan['remote'] | undefined })
   )
 }
 
-function ModelPicker({ plan, picked, onToggle, onSetAll, seriesPerModel }: ModelPickerProps): JSX.Element {
-  const models = plan.models ?? []
-  const selectable = models.filter((m) => m.reason === null).map((m) => m.model)
-  return (
-    <>
-      {/* Étape 382 (Léo : « tester tous les modèles ») : tout cocher d'un clic. */}
-      <div className="duel-picks__tools">
-        <button type="button" className="duel-btn" onClick={() => onSetAll(selectable)} disabled={picked.length === selectable.length}>
-          {t('duel.pick.all')}
-        </button>
-        <button type="button" className="duel-btn" onClick={() => onSetAll([])} disabled={picked.length === 0}>
-          {t('duel.pick.none')}
-        </button>
-      </div>
-      <ul className="duel-picks" aria-labelledby="duel-size-title">
-        {models.map((option) => {
-          const available = option.reason === null
-          const checked = available && picked.includes(option.model)
-          return (
-            <li key={option.model}>
-              <button
-                type="button"
-                role="checkbox"
-                aria-checked={checked}
-                disabled={!available}
-                className={`duel-pick${checked ? ' duel-pick--checked' : ''}${available ? '' : ' duel-pick--unavailable'}`}
-                title={option.model}
-                onClick={() => onToggle(option.model)}
-              >
-                <span className="duel-pick__box" aria-hidden="true">
-                  {checked && (
-                    <svg viewBox="0 0 16 16" width="12" height="12">
-                      <path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                    </svg>
-                  )}
-                </span>
-                <span className="duel-pick__name">{formatModelName(option.model)}</span>
-                {available && seriesPerModel !== null && (
-                  <span className="duel-pick__duels">
-                    {t('duel.series.progress', {
-                      done: option.duels ?? 0,
-                      todo: Math.max(0, seriesPerModel - (option.duels ?? 0))
-                    })}
-                  </span>
-                )}
-                {available && option.speed != null && (
-                  <span className="duel-pick__speed" title={speedTitle(option)}>
-                    {formatSpeed(option)}
-                  </span>
-                )}
-                <span className="duel-pick__meta">
-                  {available ? (option.installed ? t('duel.pick.installed') : gb(option.vramGb)) : unavailableText(option)}
-                </span>
-              </button>
-            </li>
-          )
-        })}
-      </ul>
-    </>
-  )
-}
-
-/**
- * Étape 364 (Léo : « il m'a fait mais je peux pas voir le code ») : l'application d'un côté, avec l'œil (aperçu) et les
- * chevrons (code) comme dans le mode Code. Le code n'est demandé qu'au premier clic.
- */
 function DuelAppView({ name, url, loadCode }: { name: DuelSide; url: string; loadCode: () => Promise<string | null> }): JSX.Element {
   const [view, setView] = useState<'preview' | 'code'>('preview')
   const [code, setCode] = useState<string | null | 'loading' | 'missing'>(null)
@@ -2140,10 +1981,11 @@ export default function DuelPanel(): JSX.Element {
       lastConnected = view.connected
     })
   }, [])
+  // Étape 534 (Léo : « on ne va plus pouvoir choisir les modèles qu'on veut, juste les 4 modes et on lance ») : Jaris
+  // prend toujours DUEL_DEFAULT_SIZE modèles au hasard (ou moins si la machine n'en a pas assez).
   const [size, setSize] = useState<number>(DUEL_DEFAULT_SIZE)
-  /** Étape 363 : modèles au hasard, ou choisis à la main. */
-  const [pickMode, setPickMode] = useState<'random' | 'fast' | 'manual'>('random')
-  const [picked, setPicked] = useState<string[]>([])
+  // Étape 534 : la voix, le vote de Claude et les séries passent dans « Réglages », fermé par défaut.
+  const [settingsOpen, setSettingsOpen] = useState(false)
   /** Étape 382 : une série de duels Code (Jaris enchaîne tout seul), et le nombre de duels par modèle. */
   const [seriesMode, setSeriesMode] = useState(false)
   const [perModel, setPerModel] = useState<number>(DUEL_SERIES_DEFAULT)
@@ -2352,17 +2194,6 @@ export default function DuelPanel(): JSX.Element {
     }
   }
 
-  // Seuls les modèles disponibles pour la catégorie affichée comptent (un modèle coché en Conversation peut ne pas
-  // l'être en Code).
-  const availableModels = new Set((plan?.models ?? []).filter((m) => m.reason === null).map((m) => m.model))
-  const pickedNow = picked.filter((m) => availableModels.has(m))
-  // Étape 414 : « Les plus rapides » — jamais plus que de modèles de vitesse connue (le nombre coché reste possible).
-  const fastKnown = fastestDuelModels(plan?.models ?? [], Number.MAX_SAFE_INTEGER).length
-  const fastSize = Math.max(DUEL_MIN_CHOSEN, Math.min(size, fastKnown))
-  const fastest = fastestDuelModels(plan?.models ?? [], fastSize)
-  const toggle = (model: string): void =>
-    setPicked((current) => (current.includes(model) ? current.filter((m) => m !== model) : [...current, model]))
-
   const start = (): void => {
     void run('start', async () => {
       setEnded(null)
@@ -2370,7 +2201,7 @@ export default function DuelPanel(): JSX.Element {
       // Étape 484 : séries en Code et en Vision.
       const series = hasSeries(category) && seriesMode ? perModel : undefined
       const judged = category === 'conversation' && judgeMode ? perModel : undefined
-      const pick = pickMode === 'random' ? size : pickMode === 'fast' ? fastest : pickedNow
+      const pick = size
       const spoken = category === 'conversation' && spokenAnswers && judged === undefined
       setView(await window.jaris.duelStart(category, pick, series, judged, judged !== undefined && judgeScreens, spoken))
     })
@@ -2517,38 +2348,42 @@ export default function DuelPanel(): JSX.Element {
     const ranking = rankings?.find((r) => r.category === category) ?? null
     const chosen = plan?.sizes.find((s) => s.count === size) ?? null
     const tooFew = plan !== null && plan.sizes.length === 0
-    // Étape 414 : « Les plus rapides » est une liste comme « Je choisis », sauf que Jaris la remplit.
-    const manual = pickMode !== 'random'
-    const chosenList = pickMode === 'fast' ? fastest : pickedNow
-    const pickedMissing = (plan?.models ?? []).filter((m) => chosenList.includes(m.model) && !m.installed)
-    const pickedDownloadGb = pickedMissing.reduce((sum, m) => sum + m.vramGb, 0)
-    const pickedFitsDisk = plan?.downloadBudgetGb == null || pickedDownloadGb <= plan.downloadBudgetGb
     const remoteDown = Boolean(plan?.remote?.error)
     // Étape 382 : une série ne télécharge qu'un modèle à la fois (supprimé après ses duels) : il suffit que le plus gros
     // tienne sur le disque.
     const series = hasSeries(category) && seriesMode
     // Étape 399 : duels Conversation jugés par Claude — même calcul « au moins N duels par modèle » qu'une série.
     const judged = category === 'conversation' && judgeMode
-    const seriesCount = manual ? chosenList.length : size
-    const seriesMissing = manual ? pickedMissing : (plan?.models ?? []).filter((m) => m.reason === null && !m.installed)
+    const seriesMissing = (plan?.models ?? []).filter((m) => m.reason === null && !m.installed)
     const seriesFitsDisk =
       plan?.downloadBudgetGb == null || seriesMissing.every((m) => m.vramGb <= (plan.downloadBudgetGb as number))
     // Au plus deux modèles sur le disque à la fois (celui qui joue, et le suivant téléchargé d'avance).
     const seriesSizes = seriesMissing.map((m) => m.vramGb).sort((x, y) => y - x)
     const seriesPeakGb = (seriesSizes[0] ?? 0) + (seriesSizes[1] ?? 0)
     const seriesAllGb = seriesSizes.reduce((sum, value) => sum + value, 0)
-    // Étape 384 : en « Je choisis », les duels déjà votés de chaque modèle sont déduits (« au moins N » au total).
-    const doneByModel = new Map((plan?.models ?? []).map((m) => [baseModelTag(m.model), m.duels ?? 0]))
-    const seriesTotal = manual
-      ? planDuelSeries(chosenList, perModel, () => 0, doneByModel).length
-      : planDuelSeries(Array.from({ length: seriesCount }, (_, i) => `m${i}`), perModel, () => 0).length
-    const seriesAllDone = (series || judged) && manual && chosenList.length >= DUEL_MIN_CHOSEN && seriesTotal === 0
-    const canStart =
-      !remoteDown &&
-      (!judged || Boolean(claudeKey?.saved) && !seriesAllDone) &&
-      (manual
-        ? chosenList.length >= DUEL_MIN_CHOSEN && (series ? seriesFitsDisk && !seriesAllDone : pickedFitsDisk)
-        : Boolean(chosen && (series ? seriesFitsDisk : chosen.fitsDisk)))
+    const seriesTotal = planDuelSeries(Array.from({ length: size }, (_, i) => `m${i}`), perModel, () => 0).length
+    const canStart = !remoteDown && (!judged || Boolean(claudeKey?.saved)) && Boolean(chosen && (series ? seriesFitsDisk : chosen.fitsDisk))
+    // Étape 534 : ce que la session va télécharger, ou pourquoi on ne peut pas lancer — une seule ligne, sous les modes.
+    const status: { text: string; warn: boolean } | null =
+      plan === null
+        ? { text: t('duel.size.searching'), warn: false }
+        : tooFew
+          ? {
+              text: `${t('duel.notEnough')} ${t(plan.remote ? 'duel.notEnough.remote' : 'duel.notEnough.machine', {
+                gpu: plan.machine?.vramGb == null ? t('duel.machine.noGpu') : t('duel.machine.gpu', { vram: formatDecimal(plan.machine.vramGb) }),
+                ram: plan.machine?.ramGb ?? '?',
+                count: plan.available
+              })}`,
+              warn: true
+            }
+          : chosen && !series
+            ? {
+                text: `${tn('duel.home.models', chosen.count, { count: chosen.count })} · ${
+                  chosen.toDownload === 0 ? t('duel.size.installed') : t('duel.size.download', { count: chosen.toDownload, size: gb(chosen.downloadGb) })
+                }${chosen.fitsDisk ? '' : ` ${t('duel.size.noDisk', { free: gb(plan.freeDiskGb ?? 0) })}`}`,
+                warn: !chosen.fitsDisk
+              }
+            : null
     content = (
       <div className="duel__scroll">
         <div className="duel-home">
@@ -2578,278 +2413,226 @@ export default function DuelPanel(): JSX.Element {
             </div>
           </section>
 
-          {/* Étape 504 (Léo : « Discussion plus Agentique ») : l'ancien duel Vocal devient une option de la Discussion. */}
-          {category === 'conversation' && (
-            <button
-              type="button"
-              role="checkbox"
-              aria-checked={spokenAnswers}
-              className={`duel-spoken${spokenAnswers ? ' duel-spoken--checked' : ''}`}
-              onClick={() => setSpokenAnswers((on) => !on)}
-            >
-              <span className="duel-pick__box" aria-hidden="true">
-                {spokenAnswers && (
-                  <svg viewBox="0 0 16 16" width="12" height="12">
-                    <path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
-                )}
-              </span>
-              <span className="duel-spoken__text">
-                <span className="duel-spoken__label">{t('duel.spoken.label')}</span>
-                <span className="duel-spoken__hint">{t('duel.spoken.hint')}</span>
-              </span>
-            </button>
-          )}
           {category === 'agent' && <p className="duel-home__note">{t('duel.agent.note')}</p>}
-
           <DuelMachineNote remote={plan?.remote} />
 
-          <section className="duel-home__section" aria-labelledby="duel-size-title">
-            <h2 id="duel-size-title" className="duel-home__label">
-              {t('duel.size.title')}
-            </h2>
-            <div className="duel-sizes duel-pickmode" role="radiogroup" aria-label={t('duel.pick.title')}>
-              {(['random', 'fast', 'manual'] as const).map((mode) => (
+          {/* Étape 534 (Léo : « juste les 4 modes et on lance ») : plus de choix des modèles — Jaris les prend au hasard. */}
+          {status && (
+            <p className={`duel-home__status${status.warn ? ' duel-home__note--warn' : ''}`} role="status">
+              {status.text}
+            </p>
+          )}
+
+          <button
+            type="button"
+            className="duel-btn duel-btn--primary duel-home__start"
+            onClick={start}
+            disabled={pending !== null || !canStart}
+          >
+            {pending === 'start' ? t('duel.starting') : t(series ? 'duel.series.start' : judged ? 'judge.start' : 'duel.start')}
+          </button>
+
+
+          {/* Étape 534 : la voix, le vote de Claude et les séries restent là, mais repliés. */}
+          <button
+            type="button"
+            className="duel-home__settings-toggle"
+            aria-expanded={settingsOpen}
+            aria-controls="duel-home-settings"
+            onClick={() => setSettingsOpen((open) => !open)}
+          >
+            <span className="duel-home__settings-icon" aria-hidden="true">
+              <LineIcon size={16} d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
+            </span>
+            {t('duel.settings.title')}
+            <span className="duel-home__settings-chevron" aria-hidden="true">{settingsOpen ? '▴' : '▾'}</span>
+          </button>
+          {settingsOpen && (
+            <div id="duel-home-settings" className="duel-home__settings">
+              {/* Étape 504 (Léo : « Discussion plus Agentique ») : l'ancien duel Vocal devient une option de la Discussion. */}
+              {category === 'conversation' && (
                 <button
-                  key={mode}
                   type="button"
-                  role="radio"
-                  aria-checked={pickMode === mode}
-                  className={`duel-size${pickMode === mode ? ' duel-size--selected' : ''}`}
-                  onClick={() => setPickMode(mode)}
+                  role="checkbox"
+                  aria-checked={spokenAnswers}
+                  className={`duel-spoken${spokenAnswers ? ' duel-spoken--checked' : ''}`}
+                  onClick={() => setSpokenAnswers((on) => !on)}
                 >
-                  {t(mode === 'random' ? 'duel.pick.random' : mode === 'fast' ? 'duel.pick.fast' : 'duel.pick.manual')}
+                  <span className="duel-pick__box" aria-hidden="true">
+                    {spokenAnswers && (
+                      <svg viewBox="0 0 16 16" width="12" height="12">
+                        <path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                      </svg>
+                    )}
+                  </span>
+                  <span className="duel-spoken__text">
+                    <span className="duel-spoken__label">{t('duel.spoken.label')}</span>
+                    <span className="duel-spoken__hint">{t('duel.spoken.hint')}</span>
+                  </span>
                 </button>
-              ))}
-            </div>
-            {plan === null ? (
-              <p className="duel-home__note">{t('duel.size.searching')}</p>
-            ) : manual ? (
-              <>
-                {pickMode === 'fast' ? (
-                  <FastPicks plan={plan} size={fastSize} known={fastKnown} onSize={setSize} chosen={fastest} />
-                ) : (
-                  <>
-                    <ModelPicker plan={plan} picked={pickedNow} onToggle={toggle} onSetAll={setPicked} seriesPerModel={series ? perModel : null} />
-                    <p className={`duel-home__note${pickedNow.length >= DUEL_MIN_CHOSEN ? '' : ' duel-home__note--warn'}`} role="status">
-                      {t('duel.pick.chosen', { count: pickedNow.length, min: DUEL_MIN_CHOSEN })}
-                    </p>
-                  </>
-                )}
-                {chosenList.length > 0 && !series && (
-                  <p className={`duel-home__note${pickedFitsDisk ? '' : ' duel-home__note--warn'}`}>
-                    {pickedMissing.length === 0
-                      ? t('duel.size.installed')
-                      : t('duel.size.download', { count: pickedMissing.length, size: gb(pickedDownloadGb) })}
-                    {!pickedFitsDisk && ` ${t('duel.size.noDisk', { free: gb(plan.freeDiskGb ?? 0) })}`}
-                  </p>
-                )}
-              </>
-            ) : tooFew ? (
-              <p className="duel-home__note duel-home__note--warn">
-                {t('duel.notEnough')}{' '}
-                {t(plan.remote ? 'duel.notEnough.remote' : 'duel.notEnough.machine', {
-                  gpu:
-                    plan.machine?.vramGb == null
-                      ? t('duel.machine.noGpu')
-                      : t('duel.machine.gpu', { vram: formatDecimal(plan.machine.vramGb) }),
-                  ram: plan.machine?.ramGb ?? '?',
-                  count: plan.available
-                })}
-              </p>
-            ) : (
-              <>
-                <div className="duel-sizes" role="radiogroup" aria-labelledby="duel-size-title">
-                  {plan.sizes.map((option) => (
-                    <button
-                      key={option.count}
-                      type="button"
-                      role="radio"
-                      aria-checked={size === option.count}
-                      className={`duel-size${size === option.count ? ' duel-size--selected' : ''}`}
-                      onClick={() => setSize(option.count)}
-                    >
-                      {option.count}
-                    </button>
-                  ))}
-                </div>
-                {chosen && !series && (
-                  <p className={`duel-home__note${chosen.fitsDisk ? '' : ' duel-home__note--warn'}`}>
-                    {chosen.toDownload === 0
-                      ? t('duel.size.installed')
-                      : t('duel.size.download', { count: chosen.toDownload, size: gb(chosen.downloadGb) })}
-                    {!chosen.fitsDisk && ` ${t('duel.size.noDisk', { free: gb(plan.freeDiskGb ?? 0) })}`}
-                  </p>
-                )}
-              </>
-            )}
-          </section>
-
-          {hasSeries(category) && (
-            <section className="duel-home__section" aria-labelledby="duel-series-title">
-              <h2 id="duel-series-title" className="duel-home__label">
-                {t('duel.series.title')}
-              </h2>
-              <div className="duel-sizes duel-series__mode" role="radiogroup" aria-labelledby="duel-series-title">
-                {([false, true] as const).map((option) => (
-                  <button
-                    key={String(option)}
-                    type="button"
-                    role="radio"
-                    aria-checked={seriesMode === option}
-                    className={`duel-size${seriesMode === option ? ' duel-size--selected' : ''}`}
-                    onClick={() => setSeriesMode(option)}
-                  >
-                    {t(option ? 'duel.series.on' : 'duel.series.off')}
-                  </button>
-                ))}
-              </div>
-              {seriesMode && (
-                <>
-                  <p className="duel-home__note">{t(category === 'vision' ? 'duel.series.leadVision' : category === 'agent' ? 'duel.series.leadAgent' : 'duel.series.lead')}</p>
-                  <div className="duel-series__count">
-                    <span className="duel-series__count-label" id="duel-series-count">
-                      {t('duel.series.perModel')}
-                    </span>
-                    <div className="duel-series__stepper" role="group" aria-labelledby="duel-series-count">
-                      <button
-                        type="button"
-                        className="duel-btn duel-series__step"
-                        aria-label={t('duel.series.less')}
-                        onClick={() => setPerModel((n) => Math.max(DUEL_SERIES_MIN, n - 1))}
-                        disabled={perModel <= DUEL_SERIES_MIN}
-                      >
-                        −
-                      </button>
-                      <output className="duel-series__value" aria-live="polite">
-                        {perModel}
-                      </output>
-                      <button
-                        type="button"
-                        className="duel-btn duel-series__step"
-                        aria-label={t('duel.series.more')}
-                        onClick={() => setPerModel((n) => Math.min(DUEL_SERIES_MAX, n + 1))}
-                        disabled={perModel >= DUEL_SERIES_MAX}
-                      >
-                        +
-                      </button>
-                    </div>
-                  </div>
-                  {seriesTotal > 0 && <p className="duel-home__note">{t('duel.series.total', { count: seriesTotal })}</p>}
-                  {seriesAllDone && (
-                    <p className="duel-home__note duel-home__note--warn">{tn('duel.series.allDone', perModel)}</p>
-                  )}
-                  {plan && (
-                    <p className="duel-home__note duel-series__disk">
-                      {seriesSizes.length === 0
-                        ? t('duel.size.installed')
-                        : t('duel.series.disk', { size: gb(seriesPeakGb), total: gb(seriesAllGb) })}
-                    </p>
-                  )}
-                  {!seriesFitsDisk && plan && (
-                    <p className="duel-home__note duel-home__note--warn">{t('duel.size.noDisk', { free: gb(plan.freeDiskGb ?? 0) })}</p>
-                  )}
-                  <p className="duel-home__note">{t('duel.series.awake')}</p>
-                </>
               )}
-            </section>
-          )}
-
-          {/* Étape 476 : la clé Claude, facultative, pour demander son avis sur les deux descriptions avant de voter. */}
-          {/* Étape 480 : en Code, Vocal et Vision (en Conversation, dans « Qui vote ? » ci-dessous, avec « Moi »). */}
-          {category !== 'conversation' && (
-            <section className="duel-home__section duel-judge" aria-labelledby="duel-advice-title">
-              <h2 id="duel-advice-title" className="duel-home__label">
-                {t('duel.vision.advice.title')}
-              </h2>
-              <p className="duel-home__note">{t(ADVICE_LEAD[category])}</p>
-              <JudgeKeyBox status={claudeKey} onChanged={setClaudeKey} />
-            </section>
-          )}
-
-          {category === 'conversation' && (
-            <section className="duel-home__section duel-judge" aria-labelledby="duel-judge-title">
-              <h2 id="duel-judge-title" className="duel-home__label">
-                {t('judge.title')}
-              </h2>
-              <div className="duel-sizes duel-judge__modes" role="radiogroup" aria-labelledby="duel-judge-title">
-                {([false, true] as const).map((option) => (
-                  <button
-                    key={String(option)}
-                    type="button"
-                    role="radio"
-                    aria-checked={judgeMode === option}
-                    className={`duel-size duel-judge__mode${judgeMode === option ? ' duel-size--selected' : ''}`}
-                    onClick={() => setJudgeMode(option)}
-                  >
-                    {t(option ? 'judge.mode.claude' : 'judge.mode.me')}
-                  </button>
-                ))}
-              </div>
-              {/* Étape 480 : « Moi » vote, Claude peut quand même donner son avis avant (clé facultative). */}
-              {!judgeMode && (
-                <>
-                  <p className="duel-home__note duel-advice__home-lead">{t(ADVICE_LEAD.conversation)}</p>
-                  <JudgeKeyBox status={claudeKey} onChanged={setClaudeKey} />
-                </>
-              )}
-              {judgeMode && (
-                <>
-                  <p className="duel-home__note">{t('judge.lead')}</p>
-                  <JudgeKeyBox status={claudeKey} onChanged={setClaudeKey} />
-                  <div className="duel-series__count">
-                    <span className="duel-series__count-label" id="duel-judge-count">
-                      {t('duel.series.perModel')}
-                    </span>
-                    <div className="duel-series__stepper" role="group" aria-labelledby="duel-judge-count">
+              {hasSeries(category) && (
+                <section className="duel-home__section" aria-labelledby="duel-series-title">
+                  <h2 id="duel-series-title" className="duel-home__label">
+                    {t('duel.series.title')}
+                  </h2>
+                  <div className="duel-sizes duel-series__mode" role="radiogroup" aria-labelledby="duel-series-title">
+                    {([false, true] as const).map((option) => (
                       <button
+                        key={String(option)}
                         type="button"
-                        className="duel-btn duel-series__step"
-                        aria-label={t('duel.series.less')}
-                        onClick={() => setPerModel((n) => Math.max(DUEL_SERIES_MIN, n - 1))}
-                        disabled={perModel <= DUEL_SERIES_MIN}
+                        role="radio"
+                        aria-checked={seriesMode === option}
+                        className={`duel-size${seriesMode === option ? ' duel-size--selected' : ''}`}
+                        onClick={() => setSeriesMode(option)}
                       >
-                        −
+                        {t(option ? 'duel.series.on' : 'duel.series.off')}
                       </button>
-                      <output className="duel-series__value" aria-live="polite">
-                        {perModel}
-                      </output>
-                      <button
-                        type="button"
-                        className="duel-btn duel-series__step"
-                        aria-label={t('duel.series.more')}
-                        onClick={() => setPerModel((n) => Math.min(DUEL_SERIES_MAX, n + 1))}
-                        disabled={perModel >= DUEL_SERIES_MAX}
-                      >
-                        +
-                      </button>
-                    </div>
+                    ))}
                   </div>
-                  {seriesTotal > 0 && <p className="duel-home__note">{t('duel.series.total', { count: seriesTotal })}</p>}
-                  {seriesAllDone && (
-                    <p className="duel-home__note duel-home__note--warn">{tn('duel.series.allDone', perModel)}</p>
-                  )}
-                  <button
-                    type="button"
-                    role="checkbox"
-                    aria-checked={judgeScreens}
-                    className={`duel-pick duel-judge__screens${judgeScreens ? ' duel-pick--checked' : ''}`}
-                    onClick={() => setJudgeScreens((on) => !on)}
-                  >
-                    <span className="duel-pick__box" aria-hidden="true">
-                      {judgeScreens && (
-                        <svg viewBox="0 0 16 16" width="12" height="12">
-                          <path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                        </svg>
+                  {seriesMode && (
+                    <>
+                      <p className="duel-home__note">{t(category === 'vision' ? 'duel.series.leadVision' : category === 'agent' ? 'duel.series.leadAgent' : 'duel.series.lead')}</p>
+                      <div className="duel-series__count">
+                        <span className="duel-series__count-label" id="duel-series-count">
+                          {t('duel.series.perModel')}
+                        </span>
+                        <div className="duel-series__stepper" role="group" aria-labelledby="duel-series-count">
+                          <button
+                            type="button"
+                            className="duel-btn duel-series__step"
+                            aria-label={t('duel.series.less')}
+                            onClick={() => setPerModel((n) => Math.max(DUEL_SERIES_MIN, n - 1))}
+                            disabled={perModel <= DUEL_SERIES_MIN}
+                          >
+                            −
+                          </button>
+                          <output className="duel-series__value" aria-live="polite">
+                            {perModel}
+                          </output>
+                          <button
+                            type="button"
+                            className="duel-btn duel-series__step"
+                            aria-label={t('duel.series.more')}
+                            onClick={() => setPerModel((n) => Math.min(DUEL_SERIES_MAX, n + 1))}
+                            disabled={perModel >= DUEL_SERIES_MAX}
+                          >
+                            +
+                          </button>
+                        </div>
+                      </div>
+                      {seriesTotal > 0 && <p className="duel-home__note">{t('duel.series.total', { count: seriesTotal })}</p>}
+                      {plan && (
+                        <p className="duel-home__note duel-series__disk">
+                          {seriesSizes.length === 0
+                            ? t('duel.size.installed')
+                            : t('duel.series.disk', { size: gb(seriesPeakGb), total: gb(seriesAllGb) })}
+                        </p>
                       )}
-                    </span>
-                    <span className="duel-pick__name">{t('judge.screens.label')}</span>
-                    <span className="duel-pick__meta">{t('judge.screens.hint')}</span>
-                  </button>
-                  <p className="duel-home__note">{t(judgeScreens ? 'judge.privacy.screens' : 'judge.privacy')}</p>
-                </>
+                      {!seriesFitsDisk && plan && (
+                        <p className="duel-home__note duel-home__note--warn">{t('duel.size.noDisk', { free: gb(plan.freeDiskGb ?? 0) })}</p>
+                      )}
+                      <p className="duel-home__note">{t('duel.series.awake')}</p>
+                    </>
+                  )}
+                </section>
               )}
-            </section>
+
+              {/* Étape 476 : la clé Claude, facultative, pour demander son avis sur les deux descriptions avant de voter. */}
+              {/* Étape 480 : en Code, Vocal et Vision (en Conversation, dans « Qui vote ? » ci-dessous, avec « Moi »). */}
+              {category !== 'conversation' && (
+                <section className="duel-home__section duel-judge" aria-labelledby="duel-advice-title">
+                  <h2 id="duel-advice-title" className="duel-home__label">
+                    {t('duel.vision.advice.title')}
+                  </h2>
+                  <p className="duel-home__note">{t(ADVICE_LEAD[category])}</p>
+                  <JudgeKeyBox status={claudeKey} onChanged={setClaudeKey} />
+                </section>
+              )}
+
+              {category === 'conversation' && (
+                <section className="duel-home__section duel-judge" aria-labelledby="duel-judge-title">
+                  <h2 id="duel-judge-title" className="duel-home__label">
+                    {t('judge.title')}
+                  </h2>
+                  <div className="duel-sizes duel-judge__modes" role="radiogroup" aria-labelledby="duel-judge-title">
+                    {([false, true] as const).map((option) => (
+                      <button
+                        key={String(option)}
+                        type="button"
+                        role="radio"
+                        aria-checked={judgeMode === option}
+                        className={`duel-size duel-judge__mode${judgeMode === option ? ' duel-size--selected' : ''}`}
+                        onClick={() => setJudgeMode(option)}
+                      >
+                        {t(option ? 'judge.mode.claude' : 'judge.mode.me')}
+                      </button>
+                    ))}
+                  </div>
+                  {/* Étape 480 : « Moi » vote, Claude peut quand même donner son avis avant (clé facultative). */}
+                  {!judgeMode && (
+                    <>
+                      <p className="duel-home__note duel-advice__home-lead">{t(ADVICE_LEAD.conversation)}</p>
+                      <JudgeKeyBox status={claudeKey} onChanged={setClaudeKey} />
+                    </>
+                  )}
+                  {judgeMode && (
+                    <>
+                      <p className="duel-home__note">{t('judge.lead')}</p>
+                      <JudgeKeyBox status={claudeKey} onChanged={setClaudeKey} />
+                      <div className="duel-series__count">
+                        <span className="duel-series__count-label" id="duel-judge-count">
+                          {t('duel.series.perModel')}
+                        </span>
+                        <div className="duel-series__stepper" role="group" aria-labelledby="duel-judge-count">
+                          <button
+                            type="button"
+                            className="duel-btn duel-series__step"
+                            aria-label={t('duel.series.less')}
+                            onClick={() => setPerModel((n) => Math.max(DUEL_SERIES_MIN, n - 1))}
+                            disabled={perModel <= DUEL_SERIES_MIN}
+                          >
+                            −
+                          </button>
+                          <output className="duel-series__value" aria-live="polite">
+                            {perModel}
+                          </output>
+                          <button
+                            type="button"
+                            className="duel-btn duel-series__step"
+                            aria-label={t('duel.series.more')}
+                            onClick={() => setPerModel((n) => Math.min(DUEL_SERIES_MAX, n + 1))}
+                            disabled={perModel >= DUEL_SERIES_MAX}
+                          >
+                            +
+                          </button>
+                        </div>
+                      </div>
+                      {seriesTotal > 0 && <p className="duel-home__note">{t('duel.series.total', { count: seriesTotal })}</p>}
+                      <button
+                        type="button"
+                        role="checkbox"
+                        aria-checked={judgeScreens}
+                        className={`duel-pick duel-judge__screens${judgeScreens ? ' duel-pick--checked' : ''}`}
+                        onClick={() => setJudgeScreens((on) => !on)}
+                      >
+                        <span className="duel-pick__box" aria-hidden="true">
+                          {judgeScreens && (
+                            <svg viewBox="0 0 16 16" width="12" height="12">
+                              <path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                            </svg>
+                          )}
+                        </span>
+                        <span className="duel-pick__name">{t('judge.screens.label')}</span>
+                        <span className="duel-pick__meta">{t('judge.screens.hint')}</span>
+                      </button>
+                      <p className="duel-home__note">{t(judgeScreens ? 'judge.privacy.screens' : 'judge.privacy')}</p>
+                    </>
+                  )}
+                </section>
+              )}
+
+            </div>
           )}
 
           {reviewCount > 0 && (
@@ -2864,15 +2647,6 @@ export default function DuelPanel(): JSX.Element {
             {category !== 'vision' && category !== 'agent' && <li>{t('duel.realActions')}</li>}
             <li>{t('duel.anonymous')}</li>
           </ul>
-
-          <button
-            type="button"
-            className="duel-btn duel-btn--primary duel-home__start"
-            onClick={start}
-            disabled={pending !== null || !canStart}
-          >
-            {pending === 'start' ? t('duel.starting') : t(series ? 'duel.series.start' : judged ? 'judge.start' : 'duel.start')}
-          </button>
 
           <section className="duel-home__section duel-ranking" aria-labelledby="duel-ranking-title">
             <div className="duel-ranking__head">

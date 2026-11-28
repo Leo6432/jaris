@@ -8454,6 +8454,89 @@ ul.reply-list--nested {
   min-height: 40px;
 }
 
+/* Étape 534 (Léo : « juste les 4 modes et on lance, et améliore le design ») : l'accueil se lit de haut en bas — un mode,
+   une ligne qui dit ce qui va se passer, un grand bouton. Le reste est replié dans « Réglages du duel ». */
+.duel-home .duel-categories {
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
+}
+
+.duel-home .duel-category {
+  min-height: 150px;
+  padding: 16px 16px 18px;
+  border-radius: 18px;
+}
+
+.duel-home .duel-category--selected,
+.duel-home .duel-category--selected:hover {
+  border-color: var(--hud-accent);
+  box-shadow: inset 0 0 0 1px var(--hud-accent);
+}
+
+.duel-home .duel-category--selected .duel-category__icon {
+  color: var(--jv-accent-ink);
+  background: var(--hud-accent);
+}
+
+.duel-home__status {
+  margin: -6px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: center;
+  color: var(--hud-text-dim);
+}
+
+.duel-home .duel-home__start {
+  align-self: stretch;
+  min-height: 50px;
+  font-size: 15px;
+  font-weight: 600;
+  border-radius: 16px;
+}
+
+.duel-home__settings-toggle {
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: -8px;
+  padding: 6px 12px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--hud-text-dim);
+  background: transparent;
+  border: none;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.duel-home__settings-toggle:hover,
+.duel-home__settings-toggle[aria-expanded='true'] {
+  color: var(--hud-text);
+  background: var(--jv-hover);
+}
+
+.duel-home__settings-icon {
+  display: inline-grid;
+}
+
+.duel-home__settings-chevron {
+  font-size: 11px;
+}
+
+.duel-home__settings {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 18px;
+  border: 1px solid var(--hud-line);
+  border-radius: 18px;
+}
+
+.duel-home__settings > .duel-home__section {
+  gap: 8px;
+}
+
 .duel-ranking__list {
   margin: 0;
   padding: 0;
@@ -12236,4 +12319,96 @@ input.reply-ui__field-input {
   /* Léo, sur les captures : « titres plus gras », puis « encore plus gras » — le maximum de Bricolage (800). */
   font-weight: 800;
   letter-spacing: -0.01em;
+}
+
+/* Étape 534 : la mémoire des modèles (Le plus rapide / Équilibré / Le plus de modèles), à l'installation et dans
+   Options → Modèles. Trois cartes cliquables, comme les modes du Duel. */
+.memory-mode,
+.app__onboarding .memory-mode {
+  display: flex;
+  flex-direction: column;
+  /* L'écran d'installation centre ses enfants (align-items) : sans ça, la section se réduisait à la largeur de son
+     titre et les trois choix passaient l'un sous l'autre. */
+  align-self: stretch;
+  gap: 8px;
+  margin: 0 0 14px;
+  text-align: left;
+}
+
+.memory-mode__title,
+.app__onboarding .memory-mode__title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--hud-text);
+}
+
+.memory-mode__lead,
+.app__onboarding .memory-mode__lead {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  text-align: left;
+  color: var(--hud-text-dim);
+}
+
+.memory-mode__options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+}
+
+/* Spécificité haute exprès : les boutons de l'écran d'installation (.app__onboarding button, .capacity-scan button) ont
+   une hauteur fixe de 44 px et un fond clair — ils écrasaient ces cartes (texte coupé, carte choisie toute blanche). */
+.memory-mode .memory-mode__options .memory-mode__option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+  height: auto;
+  margin: 0;
+  padding: 12px 14px;
+  font: inherit;
+  text-align: left;
+  color: var(--hud-text);
+  background: transparent;
+  border: 1px solid var(--hud-line);
+  border-radius: 14px;
+  opacity: 1;
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.memory-mode .memory-mode__options .memory-mode__option:hover:not(:disabled) {
+  opacity: 1;
+  color: var(--hud-text);
+  background: var(--jv-hover);
+}
+
+.memory-mode .memory-mode__options .memory-mode__option--selected,
+.memory-mode .memory-mode__options .memory-mode__option--selected:hover:not(:disabled) {
+  color: var(--hud-text);
+  border-color: var(--hud-accent);
+  box-shadow: inset 0 0 0 1px var(--hud-accent);
+  background: var(--jv-hover);
+}
+
+.memory-mode__name {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.memory-mode__hint {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--hud-text-dim);
+}
+
+.memory-mode__error {
+  margin: 0;
+  font-size: 13px;
+  color: var(--hud-gold);
 }

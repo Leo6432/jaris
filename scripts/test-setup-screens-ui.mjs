@@ -59,6 +59,9 @@ const picks = {
   pilot: { model: 'MAI-UI 8B', reason: null }
 }
 window.jaris = {
+  // Étape 534 : « Mémoire des modèles » relit le profil au montage de l'écran d'installation.
+  getProfile: async () => ({ name: 'Léo', memoryMode: 'balanced' }),
+  patchProfile: async (change) => ({ name: 'Léo', ...change }),
   getMyModelPicks: async () => {
     if (window.__picksFailures > 0) {
       window.__picksFailures--

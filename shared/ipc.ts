@@ -114,8 +114,19 @@ export interface LanguageState {
   messages: Record<string, string>
 }
 
+/**
+ * Étape 534 (Léo : « choisir dans les paramètres la RAM à ajouter, ou juste 100 % VRAM pour être plus rapide, ou plus
+ * lent mais plus de modèles ») : la mémoire que les modèles ont le droit d'utiliser, pour TOUS les rôles.
+ * - `fast` : la carte graphique seule (réponses plus rapides, modèles plus petits) ;
+ * - `balanced` : comme avant — Faible et Moyen sur la carte, Élevé, Vision et Code peuvent déborder sur la RAM ;
+ * - `models` : la carte + la RAM libre pour tous les rôles et tous les modèles (plus gros modèles, plus lents).
+ */
+export type MemoryMode = 'fast' | 'balanced' | 'models'
+
 export interface Profile {
   name: string
+  /** Étape 534 : voir MemoryMode. Absent = `balanced` (le comportement d'avant ce réglage). */
+  memoryMode?: MemoryMode
   /** Voix Supertonic HD choisie dans le menu Options (ex: "M3"), vide = valeur par défaut de .env. */
   ttsVoice?: string
   /** true une fois le scan de capacité (étape 13) effectué après le premier lancement. */

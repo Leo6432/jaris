@@ -20,6 +20,7 @@ import { SettingGroup, SettingRow, Toggle } from './SettingsLayout'
 import AnywhereSettings from './AnywhereSettings'
 import McpSettings from './McpSettings'
 import MyModelPicks from './MyModelPicks'
+import MemoryModeChoice from './MemoryModeChoice'
 import ModelPullBar from './ModelPullBar'
 import JarisOrb from './JarisOrb'
 import { formatModelName } from '../lib/formatModelName'
@@ -1131,6 +1132,8 @@ export default function OptionsMenu({ embedded = false, navSlot = null }: Option
         {tab === 'modeles' && (
           <div className="options-menu__section">
             <SettingGroup title={t('options.models.group')}>
+              {/* Étape 534 : la mémoire des modèles ; les modèles prévus se relisent aussitôt (« Meilleur choix disponible »). */}
+              <MemoryModeChoice onChanged={() => void window.jaris.getMyModelPicks().then(setMyPicks)} />
               {myPicks === null ? (
                 <p className="capacity-scan__status">{t('common.loading')}</p>
               ) : (
