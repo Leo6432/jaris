@@ -13525,3 +13525,7 @@ Léo, après l'étape 536 : « tu peux mettre quand les deux ont les mêmes mod�
 - Captures (Options et installation, 760 px) : « Je valide ».
 - Tests : test-hardwarescan-memory (groupes ; PC de Léo 16 Go → Rapide = Équilibré ; PC de 32 Go → aucun) ;
   test-memory-mode-ui (aucune, deux, trois — installation et Options ; sous les boutons, aligné à gauche ; mord).
+- Nettoyage : `scripts/zz-modes-tmp.mjs` (script de mesure de l'étape 536, commité par erreur avec 0.84.2/0.84.3, jamais
+  lancé par les tests) retiré. Question de Léo : Équilibré = carte + RAM seulement pour les gros modèles faits pour
+  déborder (le plus petit, gpt-oss:20b, ≈ 14 Go) avec 16 Go gardés pour Windows → sur 16 Go, identique à Rapide ;
+  il faudrait une marge de 8 Go pour que gpt-oss:20b entre chez Léo (risque du PC figé de Tom).
