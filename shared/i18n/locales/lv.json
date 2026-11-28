@@ -1644,6 +1644,8 @@
   "memory.fast": "Ātrākais",
   "memory.balanced": "Līdzsvarots",
   "memory.models": "Visvairāk modeļu",
+  "memory.sameAll": "Šajā datorā visas 3 izvēles dod tos pašus modeļus.",
+  "memory.samePair": "Šajā datorā “{a}” un “{b}” dod tos pašus modeļus.",
   "duel.settings.title": "Dueļa iestatījumi",
   "duel.home.models_zero": "{count} nejauši izvēlēti modeļi",
   "duel.home.models_one": "{count} nejauši izvēlēts modelis",

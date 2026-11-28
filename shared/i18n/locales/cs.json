@@ -1644,6 +1644,8 @@
   "memory.fast": "Nejrychlejší",
   "memory.balanced": "Vyvážené",
   "memory.models": "Nejvíc modelů",
+  "memory.sameAll": "Na tomto počítači dávají všechny 3 volby stejné modely.",
+  "memory.samePair": "Na tomto počítači dávají „{a}“ a „{b}“ stejné modely.",
   "duel.settings.title": "Nastavení souboje",
   "duel.home.models_one": "{count} náhodný model",
   "duel.home.models_few": "{count} náhodné modely",

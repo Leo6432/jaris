@@ -1623,6 +1623,8 @@
   "memory.fast": "Nopein",
   "memory.balanced": "Tasapainoinen",
   "memory.models": "Eniten malleja",
+  "memory.sameAll": "Tällä tietokoneella kaikki 3 vaihtoehtoa antavat samat mallit.",
+  "memory.samePair": "Tällä tietokoneella ”{a}” ja ”{b}” antavat samat mallit.",
   "duel.settings.title": "Kaksintaistelun asetukset",
   "duel.home.models_one": "{count} satunnainen malli",
   "duel.home.models_other": "{count} satunnaista mallia",

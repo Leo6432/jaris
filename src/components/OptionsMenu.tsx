@@ -1134,7 +1134,10 @@ export default function OptionsMenu({ embedded = false, navSlot = null }: Option
           <div className="options-menu__section">
             <SettingGroup title={t('options.models.group')}>
               {/* Étape 534 : la mémoire des modèles ; les modèles prévus se relisent aussitôt (« Meilleur choix disponible »). */}
-              <MemoryModeChoice onChanged={() => void window.jaris.getMyModelPicks().then(setMyPicks)} />
+              <MemoryModeChoice
+                onChanged={() => void window.jaris.getMyModelPicks().then(setMyPicks)}
+                sameModes={myPicks?.sameMemoryModes}
+              />
               {myPicks === null ? (
                 <p className="capacity-scan__status">{t('common.loading')}</p>
               ) : (

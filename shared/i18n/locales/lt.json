@@ -1644,6 +1644,8 @@
   "memory.fast": "Greičiausia",
   "memory.balanced": "Subalansuota",
   "memory.models": "Daugiausia modelių",
+  "memory.sameAll": "Šiame kompiuteryje visi 3 pasirinkimai duoda tuos pačius modelius.",
+  "memory.samePair": "Šiame kompiuteryje „{a}“ ir „{b}“ duoda tuos pačius modelius.",
   "duel.settings.title": "Dvikovos nustatymai",
   "duel.home.models_one": "{count} atsitiktinis modelis",
   "duel.home.models_few": "{count} atsitiktiniai modeliai",

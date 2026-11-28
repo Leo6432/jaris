@@ -1623,6 +1623,8 @@
   "memory.fast": "Най-бързо",
   "memory.balanced": "Балансирано",
   "memory.models": "Най-много модели",
+  "memory.sameAll": "На този компютър и трите избора дават едни и същи модели.",
+  "memory.samePair": "На този компютър „{a}“ и „{b}“ дават едни и същи модели.",
   "duel.settings.title": "Настройки на дуела",
   "duel.home.models_one": "{count} случаен модел",
   "duel.home.models_other": "{count} случайни модела",

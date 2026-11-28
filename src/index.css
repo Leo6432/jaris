@@ -12407,6 +12407,16 @@ input.reply-ui__field-input {
   color: var(--hud-text-dim);
 }
 
+/* Étape 537 : « Sur ce PC, … donnent les mêmes modèles. » (sous les trois choix). */
+.memory-mode__same,
+.app__onboarding .memory-mode__same {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  text-align: left;
+  color: var(--hud-text-dim);
+}
+
 .memory-mode__error {
   margin: 0;
   font-size: 13px;

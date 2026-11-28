@@ -13514,3 +13514,14 @@ Rapide c'est pareil ? » — les trois choix de « Mémoire des modèles » donn
 - Tests (mordent tous) : test-hardwarescan-memory.mjs avec la VRAIE marge relue dans systemResources.ts (PC de 16 Go :
   Équilibré = Rapide, « Le plus de modèles » différent ; carte libre ignorée en « Le plus de modèles ») ;
   test-options-reorganization-ui (modèle Code relu après le retest).
+
+## Étape 537 — « Mémoire des modèles » dit quand deux choix (ou les trois) donnent les mêmes modèles (0.84.3)
+
+Léo, après l'étape 536 : « tu peux mettre quand les deux ont les mêmes modèles, ou les 3 ».
+- `getMyModelPicks` refait le calcul pour chaque réglage (`groupSameMemoryModes`, même calcul que le choix, modèles en
+  service compris) et renvoie `sameMemoryModes` (groupes de 2 ou 3). Sous les trois boutons (installation et Options),
+  une ligne grise : « Sur ce PC, « Le plus rapide » et « Équilibré » donnent les mêmes modèles. » ou « Sur ce PC, les 3
+  choix donnent les mêmes modèles. » ; rien quand les trois diffèrent. 24 langues (`memory.sameAll`, `memory.samePair`).
+- Captures (Options et installation, 760 px) : « Je valide ».
+- Tests : test-hardwarescan-memory (groupes ; PC de Léo 16 Go → Rapide = Équilibré ; PC de 32 Go → aucun) ;
+  test-memory-mode-ui (aucune, deux, trois — installation et Options ; sous les boutons, aligné à gauche ; mord).

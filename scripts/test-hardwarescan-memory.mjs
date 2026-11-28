@@ -118,3 +118,16 @@ test('étape 536 : en « Le plus de modèles », la mémoire libre de la carte n
   })
   assert.equal((await m.getModelGpuStatus()).freeVramGb, 3)
 })
+
+test('étape 537 : les réglages qui donnent les mêmes modèles, par groupe de 2 ou 3', async () => {
+  const m = setup()
+  const group = (byMode) => JSON.parse(JSON.stringify(m.groupSameMemoryModes((mode) => byMode[mode])))
+  assert.deepEqual(group({ fast: 'a', balanced: 'b', models: 'c' }), [])
+  assert.deepEqual(group({ fast: 'a', balanced: 'a', models: 'c' }), [['fast', 'balanced']])
+  assert.deepEqual(group({ fast: 'a', balanced: 'b', models: 'b' }), [['balanced', 'models']])
+  assert.deepEqual(group({ fast: 'a', balanced: 'a', models: 'a' }), [['fast', 'balanced', 'models']])
+  // Le vrai calcul : PC de Léo (16 Go) → Rapide = Équilibré ; PC de 32 Go → les trois différents.
+  const same = async (machine) => JSON.parse(JSON.stringify((await setup(machine).getMyModelPicks({ name: 'Léo' })).sameMemoryModes))
+  assert.deepEqual(await same({ vramMib: 8176, ramGb: 15.9 }), [['fast', 'balanced']])
+  assert.deepEqual(await same({ vramMib: 8 * 1024, ramGb: 32 }), [])
+})

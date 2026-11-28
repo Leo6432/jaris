@@ -15,7 +15,14 @@ const LABEL: Record<MemoryMode, MessageKey> = { fast: 'memory.fast', balanced: '
  * d'explication (« Le plus rapide » = carte graphique seule ; « Équilibré » = Faible et Moyen sur la carte, Élevé,
  * Vision et Code peuvent déborder sur la RAM ; « Le plus de modèles » = carte + RAM pour tous les rôles).
  */
-export default function MemoryModeChoice({ onChanged }: { onChanged?: () => void }): JSX.Element {
+export default function MemoryModeChoice({
+  onChanged,
+  sameModes
+}: {
+  onChanged?: () => void
+  /** Étape 537 : les choix qui donnent les mêmes modèles sur ce PC (MyModelPicks.sameMemoryModes). */
+  sameModes?: MemoryMode[][]
+}): JSX.Element {
   const [mode, setMode] = useState<MemoryMode | null>(null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -69,11 +76,25 @@ export default function MemoryModeChoice({ onChanged }: { onChanged?: () => void
           </button>
         ))}
       </div>
+      {sameLines(sameModes).map((line) => (
+        <p key={line} className="memory-mode__same">
+          {line}
+        </p>
+      ))}
       {error && (
         <p className="memory-mode__error" role="alert">
           {error}
         </p>
       )}
     </section>
+  )
+}
+
+/** Étape 537 : « les 3 choix… » ou « « A » et « B »… », dans l'ordre des boutons. */
+function sameLines(groups: MemoryMode[][] | undefined): string[] {
+  return (groups ?? []).map((group) =>
+    group.length >= MEMORY_MODES.length
+      ? t('memory.sameAll')
+      : t('memory.samePair', { a: t(LABEL[group[0]]), b: t(LABEL[group[1]]) })
   )
 }

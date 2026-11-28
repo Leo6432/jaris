@@ -84,7 +84,7 @@ export default function CapacityScan({ onDone }: CapacityScanProps): JSX.Element
           <>
             {/* Étape 534 (Léo : « à l'installation il doit demander équilibré, rapide… ») : le choix de la mémoire, avant de
                 voir les modèles prévus — ils changent avec lui. */}
-            <MemoryModeChoice onChanged={loadPicks} />
+            <MemoryModeChoice onChanged={loadPicks} sameModes={picks?.sameMemoryModes} />
             {picks !== null ? (
               <MyModelPicks picks={picks} title={t('setup.picks.title')} beforeInstall />
             ) : picksError ? (

@@ -1665,6 +1665,8 @@
   "memory.fast": "Найшвидше",
   "memory.balanced": "Збалансовано",
   "memory.models": "Найбільше моделей",
+  "memory.sameAll": "На цьому ПК усі 3 варіанти дають ті самі моделі.",
+  "memory.samePair": "На цьому ПК «{a}» і «{b}» дають ті самі моделі.",
   "duel.settings.title": "Налаштування дуелі",
   "duel.home.models_one": "{count} випадкова модель",
   "duel.home.models_few": "{count} випадкові моделі",

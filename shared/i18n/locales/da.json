@@ -1623,6 +1623,8 @@
   "memory.fast": "Hurtigst",
   "memory.balanced": "Balanceret",
   "memory.models": "Flest modeller",
+  "memory.sameAll": "På denne pc giver alle 3 valg de samme modeller.",
+  "memory.samePair": "På denne pc giver »{a}« og »{b}« de samme modeller.",
   "duel.settings.title": "Duelindstillinger",
   "duel.home.models_one": "{count} tilfældig model",
   "duel.home.models_other": "{count} tilfældige modeller",

@@ -1623,6 +1623,8 @@
   "memory.fast": "Fastest",
   "memory.balanced": "Balanced",
   "memory.models": "Most models",
+  "memory.sameAll": "On this PC, all 3 choices give the same models.",
+  "memory.samePair": "On this PC, “{a}” and “{b}” give the same models.",
   "duel.settings.title": "Duel settings",
   "duel.home.models_one": "{count} random model",
   "duel.home.models_other": "{count} random models",

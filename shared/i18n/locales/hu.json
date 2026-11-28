@@ -1623,6 +1623,8 @@
   "memory.fast": "A leggyorsabb",
   "memory.balanced": "Kiegyensúlyozott",
   "memory.models": "A legtöbb modell",
+  "memory.sameAll": "Ezen a gépen mind a 3 lehetőség ugyanazokat a modelleket adja.",
+  "memory.samePair": "Ezen a gépen a „{a}” és a „{b}” ugyanazokat a modelleket adja.",
   "duel.settings.title": "Párbaj beállításai",
   "duel.home.models_one": "{count} véletlenszerű modell",
   "duel.home.models_other": "{count} véletlenszerű modell",

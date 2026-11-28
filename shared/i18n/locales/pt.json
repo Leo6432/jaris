@@ -1623,6 +1623,8 @@
   "memory.fast": "O mais rápido",
   "memory.balanced": "Equilibrado",
   "memory.models": "O máximo de modelos",
+  "memory.sameAll": "Neste PC, as 3 opções dão os mesmos modelos.",
+  "memory.samePair": "Neste PC, “{a}” e “{b}” dão os mesmos modelos.",
   "duel.settings.title": "Configurações do duelo",
   "duel.home.models_one": "{count} modelo aleatório",
   "duel.home.models_other": "{count} modelos aleatórios",

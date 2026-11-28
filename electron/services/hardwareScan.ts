@@ -2127,6 +2127,11 @@ export async function getMyModelPicks(profile?: Profile | null): Promise<MyModel
   // Étape 360 : le « meilleur choix » signalé est celui qui remplacerait vraiment le modèle en service (preuve par
   // les duels), jamais un modèle seulement un peu devant.
   const ideal = computeModelPicks(vramGb, ramGb, ugiScores, new Set(), inServiceModels(profile), profile?.memoryMode)
+  // Étape 537 : les choix de mémoire qui donnent les mêmes modèles ici (même calcul, un par réglage).
+  const sameMemoryModes = groupSameMemoryModes((mode) => {
+    const picks = computeModelPicks(vramGb, ramGb, ugiScores, new Set(), inServiceModels(profile), mode)
+    return (['flash', 'medium', 'large', 'vision', 'code'] as const).map((role) => picks[role].model).join('\u0000')
+  })
 
   // Étape 138, Léo : "dans le palier rapide j'ai G9v3-3B mais il utilise pas G9v3-3B ça a rien telecharger".
   // La carte affichait le modèle IDÉAL, alors que Jaris utilise celui enregistré dans le profil — les deux
@@ -2158,7 +2163,17 @@ export async function getMyModelPicks(profile?: Profile | null): Promise<MyModel
   // Étape 231 : le modèle de pilotage d'écran est utilisé lui aussi — jamais proposé à la suppression. Étape 504 : plus
   // de modèles propres à la voix (elle utilise ceux du Chat).
   const alsoUsed = [...Object.values(profile?.modelChoices ?? {}), ...(profile?.pilotModel ? [profile.pilotModel] : [])]
-  return { gpuName: name, vramGb, ramGb, ...entries, upgrades, installCheck: await checkInstalled(inUse, alsoUsed) }
+  return { gpuName: name, vramGb, ramGb, ...entries, upgrades, installCheck: await checkInstalled(inUse, alsoUsed), sameMemoryModes }
+}
+
+/** Étape 537 : les réglages de mémoire regroupés quand ils donnent les mêmes modèles (groupes de 2 ou 3 seulement). */
+export function groupSameMemoryModes(modelsFor: (mode: MemoryMode) => string): MemoryMode[][] {
+  const groups = new Map<string, MemoryMode[]>()
+  for (const mode of ['fast', 'balanced', 'models'] as const) {
+    const key = modelsFor(mode)
+    groups.set(key, [...(groups.get(key) ?? []), mode])
+  }
+  return [...groups.values()].filter((group) => group.length > 1)
 }
 
 /** Ollama liste un modèle sans tag sous `:latest` : les deux écritures désignent le même modèle. */

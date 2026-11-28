@@ -1636,6 +1636,8 @@ export const fr = {
   "memory.fast": "Le plus rapide",
   "memory.balanced": "Équilibré",
   "memory.models": "Le plus de modèles",
+  "memory.sameAll": "Sur ce PC, les 3 choix donnent les mêmes modèles.",
+  "memory.samePair": "Sur ce PC, « {a} » et « {b} » donnent les mêmes modèles.",
   "duel.settings.title": "Réglages du duel",
   "duel.home.models_one": "{count} modèle au hasard",
   "duel.home.models_other": "{count} modèles au hasard",

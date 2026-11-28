@@ -1623,6 +1623,8 @@
   "memory.fast": "Το πιο γρήγορο",
   "memory.balanced": "Ισορροπημένο",
   "memory.models": "Τα περισσότερα μοντέλα",
+  "memory.sameAll": "Σε αυτόν τον υπολογιστή, και οι 3 επιλογές δίνουν τα ίδια μοντέλα.",
+  "memory.samePair": "Σε αυτόν τον υπολογιστή, «{a}» και «{b}» δίνουν τα ίδια μοντέλα.",
   "duel.settings.title": "Ρυθμίσεις μονομαχίας",
   "duel.home.models_one": "{count} τυχαίο μοντέλο",
   "duel.home.models_other": "{count} τυχαία μοντέλα",

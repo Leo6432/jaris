@@ -459,6 +459,11 @@ export interface MyModelPicks {
    */
   installCheck: { notInstalled: ModelRole[]; otherInstalled: string[] } | null
   /**
+   * Étape 537 (Léo : « tu peux mettre quand les deux ont les mêmes modèles, ou les 3 ») : les choix de « Mémoire des
+   * modèles » qui donnent exactement les mêmes modèles sur ce PC, par groupe de 2 ou 3 (vide : tous différents).
+   */
+  sameMemoryModes?: MemoryMode[][]
+  /**
    * Étape 174 : le modèle d'image (étape 494 : Z-Image-Turbo, à son meilleur niveau pour cette machine), ou aucun si
    * la machine n'a pas assez de puissance (pickImageModel, shared/imageModel.ts). Ajouté par le canal IPC (main.ts) à partir du matériel détecté
    * ci-dessus : absent seulement dans les appels internes qui n'en ont pas besoin.

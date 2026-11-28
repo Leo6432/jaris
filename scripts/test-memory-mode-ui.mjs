@@ -29,7 +29,7 @@ import OptionsMenu from './src/components/OptionsMenu'
 const entry = (model) => ({ model, vramGb: 3.4, usedIn: [], ugi: 20, localSpeed: null, localSpeedKind: null })
 const picksFor = (mode) => {
   const big = mode === 'models' ? 'gemma4:31b' : mode === 'fast' ? 'qwen3.5:4b' : 'gpt-oss:20b'
-  return { gpuName: 'RTX 3070', vramGb: 8, ramGb: 32, flash: entry('qwen3:1.7b'), medium: entry('qwen3.5:4b'), large: entry(big), vision: entry('qwen3.5:4b'), code: entry(big), upgrades: {}, installCheck: { notInstalled: [], otherInstalled: [] } }
+  return { gpuName: 'RTX 3070', vramGb: 8, ramGb: 32, flash: entry('qwen3:1.7b'), medium: entry('qwen3.5:4b'), large: entry(big), vision: entry('qwen3.5:4b'), code: entry(big), upgrades: {}, installCheck: { notInstalled: [], otherInstalled: [] }, sameMemoryModes: window.__same ?? [] }
 }
 window.__profile = { name: 'Léo', capacityScanDone: false, ...(window.__savedMode ? { memoryMode: window.__savedMode } : {}) }
 window.__patches = []
@@ -132,8 +132,36 @@ test('étape 534 : Options → Modèles — montre le choix enregistré et le ch
 
 test('étape 534 : le choix des modèles lit le réglage du profil, partout où il calcule', () => {
   const scan = readFileSync(new URL('../electron/services/hardwareScan.ts', import.meta.url), 'utf8')
-  const calls = scan.match(/computeModelPicks\(vramGb[^\r\n]*/g) ?? []
+  // Étape 537 : le 6e calcul compare les trois réglages (« mêmes modèles ») — il reçoit chaque réglage, pas le profil.
+  const calls = (scan.match(/computeModelPicks\(vramGb[^\r\n]*/g) ?? []).filter((call) => !/, mode\)$/.test(call))
   assert.equal(calls.length, 5)
   for (const call of calls) assert.match(call, /profile\?\.memoryMode\)$/, call)
   assert.match(readFileSync(new URL('../electron/services/codeGenerator.ts', import.meta.url), 'utf8'), /pickBestCodeModel\(profile\)/)
 })
+
+// Étape 537 (Léo : « tu peux mettre quand les deux ont les mêmes modèles, ou les 3 ») : une ligne sous les trois choix.
+for (const [same, text] of [
+  [[], null],
+  [[['fast', 'balanced']], 'Sur ce PC, « Le plus rapide » et « Équilibré » donnent les mêmes modèles.'],
+  [[['fast', 'balanced', 'models']], 'Sur ce PC, les 3 choix donnent les mêmes modèles.']
+]) {
+  for (const view of ['install', 'options']) {
+    test(`étape 537 : ${view} — ${text ?? 'tous différents : aucune ligne'}`, options, async () => {
+      await withPage(`window.__same = ${JSON.stringify(same)}; ${view === 'options' ? "window.__view = 'options'" : ''}`, 760, async (page) => {
+        if (view === 'options') await page.click('.options-menu__tab:has-text("Modèles")')
+        await page.waitForSelector('.memory-mode__option[aria-checked="true"]')
+        await page.waitForSelector('.capacity-scan__tier-model')
+        const lines = await page.locator('.memory-mode__same').allTextContents()
+        assert.deepEqual(lines, text ? [text] : [])
+        if (text) {
+          const style = await page.$eval('.memory-mode__same', (el) => ({ align: getComputedStyle(el).textAlign, size: getComputedStyle(el).fontSize }))
+          assert.deepEqual(style, { align: 'left', size: '13px' })
+          // Sous les boutons, pas à côté.
+          const below = await page.evaluate(() => document.querySelector('.memory-mode__same').getBoundingClientRect().top >= document.querySelector('.memory-mode__options').getBoundingClientRect().bottom)
+          assert.equal(below, true)
+          await page.screenshot({ path: process.env.SHOT_DIR ? `${process.env.SHOT_DIR}/same-${view}-${same[0].length}.png` : undefined, fullPage: true })
+        }
+      })
+    })
+  }
+}

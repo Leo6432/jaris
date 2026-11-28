@@ -1623,6 +1623,8 @@
   "memory.fast": "Snelst",
   "memory.balanced": "Gebalanceerd",
   "memory.models": "Meeste modellen",
+  "memory.sameAll": "Op deze pc geven alle 3 de keuzes dezelfde modellen.",
+  "memory.samePair": "Op deze pc geven ‘{a}’ en ‘{b}’ dezelfde modellen.",
   "duel.settings.title": "Duelinstellingen",
   "duel.home.models_one": "{count} willekeurig model",
   "duel.home.models_other": "{count} willekeurige modellen",

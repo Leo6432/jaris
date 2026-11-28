@@ -1623,6 +1623,8 @@
   "memory.fast": "Snabbast",
   "memory.balanced": "Balanserat",
   "memory.models": "Flest modeller",
+  "memory.sameAll": "På den här datorn ger alla 3 valen samma modeller.",
+  "memory.samePair": "På den här datorn ger ”{a}” och ”{b}” samma modeller.",
   "duel.settings.title": "Duellinställningar",
   "duel.home.models_one": "{count} slumpad modell",
   "duel.home.models_other": "{count} slumpade modeller",

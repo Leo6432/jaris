@@ -1623,6 +1623,8 @@
   "memory.fast": "Kõige kiirem",
   "memory.balanced": "Tasakaalus",
   "memory.models": "Kõige rohkem mudeleid",
+  "memory.sameAll": "Selles arvutis annavad kõik 3 valikut samad mudelid.",
+  "memory.samePair": "Selles arvutis annavad „{a}“ ja „{b}“ samad mudelid.",
   "duel.settings.title": "Duelli seaded",
   "duel.home.models_one": "{count} juhuslik mudel",
   "duel.home.models_other": "{count} juhuslikku mudelit",

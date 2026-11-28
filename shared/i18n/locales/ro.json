@@ -1644,6 +1644,8 @@
   "memory.fast": "Cel mai rapid",
   "memory.balanced": "Echilibrat",
   "memory.models": "Cele mai multe modele",
+  "memory.sameAll": "Pe acest PC, toate cele 3 opțiuni dau aceleași modele.",
+  "memory.samePair": "Pe acest PC, „{a}” și „{b}” dau aceleași modele.",
   "duel.settings.title": "Setările duelului",
   "duel.home.models_one": "{count} model ales la întâmplare",
   "duel.home.models_few": "{count} modele alese la întâmplare",

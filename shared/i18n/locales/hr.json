@@ -1644,6 +1644,8 @@
   "memory.fast": "Najbrže",
   "memory.balanced": "Uravnoteženo",
   "memory.models": "Najviše modela",
+  "memory.sameAll": "Na ovom računalu sva 3 izbora daju iste modele.",
+  "memory.samePair": "Na ovom računalu „{a}” i „{b}” daju iste modele.",
   "duel.settings.title": "Postavke dvoboja",
   "duel.home.models_one": "{count} nasumični model",
   "duel.home.models_few": "{count} nasumična modela",
