@@ -23,9 +23,15 @@ const source = ts.transpileModule(readFileSync(new URL('../electron/services/har
 // qwen3.5:0.8b : le plus léger noté, pour que le repli des toutes petites cartes (étape 332) ne décide pas à la place.
 const UGI = ugiTable({ 'qwen3.5:0.8b': 6, 'qwen3.5:4b': 20, 'qwen3.5:9b': 25, 'gpt-oss:20b': 27, 'gemma4:31b': 39 })
 
+const REAL_MARGIN_GB = Number(
+  /export const RESOURCE_SAFETY_MARGIN_GB = (\d+)/.exec(readFileSync(new URL('../electron/services/systemResources.ts', import.meta.url), 'utf8'))[1]
+)
+
 function setup({ vramMib = 8 * 1024, ramGb = 32 } = {}) {
   const exec = (_cmd, opts, cb) => (typeof opts === 'function' ? opts : cb)(null, '', '')
-  exec[promisify.custom] = () => Promise.resolve({ stdout: vramMib === null ? '' : `Fake GPU, ${vramMib}\n`, stderr: '' })
+  exec[promisify.custom] = (cmd) =>
+    // nvidia-smi : la carte (nom, taille), ou sa mémoire libre et sa température (3 Go libres, 60 °C).
+    Promise.resolve({ stdout: vramMib === null ? '' : String(cmd).includes('memory.free') ? '3072, 60\n' : `Fake GPU, ${vramMib}\n`, stderr: '' })
   const modules = {
     child_process: { exec },
     fs: {
@@ -36,7 +42,9 @@ function setup({ vramMib = 8 * 1024, ramGb = 32 } = {}) {
     },
     '../paths': { resourcesRoot: () => '/fake/resources' },
     './dataLocation': { getDataRoot: () => '/fake/data' },
-    './systemResources': { RESOURCE_SAFETY_MARGIN_GB: 4, detectRamGb: () => ramGb },
+    // Étape 536 : la VRAIE marge (16 Go, relue dans systemResources.ts) — une fausse marge de 4 Go cachait qu'un PC de
+    // 16 Go n'avait aucune RAM pour les modèles, donc trois choix identiques.
+    './systemResources': { RESOURCE_SAFETY_MARGIN_GB: REAL_MARGIN_GB, detectRamGb: () => ramGb },
     './ollama': { getModelInfo: async () => null, getInstalledModelSizeBytes: async () => null, listInstalledModels: async () => [] }
   }
   const exports = {}
@@ -79,4 +87,34 @@ test('étape 534 : les duels suivent le réglage — Le plus rapide ne propose q
   assert.ok(!fast.includes('gpt-oss:20b') && balanced.includes('gpt-oss:20b'), 'gpt-oss:20b déborde : seulement hors « Le plus rapide »')
   assert.ok(!balanced.includes('gemma4:31b') && models.includes('gemma4:31b'), 'gemma4:31b : seulement « Le plus de modèles »')
   assert.ok(fast.length < balanced.length && balanced.length < models.length)
+})
+
+test('étape 536 : la marge de RAM du test est la vraie (16 Go)', () => {
+  assert.equal(REAL_MARGIN_GB, 16)
+})
+
+test('étape 536 : PC de 16 Go (carte de 8 Go) — « Le plus de modèles » garde 6 Go pour Windows et propose plus gros', async () => {
+  const léo = { vramMib: 8176, ramGb: 15.9 }
+  const fast = await picks('fast', léo)
+  // Équilibré garde 16 Go libres : sur 16 Go, rien ne déborde, donc comme « Le plus rapide » (choix de Léo).
+  assert.deepEqual(await picks('balanced', léo), fast)
+  const models = await picks('models', léo)
+  assert.notDeepEqual(models, fast, 'les trois choix donnaient les mêmes modèles')
+  // Carte : 7 Go utilisables ; RAM : 15,9 − 6 = 9,9 Go. gpt-oss:20b (≈ 14 Go chargé) tient, gemma4:31b non.
+  assert.equal(models.large, 'gpt-oss:20b', 'un modèle qui déborde sur la RAM permise')
+  assert.ok(!Object.values(models).includes('gemma4:31b'), 'gemma4:31b dépasse la carte + 9,9 Go')
+})
+
+test('étape 536 : en « Le plus de modèles », la mémoire libre de la carte ne remplace plus le modèle choisi', async () => {
+  const m = setup()
+  let mode = 'balanced'
+  m.setMemoryModeSource(async () => mode)
+  assert.deepEqual({ ...(await m.getModelGpuStatus()) }, { freeVramGb: 3, tempC: 60 }, 'Équilibré : la carte libre compte')
+  mode = 'models'
+  assert.deepEqual({ ...(await m.getModelGpuStatus()) }, { freeVramGb: null, tempC: 60 }, 'Le plus de modèles : plus de repli, la chaleur compte')
+  // Le profil illisible ne bloque rien : comme Équilibré.
+  m.setMemoryModeSource(async () => {
+    throw new Error('profil illisible')
+  })
+  assert.equal((await m.getModelGpuStatus()).freeVramGb, 3)
 })

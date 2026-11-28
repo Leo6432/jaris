@@ -728,7 +728,19 @@ export interface LiveGpuStatus {
  * est pour rien : ni sa mémoire libre (un jeu lancé) ni sa chaleur ne doivent faire prendre un modèle plus petit.
  */
 export async function getModelGpuStatus(): Promise<LiveGpuStatus> {
-  return modelsRemote() ? { freeVramGb: null, tempC: null } : getLiveGpuStatus()
+  if (modelsRemote()) return { freeVramGb: null, tempC: null }
+  const live = await getLiveGpuStatus()
+  // Étape 536 : en « Le plus de modèles », les modèles sont choisis pour déborder sur la RAM. La mémoire libre de la
+  // carte ne dit plus rien : la compter remplaçait le modèle choisi par un plus petit à chaque question (comme les
+  // gros modèles faits pour déborder, exemptés dans pickSafeModel). Ollama gère lui-même le débordement.
+  const mode = await Promise.resolve(memoryModeSource()).catch((): MemoryMode => 'balanced')
+  return mode === 'models' ? { ...live, freeVramGb: null } : live
+}
+
+/** Étape 536 : le réglage « Mémoire des modèles » du profil, branché par main.ts (lu à chaque appel). */
+let memoryModeSource: () => MemoryMode | Promise<MemoryMode> = () => 'balanced'
+export function setMemoryModeSource(source: () => MemoryMode | Promise<MemoryMode>): void {
+  memoryModeSource = source
 }
 
 /** Étape 437 : la taille d'un modèle de Jaris (Go), pour les fils de calcul sur une machine louée ; inconnue : `undefined`. */
@@ -1686,6 +1698,19 @@ export async function getModelOverview(profile?: Profile | null): Promise<ModelO
  *
  * Renvoie l'entrée COMPLÈTE (pas juste le nom du modèle) pour chaque rôle : getMyModelPicks l'affiche.
  */
+/**
+ * Étape 536 (Léo : « pourquoi Équilibré et Rapide c'est pareil ? ») : RAM laissée à Windows et à Jaris par « Le plus de
+ * modèles ». La marge habituelle (RESOURCE_SAFETY_MARGIN_GB, 16 Go, étape 119 : le PC figé de Tom) ne laissait AUCUNE RAM
+ * aux modèles sur un PC de 16 Go : les trois choix donnaient les mêmes modèles. « Le plus de modèles » est choisi par la
+ * personne, en sachant que c'est plus lent : elle garde seulement de quoi faire tourner Windows et Jaris.
+ */
+export const MODELS_MODE_RAM_RESERVE_GB = 6
+
+/** RAM (Go) que les modèles peuvent prendre en plus de la carte, selon le réglage de mémoire. */
+function ramForModelsGb(ramGb: number, memoryMode: MemoryMode): number {
+  return Math.max(0, ramGb - (memoryMode === 'models' ? MODELS_MODE_RAM_RESERVE_GB : RESOURCE_SAFETY_MARGIN_GB))
+}
+
 function computeModelPicks(
   vramGb: number | null,
   ramGb: number,
@@ -1708,7 +1733,7 @@ function computeModelPicks(
   // LARGE_RAM_OFFLOAD_MODELS) : VRAM (déjà amputée de la réservation STT) + RAM (moins la marge pour
   // l'OS/les autres logiciels) — jamais pour les autres candidats, qui doivent tenir entièrement en VRAM
   // pour un usage voix/chat temps réel sans à-coups.
-  const ramOffloadBudgetGb = budgetGb + Math.max(0, ramGb - RESOURCE_SAFETY_MARGIN_GB)
+  const ramOffloadBudgetGb = budgetGb + ramForModelsGb(ramGb, memoryMode)
   // Étape 534 : « Le plus de modèles » ouvre la RAM à tous les modèles ; sinon, seuls ceux faits pour déborder.
   const budgetForCandidate = (model: string): number =>
     memoryMode === 'models' || LARGE_RAM_OFFLOAD_MODELS.has(model) ? ramOffloadBudgetGb : budgetGb
@@ -1977,7 +2002,9 @@ async function assessDuelModels(category: DuelCategory, profile?: Profile | null
   const vramGb = machine ? machine.vramGb : (await detectGpu()).vramGb
   const ramGb = machine ? machine.ramGb : detectRamGb()
   const budgetGb = vramGb !== null ? Math.max(0, vramGb - GPU_RESERVED_GB) : 0
-  const ramOffloadBudgetGb = budgetGb + Math.max(0, ramGb - RESOURCE_SAFETY_MARGIN_GB)
+  // Étape 534 : le réglage de mémoire vaut aussi pour les duels (sur CE PC ; une machine louée garde la règle d'avant).
+  const memoryMode: MemoryMode = machine ? 'balanced' : profile?.memoryMode ?? 'balanced'
+  const ramOffloadBudgetGb = budgetGb + ramForModelsGb(ramGb, memoryMode)
   // Sans carte graphique détectée, TOUS les modèles tournent sur le processeur, dans la RAM : la règle « Faible et
   // Moyen sur la carte » ne laissait alors que deux ou trois gros modèles, et le Duel disait « pas assez de modèles ».
   const cardless = vramGb === null
@@ -1993,8 +2020,6 @@ async function assessDuelModels(category: DuelCategory, profile?: Profile | null
     // duel (un modèle peut appeler les bons outils et mal répondre, et le Code n'en appelle aucun) : seuls le
     // matériel, la version d'Ollama et un téléchargement bloqué écartent un modèle. Le choix des modèles garde le
     // test d'appel d'outils, que tous les modèles passent (getUnscoredModels).
-    // Étape 534 : le réglage de mémoire vaut aussi pour les duels (sur CE PC ; une machine louée garde la règle d'avant).
-    const memoryMode = machine ? 'balanced' : profile?.memoryMode ?? 'balanced'
     const limit = cardless
       ? cardlessBudgetGb
       : memoryMode === 'fast'

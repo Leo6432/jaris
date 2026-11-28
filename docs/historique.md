@@ -13491,3 +13491,26 @@ mêmes modèles l'un contre l'autre, qui peut biaiser le classement ? » — pui
 - Question de Léo ensuite : les modèles de Jaris (Faible, Moyen, Élevé) ont déjà beaucoup de votes, pourquoi les
   reprendre ? Réponse : un nouveau doit les battre pour les remplacer, et leurs duels entre eux passent maintenant en
   dernier. Choix proposé (1 seul, garder les 3, aucun) : **« Garder les 3 »** — rien ne change.
+
+## Étape 536 — « Le plus de modèles » ne garde que 6 Go de RAM pour Windows (0.84.2)
+
+Léo (8 Go de carte, 16 Go de RAM), captures à l'appui, après « Retester la configuration » : « pourquoi Équilibré et
+Rapide c'est pareil ? » — les trois choix de « Mémoire des modèles » donnaient exactement les mêmes modèles.
+- **Cause** : la RAM permise aux modèles est RAM − `RESOURCE_SAFETY_MARGIN_GB` (16 Go depuis l'étape 119, le PC figé de
+  Tom). Sur 16 Go : 0 Go, donc carte seule pour les trois choix. Les tests de l'étape 534 passaient une FAUSSE marge
+  de 4 Go (`'./systemResources'` simulé) : le défaut était invisible. Trouvé en refaisant le calcul avec les votes
+  publiés et les vitesses de Léo : la marge réelle était la seule différence.
+- **Choix de Léo** (« Plus de modèles : 6 Go ») : « Le plus rapide » et « Équilibré » ne changent pas (Équilibré garde
+  16 Go libres : sur un PC de 16 Go, il fait comme « Le plus rapide ») ; « Le plus de modèles » garde seulement
+  `MODELS_MODE_RAM_RESERVE_GB` = 6 Go pour Windows et Jaris (`ramForModelsGb`, une seule règle pour le choix des
+  modèles ET les modèles des duels). Chez Léo : Moyen/Élevé passent à un modèle qui déborde sur la RAM.
+- **Même cause, autre chemin** : le repli « VRAM libre » (`getModelGpuStatus`, nvidia-smi) remplaçait à chaque
+  question un modèle choisi pour déborder par un plus petit. En « Le plus de modèles », la mémoire libre de la carte ne
+  compte plus (la chaleur, si) ; `setMemoryModeSource` branché par main.ts. Profil illisible = comme Équilibré.
+- **Vu sur la capture** : « Modèle du mode Code » montrait K2-Horizon-7B alors que la ligne Code disait qwen3.5:4b —
+  Options ne recopiait que `models` et `visionModel` après le retest. Le profil est maintenant relu.
+- Rappel (Léo : « les votes et scores publics à tout le monde, tes duels non publiés ça doit pas changer ») : déjà le
+  cas depuis l'étape 430 (`getRankingVotes` = votes livrés seulement). Seule la vitesse mesurée sur le PC compte en plus.
+- Tests (mordent tous) : test-hardwarescan-memory.mjs avec la VRAIE marge relue dans systemResources.ts (PC de 16 Go :
+  Équilibré = Rapide, « Le plus de modèles » différent ; carte libre ignorée en « Le plus de modèles ») ;
+  test-options-reorganization-ui (modèle Code relu après le retest).

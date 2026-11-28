@@ -79,6 +79,7 @@ import {
   setDuelProbability,
   setLocalSpeedResolver,
   setModelsRemoteSource,
+  setMemoryModeSource,
   detectGpu
 } from './services/hardwareScan'
 import { buildDuelVotesExport, defaultDuelExportName, getRankingVotes, loadDuelReviews, loadDuelVotes, loadSharedDuelVotes } from './services/duelStore'
@@ -1819,6 +1820,8 @@ app.whenReady().then(async () => {
   setMachineBusySource(() => (isModelTestRunning() ? 'test' : null))
   // La carte de ce PC ne compte plus pour choisir un modèle quand ils tournent sur la machine (getModelGpuStatus).
   setModelsRemoteSource(() => config.ollama.remote)
+  // Étape 536 : en « Le plus de modèles », la mémoire libre de la carte ne fait plus prendre un modèle plus petit.
+  setMemoryModeSource(async () => (await getProfile())?.memoryMode ?? 'balanced')
   onMachineChanged((view) => broadcast(IPC_CHANNELS.machineChanged, view))
   setDuelEnvironment({
     onReminderFire: fireReminder,

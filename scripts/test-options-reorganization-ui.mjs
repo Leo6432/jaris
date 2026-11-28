@@ -53,7 +53,7 @@ const overrides = {
       window.__profileFailures--
       throw new Error("Error invoking remote method 'jaris:get-profile': Error: Le profil est verrouillé par un autre programme.")
     }
-    return { name: 'Léo' }
+    return window.__profile ?? { name: 'Léo' }
   },
   saveProfile: async () => {},
   patchProfile: async (change) => {
@@ -726,8 +726,15 @@ test('« Retester la configuration » : la même barre et la taille que l’écr
     await page.waitForFunction(() => !document.querySelector('.options-menu__retest-progress [role="progressbar"]').hasAttribute('aria-valuenow'))
     assert.match(await page.textContent('.options-menu__retest-progress'), /Installation du modèle de dessin/)
 
-    await page.evaluate(() => window.__finishRetest())
+    // Étape 536 : le profil relu après le retest — « Modèle du mode Code » montre le nouveau modèle Code.
+    assert.equal(await page.locator('text=Modèle du mode Code').count(), 0)
+    await page.evaluate(() => {
+      window.__profile = { name: 'Léo', codeModel: 'nouveau-code:7b' }
+      window.__finishRetest()
+    })
     await page.waitForFunction(() => !document.querySelector('.options-menu__retest-progress'))
+    await page.waitForSelector('text=Modèle du mode Code')
+    assert.match(await page.textContent('.options-menu__section'), /nouveau-code:7b/)
   })
 })
 

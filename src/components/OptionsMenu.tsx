@@ -480,6 +480,10 @@ export default function OptionsMenu({ embedded = false, navSlot = null }: Option
     try {
       const result = await window.jaris.runQuickSetup()
       setProfile((prev) => (prev ? { ...prev, models: result.models, visionModel: result.visionModel, capacityScanDone: true } : prev))
+      // Étape 536 : le profil RELU (modèle Code compris) — la copie ne changeait que models et visionModel, et
+      // « Modèle du mode Code » montrait encore l'ancien modèle alors que la ligne Code disait le nouveau.
+      const fresh = await window.jaris.getProfile().catch(() => null)
+      if (fresh) setProfile(fresh)
       setMyPicks(await window.jaris.getMyModelPicks())
       // Un modèle ignoré (trop gros pour VRAM+RAM, ou pas assez de disque) ne doit jamais passer inaperçu :
       // sans ça, le profil listait un modèle qui n'est en réalité pas installé, jusqu'à ce que Jaris échoue
