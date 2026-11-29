@@ -223,3 +223,33 @@ test('étape 539 : vitesses publiées des 54 modèles, chaque nom est un modèle
   assert.equal(PUBLISHED.PUBLISHED_SPEEDS['qwen3.5:4b'], 65.1, 'mesure du 23/11 inchangée')
   assert.equal(PUBLISHED.PUBLISHED_SPEED_REFERENCE.measuredAt, '2026-11-29')
 })
+
+// Étape 539 : sur une carte PAS plus grande que la carte de mesure (8 Go), un modèle trop gros y déborde aussi sur la
+// RAM : sa vitesse publiée vaut pour ce PC. Avant, « Le plus de modèles » (8 Go + 32 Go de RAM) donnait à Moyen
+// qwen3.5:27b, mesuré à 3,3 tokens/s, faute de compter cette vitesse.
+test('étape 539 : 8 Go + RAM en « Le plus de modèles » — Moyen n’est plus un modèle à 3 tokens/s', async () => {
+  const published = { speeds: PUBLISHED.PUBLISHED_SPEEDS, vramGb: 8 }
+  const picks = await scan({}, 8192, published).pickBestModelsFromBenchmark(new Set(), { name: 'Léo', memoryMode: 'models' })
+  const medium = picks.models.medium
+  assert.ok((PUBLISHED.PUBLISHED_SPEEDS[medium] ?? 0) >= 20, `Moyen = ${medium} (${PUBLISHED.PUBLISHED_SPEEDS[medium]} tokens/s)`)
+  // Sur 24 Go, rien ne change (le test de l'étape 517 ci-dessus) : la carte est plus grande que celle de la mesure.
+})
+
+// Étape 539 (Léo : « ça dépend si l'utilisateur prend rapide, équilibré ou gros modèles » ; réponse : « Rapide et
+// Équilibré : 10 t/s min ») : Élevé, Vision et Code évitent les modèles mesurés sous 10 tokens/s en « Le plus rapide » et
+// « Équilibré » ; « Le plus de modèles » garde la meilleure note, même lente.
+test('étape 539 : 8 Go + 32 Go — Équilibré évite les modèles sous 10 tokens/s, Le plus de modèles garde le meilleur', async () => {
+  const published = { speeds: PUBLISHED.PUBLISHED_SPEEDS, vramGb: 8 }
+  const speedOf = (m) => PUBLISHED.PUBLISHED_SPEEDS[m]
+  for (const memoryMode of ['fast', 'balanced']) {
+    const picks = await scan({}, 8192, published).pickBestModelsFromBenchmark(new Set(), { name: 'Léo', memoryMode })
+    for (const [role, model] of [['Élevé', picks.models.large], ['Vision', picks.visionModel], ['Code', picks.codeModel]]) {
+      assert.ok((speedOf(model) ?? 99) >= 10, `${memoryMode} — ${role} = ${model} (${speedOf(model)} tokens/s)`)
+    }
+  }
+  const models = await scan({}, 8192, published).pickBestModelsFromBenchmark(new Set(), { name: 'Léo', memoryMode: 'models' })
+  assert.ok(speedOf(models.models.large) < 10, `Le plus de modèles — Élevé = la meilleure note même lente (${models.models.large})`)
+  // Un modèle en service trop lent n'est pas gardé en Équilibré.
+  const keptSlow = await scan({}, 8192, published).pickBestModelsFromBenchmark(new Set(), { name: 'Léo', memoryMode: 'balanced', models: { large: models.models.large } })
+  assert.ok((speedOf(keptSlow.models.large) ?? 99) >= 10, `modèle lent en service gardé : ${keptSlow.models.large}`)
+})

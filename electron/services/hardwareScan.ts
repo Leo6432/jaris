@@ -1139,6 +1139,16 @@ export function campaignCompletion(tracesText: string): CampaignCompletion {
 export const SPEED_REFERENCE_NOTE_SHARE = 0.5
 
 /**
+ * Étape 539 (Léo, sur ses vitesses mesurées : « ça dépend, s'il prend un gros modèle rapide », puis « ça dépend si
+ * l'utilisateur prend rapide, équilibré ou gros modèles », réponse : « Rapide et Équilibré : 10 t/s min ») : en « Le plus
+ * rapide » et « Équilibré », Élevé, Vision et Code ne prennent jamais un modèle MESURÉ sous SLOW_MODEL_SPEED tokens/s
+ * quand un autre qui tient ne l'est pas (vitesse inconnue = pas lent). En « Le plus de modèles » : la meilleure note,
+ * même lente. Sans cette règle, sur 8 Go + 32 Go en Équilibré, Élevé prenait qwen3.5:27b (3,3 tokens/s) : ses duels
+ * triplent sa note, aucun modèle rapide n'en approchait.
+ */
+export const SLOW_MODEL_SPEED = 10
+
+/**
  * Étape 355 (Duel, Léo : « on vote, à la place d'Artificial Analysis ») : la force que les votes donnent à chaque
  * modèle d'une catégorie, branchée par main.ts (votes lus par duelStore.ts, classement de shared/duel.ts) — par une
  * fonction plutôt qu'un import, pour que ce module reste sans dépendance de plus (il est chargé par de nombreux tests).
@@ -1192,13 +1202,19 @@ export function localSpeedOf(model: string): ResolvedSpeed {
  * tenait entièrement dans cette carte : au-delà, il débordait sur la RAM là-bas (3 tokens/s pour un 27B sur 8 Go), ce
  * qui ne dit rien d'un PC à grosse carte — compter ce chiffre écarterait à tort les gros modèles de Moyen sur 24 Go.
  * L'écran, lui, les montre toutes, avec la machine de mesure.
+ * Étape 539 : sauf sur un PC dont la carte n'est PAS plus grande que la carte de mesure (`vramGb`) : le modèle y déborde
+ * aussi sur la RAM, la mesure vaut donc pour lui. Sans elle, en « Le plus de modèles » sur 8 Go + 32 Go de RAM, Moyen
+ * prenait qwen3.5:27b (3,3 tokens/s), sa vitesse étant ignorée. Sans carte graphique : pas de comparaison possible.
  */
-function speedFor(model: string): number | undefined {
+function speedFor(model: string, vramGb: number | null = null): number | undefined {
   const resolved = localSpeedOf(model)
   if (resolved.speed === null) return undefined
   if (resolved.kind === 'published') {
     const candidate = ALL_MODELS.find((c) => c.model === model)
-    if (!candidate || resolved.referenceVramGb === undefined || memoryNeedGb(candidate) > resolved.referenceVramGb) return undefined
+    if (!candidate || resolved.referenceVramGb === undefined) return undefined
+    const spilledThere = memoryNeedGb(candidate) > resolved.referenceVramGb
+    const spillsHereToo = vramGb !== null && vramGb <= resolved.referenceVramGb
+    if (spilledThere && !spillsHereToo) return undefined
     // Étape 520 (audit) : remise à l'échelle de CE PC dès qu'un modèle publié y a été testé (pcSpeedFactor) — sinon une
     // mesure d'ici, comparée aux vitesses d'une autre carte, pénalisait le modèle testé.
     return resolved.speed * (resolved.pcFactor ?? 1)
@@ -1760,8 +1776,8 @@ function computeModelPicks(
    * écrit).
    */
   const fastestFirst = (a: Scored, b: Scored): number => {
-    const aSpeed = speedFor(a.model)
-    const bSpeed = speedFor(b.model)
+    const aSpeed = speedFor(a.model, vramGb)
+    const bSpeed = speedFor(b.model, vramGb)
     if (aSpeed !== undefined && bSpeed !== undefined && aSpeed !== bSpeed) return bSpeed - aSpeed
     if (aSpeed !== undefined && bSpeed === undefined) return -1
     if (aSpeed === undefined && bSpeed !== undefined) return 1
@@ -1792,13 +1808,13 @@ function computeModelPicks(
    * vitesse — la meilleure note parmi les « petits » (bestOfLightest).
    */
   const fastEnoughThenSmartest = (scored: Scored[]): Scored[] => {
-    if (scored.every((c) => speedFor(c.model) === undefined)) return bestOfLightest(scored)
+    if (scored.every((c) => speedFor(c.model, vramGb) === undefined)) return bestOfLightest(scored)
     const speeds = speedReference(scored)
-      .map((c) => speedFor(c.model))
+      .map((c) => speedFor(c.model, vramGb))
       .filter((v): v is number => v !== undefined)
     if (!speeds.length) return bestNote(scored)
     const floor = Math.max(...speeds) * RAPIDE_MIN_SPEED_RATIO
-    return scored.filter((c) => (speedFor(c.model) ?? -1) >= floor).sort((a, b) => noteOf(b) - noteOf(a) || fastestFirst(a, b))
+    return scored.filter((c) => (speedFor(c.model, vramGb) ?? -1) >= floor).sort((a, b) => noteOf(b) - noteOf(a) || fastestFirst(a, b))
   }
 
   /**
@@ -1807,12 +1823,12 @@ function computeModelPicks(
    */
   const notTooSlowThenSmartest = (scored: Scored[]): Scored[] => {
     const speeds = speedReference(scored)
-      .map((c) => speedFor(c.model))
+      .map((c) => speedFor(c.model, vramGb))
       .filter((v): v is number => v !== undefined)
     if (!speeds.length) return bestNote(scored)
     const floor = Math.max(...speeds) * MEDIUM_MIN_SPEED_RATIO
     const kept = scored.filter((c) => {
-      const speed = speedFor(c.model)
+      const speed = speedFor(c.model, vramGb)
       return speed === undefined || speed >= floor
     })
     return bestNote(kept.length ? kept : scored)
@@ -1820,6 +1836,14 @@ function computeModelPicks(
 
   /** Élevé, Vision, Code : la meilleure note parmi TOUS les modèles notés qui tiennent ; à égalité, le plus gros. */
   const bestNote = (scored: Scored[]): Scored[] => [...scored].sort((a, b) => noteOf(b) - noteOf(a) || smartestFirst(a, b))
+
+  /** Étape 539 : un modèle mesuré trop lent (sous SLOW_MODEL_SPEED tokens/s) ; vitesse inconnue = pas lent. */
+  const tooSlow = (c: { model: string }): boolean => {
+    const speed = speedFor(c.model, vramGb)
+    return speed !== undefined && speed < SLOW_MODEL_SPEED
+  }
+  /** Étape 539 : en « Le plus rapide » et « Équilibré », les rôles Élevé, Vision et Code écartent les modèles trop lents. */
+  const avoidSlow = memoryMode !== 'models'
 
   /**
    * Étape 318 : quand AUCUN modèle noté ne tient (pas de carte graphique), la légèreté délimite les « petits » (jusqu'à
@@ -1849,7 +1873,9 @@ function computeModelPicks(
     allowRam: boolean,
     rank: (scored: Scored[]) => Scored[],
     strengthOf: (model: string) => number,
-    incumbent: { model: string | undefined; category: DuelPool }
+    incumbent: { model: string | undefined; category: DuelPool },
+    // Étape 539 : écarter les modèles mesurés trop lents, s'il reste au moins un autre modèle noté (SLOW_MODEL_SPEED).
+    dropSlow = false
   ): ModelOverviewEntry => {
     // `exclude` (étape 136) : modèles dont le téléchargement vient d'échouer sur CETTE machine — retirés AVANT tout
     // calcul, repli ultime compris. Jamais la liste entière : si tout était exclu, on garde la liste d'origine.
@@ -1863,7 +1889,9 @@ function computeModelPicks(
       const ugi = ugiScores.get(c.model)
       return ugi === undefined ? null : { model: c.model, vramGb: c.vramGb, ugi, strength: strengthOf(c.model) }
     }
-    const scored = fits.map(toScored).filter((c): c is Scored => c !== null)
+    const allScored = fits.map(toScored).filter((c): c is Scored => c !== null)
+    const notSlow = dropSlow ? allScored.filter((c) => !tooSlow(c)) : allScored
+    const scored = notSlow.length ? notSlow : allScored
 
     // Étape 533 : un modèle sans note UGI qui tient passe devant le choix seulement sur preuve des duels (au moins
     // DUEL_MIN_FOR_SWITCH duels et plus de DUEL_SWITCH_PROBABILITY de chances d'être meilleur). Le plus fort aux duels
@@ -1919,11 +1947,11 @@ function computeModelPicks(
     // Médium : la meilleure note qui tient entièrement sur la carte, parmi ceux qui ne sont pas trop lents.
     medium: pickRole(SIZED, false, notTooSlowThenSmartest, actionsNote, { model: current.medium, category: 'actions' }),
     // Puissant : la meilleure note de tous, même en débordant sur la RAM.
-    large: pickRole(SIZED, true, bestNote, actionsNote, { model: current.large, category: 'actions' }),
+    large: pickRole(SIZED, true, bestNote, actionsNote, { model: current.large, category: 'actions' }, avoidSlow),
     // Vision : la meilleure note parmi ceux qui lisent une image, avec les duels Vision (étape 475).
-    vision: pickRole(SIZED.filter((c) => READS_IMAGES.has(c.model)), true, bestNote, duelStrength('vision'), { model: current.vision, category: 'vision' }),
+    vision: pickRole(SIZED.filter((c) => READS_IMAGES.has(c.model)), true, bestNote, duelStrength('vision'), { model: current.vision, category: 'vision' }, avoidSlow),
     // Code : la meilleure note de tous en code, même lent (choix de Léo, étape 160), avec les duels Code.
-    code: pickRole(SIZED, true, bestNote, duelStrength('code'), { model: current.code, category: 'code' })
+    code: pickRole(SIZED, true, bestNote, duelStrength('code'), { model: current.code, category: 'code' }, avoidSlow)
   }
 }
 

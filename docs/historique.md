@@ -13565,3 +13565,19 @@ Fichier envoyé par Léo (`jaris-vitesses-2026-11-29.json`, RTX 3070 8 Go, 63 Go
   3-5 tokens/s. Piste pour « Le plus de modèles » si Léo le demande ; rien de changé ici.
 - Test (test-local-speed) : 54 vitesses, chaque nom est bien un candidat de hardwareScan.ts (une faute de frappe = une
   vitesse jamais utilisée), mesures du 23/11 inchangées.
+- **Suite de l'étape 539 (0.85.2), sur les vitesses de Léo.** En simulant une grille de machines (avec les votes publiés) :
+  sur 8 Go + 32 Go de RAM, « Le plus de modèles » donnait à Moyen qwen3.5:27b (3,3 tokens/s) et, en Équilibré, Élevé
+  qwen3.5:27b et Vision muse-glimmer:30b (4). Deux causes :
+  1. `speedFor` ignorait la vitesse publiée de tout modèle plus gros que la carte de mesure (règle de l'étape 517,
+     pensée pour les grosses cartes). Maintenant elle compte aussi quand la carte de CE PC n'est pas plus grande que la
+     carte de mesure (`vramGb` passé à `speedFor`) : le modèle y déborde pareil. Grosses cartes : inchangé (test 517).
+  2. Élevé, Vision et Code prennent « la meilleure note, même lente », et les duels triplent la note de qwen3.5:27b
+     (Discussion+Agentique) : aucun modèle rapide n'en approche (une règle « rapide si ≥ 85 % de la note » essayée n'a
+     rien changé). Léo : « ça dépend si l'utilisateur prend rapide, équilibré ou gros modèles » → choix « Rapide et
+     Équilibré : 10 t/s min » : en « Le plus rapide » et « Équilibré », ces trois rôles écartent les modèles MESURÉS sous
+     `SLOW_MODEL_SPEED` (10 tokens/s) s'il en reste un autre (vitesse inconnue = pas lent), y compris le modèle en
+     service ; « Le plus de modèles » garde la meilleure note, même lente.
+  Grille avant/après : seules les cartes de 8 Go avec 32 Go de RAM ou plus changent (Équilibré : Élevé et Vision →
+  gemma4:26b, 37 tokens/s ; Le plus de modèles : Faible et Moyen → gemma4:26b). 0, 4, 6, 12, 16 et 24 Go : identiques.
+  Tests (mordent) : test-local-speed (Moyen ≥ 20 tokens/s en « Le plus de modèles » sur 8 Go ; Équilibré et Rapide ≥ 10
+  pour Élevé, Vision, Code ; Le plus de modèles garde le lent ; modèle lent en service non gardé en Équilibré).
