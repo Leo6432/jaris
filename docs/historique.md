@@ -13581,3 +13581,30 @@ Fichier envoyé par Léo (`jaris-vitesses-2026-11-29.json`, RTX 3070 8 Go, 63 Go
   gemma4:26b, 37 tokens/s ; Le plus de modèles : Faible et Moyen → gemma4:26b). 0, 4, 6, 12, 16 et 24 Go : identiques.
   Tests (mordent) : test-local-speed (Moyen ≥ 20 tokens/s en « Le plus de modèles » sur 8 Go ; Équilibré et Rapide ≥ 10
   pour Élevé, Vision, Code ; Le plus de modèles garde le lent ; modèle lent en service non gardé en Équilibré).
+
+## Étape 540 — Une seule colonne à gauche, façon ChatGPT (0.86.0)
+
+Léo, capture de ChatGPT : « fais comme ChatGPT avec les modes en haut, et en bas les conversations, et pas 2 colonnes ».
+Remplace l'étape 269 (deux colonnes façon Codex, demandée à l'époque par Léo) : sa demande récente l'emporte.
+Prototype montré trois fois avant de toucher à Jaris : « Duel et Classement derrière un bouton … », « pourquoi à gauche
+c'est pas noir aussi », « pourquoi la conv, le chat et nouvelle conversation sont sélectionnés ? » ; puis sur les vraies
+captures : « en haut à gauche, fais exactement ce que tu m'as montré » ; « Je valide ».
+- `App.tsx` : une seule `<nav class="app-rail">`. En haut, la ligne `SideHead` (orbe, « Jaris », loupe, bouton pour
+  replier) — posée DANS la barre de titre de Windows quand Jaris la dessine (ses boutons hors zone de déplacement),
+  sinon en tête de la colonne ; puis « Nouvelle conversation » (emplacement de Workspace), les modes (Duel et Classement
+  derrière « Plus »), la liste de l'écran (`.app-sidebar`, conversations, projets, images, vidéos, sections d'Options),
+  les outils en bas (Machine, Cerveau, Support, Options) et « Local · version ».
+- Ouverte : 260 px, noms des modes ; repliée : la barre d'icônes de 56 px (orbe, « Jaris » et le bouton restent dans
+  la barre de titre). Sous 900 px (`NARROW_WINDOW`, 700 avant) : repliée par défaut, ouverte PAR-DESSUS le contenu,
+  refermée au choix — à 760 px, la colonne ouverte faisait perdre des colonnes au Classement (test visuel).
+- Sélection : seule la conversation ouverte a un fond ; le mode en cours = icône couleur de l'orbe (#33e6c8, #0b8a78 en
+  thème clair) et nom en gras ; « Nouvelle conversation » sans fond.
+- Fond : la colonne et la barre de titre ont le fond de l'application (noir ; blanc en thème clair, gris clair avant),
+  un seul trait à droite de la colonne.
+- Recherche : la loupe du haut ouvre/ferme la recherche de la liste affichée (`WORKSPACE_SEARCH_EVENT`,
+  shellContext.ts, écouté par le Workspace actif) ; plus de loupe à côté de « Récents » ; pas de loupe sans liste.
+- « Tâches planifiées » (validé dans le prototype) arrive avec sa page à l'étape suivante.
+- Tests : test-window-chrome-ui (une colonne, ordre modes < liste < outils, seule la conversation a un fond, mode en
+  gras, liste selon l'écran, repliée/rouverte, fenêtre étroite, loupe du haut), test-black-theme-ui (fond de la colonne
+  = fond de l'app dans les deux thèmes, un seul trait), test-visual-consistency-ui (« Plus » ouvert visible ; Classement à
+  760 px). Mordent (fond du mode actif remis → échec).

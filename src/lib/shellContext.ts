@@ -27,3 +27,6 @@ export const useShellSlots = (): ShellSlots => useContext(ShellSlotsContext)
 export const ScreenActiveContext = createContext(true)
 
 export const useScreenActive = (): boolean => useContext(ScreenActiveContext)
+
+/** Étape 540 : la loupe du haut de la colonne (App.tsx) ouvre ou ferme la recherche de la liste affichée (Workspace). */
+export const WORKSPACE_SEARCH_EVENT = 'jaris:workspace-search'

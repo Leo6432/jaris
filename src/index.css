@@ -12562,3 +12562,313 @@ input.reply-ui__field-input {
   font-size: 13px;
   color: var(--hud-gold);
 }
+
+/* ==========================================================================
+   Étape 540 (Léo, capture de ChatGPT : « fais comme ChatGPT avec les modes en haut, et en bas les conversations,
+   et pas 2 colonnes ») : UNE colonne, du même fond que le reste (noir, blanc en thème clair : « pourquoi à gauche
+   c'est pas noir aussi »), séparée par un trait. Ouverte : 260 px, noms des modes, liste, outils en bas. Repliée :
+   la barre d'icônes de 56 px. Seule la conversation ouverte est surlignée ; le mode en cours = icône en couleur et
+   nom en gras (Léo : « pourquoi la conv, le chat et nouvelle conversation sont sélectionnés ? »).
+   ========================================================================== */
+.app-rail {
+  width: 56px;
+  flex: 0 0 56px;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  background: var(--hud-bg);
+  border-right: 1px solid var(--hud-line);
+}
+
+.app-rail--open {
+  width: 260px;
+  flex: 0 0 260px;
+  align-items: stretch;
+  padding: 8px;
+}
+
+.app-rail__head {
+  display: flex;
+  flex: 0 0 auto;
+  justify-content: center;
+  margin-bottom: 4px;
+}
+
+.app-rail--open .app-rail__head {
+  justify-content: flex-end;
+}
+
+.app-rail .panel__icon-button {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  color: var(--hud-text-faint);
+}
+
+.app-rail .panel__icon-button:hover {
+  color: var(--hud-text);
+  background: var(--jv-hover);
+}
+
+.app-rail .panel__new[hidden],
+.app-rail .panel__status[hidden] {
+  display: none;
+}
+
+/* « Nouvelle conversation » : une ligne comme les modes, sans fond (ce n'est pas un élément choisi). */
+.app-rail .panel__new {
+  flex: 0 0 auto;
+  margin-bottom: 6px;
+}
+
+.app-rail .panel__new .workspace__new {
+  position: static;
+  display: flex;
+  width: 100%;
+  height: 36px;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 11px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  color: var(--hud-text);
+  background: transparent;
+  font-family: var(--hud-font-body);
+  font-size: 14px;
+}
+
+.app-rail .panel__new .workspace__new:hover {
+  background: var(--jv-hover);
+}
+
+.app-rail .panel__new .workspace__new svg {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+  color: var(--hud-text-dim);
+}
+
+.app-rail .panel__new .workspace__new-label {
+  font-size: 14px;
+  position: static;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip: auto;
+  white-space: nowrap;
+}
+
+.app-rail--open .app-rail__group {
+  align-items: stretch;
+  gap: 1px;
+}
+
+.app-rail--open .rail__item {
+  width: 100%;
+  height: 36px;
+  flex: 0 0 36px;
+  justify-content: flex-start;
+  gap: 11px;
+  padding: 0 10px;
+  color: var(--hud-text);
+  font-size: 14px;
+}
+
+.app-rail--open .rail__item svg {
+  flex: 0 0 auto;
+  color: var(--hud-text-dim);
+}
+
+.app-rail--open .rail__label {
+  font-size: 14px;
+  position: static;
+  width: auto;
+  height: auto;
+  overflow: hidden;
+  clip: auto;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Ouverte : le mode en cours n'a pas de fond (seule la conversation ouverte en a un). Repliée, le fond reste : c'est
+   le seul repère d'une barre d'icônes. */
+.app-rail--open .rail__item--active,
+.app-rail--open .rail__item--active:hover {
+  background: transparent;
+  font-weight: 650;
+}
+
+.app-rail--open .rail__item--active:hover,
+.app-rail--open .rail__item:hover {
+  background: var(--jv-hover);
+}
+
+/* La couleur de l'orbe (EMOTION_COLORS.idle) ; plus foncée en thème clair, pour rester lisible sur le blanc. */
+.app-rail .rail__item--active svg {
+  color: #33e6c8;
+}
+
+@media (prefers-color-scheme: light) {
+  .app-rail .rail__item--active svg {
+    color: #0b8a78;
+  }
+}
+
+/* La liste de l'écran : ni cadre ni fond à elle, elle défile entre les modes et les outils. */
+.app-rail .app-sidebar {
+  width: auto;
+  min-height: 0;
+  flex: 1 1 auto;
+  margin-top: 10px;
+  padding: 0;
+  overflow-y: auto;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.app-rail .app-sidebar__head {
+  height: auto;
+  flex: 0 0 auto;
+  padding: 6px 10px;
+}
+
+.app-rail .app-sidebar__title {
+  color: var(--hud-text-faint);
+  font-size: 12px;
+}
+
+.app-rail .app-rail__group--end {
+  margin-top: auto;
+  padding-top: 6px;
+}
+
+.app-rail--open .app-rail__group--end {
+  border-top: 1px solid var(--hud-line);
+}
+
+.app-rail .app-rail__group--end .panel__status {
+  padding: 8px 10px 2px;
+  background: transparent;
+  border: 0;
+}
+
+.app-rail--open .rail__machine--on::after {
+  top: 6px;
+  right: auto;
+  left: 24px;
+}
+
+.app-main,
+.app-rail .app-sidebar[hidden] + .app-main {
+  border-top: 0;
+  border-left: 0;
+  border-top-left-radius: 0;
+}
+
+/* Fenêtre étroite (NARROW_WINDOW, App.tsx) : repliée, la barre d'icônes ; ouverte, la colonne passe PAR-DESSUS le
+   contenu (comme un menu, refermée dès qu'on choisit — App.tsx), la barre d'icônes gardant sa place. */
+@media (max-width: 900px) {
+  .app-rail .app-sidebar {
+    position: static;
+    width: auto;
+    box-shadow: none;
+  }
+
+  .app-rail--open {
+    position: absolute;
+    inset: 0 auto 0 0;
+    z-index: 20;
+    width: min(280px, 100%);
+    box-shadow: 8px 0 28px rgba(0, 0, 0, 0.24);
+  }
+
+  .app-rail--open + .app-main {
+    margin-left: 56px;
+  }
+}
+
+/* Étape 540 : le haut de la fenêtre a le même fond que tout le reste (en thème sombre, c'était déjà le cas). */
+.titlebar,
+.app-shell,
+.app-shell__body {
+  background: var(--hud-bg);
+}
+
+/* Étape 540 : la ligne du haut de la colonne (orbe, « Jaris », loupe, replier), dans la barre de titre de Windows ou
+   en tête de la colonne. La barre de titre déplace la fenêtre ; ses boutons, non. */
+.side-head {
+  display: flex;
+  min-width: 0;
+  height: 40px;
+  align-items: center;
+  gap: 10px;
+}
+
+.titlebar .side-head--open {
+  width: 236px;
+}
+
+.side-head__name {
+  color: var(--hud-text);
+  font-size: 15px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.side-head__actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+  -webkit-app-region: no-drag;
+}
+
+.side-head:not(.side-head--open) .side-head__actions {
+  margin-left: 4px;
+}
+
+.side-head .panel__icon-button {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border: 0;
+  border-radius: 8px;
+  color: var(--hud-text-dim);
+  background: transparent;
+  cursor: pointer;
+}
+
+.side-head .panel__icon-button:hover {
+  color: var(--hud-text);
+  background: var(--jv-hover);
+}
+
+.app-rail__head .side-head {
+  width: 100%;
+  padding: 0 0 0 8px;
+}
+
+/* Colonne repliée sans barre de titre : seul le bouton reste (l'orbe et le nom ne tiennent pas dans 56 px). */
+.app-rail:not(.app-rail--open) .app-rail__head .side-head {
+  justify-content: center;
+  padding: 0;
+}
+
+.app-rail:not(.app-rail--open) .app-rail__head .titlebar__logo,
+.app-rail:not(.app-rail--open) .app-rail__head .side-head__name {
+  display: none;
+}
+
+.app-rail:not(.app-rail--open) .app-rail__head .side-head__actions {
+  margin: 0;
+}
+
+/* La loupe est en haut (comme ChatGPT) : plus de seconde loupe à côté de « Récents ». */
+.app-rail .workspace__search-toggle {
+  display: none;
+}

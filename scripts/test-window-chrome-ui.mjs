@@ -169,22 +169,20 @@ for (const [name, flags, screen] of [
   })
 }
 
-test('fenêtre étroite : la liste se pose par-dessus au lieu d’écraser la conversation, et se referme au choix', options, async () => {
+test('fenêtre étroite : la colonne repliée, ouverte par-dessus la conversation, refermée au choix', options, async () => {
   await withPage(
     async (page) => {
       await page.waitForSelector('.rail__item')
       await page.click('.rail__item:has-text("Chat")')
-      await page.click('.app-header .panel__icon-button')
+      // Étape 540 : sous 900 px, repliée par défaut (la barre d'icônes).
+      assert.ok((await page.locator('.app-rail').boundingBox()).width <= 64, 'colonne ouverte par défaut')
+      await page.click('.app-sidebar__collapse')
       await page.waitForSelector('.app-sidebar:not([hidden]) .workspace__item')
       const mainWidth = await page.evaluate(() => document.querySelector('.app-main').getBoundingClientRect().width)
       assert.ok(mainWidth > 380, `zone principale écrasée à ${Math.round(mainWidth)} px`)
-      // La barre d'icônes reste à gauche, la liste se pose à côté d'elle, pas dessus.
-      const rail = await page.locator('.app-rail').boundingBox()
-      const list = await page.locator('.app-sidebar').boundingBox()
-      assert.ok(list.x >= rail.x + rail.width - 1, 'la liste recouvre la barre d’icônes')
       await page.click('.app-sidebar .workspace__item:has-text("Recette")')
       await page.waitForTimeout(200)
-      assert.equal(await page.isVisible('.app-sidebar'), false, 'la liste reste ouverte par-dessus la conversation choisie')
+      assert.equal(await page.isVisible('.app-sidebar'), false, 'la colonne reste ouverte par-dessus la conversation choisie')
     },
     { width: 480, height: 600 }
   )
@@ -253,20 +251,17 @@ test('style ChatGPT : aucune couleur vive dans la fenêtre (plus de violet ni de
   }
 })
 
-test('façon Codex : la barre d’icônes et la liste sont deux colonnes ; pas de liste en Vocal ni dans le Cerveau', options, async () => {
-  // Étape 269 (Léo, capture de Codex : « fais comme ça, ne mets pas les conversations dans la même barre ») :
-  // les modes en icônes dans une colonne fixe, la liste (conversations…) dans une colonne à part, à côté.
-  // Étape 270 (Léo : « pourquoi j'ai une conversation dans le mode vocal, faut pas ça à gauche », « mets l'icône
-  // vocal tout en haut, c'est le premier ») : un écran sans liste à lui n'a pas de colonne de liste.
+// Étape 540 (Léo, capture de ChatGPT : « les modes en haut, en bas les conversations, et pas 2 colonnes ») : UNE
+// colonne — remplace la disposition façon Codex de l'étape 269. Les écrans sans liste (Vocal, Duel, Classement, Cerveau)
+// gardent la colonne, sans liste ; repliée, elle redevient la barre d'icônes.
+test('façon ChatGPT : une seule colonne — modes en haut, liste au milieu, outils en bas ; pas de liste en Vocal ni dans le Cerveau', options, async () => {
   await withPage(async (page) => {
     await page.waitForSelector('.rail__item')
     const rail0 = await page.locator('.app-rail').boundingBox()
-    assert.ok(rail0.width <= 64, `barre d’icônes trop large : ${rail0.width}px`)
-    // Étape 273 (Léo : « enlève le bouton widget en bas à gauche ») : Cerveau et Options seulement, en bas.
-    // Étape 355 : le Duel rejoint les modes ; Léo : Duel et Classement derrière « … ».
-    // Étape 437 : Machine rejoint Cerveau et Options en bas.
-    // Étape 474 : « Support » (le Discord de Jaris) rejoint les outils du bas.
-    assert.equal(await page.locator('.app-rail .rail__item').count(), 10, 'les 5 modes, « … » et les 4 outils sont dans la barre d’icônes')
+    assert.ok(rail0.width >= 250 && rail0.width <= 270, `colonne de ${rail0.width}px`)
+    // Étape 273 : pas de bouton Widget. Étape 355 puis Léo : Duel et Classement derrière « Plus ». Étape 437 : Machine ;
+    // étape 474 : « Support » (le Discord de Jaris), en bas.
+    assert.equal(await page.locator('.app-rail .rail__item').count(), 10, 'les 5 modes, « Plus » et les 4 outils')
     assert.deepEqual(await page.locator('.app-rail__group--end .rail__label').allTextContents(), ['Machine', 'Cerveau', 'Support', 'Options'])
     const support = page.locator('.app-rail__group--end a.rail__item:has-text("Support")')
     assert.equal(await support.getAttribute('href'), 'https://discord.gg/dVAQV7eJtr')
@@ -274,46 +269,52 @@ test('façon Codex : la barre d’icônes et la liste sont deux colonnes ; pas d
     assert.equal(await support.evaluate((el) => getComputedStyle(el).textDecorationLine), 'none')
     const box = await support.boundingBox()
     const options = await page.locator('.app-rail__group--end .rail__item:has-text("Options")').boundingBox()
-    assert.equal(box.width, options.width, 'même taille que ses voisins')
-    assert.equal(box.height, options.height, 'même taille que ses voisins')
+    assert.deepEqual([box.width, box.height], [options.width, options.height], 'même taille que ses voisins')
     assert.equal(await page.locator('.app-rail .rail__item[title*="widget" i]').count(), 0, 'bouton Widget revenu')
     assert.equal(await page.locator('.app-rail .rail__item').first().getAttribute('title'), 'Agent vocal', 'Vocal n’est pas en premier')
-    assert.equal(await page.locator('.app-rail .workspace__item').count(), 0, 'des conversations sont dans la barre d’icônes')
+    // Les noms des modes se lisent (plus des icônes seules).
+    assert.ok(await page.isVisible('.app-rail .rail__label:has-text("Code")'), 'noms des modes cachés')
     await page.click('.rail__item:has-text("Chat")')
-    const list0 = await page.locator('.app-sidebar').boundingBox()
-    assert.ok(list0, 'pas de liste dans le Chat')
+    await page.waitForSelector('.app-sidebar:not([hidden]) .workspace__item')
+    // La liste est DANS la colonne, entre les modes et les outils.
+    const order = await page.evaluate(() => {
+      const top = (sel) => document.querySelector(sel).getBoundingClientRect().top
+      return [top('.app-rail__group .rail__item'), top('.app-sidebar'), top('.app-rail__group--end')]
+    })
+    assert.ok(order[0] < order[1] && order[1] < order[2], `ordre : ${order.join(' < ')}`)
+    // Seule la conversation ouverte a un fond ; le mode en cours, pas (Léo : « pourquoi la conv, le chat et nouvelle
+    // conversation sont sélectionnés ? »).
+    const bg = (sel) => page.$eval(sel, (el) => getComputedStyle(el).backgroundColor)
+    assert.equal(await bg('.app-rail .rail__item--active'), 'rgba(0, 0, 0, 0)', 'le mode en cours a un fond')
+    assert.equal(await bg('.app-rail .panel__new .workspace__new'), 'rgba(0, 0, 0, 0)', '« Nouvelle conversation » a un fond')
+    assert.equal(await page.$eval('.app-rail .rail__item--active', (el) => getComputedStyle(el).fontWeight), '650', 'mode en cours en gras')
     for (const [label, listed] of [['Vocal', false], ['Chat', true], ['Code', true], ['Image', true], ['Duel', false], ['Classement', false], ['Options', true], ['Cerveau', false], ['Vocal', false], ['Chat', true]]) {
-      // Léo : Duel et Classement sont derrière « … » (petit menu).
       if (label === 'Duel' || label === 'Classement') {
         await page.click('.rail__more .rail__item')
         await page.click(`.rail__menu-item:has-text("${label}")`)
       } else await page.click(`.rail__item:has-text("${label}")`)
       await page.waitForTimeout(250)
-      assert.deepEqual(await page.locator('.app-rail').boundingBox(), rail0, `barre d’icônes changée sur l’écran ${label}`)
-      if (listed) {
-        const list = await page.locator('.app-sidebar').boundingBox()
-        assert.ok(list, `liste repliée toute seule sur l’écran ${label}`)
-        assert.deepEqual([list.x, list.width], [list0.x, list0.width], `liste déplacée ou redimensionnée sur l’écran ${label}`)
-      } else {
-        assert.equal(await page.isVisible('.app-sidebar'), false, `une liste s’affiche à gauche sur l’écran ${label}`)
-        // Et aucun bouton pour « afficher la liste » d'un écran qui n'en a pas.
-        assert.equal(await page.locator('.app-header .panel__icon-button').count(), 0, `bouton de liste sur l’écran ${label}`)
-      }
+      assert.deepEqual(await page.locator('.app-rail').boundingBox(), rail0, `colonne changée sur l’écran ${label}`)
+      assert.equal(await page.isVisible('.app-sidebar'), listed, `liste ${listed ? 'absente' : 'affichée'} sur l’écran ${label}`)
     }
-    // Options met ses sections dans la colonne, au lieu d'une seconde colonne dans la page qui écrasait les réglages.
+    // Options met ses sections dans la colonne.
     await page.click('.rail__item:has-text("Options")')
     assert.equal((await page.textContent('.app-sidebar__title')).trim(), 'Options')
     assert.equal(await page.locator('.app-sidebar .options-menu__tab').count(), 6)
     assert.equal(await page.locator('.options-page .options-page__navigation').count(), 0, 'les sections sont aussi dans la page')
     await page.click('.app-sidebar .options-menu__tab:has-text("Modèles")')
     assert.match(await page.textContent('.options-page__tab-header h3'), /Modèles/)
-    // C'est Léo qui replie la liste ; la barre d'icônes, elle, ne bouge pas.
+    // Repliée : la barre d'icônes (noms cachés, pas de liste) ; le même bouton la rouvre.
     await page.click('.rail__item:has-text("Chat")')
     await page.click('.app-sidebar__collapse')
     assert.equal(await page.isVisible('.app-sidebar'), false)
-    assert.deepEqual(await page.locator('.app-rail').boundingBox(), rail0)
-    await page.click('.app-header .panel__icon-button')
+    const folded = await page.locator('.app-rail').boundingBox()
+    assert.ok(folded.width <= 64, `repliée : ${folded.width}px`)
+    // Le nom reste pour les lecteurs d'écran, mais ramené à 1 px (caché à l'œil).
+    assert.ok((await page.locator('.app-rail .rail__label:has-text("Code")').boundingBox()).width <= 1, 'noms visibles une fois repliée')
+    await page.click('.app-sidebar__collapse')
     assert.equal(await page.isVisible('.app-sidebar'), true)
+    assert.deepEqual(await page.locator('.app-rail').boundingBox(), rail0)
   })
 })
 
@@ -390,25 +391,25 @@ test('« … » ouvre un menu Duel / Classement ; le Classement montre le tablea
   })
 })
 
-test('étape 426 : dans la vraie barre latérale, la loupe de recherche est centrée sur « Récents » et la liste se filtre', options, async () => {
+// Étape 426 (recherche par titre), étape 540 : la loupe est en haut de la colonne, à côté de « Jaris » (comme ChatGPT),
+// et plus à côté de « Récents ».
+test('étape 540 : la loupe du haut de la colonne cherche dans la liste affichée', options, async () => {
   await withPage(async (page) => {
     await page.waitForSelector('.rail__item')
     await page.click('.rail__item:has-text("Chat")')
-    await page.waitForSelector('.app-sidebar .workspace__search-toggle')
-    const [label, toggle] = await page.evaluate(() => {
-      const mid = (el) => { const r = el.getBoundingClientRect(); return Math.round(r.top + r.height / 2) }
-      // Le milieu du TEXTE « Récents » (une plage de texte), pas de sa boîte : c'est ce que l'œil aligne.
-      const range = document.createRange()
-      range.selectNodeContents(document.querySelector('.app-sidebar .workspace__rail-label'))
-      return [mid(range), mid(document.querySelector('.app-sidebar .workspace__search-toggle'))]
-    })
-    assert.ok(Math.abs(label - toggle) <= 2, `loupe ${toggle} / « Récents » ${label}`)
+    await page.waitForSelector('.app-sidebar .workspace__item')
+    assert.equal(await page.isVisible('.app-sidebar .workspace__search-toggle'), false, 'deux loupes')
+    const head = await page.locator('.side-head').boundingBox()
+    assert.ok(head.y < 40, 'la ligne du haut est dans la barre de titre')
     const before = await page.locator('.app-sidebar .workspace__item').count()
-    await page.click('.app-sidebar .workspace__search-toggle')
+    await page.click('.side-head__search')
     await page.fill('.app-sidebar .workspace__search', 'zzz')
     assert.equal(await page.locator('.app-sidebar .workspace__item').count(), 0)
     await page.press('.app-sidebar .workspace__search', 'Escape')
     assert.equal(await page.locator('.app-sidebar .workspace__item').count(), before)
+    // Pas de loupe là où il n'y a rien à chercher.
+    await page.click('.rail__item:has-text("Vocal")')
+    assert.equal(await page.locator('.side-head__search').count(), 0)
   })
 })
 

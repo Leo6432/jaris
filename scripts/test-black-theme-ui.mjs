@@ -23,7 +23,7 @@ function page() {
   const css = readFileSync(globSync(join(projectRoot, 'out/renderer/assets/index-*.css'))[0], 'utf8')
   return `<!doctype html><html><head><style>${css}</style></head><body>
     <div class="app-shell__body" style="display:flex;height:400px">
-      <aside class="app-sidebar">liste</aside>
+      <nav class="app-rail app-rail--open"><section class="app-sidebar">liste</section></nav>
       <main class="app-main"><div class="composer composer--inline">champ</div></main>
     </div></body></html>`
 }
@@ -38,9 +38,11 @@ async function measure(colorScheme) {
       return {
         body: cs('body').backgroundColor,
         shell: cs('.app-shell__body').backgroundColor,
-        side: cs('.app-sidebar').backgroundColor,
+        side: cs('.app-rail').backgroundColor,
+        list: cs('.app-sidebar').backgroundColor,
         sideTop: cs('.app-sidebar').borderTopWidth,
         sideRadius: cs('.app-sidebar').borderTopLeftRadius,
+        sideRight: cs('.app-rail').borderRightWidth,
         main: cs('.app-main').backgroundColor,
         mainLeft: cs('.app-main').borderLeftWidth,
         composer: cs('.composer').backgroundColor
@@ -51,19 +53,24 @@ async function measure(colorScheme) {
   }
 }
 
+// Étape 540 (Léo : « pourquoi à gauche c'est pas noir aussi ») : UNE colonne, du fond de l'application dans les deux
+// thèmes, la liste sans cadre ni fond à elle, un seul trait (à droite de la colonne) avant la conversation.
 test('thème sombre : tout noir, liste sans cadre, un trait avant la conversation, champ gris foncé', options, async () => {
   const dark = await measure('dark')
   for (const key of ['body', 'shell', 'side', 'main']) assert.equal(dark[key], 'rgb(0, 0, 0)', key)
+  assert.equal(dark.list, 'rgba(0, 0, 0, 0)', 'la liste n’a pas de fond à elle')
   assert.equal(dark.sideTop, '0px')
   assert.equal(dark.sideRadius, '0px')
-  assert.equal(dark.mainLeft, '1px', 'le trait qui sépare la liste de la conversation')
+  assert.equal(dark.sideRight, '1px', 'le trait qui sépare la colonne de la conversation')
+  assert.equal(dark.mainLeft, '0px', 'un seul trait, pas deux')
   assert.notEqual(dark.composer, 'rgb(0, 0, 0)', 'le champ de saisie se voit sur le noir')
 })
 
-test('thème clair : inchangé (fond clair, liste encadrée et arrondie)', options, async () => {
+test('thème clair : la colonne est blanche comme le reste, sans cadre', options, async () => {
   const light = await measure('light')
   assert.equal(light.main, 'rgb(255, 255, 255)')
-  assert.equal(light.side, 'rgb(249, 249, 249)')
-  assert.equal(light.sideTop, '1px')
-  assert.equal(light.sideRadius, '12px')
+  assert.equal(light.side, 'rgb(255, 255, 255)')
+  assert.equal(light.sideTop, '0px')
+  assert.equal(light.sideRadius, '0px')
+  assert.equal(light.sideRight, '1px')
 })

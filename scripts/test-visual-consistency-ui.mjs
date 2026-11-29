@@ -299,13 +299,14 @@ for (const scheme of ['dark', 'light']) {
       assert.ok(ink.more >= average * 0.25, `« … » : ${ink.more.toFixed(1)} px d'encre, contre ${average.toFixed(1)} en moyenne pour les autres icônes`)
 
       const background = (selector) => page.$eval(selector, (el) => getComputedStyle(el).backgroundColor)
-      const active = await background('.app-rail .rail__item--active')
-      assert.notEqual(await background('.app-rail .rail__item[aria-haspopup="menu"]'), active, 'fermé : pas d’état actif')
+      assert.equal(await background('.app-rail .rail__item[aria-haspopup="menu"]'), 'rgba(0, 0, 0, 0)', 'fermé : pas d’état actif')
       await page.click('.app-rail .rail__item[aria-haspopup="menu"]')
       await page.waitForSelector('.rail__menu')
       await page.mouse.move(600, 400)
       assert.equal(await page.getAttribute('.app-rail .rail__item[aria-haspopup="menu"]', 'aria-expanded'), 'true')
-      assert.equal(await background('.app-rail .rail__item[aria-haspopup="menu"]'), active, 'menu ouvert : même état visible que le mode actif')
+      // Étape 540 : colonne ouverte, le mode actif n'a plus de fond (seule la conversation ouverte en a un) ; le menu
+      // ouvert, lui, garde un fond visible.
+      assert.notEqual(await background('.app-rail .rail__item[aria-haspopup="menu"]'), 'rgba(0, 0, 0, 0)', 'menu ouvert : un état visible')
     })
   })
 }

@@ -1,8 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { DeleteIcon } from '@/components/icons'
 import { matchesSearch } from '../../shared/textSearch'
-import { useScreenActive, useShellSlots } from '@/lib/shellContext'
+import { WORKSPACE_SEARCH_EVENT, useScreenActive, useShellSlots } from '@/lib/shellContext'
 import { t } from '@/lib/i18n'
 
 /**
@@ -98,6 +98,18 @@ export default function Workspace({
     setSearching(false)
     setQuery('')
   }
+  // Étape 540 : la loupe du haut de la colonne (App.tsx, comme ChatGPT) ouvre ou ferme la recherche de la liste affichée.
+  useEffect(() => {
+    if (!active) return
+    const onSearch = (): void => {
+      setSearching((open) => {
+        if (open) setQuery('')
+        return !open
+      })
+    }
+    window.addEventListener(WORKSPACE_SEARCH_EVENT, onSearch)
+    return () => window.removeEventListener(WORKSPACE_SEARCH_EVENT, onSearch)
+  }, [active])
 
   const newButton = (
     // Design v2 : dans la colonne de la coque, seul le crayon est visible (le libellé reste en bulle et pour

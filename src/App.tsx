@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { useEffect, useRef, useState } from 'react'
 import CapacityScan from '@/components/CapacityScan'
 import ChatPanel from '@/components/ChatPanel'
@@ -20,7 +21,7 @@ import { migrateLegacyCodeConversations } from '@/lib/codeConversations'
 import { shownEmotion, useJarisStore, type JarisEmotion } from '@/store/useJarisStore'
 import type { AppVersionStatus, MemoryGraph, OllamaVersionStatus, WidgetMode, WindowChrome } from '../shared/ipc'
 import ModelEffortPicker from '@/components/ModelEffortPicker'
-import { ShellSlotsContext } from '@/lib/shellContext'
+import { ShellSlotsContext, WORKSPACE_SEARCH_EVENT } from '@/lib/shellContext'
 import logo160 from '@/assets/jaris-logo-160.png'
 import { t, tn, useLanguage } from '@/lib/i18n'
 import { ipcErrorMessage } from '@/lib/ipcError'
@@ -57,6 +58,13 @@ const MODES: Array<{ id: AppMode; label: MessageKey; title: MessageKey; panel?: 
   // Léo : « Tous les modèles » quitte les Options et devient cet écran, rangé avec le Duel derrière « … ».
   { id: 'ranking', label: 'app.mode.ranking', title: 'app.mode.ranking.title', icon: 'M5 20V11M12 20V5M19 20v-6M3 20h18' }
 ]
+
+/**
+ * Étape 540 : sous cette largeur, la colonne (260 px ouverte) est repliée par défaut et s'ouvre PAR-DESSUS le contenu,
+ * comme ChatGPT — 700 px avant, quand la colonne ouverte ne prenait que la liste : à 760 px, le Classement perdait des
+ * colonnes. Même valeur que la règle @media de index.css (étape 540).
+ */
+const NARROW_WINDOW = '(max-width: 900px)'
 
 /** Léo : Duel et Classement derrière un seul bouton « … » de la barre d'icônes, qui ouvre un petit menu. */
 const MORE_MODES: AppMode[] = ['duel', 'ranking']
@@ -98,11 +106,53 @@ function LiveOrb({ size, className }: { size: number; className: string }): JSX.
   )
 }
 
-function TitleBar(): JSX.Element {
+function TitleBar({ children }: { children?: ReactNode }): JSX.Element {
   return (
     <div className="titlebar">
+      {children ?? (
+        <>
+          <LiveOrb className="titlebar__logo" size={20} />
+          <span className="titlebar__name">Jaris</span>
+        </>
+      )}
+    </div>
+  )
+}
+
+const ICON_SEARCH = 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14ZM20 20l-4-4'
+
+/**
+ * Étape 540 (Léo : « en haut à gauche, fais exactement ce que tu m'as montré ») : la ligne du haut de la colonne,
+ * comme ChatGPT — l'orbe et « Jaris », puis la loupe (recherche dans la liste affichée) et le bouton qui replie la
+ * colonne. Posée dans la barre de titre de Windows quand Jaris la dessine (zone de déplacement ; ses boutons non),
+ * sinon en tête de la colonne.
+ */
+function SideHead({ open, canSearch, onToggle }: { open: boolean; canSearch: boolean; onToggle: () => void }): JSX.Element {
+  return (
+    <div className={`side-head${open ? ' side-head--open' : ''}`}>
       <LiveOrb className="titlebar__logo" size={20} />
-      <span className="titlebar__name">Jaris</span>
+      <span className="side-head__name">Jaris</span>
+      <span className="side-head__actions">
+        {open && canSearch && (
+          <button
+            className="panel__icon-button side-head__search"
+            onClick={() => window.dispatchEvent(new Event(WORKSPACE_SEARCH_EVENT))}
+            title={t('workspace.search')}
+            aria-label={t('workspace.search')}
+          >
+            <LineIcon d={ICON_SEARCH} size={18} />
+          </button>
+        )}
+        <button
+          className="panel__icon-button app-sidebar__collapse"
+          onClick={onToggle}
+          title={t(open ? 'app.list.collapse' : 'app.list.expand')}
+          aria-label={t(open ? 'app.list.collapse' : 'app.list.expand')}
+          aria-expanded={open}
+        >
+          <PanelToggleIcon />
+        </button>
+      </span>
     </div>
   )
 }
@@ -252,7 +302,7 @@ export default function App(): JSX.Element {
   // Design v2 : colonne de liste repliable (bouton en haut de la colonne, ou en haut à gauche de l'écran une
   // fois repliée), et emplacements qu'elle prête à l'écran affiché (shellContext.ts).
   const [panelOpen, setPanelOpen] = useState(
-    () => !(typeof window !== 'undefined' && window.matchMedia?.('(max-width: 700px)').matches)
+    () => !(typeof window !== 'undefined' && window.matchMedia?.(NARROW_WINDOW).matches)
   )
   // Options est un écran du rail, pas un mode : le mode réel (écoute, widget) reste celui d'avant.
   const [optionsShown, setOptionsShown] = useState(false)
@@ -273,7 +323,7 @@ export default function App(): JSX.Element {
     if (!recentsSlot) return
     const onClick = (event: MouseEvent): void => {
       const target = event.target as HTMLElement | null
-      if (target?.closest('.workspace__item, .options-menu__tab') && window.matchMedia?.('(max-width: 700px)').matches) {
+      if (target?.closest('.workspace__item, .options-menu__tab') && window.matchMedia?.(NARROW_WINDOW).matches) {
         setPanelOpen(false)
       }
     }
@@ -385,7 +435,7 @@ export default function App(): JSX.Element {
   // Fenêtre étroite : la barre ouverte passe par-dessus le contenu (index.css) ; choisir un écran la referme,
   // comme un menu, sinon l'écran choisi resterait caché dessous.
   const closeSidebarIfNarrow = (): void => {
-    if (window.matchMedia?.('(max-width: 700px)').matches) setPanelOpen(false)
+    if (window.matchMedia?.(NARROW_WINDOW).matches) setPanelOpen(false)
   }
 
   // Suspend la réaction à la voix tant que l'onglet Chat ou Code est actif (à la demande explicite de
@@ -748,13 +798,30 @@ export default function App(): JSX.Element {
     return (
       <ShellSlotsContext.Provider value={{ newSlot, recentsSlot, titleSlot }}>
       <div className={`app-shell${chrome?.titleBar ? ' app-shell--titlebar' : ''}`}>
-        {chrome?.titleBar && <TitleBar />}
+        {chrome?.titleBar && (
+          <TitleBar>
+            <SideHead open={panelOpen} canSearch={hasList && !optionsShown} onToggle={() => setPanelOpen((open) => !open)} />
+          </TitleBar>
+        )}
 
         <div className="app-shell__body">
-          {/* Étape 269 (Léo, capture de Codex : « fais comme ça, ne mets pas les conversations dans la même
-              barre ») : deux colonnes. La barre d'icônes (modes en haut, outils en bas) ne change jamais ; la
-              colonne de liste à côté se replie à la demande et garde la même place sur tous les écrans. */}
-          <nav className="app-rail" aria-label={t('app.rail.label')}>
+          {/* Étape 540 (Léo, capture de ChatGPT : « fais comme ChatGPT avec les modes en haut, et en bas les
+              conversations, et pas 2 colonnes » — remplace l'étape 269, deux colonnes façon Codex) : UNE colonne.
+              En haut le bouton pour la replier et « Nouvelle conversation », puis les modes (Duel et Classement
+              derrière « Plus »), la liste de l'écran (conversations, projets…), les outils en bas. Repliée, elle
+              redevient une barre d'icônes. Seule la conversation ouverte est surlignée ; le mode en cours a son
+              icône en couleur et son nom en gras (Léo : « pourquoi la conv, le chat et nouvelle conversation sont
+              sélectionnés ? »). */}
+          <nav className={`app-rail${panelOpen ? ' app-rail--open' : ''}`} aria-label={t('app.rail.label')}>
+            {/* Sans barre de titre dessinée par Jaris (hors Windows) : la même ligne en tête de la colonne. */}
+            {!chrome?.titleBar && (
+              <div className="app-rail__head">
+                <SideHead open={panelOpen} canSearch={hasList && !optionsShown} onToggle={() => setPanelOpen((open) => !open)} />
+              </div>
+            )}
+            {/* Action de création de l'écran de la liste, fournie par Workspace (« Nouvelle conversation »…). Toujours
+                montée, même repliée : Workspace y garde ses emplacements de portail. */}
+            <div className="panel__new" ref={setNewSlot} hidden={!panelOpen || !hasList} />
             <div className="app-rail__group">
               {MODES.filter(({ id }) => !MORE_MODES.includes(id)).map(({ id, label, title, icon }) => (
                 <RailButton
@@ -768,6 +835,15 @@ export default function App(): JSX.Element {
               ))}
               <RailMoreMenu active={!screenShown && MORE_MODES.includes(appMode)} current={appMode} onSelect={selectMode} />
             </div>
+            {/* La liste de l'écran (conversations, projets, images, vidéos, sections d'Options). */}
+            <section className="app-sidebar" aria-label={listTitle} hidden={!panelOpen || !hasList}>
+              {optionsShown && (
+                <div className="app-sidebar__head">
+                  <span className="app-sidebar__title">{listTitle}</span>
+                </div>
+              )}
+              <div className="panel__list" ref={setRecentsSlot} />
+            </section>
             <div className="app-rail__group app-rail__group--end">
               {/* Étape 437 (Léo : « un bouton à gauche, Machine ») : la pastille dit qu'une machine louée fait tourner les modèles. */}
               <div className={`rail__machine${machineConnected ? ' rail__machine--on' : ''}`}>
@@ -802,44 +878,15 @@ export default function App(): JSX.Element {
                   closeSidebarIfNarrow()
                 }}
               />
+              <div className="panel__status" hidden={!panelOpen}>
+                <span className="panel__status-dot" />
+                {t('app.local')}{appVersion ? ` · v${appVersion}` : ''}
+              </div>
             </div>
           </nav>
 
-          {/* Toujours montée, même repliée : Workspace y garde ses emplacements de portail. */}
-          <aside className="app-sidebar" aria-label={listTitle} hidden={!panelOpen || !hasList}>
-            <div className="app-sidebar__head">
-              <span className="app-sidebar__title">{listTitle}</span>
-              <button
-                className="panel__icon-button app-sidebar__collapse"
-                onClick={() => setPanelOpen(false)}
-                title={t('app.list.collapse')}
-                aria-label={t('app.list.collapse')}
-              >
-                <PanelToggleIcon />
-              </button>
-            </div>
-            {/* Action de création de l'écran de la liste, fournie par Workspace (« Nouvelle conversation »…). */}
-            <div className="panel__new" ref={setNewSlot} />
-            {/* Liste de cet écran : conversations, projets, images ou vidéos. */}
-            <div className="panel__list" ref={setRecentsSlot} />
-            <div className="panel__status">
-              <span className="panel__status-dot" />
-              {t('app.local')}{appVersion ? ` · v${appVersion}` : ''}
-            </div>
-          </aside>
-
           <main className="app-main">
             <header className="app-header">
-              {!panelOpen && hasList && (
-                <button
-                  className="panel__icon-button"
-                  onClick={() => setPanelOpen(true)}
-                  title={t('app.list.expand')}
-                  aria-label={t('app.list.expand')}
-                >
-                  <PanelToggleIcon />
-                </button>
-              )}
               {/* L'écran affiché y écrit son titre (conversation ouverte...) par portail ; vide (Agent vocal,
                   Options, écran d'installation), le nom de l'écran s'affiche à la place (data-label, index.css). */}
               <span
