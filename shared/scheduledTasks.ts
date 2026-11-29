@@ -1,0 +1,192 @@
+/**
+ * Étape 541 (Léo, prototype validé : « ajoute tâche planifiée comme ChatGPT et Claude ») : une consigne que Jaris traite
+ * tout seul à une heure prévue, dont le résultat arrive dans une conversation du Chat et en notification. Partagé entre
+ * le main (planificateur, electron/services/scheduledTasks.ts) et l'écran (ScheduledTasksPanel.tsx).
+ *
+ * Heures locales du PC. Une tâche manquée (PC éteint, Jaris fermé) est lancée UNE fois au démarrage suivant, puis reprend
+ * son rythme (choix de Léo : « la lancer au démarrage »).
+ */
+
+export type TaskFrequency = 'daily' | 'weekdays' | 'weekly' | 'once'
+export const TASK_FREQUENCIES: readonly TaskFrequency[] = ['daily', 'weekdays', 'weekly', 'once']
+
+export interface TaskSchedule {
+  frequency: TaskFrequency
+  /** Heure locale « HH:MM ». */
+  time: string
+  /** Chaque semaine : jour de la semaine, 0 = dimanche … 6 = samedi (Date.getDay). */
+  weekday?: number
+  /** Une seule fois : date locale « AAAA-MM-JJ ». */
+  date?: string
+}
+
+export interface TaskRun {
+  /** Fin du lancement (ISO). */
+  at: string
+  ok: boolean
+  /** Le message d'erreur réel, quand le lancement a échoué. */
+  error?: string
+}
+
+export interface ScheduledTask {
+  id: string
+  title: string
+  prompt: string
+  schedule: TaskSchedule
+  enabled: boolean
+  /**
+   * Création ou dernière modification (ISO) : seules les heures prévues APRÈS comptent. Sans ça, mettre à 7 h une tâche
+   * à 9 h la lançait aussitôt (7 h d'aujourd'hui, déjà passée, jamais lancée).
+   */
+  since: string
+  /** L'heure prévue (ISO) du dernier lancement, notée AVANT de lancer : un plantage ne la relance jamais en boucle. */
+  lastSlot?: string
+  lastRun?: TaskRun
+  /** La conversation du Chat où arrivent les résultats (créée au premier lancement). */
+  conversationId?: string
+}
+
+/** Ce que l'écran reçoit : les tâches et celle qui tourne en ce moment. */
+export interface ScheduledTasksView {
+  tasks: ScheduledTask[]
+  running: string | null
+}
+
+export const TASK_TITLE_MAX = 80
+export const TASK_PROMPT_MAX = 4000
+
+const TIME = /^([01]\d|2[0-3]):([0-5]\d)$/
+const DATE = /^(\d{4})-(\d{2})-(\d{2})$/
+
+function atTime(day: Date, time: string): Date {
+  const [, h, m] = TIME.exec(time) ?? []
+  const d = new Date(day)
+  d.setHours(Number(h), Number(m), 0, 0)
+  return d
+}
+
+function dateFrom(text: string): Date | null {
+  const match = DATE.exec(text)
+  if (!match) return null
+  const d = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
+  // 2026-02-31 devient le 3 mars : refusé.
+  return d.getFullYear() === Number(match[1]) && d.getMonth() === Number(match[2]) - 1 && d.getDate() === Number(match[3]) ? d : null
+}
+
+function runsOn(schedule: TaskSchedule, day: Date): boolean {
+  const weekday = day.getDay()
+  if (schedule.frequency === 'daily') return true
+  if (schedule.frequency === 'weekdays') return weekday >= 1 && weekday <= 5
+  if (schedule.frequency === 'weekly') return weekday === schedule.weekday
+  return false
+}
+
+/** La dernière heure prévue à `now` ou avant (null : jamais encore). */
+export function lastSlot(schedule: TaskSchedule, now: Date): Date | null {
+  if (!TIME.test(schedule.time)) return null
+  if (schedule.frequency === 'once') {
+    const day = schedule.date ? dateFrom(schedule.date) : null
+    if (!day) return null
+    const slot = atTime(day, schedule.time)
+    return slot.getTime() <= now.getTime() ? slot : null
+  }
+  for (let back = 0; back <= 7; back++) {
+    const day = new Date(now)
+    day.setDate(now.getDate() - back)
+    if (!runsOn(schedule, day)) continue
+    const slot = atTime(day, schedule.time)
+    if (slot.getTime() <= now.getTime()) return slot
+  }
+  return null
+}
+
+/** La prochaine heure prévue après `now` (null : plus jamais). */
+export function nextSlot(schedule: TaskSchedule, now: Date): Date | null {
+  if (!TIME.test(schedule.time)) return null
+  if (schedule.frequency === 'once') {
+    const day = schedule.date ? dateFrom(schedule.date) : null
+    if (!day) return null
+    const slot = atTime(day, schedule.time)
+    return slot.getTime() > now.getTime() ? slot : null
+  }
+  for (let ahead = 0; ahead <= 7; ahead++) {
+    const day = new Date(now)
+    day.setDate(now.getDate() + ahead)
+    if (!runsOn(schedule, day)) continue
+    const slot = atTime(day, schedule.time)
+    if (slot.getTime() > now.getTime()) return slot
+  }
+  return null
+}
+
+/**
+ * L'heure prévue à lancer maintenant, ou null. Une tâche active dont la dernière heure prévue est passée, postérieure à
+ * sa création/modification, et pas encore lancée — une seule fois, même si plusieurs heures ont été manquées.
+ */
+export function dueSlot(task: ScheduledTask, now: Date): Date | null {
+  if (!task.enabled) return null
+  const slot = lastSlot(task.schedule, now)
+  if (!slot) return null
+  if (slot.getTime() <= Date.parse(task.since)) return null
+  if (task.lastSlot && slot.getTime() <= Date.parse(task.lastSlot)) return null
+  return slot
+}
+
+function text(value: unknown, max: number): string | null {
+  if (typeof value !== 'string') return null
+  const trimmed = value.trim()
+  return trimmed && trimmed.length <= max ? trimmed : null
+}
+
+/** Ce que l'écran envoie pour créer ou modifier une tâche, revérifié côté main (jamais cru tel quel). */
+export interface TaskDraft {
+  id?: string
+  title: string
+  prompt: string
+  schedule: TaskSchedule
+  enabled: boolean
+}
+
+export function parseSchedule(value: unknown): TaskSchedule | null {
+  if (!value || typeof value !== 'object') return null
+  const v = value as Record<string, unknown>
+  if (!TASK_FREQUENCIES.includes(v.frequency as TaskFrequency)) return null
+  if (typeof v.time !== 'string' || !TIME.test(v.time)) return null
+  const schedule: TaskSchedule = { frequency: v.frequency as TaskFrequency, time: v.time }
+  if (schedule.frequency === 'weekly') {
+    if (!Number.isInteger(v.weekday) || (v.weekday as number) < 0 || (v.weekday as number) > 6) return null
+    schedule.weekday = v.weekday as number
+  }
+  if (schedule.frequency === 'once') {
+    if (typeof v.date !== 'string' || !dateFrom(v.date)) return null
+    schedule.date = v.date
+  }
+  return schedule
+}
+
+export function parseTaskDraft(value: unknown): TaskDraft | null {
+  if (!value || typeof value !== 'object') return null
+  const v = value as Record<string, unknown>
+  const title = text(v.title, TASK_TITLE_MAX)
+  const prompt = text(v.prompt, TASK_PROMPT_MAX)
+  const schedule = parseSchedule(v.schedule)
+  if (!title || !prompt || !schedule || typeof v.enabled !== 'boolean') return null
+  if (v.id !== undefined && (typeof v.id !== 'string' || !/^[a-z0-9-]{1,64}$/i.test(v.id))) return null
+  return { ...(typeof v.id === 'string' ? { id: v.id } : {}), title, prompt, schedule, enabled: v.enabled }
+}
+
+/** Une tâche relue du fichier : abîmée = écartée (les autres restent). */
+export function parseStoredTask(value: unknown): ScheduledTask | null {
+  const draft = parseTaskDraft(value)
+  if (!draft?.id) return null
+  const v = value as Record<string, unknown>
+  if (typeof v.since !== 'string' || Number.isNaN(Date.parse(v.since))) return null
+  const task: ScheduledTask = { ...(draft as TaskDraft & { id: string }), since: v.since }
+  if (typeof v.lastSlot === 'string' && !Number.isNaN(Date.parse(v.lastSlot))) task.lastSlot = v.lastSlot
+  const run = v.lastRun as Record<string, unknown> | undefined
+  if (run && typeof run.at === 'string' && typeof run.ok === 'boolean') {
+    task.lastRun = { at: run.at, ok: run.ok, ...(typeof run.error === 'string' ? { error: run.error } : {}) }
+  }
+  if (typeof v.conversationId === 'string') task.conversationId = v.conversationId
+  return task
+}

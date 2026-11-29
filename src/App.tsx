@@ -4,6 +4,7 @@ import CapacityScan from '@/components/CapacityScan'
 import ChatPanel from '@/components/ChatPanel'
 import ChatWidget from '@/components/ChatWidget'
 import VoiceWidget from '@/components/VoiceWidget'
+import ScheduledTasksPanel from '@/components/ScheduledTasksPanel'
 import MachinePanel from '@/components/MachinePanel'
 import CodePanel from '@/components/CodePanel'
 import ErrorBoundary from '@/components/ErrorBoundary'
@@ -72,6 +73,10 @@ const MORE_MODES: AppMode[] = ['duel', 'ranking']
  *  « … » paraissait plus pâle que ses voisines. */
 const ICON_MORE = 'M4 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0M11 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0M18 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0'
 /** Étape 437 : un serveur (deux baies), pour la machine louée. */
+/** Étape 541 : un calendrier coché, pour les tâches planifiées. */
+/** Le crayon « nouveau » (le même que Workspace.tsx). */
+const ICON_NEW = 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z'
+const ICON_TASKS = 'M8 2v4M16 2v4M3 9h18M5 4h14a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM9 15l2 2 4-4'
 const ICON_MACHINE = 'M4 4h16v6H4zM4 14h16v6H4zM8 7h.01M8 17h.01'
 
 const ICON_BRAIN =
@@ -308,6 +313,20 @@ export default function App(): JSX.Element {
   const [optionsShown, setOptionsShown] = useState(false)
   // Étape 437 : la page Machine (machine louée), un écran du rail comme Options ; `machineConnected` allume sa pastille.
   const [machineShown, setMachineShown] = useState(false)
+  // Étape 541 : la page des tâches planifiées, un écran de la colonne comme Machine ou Options.
+  const [tasksShown, setTasksShown] = useState(false)
+  // Étape 541 : clic sur la notification d'une tâche planifiée — le main a déjà choisi sa conversation, on montre le Chat.
+  useEffect(
+    () =>
+      window.jaris.onOpenChatConversation?.(() => {
+        setAppMode('chat')
+        setOptionsShown(false)
+        setMemoryGraph(null)
+        setMachineShown(false)
+        setTasksShown(false)
+      }),
+    []
+  )
   const [machineConnected, setMachineConnected] = useState(false)
   // Barre de titre dessinée par Jaris — rien tant que le main n'a pas répondu (et jamais
   // hors Windows, où la fenêtre garde sa barre de titre native).
@@ -426,6 +445,7 @@ export default function App(): JSX.Element {
       .then((graph) => {
         setOptionsShown(false)
         setMachineShown(false)
+        setTasksShown(false)
         setMemoryGraph(graph)
         closeSidebarIfNarrow()
       })
@@ -781,7 +801,7 @@ export default function App(): JSX.Element {
     // La section récente n'est visible que pour les écrans qui ont quelque chose à lister. Son conteneur
     // reste monté quand la barre se replie afin que Workspace conserve ses emplacements de portail.
     // Un écran du rail qui n'est pas un mode (Options, Cerveau) remplace le contenu sans changer le mode réel.
-    const screenShown = optionsShown || !!memoryGraph || machineShown
+    const screenShown = optionsShown || !!memoryGraph || machineShown || tasksShown
     // La colonne de liste ne montre que la liste de l'écran affiché, ou les sections d'Options. Étape 270 (Léo :
     // « pourquoi j'ai une conversation dans le mode vocal, faut pas ça à gauche ») : sans liste à lui (Agent
     // vocal, Cerveau), l'écran n'a pas de colonne — la barre d'icônes, elle, ne bouge pas.
@@ -792,7 +812,19 @@ export default function App(): JSX.Element {
       setOptionsShown(false)
       setMemoryGraph(null)
       setMachineShown(false)
+      setTasksShown(false)
       closeSidebarIfNarrow()
+    }
+    const openTasks = (): void => {
+      setOptionsShown(false)
+      setMemoryGraph(null)
+      setMachineShown(false)
+      setTasksShown(true)
+      closeSidebarIfNarrow()
+    }
+    // « Voir le résultat » d'une tâche : sa conversation, dans le Chat.
+    const openTaskResult = (conversationId: string): void => {
+      void window.jaris.selectConversation(conversationId).then(() => selectMode('chat'))
     }
 
     return (
@@ -821,7 +853,21 @@ export default function App(): JSX.Element {
             )}
             {/* Action de création de l'écran de la liste, fournie par Workspace (« Nouvelle conversation »…). Toujours
                 montée, même repliée : Workspace y garde ses emplacements de portail. */}
-            <div className="panel__new" ref={setNewSlot} hidden={!panelOpen || !hasList} />
+            <div className="panel__new" ref={setNewSlot} hidden={!panelOpen || !hasList || screenShown} />
+            {/* Étape 541 : sur un écran sans liste (Tâches planifiées, Vocal, Duel, Options…), « Nouvelle conversation »
+                reste en haut, comme ChatGPT : elle ouvre le Chat sur une conversation neuve. */}
+            {panelOpen && (screenShown || !currentMode.panel) && (
+              <div className="panel__new">
+                <button className="workspace__new" onClick={() => void window.jaris.createConversation().then(() => selectMode('chat'))} title={t('chat.new')}>
+                  <LineIcon d={ICON_NEW} size={18} />
+                  <span className="workspace__new-label">{t('chat.new')}</span>
+                </button>
+              </div>
+            )}
+            {/* Étape 541 : les tâches planifiées, sous « Nouvelle conversation » (prototype validé par Léo). */}
+            <div className="app-rail__group app-rail__group--tasks">
+              <RailButton label={t('scheduled.title')} icon={ICON_TASKS} active={tasksShown} onClick={openTasks} />
+            </div>
             <div className="app-rail__group">
               {MODES.filter(({ id }) => !MORE_MODES.includes(id)).map(({ id, label, title, icon }) => (
                 <RailButton
@@ -855,6 +901,7 @@ export default function App(): JSX.Element {
                   onClick={() => {
                     setOptionsShown(false)
                     setMemoryGraph(null)
+                    setTasksShown(false)
                     setMachineShown(true)
                     closeSidebarIfNarrow()
                   }}
@@ -874,6 +921,7 @@ export default function App(): JSX.Element {
                 onClick={() => {
                   setMemoryGraph(null)
                   setMachineShown(false)
+                  setTasksShown(false)
                   setOptionsShown(true)
                   closeSidebarIfNarrow()
                 }}
@@ -892,7 +940,7 @@ export default function App(): JSX.Element {
               <span
                 className="app-header__title"
                 ref={screenShown ? undefined : setTitleSlot}
-                data-label={optionsShown ? t('options.title') : memoryGraph ? t('app.brain.title') : machineShown ? t('machine.title') : t(currentMode.title)}
+                data-label={optionsShown ? t('options.title') : memoryGraph ? t('app.brain.title') : machineShown ? t('machine.title') : tasksShown ? t('scheduled.title') : t(currentMode.title)}
               />
             </header>
 
@@ -948,6 +996,12 @@ export default function App(): JSX.Element {
             {machineShown && (
               <ErrorBoundary label={t('machine.title')}>
                 <MachinePanel />
+              </ErrorBoundary>
+            )}
+
+            {tasksShown && (
+              <ErrorBoundary label={t('scheduled.title')}>
+                <ScheduledTasksPanel onOpenResult={openTaskResult} />
               </ErrorBoundary>
             )}
 

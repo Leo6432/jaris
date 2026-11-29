@@ -61,7 +61,17 @@ import { getMeasuredSpeeds, loadModelSpeeds } from './services/speedStore'
 import { PUBLISHED_SPEED_REFERENCE, PUBLISHED_SPEEDS } from '../shared/publishedSpeeds'
 import { buildSpeedExport, getSpeedTestModels, isSpeedTestRunning, runSpeedTest, stopSpeedTest } from './services/speedTest'
 import { addCatalogServer, addMcpServers, cancelMcpSignIn, listMcpServers, mcpToolsFor, signInMcpServer, removeMcpServer, restartMcpServer, setMcpChangeListener, setMcpServerEnabled, setMcpToolEnabled, startMcpHub, stopMcpHub } from './services/mcpHub'
-import { setExtraToolSource } from './services/assistant'
+import { converse, setExtraToolSource } from './services/assistant'
+import { SCHEDULED_TASK_RESTRICTIONS } from './services/scheduledTaskAccess'
+import {
+  deleteScheduledTask,
+  listScheduledTasks,
+  runScheduledTaskNow,
+  runningScheduledTask,
+  saveScheduledTask,
+  startScheduledTasks
+} from './services/scheduledTasks'
+import { parseTaskDraft, type ScheduledTasksView } from '../shared/scheduledTasks'
 import { setMcpBrowserOpener, setMcpSecretBox } from './services/mcpAuth'
 import { resolveSpeed } from '../shared/localSpeed'
 import { StartupProgress } from './services/startupProgress'
@@ -185,6 +195,8 @@ import {
   createConversation,
   deleteConversation,
   ensureConversationHistoryFile,
+  ensureTaskConversation,
+  appendConversationEntry,
   getAllConversationEntries,
   getConversationHistoryPath,
   listConversations,
@@ -1419,6 +1431,11 @@ function getPhoneAccess(): PhoneAccessManager {
  * coupé ou personne devant les haut-parleurs, et il disparaissait sans laisser de trace. Il s'affiche donc
  * aussi en notification Windows, puis il est annoncé à la voix si elle marche.
  */
+/** Étape 541 : les tâches planifiées et celle qui tourne, pour l'écran. */
+async function scheduledTasksView(): Promise<ScheduledTasksView> {
+  return { tasks: await listScheduledTasks(), running: runningScheduledTask() }
+}
+
 function fireReminder(message: string): void {
   if (Notification.isSupported()) new Notification({ title: t('reminder.title'), body: message }).show()
   broadcast(IPC_CHANNELS.log, t('reminder.spoken', { message }))
@@ -1979,6 +1996,23 @@ app.whenReady().then(async () => {
   })
   ipcMain.handle(IPC_CHANNELS.duelBatchClose, () => closeBatchRound())
   // Étape 437 : la page Machine (réglages revérifiés par connectMachine ; un test ou un duel en cours la fait attendre).
+  // Étape 541 : tâches planifiées. Ce que l'écran envoie est revérifié ici (parseTaskDraft), jamais cru tel quel.
+  ipcMain.handle(IPC_CHANNELS.scheduledTasksList, () => scheduledTasksView())
+  ipcMain.handle(IPC_CHANNELS.scheduledTasksSave, async (_event, draft: unknown) => {
+    const parsed = parseTaskDraft(draft)
+    if (!parsed) throw new Error(t('scheduled.error.invalid'))
+    await saveScheduledTask(parsed)
+    return scheduledTasksView()
+  })
+  ipcMain.handle(IPC_CHANNELS.scheduledTasksDelete, async (_event, id: unknown) => {
+    if (typeof id === 'string') await deleteScheduledTask(id)
+    return scheduledTasksView()
+  })
+  ipcMain.handle(IPC_CHANNELS.scheduledTasksRunNow, async (_event, id: unknown) => {
+    if (typeof id !== 'string') throw new Error(t('scheduled.error.notFound'))
+    await runScheduledTaskNow(id)
+    return scheduledTasksView()
+  })
   ipcMain.handle(IPC_CHANNELS.machineGet, () => loadMachineView())
   ipcMain.handle(IPC_CHANNELS.machineConnect, (_event, settings: unknown) => connectMachine(settings))
   ipcMain.handle(IPC_CHANNELS.machineDisconnect, () => disconnectMachine())
@@ -2886,6 +2920,35 @@ app.whenReady().then(async () => {
   // Les rappels en attente sont réarmés UNE fois, ici — plus à chaque redémarrage du moteur vocal (changement de
   // micro, mot d'activation...), qui les faisait sonner en double (étape 234).
   void restoreReminders(fireReminder)
+  // Étape 541 : les tâches planifiées — une vérification dès que Jaris est prêt (celles manquées PC éteint partent une
+  // fois), puis toutes les 30 s. Pas avant : lancée avant le démarrage d'Ollama, la tâche manquée échouait et était perdue.
+  startup.whenReady(() => startScheduledTasks({
+    runPrompt: async (task) => {
+      const profile = await getProfile()
+      return converse(task.prompt, profile?.name ?? null, fireReminder, undefined, [], undefined, undefined, 'chat', undefined, undefined, undefined, SCHEDULED_TASK_RESTRICTIONS)
+    },
+    writeResult: async (task, reply) => {
+      const id = await ensureTaskConversation(task.conversationId, task.title)
+      await appendConversationEntry({ id: randomUUID(), timestamp: new Date().toISOString(), transcript: task.prompt, reply }, id)
+      broadcast(IPC_CHANNELS.chatHistoryChanged)
+      return id
+    },
+    notify: (task, text, ok, conversationId) => {
+      if (!Notification.isSupported()) return
+      const body = ok ? text : t('scheduled.notifyError', { error: text })
+      const notification = new Notification({ title: task.title, body: body.length > 220 ? `${body.slice(0, 217)}…` : body })
+      // Un clic ouvre Jaris sur le Chat, dans la conversation de la tâche.
+      notification.on('click', () => {
+        showFullWindow()
+        void (conversationId ? setActiveConversation(conversationId) : Promise.resolve()).then(() => {
+          broadcast(IPC_CHANNELS.chatHistoryChanged)
+          broadcast(IPC_CHANNELS.openChatConversation)
+        })
+      })
+      notification.show()
+    },
+    onChanged: () => void scheduledTasksView().then((view) => broadcast(IPC_CHANNELS.scheduledTasksChanged, view))
+  }))
   // Étape 294 : l'écoute compte comme prête quand le moteur vocal a vraiment démarré (ou a échoué : l'écran de
   // démarrage ne doit jamais rester bloqué, et le message habituel dira ce qui manque).
   startup.track('listening', startVoicePipeline().then(() => lastSetupStatus.ready))

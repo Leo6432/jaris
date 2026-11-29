@@ -62,7 +62,23 @@ const known = {
   getMemoryGraph: async () => ({ nodes: [{ id: 'Léo', isCenter: true }, { id: 'Travail' }], links: [{ source: 'Léo', target: 'Travail' }] }),
   // Étape 437 : la page Machine et sa pastille (les vues émises par le main passent par __machineEmit).
   machineGet: async () => ({ saved: null, connected: false, connecting: false, version: null, error: null, freeDiskGb: null, busy: null }),
-  onMachineChanged: (cb) => { (window.__machineListeners ||= []).push(cb); return () => {} }
+  onMachineChanged: (cb) => { (window.__machineListeners ||= []).push(cb); return () => {} },
+  // Étape 541 : les tâches planifiées, tenues ici comme le ferait le main (ce que l'écran envoie est gardé dans __saved).
+  scheduledTasksList: async () => ({ tasks: window.__tasks || [], running: null }),
+  scheduledTasksSave: async (draft) => {
+    ;(window.__saved ||= []).push(draft)
+    const tasks = window.__tasks || []
+    window.__tasks = draft.id ? tasks.map((x) => (x.id === draft.id ? { ...x, ...draft } : x)) : [...tasks, { ...draft, id: 't' + (tasks.length + 1), since: new Date().toISOString() }]
+    return { tasks: window.__tasks, running: null }
+  },
+  scheduledTasksDelete: async (id) => {
+    window.__tasks = (window.__tasks || []).filter((x) => x.id !== id)
+    return { tasks: window.__tasks, running: null }
+  },
+  scheduledTasksRunNow: async (id) => {
+    window.__ranNow = id
+    return { tasks: window.__tasks || [], running: null }
+  }
 }
 window.__machineEmit = (view) => (window.__machineListeners || []).forEach((cb) => cb(view))
 window.jaris = new Proxy(known, {
@@ -260,8 +276,9 @@ test('façon ChatGPT : une seule colonne — modes en haut, liste au milieu, out
     const rail0 = await page.locator('.app-rail').boundingBox()
     assert.ok(rail0.width >= 250 && rail0.width <= 270, `colonne de ${rail0.width}px`)
     // Étape 273 : pas de bouton Widget. Étape 355 puis Léo : Duel et Classement derrière « Plus ». Étape 437 : Machine ;
-    // étape 474 : « Support » (le Discord de Jaris), en bas.
-    assert.equal(await page.locator('.app-rail .rail__item').count(), 10, 'les 5 modes, « Plus » et les 4 outils')
+    // étape 474 : « Support » (le Discord de Jaris), en bas. Étape 541 : « Tâches planifiées », sous les modes.
+    assert.equal(await page.locator('.app-rail .rail__item').count(), 11, 'les 5 modes, « Plus », « Tâches planifiées » et les 4 outils')
+    assert.equal(await page.locator('.app-rail .app-rail__group--tasks .rail__item').count(), 1, 'entrée « Tâches planifiées »')
     assert.deepEqual(await page.locator('.app-rail__group--end .rail__label').allTextContents(), ['Machine', 'Cerveau', 'Support', 'Options'])
     const support = page.locator('.app-rail__group--end a.rail__item:has-text("Support")')
     assert.equal(await support.getAttribute('href'), 'https://discord.gg/dVAQV7eJtr')
@@ -271,7 +288,8 @@ test('façon ChatGPT : une seule colonne — modes en haut, liste au milieu, out
     const options = await page.locator('.app-rail__group--end .rail__item:has-text("Options")').boundingBox()
     assert.deepEqual([box.width, box.height], [options.width, options.height], 'même taille que ses voisins')
     assert.equal(await page.locator('.app-rail .rail__item[title*="widget" i]').count(), 0, 'bouton Widget revenu')
-    assert.equal(await page.locator('.app-rail .rail__item').first().getAttribute('title'), 'Agent vocal', 'Vocal n’est pas en premier')
+    // Les modes commencent par Vocal (l'entrée « Tâches planifiées » est au-dessus, dans son propre groupe).
+    assert.equal(await page.locator('.app-rail .app-rail__group:not(.app-rail__group--tasks):not(.app-rail__group--end) .rail__item').first().getAttribute('title'), 'Agent vocal', 'Vocal n’est pas le premier mode')
     // Les noms des modes se lisent (plus des icônes seules).
     assert.ok(await page.isVisible('.app-rail .rail__label:has-text("Code")'), 'noms des modes cachés')
     await page.click('.rail__item:has-text("Chat")')
@@ -285,6 +303,9 @@ test('façon ChatGPT : une seule colonne — modes en haut, liste au milieu, out
     // Seule la conversation ouverte a un fond ; le mode en cours, pas (Léo : « pourquoi la conv, le chat et nouvelle
     // conversation sont sélectionnés ? »).
     const bg = (sel) => page.$eval(sel, (el) => getComputedStyle(el).backgroundColor)
+    // La souris reste sur le mode cliqué (fond de survol) : l'écarter et laisser finir la transition avant de mesurer.
+    await page.mouse.move(700, 400)
+    await page.waitForFunction(() => document.getAnimations().length === 0, null, { timeout: 3000 }).catch(() => undefined)
     assert.equal(await bg('.app-rail .rail__item--active'), 'rgba(0, 0, 0, 0)', 'le mode en cours a un fond')
     assert.equal(await bg('.app-rail .panel__new .workspace__new'), 'rgba(0, 0, 0, 0)', '« Nouvelle conversation » a un fond')
     assert.equal(await page.$eval('.app-rail .rail__item--active', (el) => getComputedStyle(el).fontWeight), '650', 'mode en cours en gras')
@@ -452,4 +473,49 @@ test('étape 474 : barre d’icônes entière à la hauteur minimale de la fenê
     },
     { width: 760, height: 600 }
   )
+})
+
+// Étape 541 (Léo, prototype validé : « ajoute tâche planifiée comme ChatGPT et Claude ») : l'entrée sous « Nouvelle
+// conversation », la page, créer (avec un jour pour « Chaque semaine »), désactiver, lancer, supprimer après confirmation.
+test('étape 541 : Tâches planifiées — créer, voir quand, désactiver, lancer maintenant, supprimer', options, async () => {
+  await withPage(async (page) => {
+    await page.waitForSelector('.rail__item')
+    // L'entrée est sous « Nouvelle conversation », avant les modes.
+    const order = await page.evaluate(() => {
+      const top = (sel) => document.querySelector(sel).getBoundingClientRect().top
+      return [top('.app-rail .rail__item[title="Tâches planifiées"]'), top('.app-rail .rail__item[title="Agent vocal"]')]
+    })
+    assert.ok(order[0] < order[1], `ordre : ${order.join(' < ')}`)
+    await page.click('.rail__item:has-text("Tâches planifiées")')
+    await page.waitForSelector('.tasks-page__empty')
+    // « Nouvelle conversation » reste en haut sur cet écran sans liste.
+    assert.ok(await page.isVisible('.app-rail .panel__new .workspace__new:has-text("Nouvelle conversation")'))
+    await page.click('.tasks-page__primary:has-text("Nouvelle tâche")')
+    const save = page.locator('.tasks-page__primary:has-text("Enregistrer")')
+    assert.equal(await save.isDisabled(), true, 'enregistrable sans nom ni consigne')
+    await page.fill('.tasks-page__form input >> nth=0', 'Météo')
+    await page.fill('.tasks-page__form textarea', 'Donne-moi la météo du week-end.')
+    await page.selectOption('.tasks-page__form select >> nth=0', 'weekly')
+    await page.selectOption('.tasks-page__form select >> nth=1', '5')
+    await page.fill('.tasks-page__form input[type="time"]', '18:30')
+    await save.click()
+    await page.waitForSelector('.tasks-page__task')
+    assert.equal(
+      JSON.stringify(await page.evaluate(() => window.__saved[0])),
+      JSON.stringify({ title: 'Météo', prompt: 'Donne-moi la météo du week-end.', schedule: { frequency: 'weekly', time: '18:30', weekday: 5 }, enabled: true })
+    )
+    assert.match(await page.textContent('.tasks-page__task-when'), /^Chaque vendredi à 18:30$/)
+    assert.match(await page.textContent('.tasks-page__task-status'), /Prochaine fois/)
+    // Désactiver : la même tâche, enabled: false.
+    await page.click('.tasks-page__task [role="switch"]')
+    await page.waitForFunction(() => window.__saved.length === 2)
+    assert.equal(await page.evaluate(() => window.__saved[1].enabled), false)
+    await page.click('.tasks-page__link:has-text("Lancer maintenant")')
+    await page.waitForFunction(() => window.__ranNow === 't1')
+    // Supprimer demande confirmation.
+    await page.click('.tasks-page__link:has-text("Supprimer")')
+    assert.ok(await page.isVisible('text=Supprimer cette tâche ?'))
+    await page.click('.tasks-page__link--danger')
+    await page.waitForSelector('.tasks-page__empty')
+  })
 })

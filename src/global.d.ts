@@ -3,6 +3,7 @@ import type { VideoQuality } from '../shared/videoModel'
 import type { ImageQuality } from '../shared/imageModel'
 import type { DuelAdviceEffort, DuelAdviceModel, DuelCategory, DuelOutcome, DuelSide } from '../shared/duel'
 import type { MachineView, RemoteMachineSettings } from '../shared/machine'
+import type { ScheduledTasksView, TaskDraft } from '../shared/scheduledTasks'
 import type { McpServerView } from '../shared/mcp'
 import type { LanguageSetting } from '../shared/i18n/languages'
 import type { CodeConversationsData, CodeRepoEntry } from '../shared/codeConversations'
@@ -275,6 +276,12 @@ declare global {
       machineConnect: (settings: RemoteMachineSettings) => Promise<MachineView>
       machineDisconnect: () => Promise<MachineView>
       onMachineChanged: (cb: (view: MachineView) => void) => () => void
+      scheduledTasksList: () => Promise<ScheduledTasksView>
+      scheduledTasksSave: (draft: TaskDraft) => Promise<ScheduledTasksView>
+      scheduledTasksDelete: (id: string) => Promise<ScheduledTasksView>
+      scheduledTasksRunNow: (id: string) => Promise<ScheduledTasksView>
+      onScheduledTasksChanged: (cb: (view: ScheduledTasksView) => void) => () => void
+      onOpenChatConversation: (cb: () => void) => () => void
       duelHistoryApp: (voteId: string, side: DuelSide) => Promise<string | null>
       duelHistoryCode: (voteId: string, side: DuelSide) => Promise<string | null>
       duelExport: (voteId?: string) => Promise<DuelExportResult>

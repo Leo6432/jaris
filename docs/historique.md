@@ -13608,3 +13608,33 @@ captures : « en haut à gauche, fais exactement ce que tu m'as montré » ; « 
   gras, liste selon l'écran, repliée/rouverte, fenêtre étroite, loupe du haut), test-black-theme-ui (fond de la colonne
   = fond de l'app dans les deux thèmes, un seul trait), test-visual-consistency-ui (« Plus » ouvert visible ; Classement à
   760 px). Mordent (fond du mode actif remis → échec).
+
+## Étape 541 — Tâches planifiées, comme ChatGPT et Claude (0.87.0)
+
+Léo, sur le prototype de l'étape 540 : « ajoute tâche planifiée comme ChatGPT et Claude » ; PC éteint à l'heure
+prévue : « la lancer au démarrage ».
+- `shared/scheduledTasks.ts` : une tâche = nom, consigne, quand (tous les jours, du lundi au vendredi, chaque semaine
+  + jour, une seule fois + date ; heure locale « HH:MM »), active ou non. `lastSlot`/`nextSlot` (heure locale du PC),
+  `dueSlot` : la DERNIÈRE heure prévue passée, postérieure à `since` (création ou changement d'heure/réactivation — sinon
+  passer une tâche de 9 h à 7 h la lançait aussitôt) et pas encore lancée → une seule fois même après plusieurs jours
+  PC éteint. `parseTaskDraft` revérifie tout ce que l'écran envoie (heure, jour 0-6, vraie date, longueurs, identifiant).
+- `electron/services/scheduledTasks.ts` : `scheduled-tasks.json` (OWNED_ENTRIES, règle de « Déplacer » : union par
+  identifiant comme les rappels), écritures atomiques en file. Planificateur toutes les 30 s, une tâche à la fois,
+  démarré quand Jaris est prêt (`startup.whenReady` — lancé avant Ollama, le rattrapage échouait et était perdu). L'heure
+  lancée est notée AVANT de lancer (jamais relancée en boucle après un plantage). « Lancer maintenant » ne touche pas à
+  l'heure prévue suivante. Minuteur `unref` (ne retient aucun processus).
+- Lancement (main.ts) : `converse()` canal chat avec `SCHEDULED_TASK_RESTRICTIONS` (scheduledTaskAccess.ts) — LISTE
+  BLANCHE : chercher, lire une page, se souvenir, état du PC ; jamais ouvrir, taper, cliquer, regarder l'écran (personne
+  n'est peut-être devant). Résultat écrit dans la conversation de la tâche (`ensureTaskConversation`, créée au nom de la
+  tâche SANS devenir active), notification Windows (résultat ou VRAI message d'erreur) ; un clic ouvre le Chat sur
+  cette conversation (`openChatConversation`).
+- Écran : entrée « Tâches planifiées » sous « Nouvelle conversation », page `ScheduledTasksPanel` (liste : nom, quand
+  en couleur de l'orbe, consigne, dernier lancement + « Voir le résultat » ou l'échec, prochaine fois, Lancer
+  maintenant / Modifier / Supprimer avec confirmation, interrupteur ; formulaire). Jours et dates par `Intl` (langue de
+  Jaris). « Nouvelle conversation » reste en haut de la colonne sur les écrans sans liste (ouvre le Chat neuf). 36 textes,
+  24 langues.
+- Tests (mordent : sans `lastSlot` ou sans `since`, échec) : test-scheduled-tasks.mjs (heures prévues des 4 rythmes,
+  une seule fois après des jours manqués, rien avant la création, vérification de l'écran, planificateur réel sur
+  disque : ordre, pas de relance, notification, erreur réelle gardée, changement d'heure ; liste blanche ; « Déplacer »),
+  test-window-chrome-ui (entrée avant les modes, créer « chaque vendredi 18:30 », désactiver, lancer, supprimer).
+- Vérifié par les tests ; pas encore en usage réel sur Windows (notification, clic sur la notification).

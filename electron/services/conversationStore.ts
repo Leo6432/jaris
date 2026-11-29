@@ -201,6 +201,21 @@ export function createConversation(): Promise<string> {
   })
 }
 
+/**
+ * Étape 541 : la conversation d'une tâche planifiée — celle déjà créée si elle existe encore, sinon une nouvelle au nom
+ * de la tâche, SANS la rendre active : un résultat arrivé pendant que Léo discute ne lui change pas de conversation.
+ */
+export function ensureTaskConversation(id: string | undefined, title: string): Promise<string> {
+  return exclusive(async () => {
+    const index = await readIndex()
+    if (id && index.conversations.some((conversation) => conversation.id === id)) return id
+    const created = newConversation(title)
+    index.conversations.push(created)
+    await writeIndex(index)
+    return created.id
+  })
+}
+
 /** Change la conversation active (Chat ET voix, voir le commentaire en tête de fichier). */
 export function setActiveConversation(id: string): Promise<void> {
   return exclusive(async () => {

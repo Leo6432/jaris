@@ -114,6 +114,8 @@ export const OWNED_ENTRIES = [
   'generated-images',
   'generated-videos',
   'reminders.json',
+  // Étape 541 : les tâches planifiées (scheduledTasks.ts).
+  'scheduled-tasks.json',
   // Étape 355 : les votes des duels, et les applications des duels Code gardées pour l'historique (duelStore.ts).
   'duel-votes.json',
   // Étape 398 : les identifiants des votes supprimés depuis l'historique.
@@ -223,6 +225,8 @@ export const REBRANCH_RULES: Record<string, RebranchRule> = {
   'generated-images': 'keep-both',
   'generated-videos': 'keep-both',
   'reminders.json': 'merge-reminders',
+  // Étape 541 : union par identifiant, comme les rappels.
+  'scheduled-tasks.json': 'merge-reminders',
   'duel-votes.json': 'merge-reminders',
   // Union : une suppression faite d'un côté vaut aussi de l'autre.
   'duel-votes-deleted.json': 'merge-reminders',

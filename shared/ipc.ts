@@ -1641,6 +1641,13 @@ export const IPC_CHANNELS = {
   machineConnect: 'jaris:machine-connect',
   machineDisconnect: 'jaris:machine-disconnect',
   machineChanged: 'jaris:machine-changed',
+  // Étape 541 : les tâches planifiées (scheduledTasks.ts), et l'ouverture du Chat sur le résultat d'une tâche.
+  scheduledTasksList: 'jaris:scheduled-tasks-list',
+  scheduledTasksSave: 'jaris:scheduled-tasks-save',
+  scheduledTasksDelete: 'jaris:scheduled-tasks-delete',
+  scheduledTasksRunNow: 'jaris:scheduled-tasks-run-now',
+  scheduledTasksChanged: 'jaris:scheduled-tasks-changed',
+  openChatConversation: 'jaris:open-chat-conversation',
   /** main -> écran : nouvel état de la session (ou `null` quand il n'y en a plus). */
   duelChanged: 'jaris:duel-changed',
   /**

@@ -3,6 +3,7 @@ import type { VideoQuality } from '../shared/videoModel'
 import type { ImageQuality } from '../shared/imageModel'
 import type { DuelAdviceEffort, DuelAdviceModel, DuelCategory, DuelOutcome, DuelSide } from '../shared/duel'
 import type { MachineView, RemoteMachineSettings } from '../shared/machine'
+import type { ScheduledTasksView, TaskDraft } from '../shared/scheduledTasks'
 import type { McpServerView } from '../shared/mcp'
 import { contextBridge, ipcRenderer } from 'electron'
 import { ipcErrorMessage } from '../shared/ipcError'
@@ -322,6 +323,13 @@ const api = {
   machineConnect: (settings: RemoteMachineSettings): Promise<MachineView> => invoke(IPC_CHANNELS.machineConnect, settings),
   machineDisconnect: (): Promise<MachineView> => invoke(IPC_CHANNELS.machineDisconnect),
   onMachineChanged: (cb: (view: MachineView) => void) => subscribe(IPC_CHANNELS.machineChanged, cb),
+  // Étape 541 : tâches planifiées.
+  scheduledTasksList: (): Promise<ScheduledTasksView> => invoke(IPC_CHANNELS.scheduledTasksList),
+  scheduledTasksSave: (draft: TaskDraft): Promise<ScheduledTasksView> => invoke(IPC_CHANNELS.scheduledTasksSave, draft),
+  scheduledTasksDelete: (id: string): Promise<ScheduledTasksView> => invoke(IPC_CHANNELS.scheduledTasksDelete, id),
+  scheduledTasksRunNow: (id: string): Promise<ScheduledTasksView> => invoke(IPC_CHANNELS.scheduledTasksRunNow, id),
+  onScheduledTasksChanged: (cb: (view: ScheduledTasksView) => void) => subscribe(IPC_CHANNELS.scheduledTasksChanged, cb),
+  onOpenChatConversation: (cb: () => void) => subscribe(IPC_CHANNELS.openChatConversation, cb),
   duelHistoryApp: (voteId: string, side: DuelSide): Promise<string | null> => invoke(IPC_CHANNELS.duelHistoryApp, voteId, side),
   duelHistoryCode: (voteId: string, side: DuelSide): Promise<string | null> => invoke(IPC_CHANNELS.duelHistoryCode, voteId, side),
   duelExport: (voteId?: string): Promise<DuelExportResult> => invoke(IPC_CHANNELS.duelExport, voteId),
