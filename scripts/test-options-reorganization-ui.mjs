@@ -1385,3 +1385,16 @@ test('étape 522 : Ollama mis à jour, Classement ouvert — « Vitesse à mesur
     await page.waitForFunction(() => [...document.querySelectorAll('.options-menu__speed-test .options-menu__unscored-list li')].some((li) => /inkling/i.test(li.textContent)))
   })
 })
+
+// Étape 538 (Léo : « on peut couper le son dans Options ») : « Son au démarrage », activé par défaut, enregistré au clic.
+test('étape 538 : Général → « Son au démarrage », activé par défaut, coupé au clic (profil)', options, async () => {
+  await withOptions(async (page) => {
+    await page.click('.options-menu__tab:has-text("Général")')
+    const toggle = page.locator('[role="switch"][aria-label="Son au démarrage"]')
+    await toggle.waitFor()
+    assert.equal(await toggle.getAttribute('aria-checked'), 'true')
+    await toggle.click()
+    await page.waitForFunction(() => (window.__patched ?? []).some((c) => 'startupSound' in c))
+    assert.equal(JSON.stringify(await page.evaluate(() => window.__patched.find((c) => 'startupSound' in c))), '{"startupSound":false}')
+  })
+})

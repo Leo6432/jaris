@@ -197,6 +197,7 @@
   "language.saving": "Nyelv váltása…",
   "options.startup.group": "Indítás",
   "options.startup.label": "Jaris megnyitása a Windows indulásakor",
+  "options.startupSound.label": "Indítási hang",
   "options.startup.unsupported": "Csak Jaris telepített verziójában érhető el.",
   "options.startup.blocked": "A Windows letiltja ezt az indítást: engedélyezd újra Jarist itt: Beállítások → Alkalmazások → Indítópult.",
   "options.startup.store": "A Microsoft Store-os változatban a Windows indítja a Jarist bekapcsoláskor: kapcsold be a „Jaris” elemet a Gépház → Alkalmazások → Indítópult részen.",

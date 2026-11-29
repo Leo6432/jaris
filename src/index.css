@@ -7282,43 +7282,171 @@ button.changes-card__file:hover {
   animation: startup-in 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
+/* Étape 538 (Léo : « un petit son d'ouverture comme Netflix et Mac, et une animation », puis « plus stylée ») : à
+   « prêt », une lumière fait le tour de l'orbe, l'orbe se contracte puis s'illumine en grand en lançant des
+   étincelles et deux ondes, le nom brille d'un reflet aux couleurs de l'orbe, le trait s'allume ; le son joue en même
+   temps (startupChime.ts) ; puis la carte s'envole (zoom + flou) et Jaris apparaît. Fin : 950 + 450 = 1 400 ms, avant
+   SPLASH_EXIT_MS (main.ts). Couleurs : celles de l'orbe (EMOTION_COLORS idle #33e6c8 et happy #4dffa6). */
 .startup--leaving .startup__card {
-  animation: startup-out 320ms cubic-bezier(0.4, 0, 1, 1) both;
+  animation: startup-out 450ms cubic-bezier(0.5, 0, 0.75, 0) 950ms both;
 }
 
-.startup__name {
-  margin-top: 4px;
-  font-size: 20px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  color: var(--hud-text);
+.startup__orb {
+  position: relative;
+  display: flex;
 }
 
-.startup__step {
-  min-height: 18px;
-  max-width: 260px;
-  font-size: 13px;
-  line-height: 18px;
-  text-align: center;
-  color: var(--hud-text-faint);
-  animation: startup-step-in 260ms ease-out both;
+/* Deux ondes l'une après l'autre. */
+.startup__orb::before,
+.startup__orb::after {
+  content: '';
+  position: absolute;
+  inset: 16%;
+  border-radius: 50%;
+  border: 3px solid rgba(77, 255, 166, 0.95);
+  box-shadow: 0 0 14px rgba(77, 255, 166, 0.6);
+  opacity: 0;
+  pointer-events: none;
 }
 
-.startup__bar {
-  width: 152px;
-  height: 3px;
-  margin-top: 6px;
-  border-radius: 999px;
-  background: var(--hud-line);
-  overflow: hidden;
+.startup--leaving .startup__orb {
+  animation: startup-orb-ready 1000ms cubic-bezier(0.3, 0.7, 0.2, 1) both;
 }
 
-.startup__bar-fill {
-  height: 100%;
-  border-radius: inherit;
-  background: var(--hud-text-dim);
-  transform-origin: left center;
-  transition: transform 420ms cubic-bezier(0.2, 0.8, 0.2, 1);
+.startup--leaving .startup__orb::after {
+  animation: startup-ring 900ms cubic-bezier(0.1, 0.7, 0.3, 1) 230ms both;
+}
+
+.startup--leaving .startup__orb::before {
+  animation: startup-ring 900ms cubic-bezier(0.1, 0.7, 0.3, 1) 420ms both;
+}
+
+/* La lumière qui fait le tour de l'orbe : un anneau dont seule une traînée brille. */
+.startup__sweep {
+  position: absolute;
+  inset: 4%;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, transparent 0 62%, rgba(51, 230, 200, 0.35) 80%, rgba(77, 255, 166, 1) 100%);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px));
+  filter: drop-shadow(0 0 6px rgba(77, 255, 166, 0.9));
+  opacity: 0;
+  pointer-events: none;
+  animation: startup-sweep 760ms cubic-bezier(0.45, 0, 0.2, 1) both;
+}
+
+/* Les étincelles partent du centre dans 12 directions (--angle), puis s'éteignent. */
+.startup__spark {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  border-radius: 50%;
+  background: #4dffa6;
+  box-shadow: 0 0 10px 2px rgba(77, 255, 166, 0.85);
+  opacity: 0;
+  pointer-events: none;
+  animation: startup-spark 760ms cubic-bezier(0.15, 0.7, 0.3, 1) 240ms both;
+}
+
+.startup__spark:nth-child(odd) {
+  background: #33e6c8;
+  animation-delay: 290ms;
+}
+
+/* Le nom brille : un reflet aux couleurs de l'orbe le traverse. */
+.startup--leaving .startup__name {
+  background: linear-gradient(100deg, var(--hud-text) 0 35%, #33e6c8 45%, #4dffa6 52%, var(--hud-text) 62% 100%);
+  background-size: 260% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: startup-name-ready 900ms cubic-bezier(0.3, 0.7, 0.2, 1) 200ms both;
+}
+
+.startup--leaving .startup__bar-fill {
+  background: #4dffa6;
+  box-shadow: 0 0 10px rgba(77, 255, 166, 0.9);
+}
+
+@keyframes startup-orb-ready {
+  0% {
+    transform: scale(1);
+    filter: drop-shadow(0 0 0 rgba(77, 255, 166, 0));
+  }
+  20% {
+    transform: scale(0.92);
+    filter: drop-shadow(0 0 4px rgba(77, 255, 166, 0.3));
+  }
+  45% {
+    transform: scale(1.22);
+    filter: drop-shadow(0 0 34px rgba(77, 255, 166, 0.9));
+  }
+  70% {
+    transform: scale(1.08);
+  }
+  100% {
+    transform: scale(1.12);
+    filter: drop-shadow(0 0 18px rgba(77, 255, 166, 0.55));
+  }
+}
+
+@keyframes startup-ring {
+  from {
+    opacity: 1;
+    transform: scale(0.75);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.3);
+  }
+}
+
+@keyframes startup-sweep {
+  0% {
+    opacity: 0;
+    transform: rotate(-90deg);
+  }
+  15% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(330deg);
+  }
+}
+
+@keyframes startup-spark {
+  0% {
+    opacity: 0;
+    transform: rotate(var(--angle)) translateY(-40px) scale(1);
+  }
+  15% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(var(--angle)) translateY(-150px) scale(0.2);
+  }
+}
+
+@keyframes startup-name-ready {
+  0% {
+    background-position: 100% 0;
+    letter-spacing: -0.01em;
+  }
+  55% {
+    letter-spacing: 0.08em;
+  }
+  100% {
+    background-position: 0 0;
+    letter-spacing: 0.04em;
+  }
 }
 
 @keyframes startup-in {
@@ -7336,10 +7464,12 @@ button.changes-card__file:hover {
   from {
     opacity: 1;
     transform: scale(1);
+    filter: blur(0);
   }
   to {
     opacity: 0;
-    transform: scale(1.03);
+    transform: scale(1.12);
+    filter: blur(8px);
   }
 }
 
@@ -7364,6 +7494,16 @@ button.changes-card__file:hover {
   /* Un AUTRE nom pour la sortie : changer seulement le sens d'une même animation ne la rejoue pas. */
   .startup--leaving .startup__card {
     animation-name: startup-fade-out;
+  }
+
+  /* Étape 538 : ni zoom ni onde ; l'orbe change seulement de couleur, le son joue quand même. */
+  .startup--leaving .startup__orb,
+  .startup--leaving .startup__orb::before,
+  .startup--leaving .startup__orb::after,
+  .startup--leaving .startup__name,
+  .startup__sweep,
+  .startup__spark {
+    animation: none;
   }
 
   .startup__bar-fill {

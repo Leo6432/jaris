@@ -198,6 +198,7 @@
   "language.saving": "Změna jazyka…",
   "options.startup.group": "Spuštění",
   "options.startup.label": "Otevírat Jarise při startu Windows",
+  "options.startupSound.label": "Zvuk při spuštění",
   "options.startup.unsupported": "K dispozici jen v nainstalované verzi Jarise.",
   "options.startup.blocked": "Windows toto spouštění blokuje: znovu Jarise povol v Nastavení → Aplikace → Po spuštění.",
   "options.startup.store": "Ve verzi z Microsoft Storu spouští Jarise při startu Windows: zapni „Jaris“ v Nastavení → Aplikace → Po spuštění.",

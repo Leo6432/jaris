@@ -197,6 +197,7 @@
   "language.saving": "Keele vahetamine…",
   "options.startup.group": "Käivitamine",
   "options.startup.label": "Ava Jaris Windowsi käivitumisel",
+  "options.startupSound.label": "Käivitusheli",
   "options.startup.unsupported": "Saadaval ainult Jarise installitud versioonis.",
   "options.startup.blocked": "Windows blokeerib selle käivitamise: luba Jaris uuesti kohas Sätted → Rakendused → Käivitus.",
   "options.startup.store": "Microsoft Store'i versioonis käivitab Jarise arvuti käivitamisel Windows: lülita „Jaris“ sisse jaotises Sätted → Rakendused → Käivitus.",

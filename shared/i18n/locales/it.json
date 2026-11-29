@@ -197,6 +197,7 @@
   "language.saving": "Cambio di lingua…",
   "options.startup.group": "Avvio",
   "options.startup.label": "Apri Jaris all'avvio di Windows",
+  "options.startupSound.label": "Suono di avvio",
   "options.startup.unsupported": "Disponibile solo nella versione installata di Jaris.",
   "options.startup.blocked": "Windows blocca questo avvio: riattiva Jaris in Impostazioni → App → Avvio.",
   "options.startup.store": "Nella versione Microsoft Store è Windows ad avviare Jaris all'accensione: attiva «Jaris» in Impostazioni → App → Avvio.",

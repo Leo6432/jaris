@@ -198,6 +198,7 @@
   "language.saving": "Promjena jezika…",
   "options.startup.group": "Pokretanje",
   "options.startup.label": "Otvori Jarisa pri pokretanju sustava Windows",
+  "options.startupSound.label": "Zvuk pri pokretanju",
   "options.startup.unsupported": "Dostupno samo u instaliranoj verziji Jarisa.",
   "options.startup.blocked": "Windows blokira ovo pokretanje: ponovno omogući Jarisa u Postavke → Aplikacije → Pokretanje.",
   "options.startup.store": "U verziji iz Microsoft Storea Windows pokreće Jarisa pri pokretanju: uključi „Jaris” u Postavke → Aplikacije → Pokretanje.",

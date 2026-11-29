@@ -207,6 +207,7 @@ export const fr = {
   "language.saving": "Changement de langue…",
   "options.startup.group": "Démarrage",
   "options.startup.label": "Ouvrir Jaris au démarrage de Windows",
+  "options.startupSound.label": "Son au démarrage",
   "options.startup.unsupported": "Disponible seulement dans la version installée de Jaris.",
   "options.startup.blocked": "Windows bloque ce lancement : réactive Jaris dans Paramètres → Applications → Démarrage.",
   "options.startup.store": "Dans la version Microsoft Store, c'est Windows qui lance Jaris au démarrage : active « Jaris » dans Paramètres → Applications → Démarrage.",

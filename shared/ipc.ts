@@ -127,6 +127,8 @@ export interface Profile {
   name: string
   /** Étape 534 : voir MemoryMode. Absent = `balanced` (le comportement d'avant ce réglage). */
   memoryMode?: MemoryMode
+  /** Étape 538 : le son d'ouverture quand Jaris est prêt (absent = oui ; coupé dans Options → Général). */
+  startupSound?: boolean
   /** Voix Supertonic HD choisie dans le menu Options (ex: "M3"), vide = valeur par défaut de .env. */
   ttsVoice?: string
   /** true une fois le scan de capacité (étape 13) effectué après le premier lancement. */

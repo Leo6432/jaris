@@ -197,6 +197,7 @@
   "language.saving": "Cambiando el idioma…",
   "options.startup.group": "Inicio",
   "options.startup.label": "Abrir Jaris al iniciar Windows",
+  "options.startupSound.label": "Sonido de inicio",
   "options.startup.unsupported": "Solo disponible en la versión instalada de Jaris.",
   "options.startup.blocked": "Windows bloquea este inicio: vuelve a activar Jaris en Configuración → Aplicaciones → Inicio.",
   "options.startup.store": "En la versión de Microsoft Store, es Windows quien abre Jaris al iniciar: activa «Jaris» en Configuración → Aplicaciones → Inicio.",

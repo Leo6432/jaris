@@ -199,6 +199,7 @@
   "language.saving": "Zmiana języka…",
   "options.startup.group": "Uruchamianie",
   "options.startup.label": "Otwieraj Jarisa przy starcie Windows",
+  "options.startupSound.label": "Dźwięk przy uruchomieniu",
   "options.startup.unsupported": "Dostępne tylko w zainstalowanej wersji Jarisa.",
   "options.startup.blocked": "Windows blokuje to uruchamianie: włącz Jarisa ponownie w Ustawienia → Aplikacje → Uruchamianie.",
   "options.startup.store": "W wersji z Microsoft Store to Windows uruchamia Jarisa przy starcie: włącz „Jaris” w Ustawienia → Aplikacje → Uruchamianie.",

@@ -198,6 +198,7 @@
   "language.saving": "Keičiama kalba…",
   "options.startup.group": "Paleidimas",
   "options.startup.label": "Atidaryti Jaris paleidžiant „Windows“",
+  "options.startupSound.label": "Paleidimo garsas",
   "options.startup.unsupported": "Galima tik įdiegtoje Jaris versijoje.",
   "options.startup.blocked": "„Windows“ blokuoja šį paleidimą: vėl įgalink Jaris skiltyje Parametrai → Programos → Paleistis.",
   "options.startup.store": "„Microsoft Store“ versijoje Jaris paleidžiamas kartu su Windows: įjunk „Jaris“ skiltyje Parametrai → Programos → Paleistis.",

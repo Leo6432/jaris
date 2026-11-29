@@ -197,6 +197,7 @@
   "language.saving": "Vaihdetaan kieltä…",
   "options.startup.group": "Käynnistys",
   "options.startup.label": "Avaa Jaris Windowsin käynnistyessä",
+  "options.startupSound.label": "Käynnistysääni",
   "options.startup.unsupported": "Saatavilla vain Jarisin asennetussa versiossa.",
   "options.startup.blocked": "Windows estää tämän käynnistyksen: ota Jaris uudelleen käyttöön kohdassa Asetukset → Sovellukset → Käynnistys.",
   "options.startup.store": "Microsoft Store -versiossa Windows käynnistää Jarisin käynnistyksen yhteydessä: ota ”Jaris” käyttöön kohdassa Asetukset → Sovellukset → Käynnistys.",

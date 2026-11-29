@@ -198,6 +198,7 @@
   "language.saving": "Valodas maiņa…",
   "options.startup.group": "Palaišana",
   "options.startup.label": "Atvērt Jaris, startējot Windows",
+  "options.startupSound.label": "Palaišanas skaņa",
   "options.startup.unsupported": "Pieejams tikai Jaris instalētajā versijā.",
   "options.startup.blocked": "Windows bloķē šo palaišanu: atkal iespējo Jaris sadaļā Iestatījumi → Programmas → Startēšana.",
   "options.startup.store": "Microsoft Store versijā Jaris startēšanas laikā palaiž Windows: ieslēdz “Jaris” sadaļā Iestatījumi → Programmas → Startēšana.",

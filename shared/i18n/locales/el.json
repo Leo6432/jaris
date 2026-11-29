@@ -197,6 +197,7 @@
   "language.saving": "Αλλαγή γλώσσας…",
   "options.startup.group": "Εκκίνηση",
   "options.startup.label": "Άνοιγμα του Jaris κατά την εκκίνηση των Windows",
+  "options.startupSound.label": "Ήχος εκκίνησης",
   "options.startup.unsupported": "Διαθέσιμο μόνο στην εγκατεστημένη έκδοση του Jaris.",
   "options.startup.blocked": "Τα Windows μπλοκάρουν αυτή την εκκίνηση: ενεργοποίησε ξανά τον Jaris στις Ρυθμίσεις → Εφαρμογές → Εκκίνηση.",
   "options.startup.store": "Στην έκδοση του Microsoft Store, τα Windows ανοίγουν το Jaris κατά την εκκίνηση: ενεργοποίησε το «Jaris» στις Ρυθμίσεις → Εφαρμογές → Εκκίνηση.",

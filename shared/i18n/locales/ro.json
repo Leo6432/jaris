@@ -198,6 +198,7 @@
   "language.saving": "Schimbarea limbii…",
   "options.startup.group": "Pornire",
   "options.startup.label": "Deschide Jaris la pornirea Windows",
+  "options.startupSound.label": "Sunet la pornire",
   "options.startup.unsupported": "Disponibil doar în versiunea instalată a lui Jaris.",
   "options.startup.blocked": "Windows blochează această pornire: reactivează Jaris în Setări → Aplicații → Pornire.",
   "options.startup.store": "În versiunea din Microsoft Store, Windows pornește Jaris la pornire: activează „Jaris” în Setări → Aplicații → Pornire.",

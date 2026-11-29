@@ -13529,3 +13529,25 @@ Léo, après l'étape 536 : « tu peux mettre quand les deux ont les mêmes mod�
   lancé par les tests) retiré. Question de Léo : Équilibré = carte + RAM seulement pour les gros modèles faits pour
   déborder (le plus petit, gpt-oss:20b, ≈ 14 Go) avec 16 Go gardés pour Windows → sur 16 Go, identique à Rapide ;
   il faudrait une marge de 8 Go pour que gpt-oss:20b entre chez Léo (risque du PC figé de Tom).
+
+## Étape 538 — Son et animation d'ouverture quand Jaris est prêt (0.85.0)
+
+Léo : « ajoute un petit son d'ouverture comme Netflix et Mac, et une animation ». Réponses : « quand Jaris est prêt »,
+son « doux et lumineux », « on peut le couper dans Options » ; sur les aperçus vidéo : « plus marquée », puis « plus
+stylée », puis « Je valide ».
+- **Son** (`src/lib/startupChime.ts`) : fabriqué par Web Audio, aucun fichier ni son repris d'un autre logiciel (le
+  « ta-dum » de Netflix et le son du Mac sont protégés). Arpège montant de ré majeur avec neuvième (ré, fa#, la, mi
+  aigu) sur un ré grave tenu, harmonique douce, léger écho ; ≈ 1,5 s audible, volume 0,22. Sans audio : pas de son,
+  aucune erreur. La fenêtre de démarrage a `autoplayPolicy: 'no-user-gesture-required'` (sinon Chromium garde l'audio
+  en pause sans clic).
+- **Animation** (index.css, `StartupSplash`) à « prêt » : l'orbe passe en couleur « content », une lumière fait le
+  tour, l'orbe se contracte puis s'illumine en grand avec 12 étincelles (`SPARK_ANGLES`) et deux ondes, un reflet aux
+  couleurs de l'orbe traverse « Jaris », le trait s'allume, puis la carte s'envole (zoom + flou). Fin à 1 400 ms ;
+  `SPLASH_EXIT_MS` 380 → 1 500 ms. Mouvement réduit (Windows) : ni zoom ni étincelles, le son joue.
+- **Réglage** : Options → Général → « Son au démarrage » (`Profile.startupSound`, absent = oui ; 24 langues). Profil
+  illisible : le son joue.
+- Tests (mordent) : test-startup-chime.mjs (notes montantes, grave, volume, sans audio) ; test-startup-splash-ui
+  (son une seule fois à « prêt », jamais avant ; coupé → pas de son, animation gardée ; orbe qui grossit, onde,
+  lumière, 12 étincelles qui partent, reflet du nom ; sortie finie avant `SPLASH_EXIT_MS`) ;
+  test-options-reorganization-ui (interrupteur activé par défaut, coupé au clic).
+- Vérifié par les tests et sur aperçu vidéo (Chromium ici) ; pas encore entendu sur un vrai Windows.

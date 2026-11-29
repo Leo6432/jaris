@@ -692,8 +692,11 @@ function createFullWindow(showWhenReady = true): BrowserWindow {
 /** Taille de l'écran de démarrage : la carte (index.css, .startup) plus une marge transparente tout autour. */
 const SPLASH_WIDTH = 380
 const SPLASH_HEIGHT = 420
-/** Durée laissée à la carte pour s'effacer (animation de sortie, index.css) avant que Jaris apparaisse. */
-const SPLASH_EXIT_MS = 380
+/**
+ * Durée laissée à la carte pour sa fin (animation de « prêt » puis sortie, index.css : 1 400 ms) avant que Jaris
+ * apparaisse. Étape 538 : 380 → 1 500 ms, pour l'animation et le son d'ouverture.
+ */
+const SPLASH_EXIT_MS = 1500
 /** Filet : une fenêtre de Jaris qui ne finirait jamais de se charger ne doit pas bloquer l'affichage. */
 const SPLASH_WINDOWS_LOAD_LIMIT_MS = 15_000
 /** Étape 296 : après l'écran de démarrage, une perte de focus pendant ce délai ne replie pas Jaris en widget. */
@@ -722,7 +725,9 @@ function createSplashWindow(): BrowserWindow {
     show: false,
     webPreferences: {
       preload: join(__dirname, '../preload/preload.mjs'),
-      sandbox: false
+      sandbox: false,
+      // Étape 538 : le son d'ouverture joue sans clic (sinon Chromium garde l'audio en pause).
+      autoplayPolicy: 'no-user-gesture-required'
     }
   })
   win.once('ready-to-show', () => {

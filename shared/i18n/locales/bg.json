@@ -197,6 +197,7 @@
   "language.saving": "Смяна на езика…",
   "options.startup.group": "Стартиране",
   "options.startup.label": "Отваряй Jaris при стартиране на Windows",
+  "options.startupSound.label": "Звук при стартиране",
   "options.startup.unsupported": "Налично само в инсталираната версия на Jaris.",
   "options.startup.blocked": "Windows блокира това стартиране: включи отново Jaris в Настройки → Приложения → Стартиране.",
   "options.startup.store": "Във версията от Microsoft Store Windows стартира Jaris при включване: активирай „Jaris“ в Настройки → Приложения → Стартиране.",

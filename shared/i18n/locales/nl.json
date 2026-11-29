@@ -197,6 +197,7 @@
   "language.saving": "Taal wordt gewijzigd…",
   "options.startup.group": "Opstarten",
   "options.startup.label": "Jaris openen bij het opstarten van Windows",
+  "options.startupSound.label": "Opstartgeluid",
   "options.startup.unsupported": "Alleen beschikbaar in de geïnstalleerde versie van Jaris.",
   "options.startup.blocked": "Windows blokkeert dit opstarten: zet Jaris weer aan in Instellingen → Apps → Opstarten.",
   "options.startup.store": "In de Microsoft Store-versie start Windows Jaris bij het opstarten: zet „Jaris” aan via Instellingen → Apps → Opstarten.",

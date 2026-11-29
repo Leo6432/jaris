@@ -1238,6 +1238,14 @@ export default function OptionsMenu({ embedded = false, navSlot = null }: Option
                 />
               </SettingRow>
               )}
+              {/* Étape 538 (Léo : « on peut le couper dans Options ») : le son d'ouverture quand Jaris est prêt. */}
+              <SettingRow label={t('options.startupSound.label')}>
+                <Toggle
+                  label={t('options.startupSound.label')}
+                  checked={profile?.startupSound !== false}
+                  onChange={(next) => void saveProfileFlag({ startupSound: next })}
+                />
+              </SettingRow>
             </SettingGroup>
 
             <SettingGroup title={t('errorReports.option.group')}>
