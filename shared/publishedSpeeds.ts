@@ -3,6 +3,7 @@
  * les scores, de duel, de vitesse, de tout ; l'utilisateur ne fait rien ») : les vitesses mesurées par Léo avec le test
  * de vitesse (mêmes questions pour tous, shared/localSpeed.ts), publiées dans Jaris pour TOUT LE MONDE. Recopiées du
  * fichier qu'il m'a envoyé (jaris-vitesses-2026-11-23.json, arrondies au dixième) — seule source de ces chiffres.
+ * Étape 539 : complétées par jaris-vitesses-2026-11-29.json (les 54 modèles de Jaris ; les 41 premiers inchangés).
  *
  * Ce sont des tokens écrits par seconde sur SA machine (`PUBLISHED_SPEED_REFERENCE`) : un modèle plus gros que sa carte
  * graphique y débordait sur la RAM, donc sa vitesse ne dit rien d'un PC à grosse carte. hardwareScan.ts ne s'en sert
@@ -13,10 +14,11 @@ export const PUBLISHED_SPEED_REFERENCE = {
   gpu: 'NVIDIA GeForce RTX 3070',
   vramGb: 8,
   ramGb: 63,
-  ollama: '0.40.16',
-  jaris: '0.76.1',
+  // 41 premiers modèles : Ollama 0.40.16, Jaris 0.76.1, le 23/11 ; les 13 suivants : Ollama 0.40.18, Jaris 0.84.2.
+  ollama: '0.40.18',
+  jaris: '0.84.2',
   testVersion: 1,
-  measuredAt: '2026-11-23'
+  measuredAt: '2026-11-29'
 } as const
 
 export const PUBLISHED_SPEEDS: Record<string, number> = {
@@ -61,4 +63,18 @@ export const PUBLISHED_SPEEDS: Record<string, number> = {
   'granite4.2:30b': 3.6,
   'qwen3.6:27b': 5.0,
   'qwen3-coder:30b': 32.2,
+  // Étape 539 : les 13 derniers modèles de Jaris, mesurés du 24 au 29/11 (jaris-vitesses-2026-11-29.json).
+  'north-mini-code-1.0': 32.2,
+  'inkling-2-mini:26b-a5b-iq4_NL': 9.6,
+  'gemma4:26b': 37.1,
+  'glm-4.7-flash:q4_K_M': 36.6,
+  'qwen2.5-coder:32b': 3.4,
+  'gemma4:31b': 5.0,
+  'hf.co/bartowski/Nanbeige_Nanbeige4.3-33B-GGUF:Q4_K_M': 3.3,
+  'hf.co/IFM/K2-Horizon-32B-GGUF:Q4_K_M': 3.2,
+  'qwen3.5:35b': 49.1,
+  'ornith-1.5:35b': 50.6,
+  'qwen3.6:35b': 40.2,
+  'qwen3.6:35b-a3b': 49.7,
+  'nemotron-3.5-lightning:30b': 33.4,
 }

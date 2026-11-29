@@ -209,3 +209,17 @@ test('étape 520 : tester un seul modèle sur un PC 2,5× plus lent ne lui fait 
   assert.equal(resolved.kind, 'published')
   assert.equal(resolved.pcFactor.toFixed(3), ratio.toFixed(3))
 })
+
+// Étape 539 (fichier jaris-vitesses-2026-11-29.json de Léo) : les 54 modèles de Jaris ont une vitesse publiée, chaque
+// nom recopié est bien un modèle de Jaris (une faute de frappe = une vitesse jamais utilisée), les 41 premières inchangées.
+test('étape 539 : vitesses publiées des 54 modèles, chaque nom est un modèle de Jaris', () => {
+  const scanSource = readFileSync(new URL('../electron/services/hardwareScan.ts', import.meta.url), 'utf8')
+  const candidates = new Set([...scanSource.matchAll(/\{ model: '([^']+)', vramGb/g)].map((m) => m[1]))
+  const names = Object.keys(PUBLISHED.PUBLISHED_SPEEDS)
+  assert.equal(names.length, 54)
+  for (const name of names) assert.ok(candidates.has(name), `${name} n'est pas un modèle de Jaris`)
+  assert.equal(PUBLISHED.PUBLISHED_SPEEDS['qwen3.6:35b-a3b'], 49.7)
+  assert.equal(PUBLISHED.PUBLISHED_SPEEDS['north-mini-code-1.0'], 32.2)
+  assert.equal(PUBLISHED.PUBLISHED_SPEEDS['qwen3.5:4b'], 65.1, 'mesure du 23/11 inchangée')
+  assert.equal(PUBLISHED.PUBLISHED_SPEED_REFERENCE.measuredAt, '2026-11-29')
+})

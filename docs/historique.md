@@ -13551,3 +13551,17 @@ stylée », puis « Je valide ».
   lumière, 12 étincelles qui partent, reflet du nom ; sortie finie avant `SPLASH_EXIT_MS`) ;
   test-options-reorganization-ui (interrupteur activé par défaut, coupé au clic).
 - Vérifié par les tests et sur aperçu vidéo (Chromium ici) ; pas encore entendu sur un vrai Windows.
+
+## Étape 539 — Vitesses publiées : les 54 modèles de Jaris (0.85.1)
+
+Fichier envoyé par Léo (`jaris-vitesses-2026-11-29.json`, RTX 3070 8 Go, 63 Go de RAM, Ollama 0.40.18, Jaris 0.84.2) :
+54 modèles = tous les candidats de Jaris. Les 41 de l'étape 517 sont identiques (mêmes mesures du 23/11) ; 13 nouveaux
+(mesurés du 24 au 29/11) ajoutés à `shared/publishedSpeeds.ts`, référence mise à jour (Ollama 0.40.18, Jaris 0.84.2,
+29/11 ; les 41 premiers notés en commentaire avec leur version).
+- Les 13 nouveaux prennent tous plus de 8 Go chargés (18 à 25 Go) : ils débordaient sur la RAM de la carte de mesure,
+  donc (règle de l'étape 517) leur vitesse s'AFFICHE mais ne choisit rien — aucun choix de modèle ne change.
+- À noter : les gros MoE (qwen3.5:35b 49,1 ; ornith-1.5:35b 50,6 ; qwen3.6:35b-a3b 49,7 tokens/s) restent rapides même
+  en débordant sur la RAM, plus que les denses de 9B sur la carte (qwen3.5:9b 33,0) ; les denses de 24-33B tombent à
+  3-5 tokens/s. Piste pour « Le plus de modèles » si Léo le demande ; rien de changé ici.
+- Test (test-local-speed) : 54 vitesses, chaque nom est bien un candidat de hardwareScan.ts (une faute de frappe = une
+  vitesse jamais utilisée), mesures du 23/11 inchangées.
