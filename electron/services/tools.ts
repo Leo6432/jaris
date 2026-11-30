@@ -13,6 +13,8 @@ import { getSystemStatsText, shutdownPc } from './systemControl'
 import { generateImage, type GeneratedImage } from './imageGenerator'
 import type { WebActivity } from '../../shared/ipc'
 import { t } from '../../shared/i18n'
+import { normalizeTaskTime, parseTaskDraft, scheduleLabel, TASK_TITLE_MAX } from '../../shared/scheduledTasks'
+import { saveScheduledTask } from './scheduledTasks'
 
 export const TOOLS: OllamaTool[] = [
   {
@@ -312,6 +314,27 @@ export const TOOLS: OllamaTool[] = [
   {
     type: 'function',
     function: {
+      // Étape 543 (Léo : « crée-moi une tâche planifiée tous les jours… » → un rappel unique) : la vraie tâche planifiée.
+      name: 'create_scheduled_task',
+      // Court exprès : chaque caractère d'outil part avec CHAQUE demande (au-delà, la fenêtre de 16 384 tokens double).
+      description: "Tâche planifiée : à l'heure dite, Jaris fait seul la demande instruction. Pour ce qui se répète ; rappel unique : set_reminder.",
+      parameters: {
+        type: 'object',
+        properties: {
+          title: { type: 'string' },
+          instruction: { type: 'string' },
+          frequency: { type: 'string', enum: ['daily', 'weekdays', 'weekly', 'once'] },
+          time: { type: 'string', description: 'HH:MM' },
+          weekday: { type: 'number', description: '0=dimanche' },
+          date: { type: 'string', description: 'AAAA-MM-JJ' }
+        },
+        required: ['title', 'instruction', 'frequency', 'time']
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
       name: 'manage_reminders',
       description: 'Liste les rappels programmés, ou en annule un (which : son numéro ou des mots de son message).',
       parameters: {
@@ -402,6 +425,28 @@ export type ImageHandler = (image: GeneratedImage) => void
 /** Étape 273 : une recherche web ou une page lue, pour le bloc « A cherché sur le web » du Chat. */
 export type WebActivityHandler = (activity: WebActivity) => void
 
+/**
+ * Étape 543 : la tâche demandée à la voix ou dans le Chat, revérifiée comme celle de la page (parseTaskDraft). La réponse
+ * est la confirmation exacte (assistant.ts la donne telle quelle) ; une demande incomplète lève la vraie raison.
+ */
+async function createScheduledTaskFromTool(args: Record<string, unknown>): Promise<string> {
+  const weekday = args.weekday === undefined || args.weekday === null || args.weekday === '' ? undefined : Number(args.weekday)
+  const draft = parseTaskDraft({
+    title: String(args.title ?? '').slice(0, TASK_TITLE_MAX),
+    prompt: String(args.instruction ?? ''),
+    schedule: {
+      frequency: String(args.frequency ?? '').trim().toLowerCase(),
+      time: normalizeTaskTime(args.time),
+      ...(weekday === undefined ? {} : { weekday }),
+      ...(args.date ? { date: String(args.date).trim() } : {})
+    },
+    enabled: true
+  })
+  if (!draft) throw new Error(t('scheduled.error.invalid'))
+  await saveScheduledTask(draft)
+  return t('scheduled.created', { title: draft.title, when: scheduleLabel(draft) })
+}
+
 export function createToolExecutor(
   onReminderFire: ReminderFireHandler,
   visionModel: string,
@@ -489,6 +534,8 @@ export function createToolExecutor(
         return mediaKey(String(args.action ?? ''))
       case 'app_window':
         return appWindow(String(args.action ?? '').trim().toLowerCase(), String(args.app_name ?? ''))
+      case 'create_scheduled_task':
+        return createScheduledTaskFromTool(args)
       case 'manage_reminders': {
         const action = String(args.action ?? '').trim().toLowerCase()
         if (action === 'list') return listReminders()

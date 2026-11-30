@@ -26,8 +26,9 @@ class FakeVoiceClient extends EventEmitter {
   getStatus() {
     return { state: this.status }
   }
-  triggerWake() {
+  triggerWake(patient = false) {
     this.triggers = (this.triggers ?? 0) + 1
+    this.patient = [...(this.patient ?? []), patient]
   }
 }
 
@@ -387,4 +388,11 @@ test('étape 542 : une zone montrée sans phrase dite est oubliée', async () =>
   voice.emit('transcript', '')
   await wait(30)
   assert.deepEqual(announced, ['ZONE', null])
+})
+
+test('étape 542 : après « Montrer à Jaris », l’écoute est patiente ; la touche + reste immédiate', async () => {
+  const { pipeline, voice } = await started()
+  pipeline.triggerWake()
+  pipeline.triggerWake(true)
+  assert.deepEqual(voice.patient, [false, true])
 })

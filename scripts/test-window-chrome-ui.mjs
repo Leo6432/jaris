@@ -534,3 +534,42 @@ test('étape 541 : Tâches planifiées — créer, voir quand, désactiver, lanc
     await page.waitForSelector('.tasks-page__empty')
   })
 })
+
+// Étape 542 : quand une fenêtre de Jaris a le focus, le main lui rend le raccourci « Parler à Jaris » (étape 328) — c'est
+// l'écran qui le reconnaît : celui choisi dans Options, « + » du pavé par défaut, jamais pendant la frappe d'un texte.
+test('étape 542 : le raccourci « Parler à Jaris » choisi marche aussi quand Jaris est au premier plan', options, async () => {
+  await withPage(async (page) => {
+    await page.waitForSelector('.rail__item')
+    await page.evaluate(() => {
+      const real = window.jaris
+      window.__wakes = 0
+      window.__prof = { name: 'Léo', capacityScanDone: true, models: {} }
+      window.jaris = new Proxy(real, {
+        get(target, key) {
+          if (key === 'triggerWake') return () => { window.__wakes++ }
+          if (key === 'getProfile') return async () => window.__prof
+          return target[key]
+        }
+      })
+    })
+    const wakes = async () => { await page.waitForTimeout(150); return page.evaluate(() => window.__wakes) }
+    await page.keyboard.press('NumpadAdd')
+    assert.equal(await wakes(), 1, '« + » du pavé numérique par défaut')
+    await page.keyboard.press('Shift+Equal')
+    assert.equal(await wakes(), 1, 'le « + » du clavier principal n’est pas le raccourci')
+    await page.evaluate(() => { window.__prof = { ...window.__prof, talkShortcut: 'Alt+F2' } })
+    await page.keyboard.press('NumpadAdd')
+    assert.equal(await wakes(), 1, '« + » ne déclenche plus une fois un autre raccourci choisi')
+    await page.keyboard.press('Alt+F2')
+    assert.equal(await wakes(), 2, 'le raccourci choisi remplace « + »')
+    await page.evaluate(() => { window.__prof = { ...window.__prof, talkShortcut: null } })
+    await page.keyboard.press('Alt+F2')
+    assert.equal(await wakes(), 2, 'raccourci retiré : plus rien')
+    // Pendant la frappe d'un message, la touche écrit, elle ne déclenche rien.
+    await page.evaluate(() => { window.__prof = { ...window.__prof, talkShortcut: undefined } })
+    await page.click('.rail__item:has-text("Chat")')
+    await page.click('.composer__input')
+    await page.keyboard.press('NumpadAdd')
+    assert.equal(await wakes(), 2)
+  })
+})

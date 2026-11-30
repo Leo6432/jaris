@@ -60,7 +60,11 @@ export default function SpeedTest({ onTested, reloadKey = 0 }: { onTested?: () =
   }, [])
 
   if (!models || models.length === 0) return null
-  const untested = models.filter((m) => m.speed === null)
+  // Étape 542 (Léo : « il servait juste à mesurer la vitesse… donc il sert plus à rien ») : à mesurer = aucune vitesse,
+  // ni mesurée ici ni publiée pour tout le monde. Plus rien à mesurer : le bloc disparaît (jamais pendant un test ou
+  // sur son résultat) ; il revient pour un nouveau modèle sans vitesse.
+  const untested = models.filter((m) => m.speed === null && !m.published)
+  if (phase === 'idle' && untested.length === 0) return null
   // Plus rien à mesurer : seul « Choisir » a un sens (remesurer).
   const choose = choosing || untested.length === 0
   const chosen = choose ? models.filter((m) => picked.includes(m.model)) : untested

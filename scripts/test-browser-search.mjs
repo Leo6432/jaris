@@ -100,6 +100,8 @@ function converseWith({ chat, restrictions, openSearch }) {
     './ollama': { chatWithOllama: chat, listInstalledModels: async () => ['granite4.2:8b'], getModelThinking: async () => null },
     './systemPrompt': systemPromptModule,
     '../../shared/effort': load('shared/effort.ts'),
+    // Étape 543 : le repérage d'une demande qui se répète (assistant.ts).
+    '../../shared/scheduledTasks': load('shared/scheduledTasks.ts'),
     './memoryStore': { listMemoryTitles: async () => [] },
     './profileStore': { getProfile: async () => null },
     './notepad': { notepadRequest: () => undefined, requestedNotepadText: () => undefined, openNotepadText: async () => '' },

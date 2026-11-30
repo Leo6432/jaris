@@ -47,6 +47,8 @@ function converseWith(journal, chat, execute) {
     './ollama': { chatWithOllama: chat, listInstalledModels: async () => ['granite4.2:8b'], getModelThinking: async () => null },
     './systemPrompt': systemPromptModule,
     '../../shared/effort': load('shared/effort.ts'),
+    // Étape 543 : le repérage d'une demande qui se répète (assistant.ts).
+    '../../shared/scheduledTasks': load('shared/scheduledTasks.ts'),
     './memoryStore': { listMemoryTitles: async () => [] },
     './profileStore': { getProfile: async () => null },
     './notepad': { notepadRequest: () => undefined, requestedNotepadText: () => undefined, openNotepadText: async () => '' },
@@ -159,6 +161,7 @@ function loadOllama(response) {
   const modules = {
     '../config': { config: { ollama: { host: 'http://ollama', model: 'm', numCtx: 8192 } } },
     '../../shared/effort': { parseModelThinking: () => null },
+    '../../shared/scheduledTasks': load('shared/scheduledTasks.ts'),
     './systemResources': { DISK_SAFETY_MARGIN_GB: 5, detectFreeDiskGb: () => 100, getDownloadBudgetGb: async () => 100 },
     './huggingFaceImport': { importHuggingFaceModel: async () => {} }
   }

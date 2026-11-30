@@ -838,7 +838,16 @@ test('étape 542 : la zone montrée arrive dans la barre du Chat comme pièce jo
       const rect = img.getBoundingClientRect()
       return { width: rect.width, height: rect.height, shadow: getComputedStyle(img).boxShadow }
     })
-    assert.deepEqual([thumb.width, thumb.height], [58, 40])
+    assert.deepEqual([thumb.width, thumb.height], [46, 30])
+    // Étape 543 (Léo, capture : « règle ce dépassement ») : la vignette ET sa croix restent dans la barre.
+    const inside = await page.evaluate(() => {
+      const bar = document.querySelector('.chat-widget__bar').getBoundingClientRect()
+      return ['.chat-widget__thumb img', '.chat-widget__thumb-remove'].map((sel) => {
+        const r = document.querySelector(sel).getBoundingClientRect()
+        return r.top >= bar.top && r.bottom <= bar.bottom && r.left >= bar.left && r.right <= bar.right
+      })
+    })
+    assert.deepEqual(inside, [true, true], 'la vignette ou sa croix dépasse de la barre')
     assert.match(thumb.shadow, /51, 230, 200/)
     assert.equal(await page.$eval('.chat-widget__input', (el) => document.activeElement === el), true, 'clavier prêt pour la question')
     await page.evaluate(() => window.__emitShown(null))

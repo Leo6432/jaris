@@ -1109,8 +1109,11 @@ function reportWakeUnavailable(reason: string): void {
   if (Notification.isSupported()) new Notification({ title: t('voice.wakeUnavailable.title'), body: reason }).show()
 }
 
-/** La touche + ouvre la forme du mode actif : barre écrite en Chat, écoute visible en Agent vocal. */
-function triggerVisibleWake(): void {
+/**
+ * La touche + ouvre la forme du mode actif : barre écrite en Chat, écoute visible en Agent vocal. Étape 542 : `patient`
+ * après « Montrer à Jaris » — l'écoute attend que Léo commence à parler (voir voice_server.py, PATIENT_START_MS).
+ */
+function triggerVisibleWake(patient = false): void {
   if (!startupRevealed || modeWithoutWidget()) return
   if (activeMode === 'chat') {
     openChatWidgetBar()
@@ -1125,7 +1128,7 @@ function triggerVisibleWake(): void {
     return
   }
   if (!fullWindow?.isVisible()) showWidgetWindow(true)
-  pipeline.triggerWake()
+  pipeline.triggerWake(patient)
   lastWakeNotice = { reason: '', at: 0 }
   broadcast(IPC_CHANNELS.wakeAvailability, { reason: null, attempt: true } satisfies WakeAvailabilityPayload)
 }
@@ -1610,13 +1613,11 @@ async function startVoicePipeline(): Promise<void> {
  * activée, et rendue tant qu'une fenêtre de Jaris a le focus : là, c'est l'écran qui gère + (App.tsx), et
  * il laisse écrire + dans un champ de saisie.
  */
-const WAKE_SHORTCUT = 'numadd'
 /**
- * Étape 346 : un portable n'a souvent PAS de pavé numérique — la petite barre du Chat (et l'écoute) ne pouvait alors
- * s'ouvrir que par la voix. Ctrl+Alt+J (J comme Jaris) existe sur tous les claviers et ne sert à rien sous Windows ;
- * mêmes règles que « + » : réglage d'Options, et rendue tant qu'une fenêtre de Jaris a le focus.
+ * Étape 346 puis 542 : un portable n'a souvent PAS de pavé numérique — le raccourci « Parler à Jaris » se choisit dans
+ * Options (« + » du pavé par défaut, choix de Léo), mêmes règles : rendu tant qu'une fenêtre de Jaris a le focus.
  */
-/** Étape 542 : la liste réservée suit les réglages (touche « + », raccourci « Parler à Jaris » choisi dans Options). */
+/** Étape 542 : la liste réservée suit le réglage « Parler à Jaris » (Options → Déclencher l'écoute → Raccourcis). */
 let wantedWakeAccelerators: string[] = []
 const registeredWakeShortcuts = new Set<string>()
 /**
@@ -1633,7 +1634,7 @@ function onWakeShortcut(accelerator: string): void {
   void getProfile()
     .catch(() => null)
     .then((profile) => {
-      if (accelerator === WAKE_SHORTCUT ? profile?.activationKeyEnabled === false : effectiveTalkShortcut(profile) !== accelerator) return
+      if (effectiveTalkShortcut(profile) !== accelerator) return
       triggerVisibleWake()
     })
 }
@@ -1733,16 +1734,13 @@ async function showToJaris(): Promise<void> {
   }
   currentShownImage = shown
   pipeline?.setShownImage(shown.base64)
-  triggerVisibleWake()
+  triggerVisibleWake(true)
 }
 
 /** Options : relu au démarrage et à chaque enregistrement du profil. */
 function applyShortcutSettings(profile: Profile | null): void {
-  const list: string[] = []
-  if (profile?.activationKeyEnabled !== false) list.push(WAKE_SHORTCUT)
   const talk = effectiveTalkShortcut(profile)
-  if (talk && !list.includes(talk)) list.push(talk)
-  wantedWakeAccelerators = list
+  wantedWakeAccelerators = talk ? [talk] : []
   syncWakeShortcut()
   showAccelerator = effectiveShowShortcut(profile)
   syncShowShortcut()
@@ -1776,7 +1774,7 @@ async function setShortcut(kind: unknown, value: unknown): Promise<Profile | nul
   const profile = await getProfile()
   if (accelerator) {
     const other = kind === 'talk' ? effectiveShowShortcut(profile) : effectiveTalkShortcut(profile)
-    if (accelerator === other || (accelerator === WAKE_SHORTCUT && profile?.activationKeyEnabled !== false)) {
+    if (accelerator === other) {
       throw new Error(t('shortcut.error.duplicate'))
     }
     if (!shortcutAvailable(accelerator)) throw new Error(t('shortcut.error.taken'))

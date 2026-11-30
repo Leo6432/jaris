@@ -81,7 +81,7 @@ sys.stderr.reconfigure(encoding="utf-8")
 # contenir des accents (dossier « Léo »), décodé sinon avec la page de codes Windows.
 sys.stdin.reconfigure(encoding="utf-8")
 
-from wake_confirmation import WakeSegmenter, contains_wake_name, remove_wake_prefix
+from wake_confirmation import WakeSegmenter, contains_wake_name, patient_start, remove_wake_prefix
 from mic_stream import RETRY_SECONDS, Microphone
 
 SAMPLE_RATE = 16000
@@ -90,6 +90,12 @@ SILENCE_RMS_THRESHOLD = 300
 SILENCE_DURATION_MS = 900
 MIN_UTTERANCE_MS = 400
 MAX_UTTERANCE_MS = 12_000
+# Étape 542 (Léo : « quand on entoure en mode vocal, ça l'allume direct, et deux secondes après ça met je n'ai rien
+# entendu ») : après « Montrer à Jaris », on lâche la souris puis on réfléchit à sa question — l'écoute attend que la
+# voix COMMENCE (jusqu'à ce délai) avant d'appliquer la règle du silence. Le silence d'avant n'est pas gardé.
+PATIENT_START_MS = 8_000
+# Gardé avant le premier son quand l'écoute patiente : le début du premier mot (attaque sous le seuil).
+PATIENT_LEAD_CHUNKS = 3
 
 # Plus bas que SILENCE_RMS_THRESHOLD : le test micro veut juste détecter un signal (souffle, voix, tape sur
 # le micro), pas exiger une vraie parole comme la capture d'énoncé.
@@ -294,6 +300,7 @@ def main() -> None:
         return on_audio
 
     manual_trigger = threading.Event()
+    patient_trigger = threading.Event()
     mic_test_start_requested = threading.Event()
     mic_test_stop_requested = threading.Event()
     wake_test_on = threading.Event()
@@ -304,6 +311,9 @@ def main() -> None:
         for raw_line in sys.stdin:
             line = raw_line.strip()
             if line == "trigger":
+                manual_trigger.set()
+            elif line == "trigger-patient":
+                patient_trigger.set()
                 manual_trigger.set()
             elif line == "test-mic":
                 mic_test_stop_requested.clear()
@@ -358,6 +368,7 @@ def main() -> None:
     capture_chunks: list[np.ndarray] = []
     silent_ms = 0.0
     captured_ms = 0.0
+    waiting_for_speech = False  # étape 542 : écoute « patiente » (voir PATIENT_START_MS)
     loud_ms = 0.0  # temps effectivement au-dessus du seuil de silence (≠ captured_ms, qui inclut le silence de fin qui a déclenché la coupure)
 
     mic_test_active = False
@@ -450,8 +461,11 @@ def main() -> None:
 
         if mode == "wake":
             triggered = manual_trigger.is_set()
+            patient = False
             if triggered:
                 manual_trigger.clear()
+                patient = patient_trigger.is_set()
+                patient_trigger.clear()
 
             # Étape 179 : chaque phrase entendue est transcrite, et seul le NOM dans le texte réveille Jaris.
             # Rien n'est envoyé ni affiché quand le nom n'y est pas : la transcription reste dans ce process.
@@ -513,6 +527,7 @@ def main() -> None:
                 silent_ms = trailing_silence_ms
                 captured_ms = len(capture_chunks) * chunk_ms
                 loud_ms = sum(chunk_ms for part in capture_chunks if rms(part) >= SILENCE_RMS_THRESHOLD)
+                waiting_for_speech = patient
                 emit({"event": "wake"})
             continue
 
@@ -526,6 +541,12 @@ def main() -> None:
         silent_ms = 0.0 if chunk_is_loud else silent_ms + chunk_ms
         if chunk_is_loud:
             loud_ms += chunk_ms
+
+        waiting_for_speech, capture_chunks, captured_ms, keep_waiting = patient_start(
+            waiting_for_speech, chunk_is_loud, capture_chunks, captured_ms, chunk_ms, PATIENT_LEAD_CHUNKS, PATIENT_START_MS
+        )
+        if keep_waiting:
+            continue
 
         utterance_done = (silent_ms > SILENCE_DURATION_MS and captured_ms > MIN_UTTERANCE_MS) or captured_ms > MAX_UTTERANCE_MS
         if not utterance_done:

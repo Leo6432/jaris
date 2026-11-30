@@ -157,3 +157,17 @@ class WakeSegmenter:
             return segment
         self.dropped = segment
         return None
+
+
+def patient_start(waiting, chunk_is_loud, capture_chunks, captured_ms, chunk_ms, lead_chunks, patience_ms):
+    """Étape 542 — l'écoute « patiente » de « Montrer à Jaris » : tant que la voix n'a pas commencé, la règle du silence
+    n'arrête rien (jusqu'à `patience_ms`). Au premier son, la phrase repart de là, avec `lead_chunks` morceaux d'avant
+    (l'attaque du premier mot) : le silence d'attente n'est ni transcrit ni compté dans la durée maximale.
+
+    Renvoie (toujours en attente, morceaux gardés, durée captée, continuer à écouter sans conclure)."""
+    if not waiting:
+        return False, capture_chunks, captured_ms, False
+    if chunk_is_loud:
+        kept = capture_chunks[-lead_chunks:]
+        return False, kept, len(kept) * chunk_ms, False
+    return True, capture_chunks, captured_ms, captured_ms <= patience_ms

@@ -3,11 +3,12 @@
  * raccourci qu'on veut et c'est bon ») : les raccourcis réglables de Jaris, au format des « accelerators » d'Electron
  * (`Control+Alt+J`). Partagé entre l'écran (l'enregistreur d'Options) et le main (globalShortcut).
  *
- * - « Parler à Jaris » : Ctrl+Alt+J tant que Léo n'a rien changé (étape 346) ; peut être retiré.
+ * - « Parler à Jaris » : la touche + du pavé numérique tant que rien n'est changé (Léo : « enlève la ligne Touche + du
+ *   pavé numérique, on a mis Parler à Jaris » ; par défaut « + du pavé numérique ») ; peut être changé ou retiré.
  * - « Montrer à Jaris » (entourer une zone de l'écran) : aucun au départ (choix de Léo : pas de raccourci par défaut).
  */
 
-export const DEFAULT_TALK_SHORTCUT = 'Control+Alt+J'
+export const DEFAULT_TALK_SHORTCUT = 'numadd'
 
 export type ShortcutKind = 'talk' | 'show'
 
@@ -129,9 +130,9 @@ export function shortcutLabel(accelerator: string, names: ShortcutNames): string
 }
 
 /**
- * Le raccourci « Parler à Jaris » en vigueur : celui choisi, aucun si retiré, Ctrl+Alt+J sinon. Avant cette étape,
- * décocher « touche + » coupait aussi Ctrl+Alt+J : un profil qui l'avait décochée sans jamais choisir de raccourci
- * garde donc ce raccourci coupé. Seule source de cette règle (main ET Options).
+ * Le raccourci « Parler à Jaris » en vigueur : celui choisi, aucun si retiré, la touche + du pavé numérique sinon. Un
+ * profil qui avait décoché l'ancienne ligne « touche + » sans jamais choisir de raccourci reste sans raccourci. Seule
+ * source de cette règle (main, écran de Jaris ET Options).
  */
 export function effectiveTalkShortcut(
   profile: { talkShortcut?: string | null; activationKeyEnabled?: boolean } | null | undefined

@@ -15,6 +15,7 @@ import { describeModelCall, startJournalEntry, type JournalEntry } from './reque
 import { directBrowserSearch, openBrowserSearch } from './browserSearch'
 import { allTranslations, currentLanguage, currentLocale, t } from '../../shared/i18n'
 import { languageInfo } from '../../shared/i18n/languages'
+import { asksForRecurringTask } from '../../shared/scheduledTasks'
 
 /**
  * Design sonore (étape 31) : seuls les outils qui correspondent à une action PHYSIQUE/perceptible ont un
@@ -787,6 +788,12 @@ async function conversation(
     // Étape 520 : le vrai motif dit (« raccourci refusé »), plus « outil indisponible » ; le pilotage de l'écran est
     // couvert dans pressKey (keyPolicy).
     if (restrictions && name === 'press_key' && String(args.key ?? '').includes('+')) throw new Error(t('input.comboRefused', { key: String(args.key) }))
+    // Étape 543 (Léo : « crée-moi une tâche planifiée tous les jours… » → un rappel UNIQUE, annoncé « chaque jour ») : la
+    // consigne de l'outil ne suffisait pas au petit modèle — un rappel pour une demande qui se répète est impossible ici,
+    // le modèle est renvoyé vers la vraie tâche planifiée.
+    if (name === 'set_reminder' && isToolAllowed('create_scheduled_task') && asksForRecurringTask(prompt)) {
+      return "Pas de rappel : un rappel ne sonne qu'une fois, et cette demande se répète. Appelle create_scheduled_task (title, instruction, frequency, time)."
+    }
     const result = await runToolChecked(name, args)
     // Étape 520 (audit) : une recherche sans résultat REPRENAIT la requête (« Aucun résultat pour « https://pirate… » ») :
     // une adresse écrite dans la requête elle-même n'est jamais une adresse « trouvée par la recherche ».
@@ -1265,7 +1272,10 @@ async function conversation(
         actionToolThisTurn = true
         lastActionResult = result
       }
-      if (call.function.name === 'set_reminder' || call.function.name === 'remember') reminderOrNoteThisTurn = true
+      if (call.function.name === 'set_reminder' || call.function.name === 'remember' || call.function.name === 'create_scheduled_task') reminderOrNoteThisTurn = true
+      // Étape 543 : la confirmation de la tâche planifiée est exacte (nom, rythme, heure) — donnée telle quelle, jamais
+      // reformulée (le petit modèle avait annoncé un rappel « répété chaque jour » qui ne l'était pas).
+      if (call.function.name === 'create_scheduled_task') return finalize(result)
 
       // Constaté en usage réel (Léo : « même quand je dit ouvre l'application youtube ou bloc note il dit
       // c'est lancé mais il lance pas ») : quand open_app échoue (aucune application de ce nom installée,

@@ -322,7 +322,7 @@ export class VoicePipeline extends EventEmitter {
     this.emit('shownImage', base64)
   }
 
-  triggerWake(): void {
+  triggerWake(patient = false): void {
     this.clearWakeAck()
     this.wakeAck = setTimeout(() => {
       this.wakeAck = null
@@ -330,7 +330,7 @@ export class VoicePipeline extends EventEmitter {
       this.emit('log', "Aucune réponse du programme d'écoute après « + » : retour au repos.")
       this.scheduleIdle(0)
     }, WAKE_ACK_MS)
-    this.voice.triggerWake()
+    this.voice.triggerWake(patient)
   }
 
   private wakeAck: ReturnType<typeof setTimeout> | null = null

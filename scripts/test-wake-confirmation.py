@@ -329,5 +329,34 @@ class VoiceServerWiringTests(unittest.TestCase):
             self.assertIn(condition, loop)
 
 
+    def test_patient_listening_after_show_to_jaris(self):
+        # Étape 542 (Léo : « quand on entoure en mode vocal… deux secondes après ça met je n'ai rien entendu ») :
+        # l'écoute attend que la voix commence (8 s au plus) ; le silence d'attente n'est pas gardé.
+        from wake_confirmation import patient_start
+        chunk_ms = 80
+        waiting, chunks, captured = True, [], 0
+        for i in range(60):  # 4,8 s de silence : on attend, sans conclure
+            chunks.append(('silence', i))
+            captured += chunk_ms
+            waiting, chunks, captured, keep = patient_start(waiting, False, chunks, captured, chunk_ms, 3, 8000)
+            self.assertTrue(waiting)
+            self.assertTrue(keep, f'coupé après {captured} ms de silence')
+        chunks.append(('voix', 0))
+        captured += chunk_ms
+        waiting, chunks, captured, keep = patient_start(waiting, True, chunks, captured, chunk_ms, 3, 8000)
+        self.assertEqual((waiting, keep), (False, False))
+        self.assertEqual(chunks, [('silence', 58), ('silence', 59), ('voix', 0)], 'l’attaque du mot est gardée, pas le reste')
+        self.assertEqual(captured, 240, 'la durée maximale repart du premier son')
+        # Une fois la voix commencée, la règle normale du silence s'applique (plus d'attente).
+        self.assertEqual(patient_start(False, False, chunks, captured, chunk_ms, 3, 8000)[3], False)
+        # Personne ne parle : au-delà de 8 s, Jaris conclut (« je n'ai rien entendu »).
+        self.assertEqual(patient_start(True, False, [], 8080, chunk_ms, 3, 8000)[3], False)
+
+    def test_patient_trigger_is_wired(self):
+        self.assertIn('elif line == "trigger-patient":\n                patient_trigger.set()\n                manual_trigger.set()', self.source)
+        self.assertIn('waiting_for_speech = patient', self.source)
+        capture = self.source[self.source.index('# mode == "capture"'):]
+        self.assertLess(capture.index('patient_start('), capture.index('utterance_done ='))
+
 
 if __name__ == '__main__':unittest.main()

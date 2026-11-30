@@ -845,7 +845,8 @@ test('reprise : une mesure de code INCOMPLÈTE (3/4, une génération perdue) es
 // Étape 508 : cinq outils ajoutés SANS toucher aux questions — Jaris ne reconnaît que les scores mesurés sur les MÊMES
 // questions (CONVERSATION_TEST_TOTAL) : en ajouter effaçait tous les scores vérifiés et obligeait Léo à des heures de
 // test. Ils seront ajoutés à la prochaine version du test ; d'ici là, les tâches du duel Agentique les exercent.
-const NOT_YET_IN_QUESTIONS = ['app_window', 'manage_reminders', 'files', 'scroll', 'windows_setting']
+// Étape 543 : create_scheduled_task, même règle (exercé par une tâche du duel Agentique).
+const NOT_YET_IN_QUESTIONS = ['app_window', 'create_scheduled_task', 'manage_reminders', 'files', 'scroll', 'windows_setting']
 
 test('chaque outil de Jaris est testé par au moins une question (5 sur 15 ne l’étaient jamais)', async () => {
   const tested = new Set(TEST_CASES.map((c) => c.expectedTool).filter(Boolean))

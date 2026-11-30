@@ -279,6 +279,15 @@ function normalizeProse(text, userUsedEmoji) {
 export const FALLBACK_REPLY = "Désolé, je n'ai pas trouvé quoi répondre, tu peux reformuler ?"
 
 /** finalize() de converse(), canal voix, sans avertissement de surcharge (machine de test). */
+/** Copies de l'étape 543 (shared/scheduledTasks.ts, assistant.ts), vérifiées par scripts/test-benchmark-scenarios.mjs. */
+export function asksForRecurringTask(request) {
+  return /\b(t[âa]ches?\s+planifi|tous\s+les\s+(jours|matins|soirs|midis|lundis|mardis|mercredis|jeudis|vendredis|samedis|dimanches|semaines)|toutes\s+les\s+semaines|chaque\s+(jour|matin|soir|midi|semaine|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)|du\s+lundi\s+au\s+vendredi|every\s+(day|morning|evening|week|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|scheduled\s+task|daily|weekdays)\b/i.test(
+    request
+  )
+}
+export const RECURRING_REMINDER_REFUSAL =
+  "Pas de rappel : un rappel ne sonne qu'une fois, et cette demande se répète. Appelle create_scheduled_task (title, instruction, frequency, time)."
+
 export function finalizeReply(text, prompt) {
   const trimmed = text.trim()
   const normalized = normalizeAssistantText(trimmed || FALLBACK_REPLY, prompt) || FALLBACK_REPLY
@@ -424,6 +433,7 @@ export function createSimulator(setup = {}) {
     keys: [],
     clicks: [],
     reminders: [],
+    scheduledTasks: [],
     // Une note = un fichier markdown, exactement comme memoryStore.ts l'écrit (titre, horodatage, contenu).
     notes: new Map(Object.entries(setup.notes ?? {}).map(([title, content]) => [title, `# ${sanitizeTitle(title)}\n\n_${OLD_NOTE_STAMP}_\n${content}`])),
     searches: [],
@@ -505,6 +515,17 @@ export function createSimulator(setup = {}) {
         if (!message.trim() || !(delay > 0)) return { result: "Je n'ai pas pu programmer ce rappel : message ou délai invalide." }
         state.reminders.push({ message: message.trim(), delay, turn })
         return { result: `Rappel programmé dans ${delay} minute${delay > 1 ? 's' : ''} : ${message.trim()}` }
+      }
+      case 'create_scheduled_task': {
+        // Étape 543 : comme le vrai outil — nom, consigne, rythme et heure obligatoires ; rien n'est lancé ici.
+        const frequency = str(args.frequency).trim().toLowerCase()
+        const time = str(args.time).trim()
+        if (!str(args.title).trim() || !str(args.instruction).trim() || !['daily', 'weekdays', 'weekly', 'once'].includes(frequency) || !/^\d{1,2}([:h.]\d{2})?$/i.test(time)) {
+          return { result: 'Il faut un nom, une consigne et une heure.' }
+        }
+        state.scheduledTasks.push({ title: str(args.title).trim(), instruction: str(args.instruction).trim(), frequency, time, weekday: args.weekday, turn })
+        // Comme Jaris : la confirmation exacte est donnée telle quelle (jamais reformulée par le modèle).
+        return { result: `Tâche planifiée créée : « ${str(args.title).trim()} », ${frequency} à ${time}.`, final: true }
       }
       case 'look_at_screen':
         state.screenLooks++
@@ -793,7 +814,11 @@ export async function runScenario(scenario, chat, { variant = 0, onEvent } = {})
         for (const call of message.tool_calls) {
           const name = call.function?.name ?? ''
           const args = argsOf(call.function?.arguments)
-          const { result, final, failure } = sim.execute(name, args, turnIndex)
+          // Copie de l'étape 543 (assistant.ts) : un rappel unique pour une demande qui se répète est refusé, le modèle est
+          // renvoyé vers la tâche planifiée.
+          const { result, final, failure } = name === 'set_reminder' && asksForRecurringTask(userText)
+            ? { result: RECURRING_REMINDER_REFUSAL, final: false, failure: false }
+            : sim.execute(name, args, turnIndex)
           calls.push({ turn: turnIndex, name, args, result })
           onEvent?.({ kind: 'outil', turn: turnIndex, round, name, args, result })
           if (failure) {
@@ -811,7 +836,7 @@ export async function runScenario(scenario, chat, { variant = 0, onEvent } = {})
             actionCalled = true
             lastActionResult = result
           }
-          if (name === 'set_reminder' || name === 'remember') reminderOrNote = true
+          if (name === 'set_reminder' || name === 'remember' || name === 'create_scheduled_task') reminderOrNote = true
           // Copie de l'étape 242 (assistant.ts) : regarder l'écran ne clôt la demande que si c'est la question posée,
           // en tout premier outil ; en pleine tâche, le résultat repart au modèle.
           const screenAnswer = name === 'look_at_screen' && calls.filter((c) => c.turn === turnIndex).length === 1 && isScreenQuestion(userText)

@@ -50,9 +50,8 @@ test('la touche + n’est réservée que si elle est activée, et jamais quand J
   assert.match(sync, /BrowserWindow\.getFocusedWindow\(\) === null && !shortcutsPaused \? wantedWakeAccelerators : \[\]/)
   assert.match(sync, /globalShortcut\.unregister\(accelerator\)/)
   const apply = main.slice(main.indexOf('function applyShortcutSettings('), main.indexOf('function setShortcutsPaused('))
-  assert.match(apply, /if \(profile\?\.activationKeyEnabled !== false\) list\.push\(WAKE_SHORTCUT\)/)
-  // Étape 346 puis 542 : Ctrl+Alt+J par défaut (portable sans pavé numérique), réglable, une seule règle partagée.
-  assert.match(apply, /const talk = effectiveTalkShortcut\(profile\)/)
+  // Étape 542 : un seul raccourci d'écoute, « Parler à Jaris » (+ du pavé par défaut), une seule règle partagée.
+  assert.match(apply, /const talk = effectiveTalkShortcut\(profile\)\n\s*wantedWakeAccelerators = talk \? \[talk\] : \[\]/)
   const code = main.split('\n').filter((line) => !/^\s*(\*|\/\/)/.test(line)).join('\n')
   // Trois endroits seulement : l'écoute (sous condition), « Montrer à Jaris », et l'essai d'un raccourci aussitôt rendu.
   assert.equal(code.match(/globalShortcut\.register\(/g).length, 3)

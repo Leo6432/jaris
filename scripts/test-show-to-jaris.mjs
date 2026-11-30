@@ -43,12 +43,13 @@ test('raccourci affiché lisiblement, dans la langue de Jaris', () => {
   assert.equal(shortcuts.shortcutLabel('Control+Alt+J', { ...fr, ctrl: 'Strg' }), 'Strg+Alt+J')
 })
 
-test('« Parler à Jaris » : Ctrl+Alt+J par défaut, réglable, retirable ; « Montrer » : aucun au départ', () => {
-  assert.equal(shortcuts.effectiveTalkShortcut({}), 'Control+Alt+J')
-  assert.equal(shortcuts.effectiveTalkShortcut(null), 'Control+Alt+J')
+test('« Parler à Jaris » : + du pavé numérique par défaut, réglable, retirable ; « Montrer » : aucun au départ', () => {
+  // Léo : « enlève la ligne Touche + du pavé numérique, on a mis Parler à Jaris » ; par défaut : « + du pavé numérique ».
+  assert.equal(shortcuts.effectiveTalkShortcut({}), 'numadd')
+  assert.equal(shortcuts.effectiveTalkShortcut(null), 'numadd')
   assert.equal(shortcuts.effectiveTalkShortcut({ talkShortcut: 'Alt+F2' }), 'Alt+F2')
   assert.equal(shortcuts.effectiveTalkShortcut({ talkShortcut: null }), null)
-  // Avant l'étape 542, « touche + » décochée coupait aussi Ctrl+Alt+J : ce choix-là est gardé.
+  // L'ancienne ligne « touche + » décochée : pas de raccourci tant que rien n'est choisi.
   assert.equal(shortcuts.effectiveTalkShortcut({ activationKeyEnabled: false }), null)
   assert.equal(shortcuts.effectiveTalkShortcut({ activationKeyEnabled: false, talkShortcut: 'Alt+F2' }), 'Alt+F2')
   assert.equal(shortcuts.effectiveShowShortcut({}), null, 'choix de Léo : pas de raccourci par défaut')

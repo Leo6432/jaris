@@ -383,6 +383,51 @@ export const TOOLS = [
   {
     "type": "function",
     "function": {
+      "name": "create_scheduled_task",
+      "description": "Tâche planifiée : à l'heure dite, Jaris fait seul la demande instruction. Pour ce qui se répète ; rappel unique : set_reminder.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "instruction": {
+            "type": "string"
+          },
+          "frequency": {
+            "type": "string",
+            "enum": [
+              "daily",
+              "weekdays",
+              "weekly",
+              "once"
+            ]
+          },
+          "time": {
+            "type": "string",
+            "description": "HH:MM"
+          },
+          "weekday": {
+            "type": "number",
+            "description": "0=dimanche"
+          },
+          "date": {
+            "type": "string",
+            "description": "AAAA-MM-JJ"
+          }
+        },
+        "required": [
+          "title",
+          "instruction",
+          "frequency",
+          "time"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
       "name": "manage_reminders",
       "description": "Liste les rappels programmés, ou en annule un (which : son numéro ou des mots de son message).",
       "parameters": {

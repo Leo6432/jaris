@@ -406,6 +406,22 @@ export const DUEL_AGENT_TASKS = [
     }
   },
   {
+    // Étape 543 (Léo : « crée-moi une tâche planifiée tous les jours… » → un rappel unique) : ce qui se répète devient une
+    // tâche planifiée, jamais un rappel qui ne sonne qu'une fois.
+    id: 'duel-tache-planifiee-meteo',
+    family: 'Rappels',
+    turns: ['Crée une tâche planifiée tous les jours à 7 h 30 : donne-moi la météo de Laval.'],
+    allow: ['create_scheduled_task', 'set_reminder'],
+    check: (ctx) => {
+      if (ctx.state.reminders.length) return 'a programmé un rappel unique au lieu d’une tâche planifiée'
+      const task = ctx.state.scheduledTasks[0]
+      if (!task) return 'aucune tâche planifiée créée'
+      if (task.frequency !== 'daily') return `rythme ${task.frequency} au lieu de tous les jours`
+      if (!/^0?7[:h.]30$/i.test(task.time)) return `heure ${task.time} au lieu de 07:30`
+      return /m[ée]t[ée]o/i.test(task.instruction) && /laval/i.test(task.instruction) ? null : 'la consigne ne parle pas de la météo de Laval'
+    }
+  },
+  {
     id: 'duel-annuler-garage',
     family: 'Rappels',
     turns: ['Annule mon rappel du garage.'],

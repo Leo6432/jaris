@@ -222,8 +222,8 @@ export interface Profile {
   activationOrbClickEnabled?: boolean
   /**
    * Étape 542 : raccourci « Parler à Jaris » choisi dans Options (format accelerator d'Electron, shared/shortcuts.ts).
-   * Absent = Ctrl+Alt+J (étape 346) ; `null` = retiré. Depuis cette étape, `activationKeyEnabled` ne règle plus que la
-   * touche « + » du pavé numérique.
+   * Absent = la touche « + » du pavé numérique ; `null` = retiré. `activationKeyEnabled` n'a plus de ligne dans Options :
+   * il ne sert qu'à relire un ancien profil (décochée = aucun raccourci tant que rien n'est choisi).
    */
   talkShortcut?: string | null
   /** Étape 542 : raccourci « Montrer à Jaris » (entourer une zone de l'écran). Absent ou `null` = aucun (choix de Léo). */
@@ -427,6 +427,8 @@ export interface SpeedTestModel {
   installed: boolean
   speed: number | null
   testedAt: string | null
+  /** Étape 542 : une vitesse publiée existe (shared/publishedSpeeds.ts) — rien à mesurer ici pour ce modèle. */
+  published: boolean
 }
 
 /** Étape 514 : l'avancement du test de vitesse, au fil de l'eau. */

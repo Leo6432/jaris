@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { traceBox } from '../../shared/circle'
+import JarisOrb from './JarisOrb'
 import { t } from '@/lib/i18n'
 
 /**
@@ -172,7 +173,10 @@ export default function CircleCapture(): JSX.Element {
       <canvas ref={canvasRef} className="circle-capture__trace" />
       <div className="circle-capture__edge" />
       <div className="circle-capture__hint" role="status">
-        <span className="circle-capture__dot" aria-hidden="true" />
+        {/* Étape 543 (Léo : « à gauche il y a un petit rond opaque, fais le logo de Jaris ») : l'orbe de Jaris. */}
+        <span className="circle-capture__logo" aria-hidden="true">
+          <JarisOrb emotion="idle" size={22} />
+        </span>
         {t('show.hint')}
         <span className="circle-capture__cancel">{t('show.cancelHint')}</span>
       </div>

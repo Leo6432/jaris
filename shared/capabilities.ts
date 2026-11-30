@@ -183,6 +183,13 @@ export const CAPABILITIES: CapabilityGroup[] = [
         description: 'capabilities.g3.i4.description',
         example: 'capabilities.g3.i4.example',
         toolNames: ['manage_reminders']
+      },
+      // Étape 543 : la tâche planifiée demandée à Jaris (outil create_scheduled_task).
+      {
+        title: 'capabilities.g3.i5.title',
+        description: 'capabilities.g3.i5.description',
+        example: 'capabilities.g3.i5.example',
+        toolNames: ['create_scheduled_task']
       }
     ]
   },

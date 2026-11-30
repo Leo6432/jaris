@@ -12269,20 +12269,26 @@ input.reply-ui__field-input {
   color: var(--island-danger);
 }
 /* L'image jointe : une petite vignette dans la barre, avec sa croix pour la retirer. */
-/* Étape 542 (prototype « Montrer à Jaris » validé) : assez grande pour reconnaître ce qu'on a montré, avec le liseré de l'orbe. */
+/* Étape 542 (prototype « Montrer à Jaris » validé) : assez grande pour reconnaître ce qu'on a montré, avec le liseré de
+   l'orbe. Étape 543 (Léo, capture : « règle ce dépassement ») : à 40 px de haut, elle dépassait de la barre (40 px)
+   avec sa croix — elle tient maintenant dedans, croix comprise. */
 .chat-widget__thumb {
   position: relative;
   flex: 0 0 auto;
-  width: 58px;
-  height: 40px;
+  width: 46px;
+  height: 30px;
 }
 .chat-widget__thumb img {
   display: block;
-  width: 58px;
-  height: 40px;
+  width: 46px;
+  height: 30px;
   object-fit: cover;
-  border-radius: 8px;
-  box-shadow: 0 0 0 1.5px #33e6c8, 0 0 10px rgba(51, 230, 200, 0.45);
+  border-radius: 7px;
+  box-shadow: 0 0 0 1.5px #33e6c8, 0 0 6px rgba(51, 230, 200, 0.4);
+}
+.chat-widget__thumb .chat-widget__thumb-remove {
+  top: -4px;
+  right: -6px;
 }
 .chat-widget__thumb-remove {
   position: absolute;
@@ -13152,13 +13158,11 @@ input.reply-ui__field-input {
   color: #9fb3c8;
   margin-left: 6px;
 }
-.circle-capture__dot {
-  width: 18px;
-  height: 18px;
+.circle-capture__logo {
+  display: inline-flex;
   flex: 0 0 auto;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 35%, #c9fff6, #33e6c8 45%, #0b8a78 100%);
-  box-shadow: 0 0 12px #33e6c8;
+  width: 22px;
+  height: 22px;
 }
 
 /* Étape 542 : la zone montrée dans la capsule vocale, sous l'orbe et le statut (prototype validé). */
@@ -13273,4 +13277,23 @@ input.reply-ui__field-input {
   font-size: 12.5px;
   text-align: right;
   color: var(--hud-danger);
+}
+
+/* Étape 543 (Léo, capture d'Options : « règle les bugs, espace et arrondi ») :
+   - l'étape Tailscale du téléphone était une boîte CARRÉE au fond plus clair, collée (8 px) à la carte du dessus :
+     elle prend la forme des cartes de réglages (coins de 16 px, même fond et même trait) et le même écart qu'entre deux
+     cartes ;
+   - « Mémoire des modèles » touchait presque le haut de sa carte (5 px) : le même air en haut qu'une ligne de réglage. */
+.options-page .phone-access__step {
+  margin: 14px 0 18px;
+  padding: 16px 18px;
+  border: 1px solid var(--hud-line);
+  border-radius: 16px;
+  background: var(--hud-panel);
+}
+.options-page .phone-access__step--error {
+  border-color: rgba(255, 77, 104, 0.5);
+}
+.options-page .options-menu__group-rows > .memory-mode:first-child {
+  padding-top: 14px;
 }

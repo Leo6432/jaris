@@ -80,7 +80,7 @@ test('après l’onboarding, la fenêtre de Jaris s’ouvre après le démarrage
  assert.match(reveal,/showFullWindow\(\)/)
  assert.doesNotMatch(reveal,/showWidgetWindow\(/,'le widget ne doit plus s’imposer à l’ouverture')
  assert.match(source,/widgetWindow\s*=\s*createWidgetWindow\(\)/)
- assert.match(source,/function triggerVisibleWake\(\)[\s\S]{0,500}showWidgetWindow\(true\)[\s\S]{0,200}pipeline\.triggerWake\(\)/)
+ assert.match(source,/function triggerVisibleWake\(patient = false\)[\s\S]{0,500}showWidgetWindow\(true\)[\s\S]{0,200}pipeline\.triggerWake\(patient\)/)
 })
 
 test('la touche + ouvre la forme active et idle replie le widget vocal sans le cacher',()=>{

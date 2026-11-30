@@ -5,6 +5,7 @@ import { detectRamGb } from './systemResources'
 import { getProfile } from './profileStore'
 import { getSpeedResults, saveSpeedResult } from './speedStore'
 import { SPEED_TEST_OPTIONS, SPEED_TEST_PROMPTS, SPEED_TEST_VERSION, median, speedKey, speedOfAnswer } from '../../shared/localSpeed'
+import { PUBLISHED_SPEEDS } from '../../shared/publishedSpeeds'
 import type { SpeedTestEvent, SpeedTestModel } from '../../shared/ipc'
 import { t } from '../../shared/i18n'
 
@@ -43,7 +44,14 @@ export async function getSpeedTestModels(): Promise<SpeedTestModel[]> {
     .filter(({ model }) => !tooNew.has(model))
     .map(({ model, sizeGb }) => {
       const result = results[speedKey(model)]
-      return { model, sizeGb, installed: installedKeys.has(speedKey(model)), speed: result?.speed ?? null, testedAt: result?.testedAt ?? null }
+      return {
+        model,
+        sizeGb,
+        installed: installedKeys.has(speedKey(model)),
+        speed: result?.speed ?? null,
+        testedAt: result?.testedAt ?? null,
+        published: PUBLISHED_SPEEDS[speedKey(model)] !== undefined
+      }
     })
     .sort((a, b) => a.sizeGb - b.sizeGb)
 }

@@ -13681,3 +13681,55 @@ raccourci qu'on veut et c'est bon ». Prototypes filmés (grande fenêtre, puis 
 - Au passage (suite complète) : deux nouveaux tests échouaient sous charge seulement — mesure prise avant le rendu de
   React ou avant l'affichage de la fausse fenêtre. Ils attendent maintenant l'état réel (jamais un délai fixe) et
   mordent toujours ; un test attendait encore « Options → Voix » dans le message du clic désactivé.
+
+## Étape 543 — Raccourci « Parler à Jaris » unique, écoute patiente, tâches planifiées depuis le Chat, Options arrondies (0.89.0)
+
+Léo, sur la 0.88.0 : « je fais plus dans Parler à Jaris, et il me dit c'est déjà mis pour Jaris : Touche + du pavé
+numérique — enlève ça parce qu'on a mis Parler à Jaris » ; par défaut : « + du pavé numérique » ; « quand on entoure
+en mode vocal, ça l'allume direct, et deux secondes après ça met je n'ai rien entendu » ; le bloc « Vitesse sur ton PC »
+du Classement : « il servait juste à mesurer la vitesse… donc il sert plus à rien ».
+- **Un seul raccourci d'écoute** : la ligne « Touche + du pavé numérique » est retirée ; « Parler à Jaris » vaut « + »
+  du pavé par défaut (`DEFAULT_TALK_SHORTCUT = 'numadd'`), réglable/retirable. Un ancien profil qui avait décoché
+  « touche + » reste sans raccourci tant que rien n'est choisi. Ctrl+Alt+J n'est plus réservé d'office (il se choisit).
+  Le refus « déjà utilisé dans Jaris » pour « + » venait de la ligne à part : disparu. Jaris au premier plan : l'écran
+  reconnaît LE raccourci choisi (App.tsx, `acceleratorFromKeys` + `effectiveTalkShortcut`), plus seulement « + » ; le
+  « + » du clavier principal ne déclenche plus rien (seul celui du pavé, comme le raccourci global).
+- **Écoute patiente** : la capture coupait après 0,9 s de silence (fait pour « + », où l'on parle aussitôt) — après avoir
+  entouré, on lâche la souris puis on réfléchit. Nouvelle commande `trigger-patient` (voice_server.py) : l'écoute
+  attend que la voix COMMENCE (8 s au plus, `PATIENT_START_MS`), puis la phrase repart du premier son (+ 240 ms
+  d'attaque) — le silence d'attente n'est ni transcrit ni compté dans les 12 s. Règle pure `patient_start`
+  (wake_confirmation.py), testée sans micro. Seul « Montrer à Jaris » l'utilise (`triggerVisibleWake(true)`).
+- **Bloc de vitesse** : « à mesurer » = aucune vitesse, ni mesurée sur ce PC ni publiée (`SpeedTestModel.published`,
+  shared/publishedSpeeds.ts). Plus rien à mesurer → le bloc disparaît (jamais pendant un test) ; il revient pour un
+  nouveau modèle sans vitesse, lui seul listé. Cohérent avec la règle de l'étape 516 (l'utilisateur ne teste rien).
+- Tests (mordent) : test-wake-confirmation.py (attente, attaque gardée, durée repartie, 8 s), test-voice-pipeline-346
+  (patient seulement pour « Montrer »), test-window-chrome-ui (raccourci choisi au premier plan, « + » remplacé,
+  retiré, jamais pendant la frappe), test-options-reorganization-ui (« + » accepté, plus de ligne à part ; bloc de
+  vitesse caché/revenu), test-speed-test, test-show-to-jaris, test-main-guards, test-widget-transition.
+- Vérifié par les tests ; pas en usage réel sur Windows (le vrai micro et le délai d'attente).
+- **Logo sur l'écran figé** (Léo : « à gauche il y a un petit rond opaque, fais le logo de Jaris ») : la consigne
+  « Entoure ce que tu veux montrer à Jaris » porte l'orbe de Jaris (`JarisOrb`), plus un rond dégradé.
+- **Tâches planifiées depuis le Chat ou la voix** (Léo, capture : « crée-moi une tâche planifiée tous les jours, vérifie
+  si j'ai bien allumé mon frigo à 8 h » → « Rappel créé… il se repassera chaque jour », alors qu'un rappel ne sonne
+  qu'UNE fois, et la page Tâches planifiées restait vide) : nouvel outil `create_scheduled_task` (nom, consigne, rythme,
+  heure ; revérifié par `parseTaskDraft`, heure dite librement « 8 h 30 » → 08:30). Sa confirmation exacte est donnée
+  telle quelle (jamais reformulée). La consigne ne suffisant pas au petit modèle : un `set_reminder` pour une demande
+  qui se répète (`asksForRecurringTask` : « tous les… », « chaque… », « du lundi au vendredi », « tâche planifiée ») est
+  refusé dans le code et le modèle est renvoyé vers la tâche planifiée. La page déjà ouverte se met à jour
+  (`saveScheduledTask` prévient l'écran). Jamais depuis une tâche planifiée elle-même (liste blanche de l'étape 541).
+  Écriture du rythme partagée page/réponse (`scheduleLabel` dans shared/scheduledTasks.ts). « Ce que Jaris sait faire »
+  + 4 textes en 24 langues. Banc des modèles : outils recopiés (benchmark-cases.mjs, régénéré), PC simulé, tâche du
+  duel Agentique « tâche planifiée météo » (pas dans les questions mesurées : les scores vérifiés restent valables).
+  **Piège trouvé par le test du banc** : chaque caractère d'outil part avec CHAQUE demande ; la première description
+  (982 caractères) faisait dépasser l'estimation de 16 384 tokens à certaines demandes du banc → fenêtre de 32 768
+  (plus lourde, plus lente, rechargement du modèle). Raccourcie à 594 caractères : le test repasse à 16 384. Le
+  simulateur du banc recopie le refus du rappel et la confirmation directe (copies vérifiées par test).
+- **Options, espace et arrondi** (captures de Léo) : l'étape Tailscale du téléphone (coins carrés, autre fond, collée à
+  8 px) prend la forme des cartes (16 px, même fond, 14 px d'écart) ; « Mémoire des modèles » (5 px du haut de sa
+  carte) reçoit l'air d'une ligne de réglage (14 px). Relevé automatique de toutes les rubriques : plus aucune boîte
+  carrée.
+- Tests (mordent) en plus : test-assistant-history (« tous les jours » → jamais de rappel unique, confirmation
+  exacte ; un rappel « dans 20 minutes » reste un rappel), test-scheduled-tasks (repérage, heures), test-options-
+  reorganization-ui (carte Tailscale, air de « Mémoire des modèles »), test-benchmark-cases, test-capabilities.
+- **Vignette du widget Chat** (Léo, capture : « règle ce dépassement ») : à 58×40 px, elle dépassait de la barre de
+  40 px, croix comprise → 46×30 px, croix ramenée à l'intérieur ; test : vignette ET croix dans la barre (mord).

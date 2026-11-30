@@ -26,6 +26,7 @@ vm.runInNewContext(ts.transpileModule(readFileSync(new URL('../electron/services
 }).outputText, { exports: noteExports, require: name => name === 'util' ? {promisify: () => {}} : {} })
 
 const effortModule = loadTsModule('shared/effort.ts')
+const scheduledModule = loadTsModule('shared/scheduledTasks.ts')
 
 function setup(chat, execute, writeNote = async () => assert.fail('pas de document attendu'), { profile = null, installed = ['test'], overloadWarning = null, tools = [], thinking = null } = {}) {
   const config = { ollama: { model: 'test', visionModel: 'vision', numCtx: 8192 } }
@@ -41,6 +42,8 @@ function setup(chat, execute, writeNote = async () => assert.fail('pas de docume
     './modelChoice': modelChoiceModule,
     // Le vrai module (étape 355) : un réglage de réflexion choisi pour un modèle doit pouvoir s'appliquer — ou pas.
     '../../shared/effort': effortModule,
+    // Étape 543 : le repérage d'une demande qui se répète (rappel refusé → tâche planifiée).
+    '../../shared/scheduledTasks': scheduledModule,
     // Journal des demandes (étape 245) : rien n'est écrit sur le disque pendant les tests.
     // Recherche ouverte dans le navigateur (étape 248) : jamais déclenchée par les phrases de ces tests.
     './browserSearch': { directBrowserSearch: () => undefined, openBrowserSearch: async () => assert.fail('navigateur ouvert à tort') },
@@ -1112,4 +1115,61 @@ test('étape 520 : après un fichier lu, le pilotage de l’écran (qui mène le
   const reply = await leak('Lis mes notes', null, () => {}, undefined, [], undefined, undefined, 'chat')
   assert.deepEqual(ran, ['files'])
   assert.match(reply, /Par sécurité, après avoir lu un de tes fichiers/)
+})
+
+// Étape 543 (Léo : « crée-moi une tâche planifiée tous les jours, vérifie si j'ai bien allumé mon frigo… à 8 h » → Jaris a
+// programmé un rappel UNIQUE en disant qu'il se répéterait) : le rappel est impossible pour ce qui se répète, le modèle
+// est renvoyé vers la tâche planifiée, et sa confirmation (exacte) est donnée telle quelle.
+const TASK_TOOLS = ['set_reminder', 'create_scheduled_task'].map((name) => ({ type: 'function', function: { name, description: '', parameters: {} } }))
+test('étape 543 : « tous les jours » → jamais un rappel unique, une vraie tâche planifiée, confirmée telle quelle', async () => {
+  const ran = []
+  const toolResults = []
+  let calls = 0
+  const converse = setup(
+    async (messages) => {
+      calls++
+      const last = messages[messages.length - 1]
+      if (last.role === 'tool') toolResults.push(last.content)
+      if (calls === 1) return { role: 'assistant', content: '', tool_calls: [{ function: { name: 'set_reminder', arguments: { message: 'Vérifie le frigo', delay_minutes: 690 } } }] }
+      if (calls === 2) {
+        return {
+          role: 'assistant',
+          content: '',
+          tool_calls: [{ function: { name: 'create_scheduled_task', arguments: { title: 'Frigo', instruction: 'Rappelle-moi de vérifier le frigo', frequency: 'daily', time: '08:00' } } }]
+        }
+      }
+      return { role: 'assistant', content: 'Rappel créé, il se répétera chaque jour.' }
+    },
+    async (name, args) => {
+      ran.push([name, args.frequency ?? null])
+      return 'Tâche planifiée créée : « Frigo », Tous les jours à 08:00.'
+    },
+    undefined,
+    { tools: TASK_TOOLS }
+  )
+  const reply = await converse("Crée-moi une tâche planifiée tous les jours : vérifie si j'ai bien allumé mon frigo, à 8 h du matin", null, () => {})
+  assert.deepEqual(ran, [['create_scheduled_task', 'daily']], 'le rappel unique ne doit jamais être programmé')
+  assert.match(toolResults[0], /create_scheduled_task/, 'le modèle est renvoyé vers la tâche planifiée')
+  assert.equal(reply, 'Tâche planifiée créée : « Frigo », Tous les jours à 08:00.', 'la confirmation exacte, jamais reformulée')
+  assert.equal(calls, 2)
+})
+
+test('étape 543 : un rappel unique (« dans 20 minutes ») reste un rappel', async () => {
+  const ran = []
+  let calls = 0
+  const converse = setup(
+    async () => {
+      calls++
+      if (calls === 1) return { role: 'assistant', content: '', tool_calls: [{ function: { name: 'set_reminder', arguments: { message: 'Dentiste', delay_minutes: 20 } } }] }
+      return { role: 'assistant', content: 'C’est noté.' }
+    },
+    async (name) => {
+      ran.push(name)
+      return 'Rappel programmé dans 20 minutes : Dentiste'
+    },
+    undefined,
+    { tools: TASK_TOOLS }
+  )
+  await converse("Rappelle-moi d'appeler le dentiste dans 20 minutes", null, () => {})
+  assert.deepEqual(ran, ['set_reminder'])
 })

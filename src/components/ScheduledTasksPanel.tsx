@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { nextSlot, TASK_FREQUENCIES, TASK_PROMPT_MAX, TASK_TITLE_MAX, type ScheduledTask, type ScheduledTasksView, type TaskDraft, type TaskFrequency } from '../../shared/scheduledTasks'
+import { nextSlot, scheduleLabel, weekdayName, TASK_FREQUENCIES, TASK_PROMPT_MAX, TASK_TITLE_MAX, type ScheduledTasksView, type TaskDraft, type TaskFrequency } from '../../shared/scheduledTasks'
 import type { MessageKey } from '../../shared/i18n'
 import { ipcErrorMessage } from '../lib/ipcError'
 import { currentLocale, t } from '@/lib/i18n'
@@ -21,35 +21,9 @@ const FREQUENCY_LABEL: Record<TaskFrequency, MessageKey> = {
 /** Lundi d'abord (0 = dimanche pour Date.getDay). */
 const WEEKDAYS = [1, 2, 3, 4, 5, 6, 0]
 
-function weekdayName(day: number): string {
-  // Un dimanche connu (4 janvier 2026), décalé du bon nombre de jours (0 = dimanche, comme Date.getDay).
-  const date = new Date(2026, 0, 4 + day)
-  return new Intl.DateTimeFormat(currentLocale(), { weekday: 'long' }).format(date)
-}
-
-function formatTime(time: string): string {
-  const [h, m] = time.split(':').map(Number)
-  const date = new Date(2026, 0, 1, h, m)
-  return new Intl.DateTimeFormat(currentLocale(), { hour: '2-digit', minute: '2-digit' }).format(date)
-}
-
-function formatDate(date: string): string {
-  const [y, mo, d] = date.split('-').map(Number)
-  return new Intl.DateTimeFormat(currentLocale(), { dateStyle: 'long' }).format(new Date(y, mo - 1, d))
-}
-
 function formatMoment(iso: string | Date): string {
   const date = typeof iso === 'string' ? new Date(iso) : iso
   return new Intl.DateTimeFormat(currentLocale(), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(date)
-}
-
-/** « Tous les jours à 08:00 », « Chaque lundi à 07:30 »… */
-export function scheduleLabel(task: Pick<ScheduledTask, 'schedule'>): string {
-  const { schedule } = task
-  const time = formatTime(schedule.time)
-  if (schedule.frequency === 'weekly') return t('scheduled.when.weekly', { weekday: weekdayName(schedule.weekday ?? 1), time })
-  if (schedule.frequency === 'once') return t('scheduled.when.once', { date: formatDate(schedule.date ?? ''), time })
-  return t(schedule.frequency === 'daily' ? 'scheduled.when.daily' : 'scheduled.when.weekdays', { time })
 }
 
 function todayText(): string {

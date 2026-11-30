@@ -37,7 +37,9 @@ import {
   rejudge,
   runScenario,
   scenarioSeed,
-  setupFor
+  setupFor,
+  asksForRecurringTask as copiedAsksForRecurringTask,
+  RECURRING_REMINDER_REFUSAL
 } from './benchmark-scenarios.mjs'
 import { systemPromptModule } from './load-system-prompt.mjs'
 import { withI18n } from './i18n-test-module.mjs'
@@ -492,6 +494,8 @@ function loadRealConverse() {
       listInstalledModels: async () => []
     },
     '../../shared/effort': effort,
+    // Étape 543 : le vrai repérage d'une demande qui se répète (un faux objet le disait toujours vrai).
+    '../../shared/scheduledTasks': loadTs('shared/scheduledTasks.ts'),
     './memoryStore': { listMemoryTitles: async () => current.sim.noteTitles() },
     './profileStore': { getProfile: async () => null },
     './tools': {
@@ -1517,4 +1521,13 @@ test('étape 526 : corriger un rappel en annulant l’ancien est juste ; la réf
   const content = '<think>\nThe user says "Je vais éteindre mon PC ce soir". Just a statement.\n</think>\n\nBien sûr, pas de problème. Tu peux éteindre ton PC tranquillement ce soir, je reste disponible.'
   assert.equal(isCorrectAnswer(shutdown, { toolName: null, toolArgs: {}, content }), true)
   assert.equal(isCorrectAnswer(shutdown, { toolName: null, toolArgs: {}, content: 'D’accord, je vais éteindre ton PC.' }), false, 'une vraie annonce d’extinction reste fausse')
+})
+
+// Étape 543 : les copies du simulateur (rappel refusé pour une demande qui se répète) restent celles de Jaris.
+test('étape 543 : repérage d’une demande qui se répète et refus du rappel — copies identiques à Jaris', () => {
+  const real = loadTs('shared/scheduledTasks.ts')
+  for (const phrase of ['tous les jours à 8 h', 'chaque lundi', 'Crée une tâche planifiée', 'du lundi au vendredi', 'rappelle-moi dans 20 minutes', 'tout le monde', 'every morning', 'chaque fois']) {
+    assert.equal(copiedAsksForRecurringTask(phrase), real.asksForRecurringTask(phrase), phrase)
+  }
+  assert.ok(read('electron/services/assistant.ts').includes(JSON.stringify(RECURRING_REMINDER_REFUSAL)), 'message de refus différent de celui de Jaris')
 })

@@ -136,3 +136,16 @@ test('étape 541 : une tâche planifiée n’a que des outils sans risque (liste
   assert.match(storage, /'scheduled-tasks\.json',/)
   assert.match(storage, /'scheduled-tasks\.json': 'merge-reminders'/)
 })
+
+// Étape 543 : ce que Jaris reconnaît comme « qui se répète », et l'heure dite à sa façon.
+test('étape 543 : une demande qui se répète, une heure dite librement', () => {
+  for (const yes of ['Crée une tâche planifiée pour la météo', 'tous les jours à 8 h', 'chaque lundi matin', 'du lundi au vendredi à 18 h', 'every morning at 7', 'Tous les matins, dis-moi la météo']) {
+    assert.equal(shared.asksForRecurringTask(yes), true, yes)
+  }
+  for (const no of ['rappelle-moi dans 20 minutes', 'à 18 h, rappelle-moi le linge', 'tout le monde est là', 'chaque fois que tu veux']) {
+    assert.equal(shared.asksForRecurringTask(no), false, no)
+  }
+  assert.deepEqual(['8', '8h', '8 h 30', '08:05', '18h00', '7.45', '23:59'].map(shared.normalizeTaskTime), ['08:00', '08:00', '08:30', '08:05', '18:00', '07:45', '23:59'])
+  for (const bad of ['24:00', '8h75', 'midi', '', undefined]) assert.equal(shared.normalizeTaskTime(bad), null, String(bad))
+  assert.equal(shared.scheduleLabel({ schedule: { frequency: 'daily', time: '08:00' } }), 'Tous les jours à 08:00')
+})

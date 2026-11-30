@@ -273,7 +273,7 @@ test('hors Agent vocal ou Options ouvertes : le sidecar ne transcrit plus rien, 
 // Étape 325 : « Parler à Jaris », l'orbe et « + » ne faisaient RIEN quand l'écoute n'était pas prête — et « + »
 // dépliait même le widget vocal pour rien (grande zone invisible qui capte les clics, jamais repliée).
 test('« + » et « Parler à Jaris » : la disponibilité de l’écoute est vérifiée AVANT de déplier le widget', () => {
-  const wake = /function triggerVisibleWake\(\)[\s\S]*?\n}\n/.exec(mainSource)?.[0] ?? ''
+  const wake = /function triggerVisibleWake\(patient = false\)[\s\S]*?\n}\n/.exec(mainSource)?.[0] ?? ''
   assert.ok(wake, 'triggerVisibleWake introuvable')
   const check = wake.indexOf('listeningUnavailable()')
   const unfold = wake.indexOf('showWidgetWindow(true)')
@@ -314,7 +314,7 @@ test('un clic sur le petit indicateur du Chat ramène l’application, + ouvre l
   // Les gardes (mode Chat seulement, jamais par-dessus la grande fenêtre) sont EXÉCUTÉES par test-wake-availability.mjs.
   assert.match(open, /activeMode !== ['"]chat['"][\s\S]{0,200}?showWidgetWindow\(true\)/, 'forme native, région cliquable et contenu dérivés du même état')
   assert.doesNotMatch(open, /chatPointerWasInside/, 'le relevé du pointeur ne doit être armé qu’après une vraie entrée')
-  const wake = /function triggerVisibleWake\(\)[\s\S]*?\n}\n/.exec(mainSource)?.[0] ?? ''
+  const wake = /function triggerVisibleWake\(patient = false\)[\s\S]*?\n}\n/.exec(mainSource)?.[0] ?? ''
   assert.match(wake, /activeMode === ['"]chat['"]\)\s*\{\s*openChatWidgetBar\(\)/, '+ ouvre la barre du Chat')
   const preload = sourceWithoutComments('electron/preload.ts')
   assert.doesNotMatch(preload, /openChatWidget(?!ForDrop)/, 'plus aucun canal pour ouvrir la barre au clic')

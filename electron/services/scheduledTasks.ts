@@ -71,6 +71,8 @@ export function saveScheduledTask(draft: TaskDraft, now: Date = new Date()): Pro
       tasks.push({ id: randomUUID(), title: draft.title, prompt: draft.prompt, schedule: draft.schedule, enabled: draft.enabled, since: now.toISOString() })
     }
     await writeTasks(tasks)
+    // Étape 543 : une tâche créée par Jaris (outil create_scheduled_task) apparaît aussi sur la page déjà ouverte.
+    environment?.onChanged()
     return tasks
   })
 }

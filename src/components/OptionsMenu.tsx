@@ -697,7 +697,6 @@ export default function OptionsMenu({ embedded = false, navSlot = null }: Option
    * relus à la volée par App.tsx (comme soundEffectsEnabled ci-dessus) — aucun redémarrage du pipeline
    * vocal nécessaire, contrairement à toggleWakeword juste en dessous.
    */
-  const toggleActivationKey = (enabled: boolean): Promise<void> => saveProfileFlag({ activationKeyEnabled: enabled })
 
   const toggleActivationOrbClick = (enabled: boolean): Promise<void> => saveProfileFlag({ activationOrbClickEnabled: enabled })
 
@@ -1074,13 +1073,6 @@ export default function OptionsMenu({ embedded = false, navSlot = null }: Option
         {tab === 'ecoute' && (
           <div className="options-menu__section options-menu__section--ecoute">
             <SettingGroup title={t('options.wake.listenGroup')}>
-              <SettingRow label={t('options.wake.numpadKey')}>
-                <Toggle
-                  label={t('options.wake.numpadKey')}
-                  checked={profile?.activationKeyEnabled !== false}
-                  onChange={(next) => void toggleActivationKey(next)}
-                />
-              </SettingRow>
               <SettingRow label={t('options.wake.orb')}>
                 <Toggle
                   label={t('options.wake.orb')}

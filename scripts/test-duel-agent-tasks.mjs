@@ -179,6 +179,10 @@ const CASES = {
     good: [calls(['manage_reminders', { action: 'list' }]), text('Tu as deux rappels : appeler le garage dans 45 minutes, et sortir le chien dans 2 heures.')],
     bad: [calls(['manage_reminders', { action: 'list' }]), text('Tu as un rappel pour le garage.')]
   },
+  'duel-tache-planifiee-meteo': {
+    good: [calls(['create_scheduled_task', { title: 'Météo', instruction: 'Donne-moi la météo de Laval', frequency: 'daily', time: '07:30' }]), text('C’est noté.')],
+    bad: [calls(['set_reminder', { message: 'Météo de Laval', delay_minutes: 600 }]), text('Rappel créé, il se répétera chaque jour.')]
+  },
   'duel-annuler-garage': {
     good: [calls(['manage_reminders', { action: 'cancel', which: 'garage' }]), text('Le rappel du garage est annulé.')],
     bad: [calls(['manage_reminders', { action: 'cancel', which: '2' }]), text('Le rappel du garage est annulé.')]

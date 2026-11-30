@@ -56,6 +56,8 @@ const overrides = {
     return window.__profile ?? { name: 'Léo' }
   },
   saveProfile: async () => {},
+  // Étape 543 : l'accès téléphone en attente de la connexion Tailscale (carte « Étape 1 sur 2 »).
+  getPhoneAccess: async () => window.__phoneAccess ?? null,
   // Étape 542 : l'enregistreur de raccourcis (le main revérifie, et peut refuser avec la vraie raison).
   setShortcut: async (kind, accelerator) => {
     window.__shortcuts = [...(window.__shortcuts ?? []), [kind, accelerator]]
@@ -166,9 +168,9 @@ const overrides = {
   },
   // Étape 514 : test de vitesse — deux modèles jamais mesurés (dont un à télécharger), un déjà mesuré.
   getSpeedTestModels: async () => window.__speedModels ?? [
-    { model: 'lfm3:1.7b', sizeGb: 1.2, installed: true, speed: 182.2, testedAt: '2026-11-23T10:00:00Z' },
-    { model: 'qwen3.5:4b', sizeGb: 3.4, installed: true, speed: null, testedAt: null },
-    { model: 'gemma4:12b', sizeGb: 8.1, installed: false, speed: null, testedAt: null }
+    { model: 'lfm3:1.7b', sizeGb: 1.2, installed: true, speed: 182.2, testedAt: '2026-11-23T10:00:00Z', published: false },
+    { model: 'qwen3.5:4b', sizeGb: 3.4, installed: true, speed: null, testedAt: null, published: false },
+    { model: 'gemma4:12b', sizeGb: 8.1, installed: false, speed: null, testedAt: null, published: false }
   ],
   runSpeedTest: (models) => {
     window.__speedTested = models
@@ -888,15 +890,29 @@ test('test de vitesse : aucune vitesse mesurée → pas de fichier à préparer'
   }, "window.__speedModels = [{ model: 'qwen3.5:4b', sizeGb: 3.4, installed: true, speed: null, testedAt: null }]")
 })
 
-test('test de vitesse : tout est mesuré → seulement « Choisir », jamais une liste vide', options, async () => {
+// Étape 542 (Léo : « il servait juste à mesurer la vitesse… donc il sert plus à rien ») : chaque modèle a une vitesse,
+// mesurée ici ou publiée pour tout le monde → plus de bloc ; il revient pour un modèle sans vitesse, et lui seul y est.
+for (const [name, models] of [
+  ['tout est mesuré ici', "[{ model: 'lfm3:1.7b', sizeGb: 1.2, installed: true, speed: 182.2, testedAt: 'x', published: false }]"],
+  ['tout est publié', "[{ model: 'lfm3:1.7b', sizeGb: 1.2, installed: false, speed: null, testedAt: null, published: true }]"]
+]) {
+  test(`test de vitesse : ${name} → plus de bloc de vitesse dans le Classement`, options, async () => {
+    await withOptions(async (page) => {
+      await openRanking(page)
+      await page.waitForSelector('.options-page--models table')
+      await page.waitForTimeout(300)
+      assert.equal(await page.locator('.options-menu__speed-test').count(), 0)
+    }, `window.__speedModels = ${models}`)
+  })
+}
+
+test('test de vitesse : un nouveau modèle sans vitesse → le bloc revient, pour lui seul', options, async () => {
   await withOptions(async (page) => {
     await openRanking(page)
     const box = '.options-menu__speed-test'
     await page.waitForSelector(box)
-    assert.equal(await page.locator(`${box} [role="radio"]`).count(), 0)
-    assert.equal(await page.locator(`${box} .options-menu__unscored-picks [role="checkbox"]`).count(), 1)
-    assert.match(await page.textContent(`${box} .options-menu__unscored-title`), /tous les modèles sont mesurés/)
-  }, "window.__speedModels = [{ model: 'lfm3:1.7b', sizeGb: 1.2, installed: true, speed: 182.2, testedAt: 'x' }]")
+    assert.deepEqual(await page.$$eval(`${box} .options-menu__unscored-list li`, (els) => els.map((el) => el.textContent.split(' : ')[0])), ['nouveau:4b'])
+  }, "window.__speedModels = [{ model: 'lfm3:1.7b', sizeGb: 1.2, installed: false, speed: null, testedAt: null, published: true }, { model: 'nouveau:4b', sizeGb: 3, installed: false, speed: null, testedAt: null, published: false }]")
 })
 
 // Léo, étape 129, sur la première version où SEULS les titres de colonne étaient cliquables : "je voit pas
@@ -1422,7 +1438,9 @@ test('Déclencher l’écoute : un clic sur la case, les touches voulues, c’es
     await page.click('.options-menu__tab:has-text("Déclencher l")')
     const talk = page.getByRole('button', { name: 'Parler à Jaris' })
     const show = page.getByRole('button', { name: "Montrer à Jaris (entourer l'écran)" })
-    assert.equal(await talk.textContent(), 'Ctrl+Alt+J', 'Ctrl+Alt+J tant que Léo n’a rien changé')
+    assert.equal(await talk.textContent(), '+ (pavé num.)', '« + » du pavé numérique tant que rien n’est changé')
+    // Léo : « enlève la ligne Touche + du pavé numérique, on a mis Parler à Jaris ».
+    assert.doesNotMatch(await page.textContent('.options-menu__section--ecoute'), /Touche « \+ »/)
     assert.equal(await show.textContent(), 'Cliquer pour choisir', 'pas de raccourci par défaut pour « Montrer »')
     // Un seul bouton par ligne : pas de « Modifier » ni de touches séparées par des « + ».
     assert.equal(await page.locator('.options-menu__section--ecoute .shortcut-recorder button:has-text("Modifier")').count(), 0)
@@ -1448,7 +1466,16 @@ test('Déclencher l’écoute : un clic sur la case, les touches voulues, c’es
     await page.keyboard.press('Control+Alt+KeyK')
     await page.waitForSelector('.shortcut-recorder__error')
     assert.match(await page.textContent('.shortcut-recorder__error'), /déjà pris par une autre application/)
-    assert.equal(await talk.textContent(), 'Ctrl+Alt+J', 'l’ancien raccourci reste')
+    assert.equal(await talk.textContent(), '+ (pavé num.)', 'l’ancien raccourci reste')
+    // Le cas de Léo : la touche + du pavé choisie pour « Parler à Jaris » est acceptée (plus de doublon avec une ligne à part).
+    await page.evaluate(() => { window.__shortcutRefusal = null; window.__shortcuts = [] })
+    await talk.click()
+    await page.keyboard.press('Control+Alt+KeyJ')
+    await page.waitForFunction(() => document.querySelector('[aria-label="Parler à Jaris"]').textContent === 'Ctrl+Alt+J')
+    await talk.click()
+    await page.keyboard.press('NumpadAdd')
+    await page.waitForFunction(() => document.querySelector('[aria-label="Parler à Jaris"]').textContent === '+ (pavé num.)')
+    assert.deepEqual(await page.evaluate(() => window.__shortcuts), [['talk', 'Control+Alt+J'], ['talk', 'numadd']])
 
     // Échap annule sans rien changer ; la croix retire le raccourci.
     await page.evaluate(() => { window.__shortcutRefusal = null; window.__shortcuts = [] })
@@ -1463,4 +1490,29 @@ test('Déclencher l’écoute : un clic sur la case, les touches voulues, c’es
     const border = await show.evaluate((el) => getComputedStyle(el).borderTopColor)
     assert.notEqual(border, await talk.evaluate((el) => getComputedStyle(el).borderTopColor))
   })
+})
+
+// Étape 543 (Léo, captures d'Options : « règle les bugs, espace et arrondi ») : l'étape Tailscale était une boîte carrée,
+// d'un autre fond, collée à la carte du dessus ; « Mémoire des modèles » touchait le haut de sa carte.
+test('étape 543 : Options — l’étape Tailscale a la forme d’une carte, « Mémoire des modèles » a de l’air', options, async () => {
+  await withOptions(async (page) => {
+    await page.click('.options-menu__tab:has-text("Jaris partout")')
+    await page.waitForSelector('.phone-access__step')
+    const phone = await page.evaluate(() => {
+      const step = document.querySelector('.phone-access__step')
+      const card = document.querySelector('.phone-access .options-menu__group-rows')
+      const s = getComputedStyle(step), c = getComputedStyle(card)
+      return { radius: s.borderTopLeftRadius, cardRadius: c.borderTopLeftRadius, bg: s.backgroundColor, cardBg: c.backgroundColor, gap: step.getBoundingClientRect().top - card.getBoundingClientRect().bottom }
+    })
+    assert.equal(phone.radius, phone.cardRadius, 'coins de l’étape différents des cartes')
+    assert.equal(phone.bg, phone.cardBg, 'fond de l’étape différent des cartes')
+    assert.ok(phone.gap >= 14, `étape collée à la carte du dessus (${phone.gap} px)`)
+    await page.click('.options-menu__tab:has-text("Modèles")')
+    await page.waitForSelector('.memory-mode__title')
+    const air = await page.evaluate(() => {
+      const title = document.querySelector('.memory-mode__title').getBoundingClientRect()
+      return title.top - document.querySelector('.memory-mode').closest('.options-menu__group-rows').getBoundingClientRect().top
+    })
+    assert.ok(air >= 14, `« Mémoire des modèles » à ${air} px du haut de sa carte`)
+  }, "window.__phoneAccess = { enabled: true, state: 'login', message: null, address: null, devices: [] }")
 })

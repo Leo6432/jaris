@@ -7,6 +7,8 @@
  * son rythme (choix de Léo : « la lancer au démarrage »).
  */
 
+import { currentLocale, t } from './i18n'
+
 export type TaskFrequency = 'daily' | 'weekdays' | 'weekly' | 'once'
 export const TASK_FREQUENCIES: readonly TaskFrequency[] = ['daily', 'weekdays', 'weekly', 'once']
 
@@ -189,4 +191,50 @@ export function parseStoredTask(value: unknown): ScheduledTask | null {
   }
   if (typeof v.conversationId === 'string') task.conversationId = v.conversationId
   return task
+}
+
+/** Le nom d'un jour (0 = dimanche, comme Date.getDay), dans la langue de Jaris. */
+export function weekdayName(day: number): string {
+  // Un dimanche connu (4 janvier 2026), décalé du bon nombre de jours.
+  return new Intl.DateTimeFormat(currentLocale(), { weekday: 'long' }).format(new Date(2026, 0, 4 + day))
+}
+
+function formatTime(time: string): string {
+  const [h, m] = time.split(':').map(Number)
+  return new Intl.DateTimeFormat(currentLocale(), { hour: '2-digit', minute: '2-digit' }).format(new Date(2026, 0, 1, h, m))
+}
+
+function formatDate(date: string): string {
+  const [y, mo, d] = date.split('-').map(Number)
+  return new Intl.DateTimeFormat(currentLocale(), { dateStyle: 'long' }).format(new Date(y, mo - 1, d))
+}
+
+/**
+ * « Tous les jours à 08:00 », « Chaque lundi à 07:30 »… — une seule écriture pour la page des tâches ET la réponse de
+ * Jaris quand il en crée une (étape 543).
+ */
+export function scheduleLabel(task: Pick<ScheduledTask, 'schedule'>): string {
+  const { schedule } = task
+  const time = formatTime(schedule.time)
+  if (schedule.frequency === 'weekly') return t('scheduled.when.weekly', { weekday: weekdayName(schedule.weekday ?? 1), time })
+  if (schedule.frequency === 'once') return t('scheduled.when.once', { date: formatDate(schedule.date ?? ''), time })
+  return t(schedule.frequency === 'daily' ? 'scheduled.when.daily' : 'scheduled.when.weekdays', { time })
+}
+
+/** « 8 h », « 8h30 », « 8:05 », « 18 » → « 08:00 », « 08:30 », « 08:05 », « 18:00 » ; `null` si ce n'est pas une heure. */
+export function normalizeTaskTime(value: unknown): string | null {
+  const match = /^\s*([01]?\d|2[0-3])\s*(?:[:hH.]\s*([0-5]\d)?)?\s*$/.exec(String(value ?? ''))
+  if (!match) return null
+  return `${match[1].padStart(2, '0')}:${match[2] ?? '00'}`
+}
+
+/**
+ * Étape 543 (Léo : « crée-moi une tâche planifiée tous les jours… » → Jaris a programmé un rappel UNIQUE en disant
+ * qu'il se répéterait) : la demande parle de quelque chose qui se répète, ou nomme une tâche planifiée. Un PATRON
+ * (« tous les… », « chaque… », « du lundi au vendredi »), pas une phrase précise.
+ */
+export function asksForRecurringTask(request: string): boolean {
+  return /\b(t[âa]ches?\s+planifi|tous\s+les\s+(jours|matins|soirs|midis|lundis|mardis|mercredis|jeudis|vendredis|samedis|dimanches|semaines)|toutes\s+les\s+semaines|chaque\s+(jour|matin|soir|midi|semaine|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)|du\s+lundi\s+au\s+vendredi|every\s+(day|morning|evening|week|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|scheduled\s+task|daily|weekdays)\b/i.test(
+    request
+  )
 }

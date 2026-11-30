@@ -84,7 +84,9 @@ function setup({ installed = ['petit:1b'], tooBig = ['gros:70b'], speeds = {}, r
       getProfile: async () => profile?.current ?? { models: { flash: 'utilise:8b', medium: 'utilise:8b', large: 'utilise:8b' }, visionModel: 'utilise:8b' }
     },
     './speedStore': store,
-    '../../shared/localSpeed': localSpeed
+    '../../shared/localSpeed': localSpeed,
+    // Étape 542 : la liste dit quels modèles ont déjà une vitesse publiée (rien à mesurer pour eux).
+    '../../shared/publishedSpeeds': { PUBLISHED_SPEEDS: { 'gros:70b': 3.1 } }
   })
   return { runner, calls, restore: () => (globalThis.fetch = realFetch) }
 }
@@ -205,8 +207,9 @@ test('étape 514 : la liste de l’écran — du plus petit au plus gros, instal
   try {
     const list = await runner.getSpeedTestModels()
     assert.deepEqual(list.map((m) => m.model), ['petit:1b', 'moyen:4b', 'utilise:8b', 'gros:70b'])
-    assert.deepEqual(list[0], { model: 'petit:1b', sizeGb: 1, installed: true, speed: null, testedAt: null })
+    assert.deepEqual(list[0], { model: 'petit:1b', sizeGb: 1, installed: true, speed: null, testedAt: null, published: false })
     assert.equal(list[1].installed, false)
+    assert.deepEqual(list.map((m) => m.published), [false, false, false, true])
   } finally {
     restore()
   }

@@ -304,9 +304,13 @@ export class VoiceClient extends EventEmitter {
     this.proc?.stdin.write(paused ? 'pause-wake\n' : 'resume-wake\n')
   }
 
-  /** Force un déclenchement manuel (touche "+"), comme si le mot d'activation "Jaris" avait été détecté. */
-  triggerWake(): void {
-    this.proc?.stdin.write('trigger\n')
+  /**
+   * Force un déclenchement manuel (touche "+"), comme si le mot d'activation "Jaris" avait été détecté. Étape 542 :
+   * `patient` (« Montrer à Jaris ») — l'écoute attend que la voix commence (PATIENT_START_MS, voice_server.py) au lieu
+   * de conclure après 0,9 s de silence.
+   */
+  triggerWake(patient = false): void {
+    this.proc?.stdin.write(patient ? 'trigger-patient\n' : 'trigger\n')
   }
 
   /** Démarre le test micro sur le micro actuellement ouvert par le sidecar : reste actif jusqu'à stopTestMic() (voir mic_test_* dans voice_server.py). */

@@ -4,6 +4,7 @@ import CapacityScan from '@/components/CapacityScan'
 import ChatPanel from '@/components/ChatPanel'
 import ChatWidget from '@/components/ChatWidget'
 import VoiceWidget from '@/components/VoiceWidget'
+import { acceleratorFromKeys, effectiveTalkShortcut } from '../shared/shortcuts'
 import ScheduledTasksPanel from '@/components/ScheduledTasksPanel'
 import MachinePanel from '@/components/MachinePanel'
 import CodePanel from '@/components/CodePanel'
@@ -618,12 +619,14 @@ export default function App(): JSX.Element {
         target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target?.isContentEditable
       if (typing) return
 
-      if (event.key === '+' && !event.repeat) {
+      // Étape 542 : le raccourci « Parler à Jaris » choisi dans Options (« + » du pavé numérique par défaut). Le main le
+      // rend à Windows tant qu'une fenêtre de Jaris a le focus (étape 328) : c'est donc l'écran qui le reconnaît ici.
+      const pressed = event.repeat ? null : acceleratorFromKeys(event)
+      if (pressed) {
         // Relit le profil à chaque pression plutôt que de garder un état React à synchroniser (voir
-        // playSoundCueIfEnabled, soundDesign.ts, même pattern) : Options → Activation (étape 81) permet de
-        // décocher cette touche si Léo préfère les deux autres façons d'activer Jaris.
+        // playSoundCueIfEnabled, soundDesign.ts, même pattern).
         void window.jaris.getProfile().catch(() => null).then((profile) => {
-          if (profile?.activationKeyEnabled === false) return
+          if (effectiveTalkShortcut(profile) !== pressed) return
           window.jaris.triggerWake()
         })
       }
