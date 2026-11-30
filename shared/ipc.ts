@@ -220,6 +220,26 @@ export interface Profile {
   activationKeyEnabled?: boolean
   activationWakeWordEnabled?: boolean
   activationOrbClickEnabled?: boolean
+  /**
+   * Étape 542 : raccourci « Parler à Jaris » choisi dans Options (format accelerator d'Electron, shared/shortcuts.ts).
+   * Absent = Ctrl+Alt+J (étape 346) ; `null` = retiré. Depuis cette étape, `activationKeyEnabled` ne règle plus que la
+   * touche « + » du pavé numérique.
+   */
+  talkShortcut?: string | null
+  /** Étape 542 : raccourci « Montrer à Jaris » (entourer une zone de l'écran). Absent ou `null` = aucun (choix de Léo). */
+  showShortcut?: string | null
+}
+
+/**
+ * Étape 542 : la zone de l'écran entourée par « Montrer à Jaris », envoyée au widget du mode en cours (Chat : pièce
+ * jointe de la barre ; Vocal : vignette dans la capsule, lue avec la prochaine phrase).
+ */
+export interface ShownImage {
+  /** Pour l'aperçu (`<img src>`). */
+  dataUrl: string
+  /** Les octets seuls, sans préfixe : ce qu'attend Ollama. */
+  base64: string
+  target: 'chat' | 'voice'
 }
 
 export interface RuntimeSetupStatus {
@@ -1648,6 +1668,14 @@ export const IPC_CHANNELS = {
   scheduledTasksRunNow: 'jaris:scheduled-tasks-run-now',
   scheduledTasksChanged: 'jaris:scheduled-tasks-changed',
   openChatConversation: 'jaris:open-chat-conversation',
+  // Étape 542 : raccourcis réglables (shared/shortcuts.ts) et « Montrer à Jaris » (entourer une zone de l'écran).
+  setShortcut: 'jaris:set-shortcut',
+  shortcutRecording: 'jaris:shortcut-recording',
+  circleFrame: 'jaris:circle-frame',
+  circleDone: 'jaris:circle-done',
+  circleCancel: 'jaris:circle-cancel',
+  shownImage: 'jaris:shown-image',
+  clearShownImage: 'jaris:clear-shown-image',
   /** main -> écran : nouvel état de la session (ou `null` quand il n'y en a plus). */
   duelChanged: 'jaris:duel-changed',
   /**

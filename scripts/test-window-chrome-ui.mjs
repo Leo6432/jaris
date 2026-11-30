@@ -156,6 +156,8 @@ test('aucun écran du rail ne met un bouton sous réduire/agrandir/fermer de Win
   await withPage(async (page) => {
     await page.waitForSelector('.rail__item')
     for (const label of ['Chat', 'Vocal', 'Code', 'Image', 'Vidéo', 'Options', 'Cerveau']) {
+      // Étape 542 : les Options ont leur propre colonne — on en sort par « Retour à Jaris ».
+      if (await page.isVisible('.rail__item:has-text("Retour à Jaris")')) await page.click('.rail__item:has-text("Retour à Jaris")')
       await page.click(`.rail__item:has-text("${label}")`)
       await page.waitForTimeout(300)
       assert.deepEqual(await underWindowButtons(page), [], `écran ${label}`)
@@ -310,6 +312,7 @@ test('façon ChatGPT : une seule colonne — modes en haut, liste au milieu, out
     assert.equal(await bg('.app-rail .panel__new .workspace__new'), 'rgba(0, 0, 0, 0)', '« Nouvelle conversation » a un fond')
     assert.equal(await page.$eval('.app-rail .rail__item--active', (el) => getComputedStyle(el).fontWeight), '650', 'mode en cours en gras')
     for (const [label, listed] of [['Vocal', false], ['Chat', true], ['Code', true], ['Image', true], ['Duel', false], ['Classement', false], ['Options', true], ['Cerveau', false], ['Vocal', false], ['Chat', true]]) {
+      if (await page.isVisible('.rail__item:has-text("Retour à Jaris")')) await page.click('.rail__item:has-text("Retour à Jaris")')
       if (label === 'Duel' || label === 'Classement') {
         await page.click('.rail__more .rail__item')
         await page.click(`.rail__menu-item:has-text("${label}")`)
@@ -321,10 +324,22 @@ test('façon ChatGPT : une seule colonne — modes en haut, liste au milieu, out
     // Options met ses sections dans la colonne.
     await page.click('.rail__item:has-text("Options")')
     assert.equal((await page.textContent('.app-sidebar__title')).trim(), 'Options')
-    assert.equal(await page.locator('.app-sidebar .options-menu__tab').count(), 6)
+    assert.equal(await page.locator('.app-sidebar .options-menu__tab').count(), 7)
     assert.equal(await page.locator('.options-page .options-page__navigation').count(), 0, 'les sections sont aussi dans la page')
+    // Étape 542 (Léo : « dans les paramètres ça doit pas utiliser la même colonne que Planifié etc. ») : leur propre
+    // colonne — « Retour à Jaris » puis les rubriques ; ni « Nouvelle conversation », ni tâches, ni modes, ni outils.
+    const railItems = await page.$$eval('.app-rail .rail__item', (els) => els.map((el) => el.textContent.trim()))
+    assert.deepEqual(railItems, ['Retour à Jaris'], `colonne d'Options : ${railItems.join(', ')}`)
+    assert.equal(await page.locator('.app-rail .workspace__new:visible').count(), 0, '« Nouvelle conversation » dans les Options')
+    const back = await page.locator('.rail__item:has-text("Retour à Jaris")').boundingBox()
+    const firstTab = await page.locator('.app-sidebar .options-menu__tab').first().boundingBox()
+    assert.ok(back.y < firstTab.y, 'le retour est au-dessus des rubriques')
     await page.click('.app-sidebar .options-menu__tab:has-text("Modèles")')
     assert.match(await page.textContent('.options-page__tab-header h3'), /Modèles/)
+    // Le retour ramène la colonne de Jaris, sur le mode d'avant.
+    await page.click('.rail__item:has-text("Retour à Jaris")')
+    assert.equal(await page.isVisible('.app-rail__group--end .rail__item:has-text("Options")'), true)
+    assert.equal(await page.locator('.options-page:not(.options-page--models)').count(), 0, 'Options toujours affichées')
     // Repliée : la barre d'icônes (noms cachés, pas de liste) ; le même bouton la rouvre.
     await page.click('.rail__item:has-text("Chat")')
     await page.click('.app-sidebar__collapse')

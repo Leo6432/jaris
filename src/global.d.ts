@@ -4,6 +4,7 @@ import type { ImageQuality } from '../shared/imageModel'
 import type { DuelAdviceEffort, DuelAdviceModel, DuelCategory, DuelOutcome, DuelSide } from '../shared/duel'
 import type { MachineView, RemoteMachineSettings } from '../shared/machine'
 import type { ScheduledTasksView, TaskDraft } from '../shared/scheduledTasks'
+import type { ShortcutKind } from '../shared/shortcuts'
 import type { McpServerView } from '../shared/mcp'
 import type { LanguageSetting } from '../shared/i18n/languages'
 import type { CodeConversationsData, CodeRepoEntry } from '../shared/codeConversations'
@@ -69,6 +70,7 @@ import type {
   ImageStudioStatus,
   VideoStudioStatus,
   Profile,
+  ShownImage,
   RuntimeSetupProgress,
   RuntimeSetupStatus,
   SoundCue,
@@ -282,6 +284,13 @@ declare global {
       scheduledTasksRunNow: (id: string) => Promise<ScheduledTasksView>
       onScheduledTasksChanged: (cb: (view: ScheduledTasksView) => void) => () => void
       onOpenChatConversation: (cb: () => void) => () => void
+      setShortcut: (kind: ShortcutKind, accelerator: string | null) => Promise<Profile | null>
+      setShortcutRecording: (recording: boolean) => void
+      getCircleFrame: () => Promise<string | null>
+      circleDone: (points: Array<[number, number]>, viewport: { width: number; height: number }) => void
+      circleCancel: () => void
+      onShownImage: (cb: (image: ShownImage | null) => void) => () => void
+      clearShownImage: () => void
       duelHistoryApp: (voteId: string, side: DuelSide) => Promise<string | null>
       duelHistoryCode: (voteId: string, side: DuelSide) => Promise<string | null>
       duelExport: (voteId?: string) => Promise<DuelExportResult>

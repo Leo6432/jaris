@@ -37,13 +37,14 @@ test('les onglets d’Options affichent bien les libellés du catalogue', () => 
   const menu = readFileSync(join(root, 'src/components/OptionsMenu.tsx'), 'utf8')
   // Le bouton peut s'étaler sur plusieurs lignes (aria-current de l'onglet affiché) : « > » sur sa propre ligne.
   const tabKeys = [...menu.matchAll(/setTab\('\w+'\)\}\s*>\s*\{t\('([\w.]+)'\)\}\s*<\/button>/g)].map((m) => m[1])
-  assert.deepEqual(tabKeys.sort(), ['options.tab.capabilities', 'options.tab.general', 'options.tab.mcp', 'options.tab.models', 'options.tab.phone', 'options.tab.voice'])
+  // Étape 542 : la rubrique « Déclencher l'écoute » reprend le titre de son ancien groupe (options.wake.group).
+  assert.deepEqual(tabKeys.sort(), ['options.tab.capabilities', 'options.tab.general', 'options.tab.mcp', 'options.tab.models', 'options.tab.phone', 'options.tab.voice', 'options.wake.group'])
 })
 
 for (const [code, messages] of catalogs) {
   test(`${code} : chaque « Options → … » désigne un onglet qui existe dans cette langue`, () => {
     const prefix = `${messages['options.title']} → `
-    const labels = ['options.tab.capabilities', 'options.tab.general', 'options.tab.mcp', 'options.tab.models', 'options.tab.phone', 'options.tab.voice'].map((key) => messages[key])
+    const labels = ['options.tab.capabilities', 'options.tab.general', 'options.tab.mcp', 'options.tab.models', 'options.tab.phone', 'options.tab.voice', 'options.wake.group'].map((key) => messages[key])
     let seen = 0
     const wrong = []
     for (const [key, text] of Object.entries(messages)) {

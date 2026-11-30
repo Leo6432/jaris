@@ -57,6 +57,7 @@ const { VoicePipeline } = loadTsModule('electron/services/voicePipeline.ts', {
   './memoryStore': { listMemoryTitles: async () => [] },
   './ollama': { structuredChat: async () => '' },
   '../config': { config: {} },
+  './vision': { IMAGE_CHAT_SYSTEM_PROMPT: '', describeImage: async () => '' },
   './requestJournal': { appendJournal: noop, formatElapsed: () => '' },
   '../../shared/voiceActivity': { activityFromLog: () => null, formatActivity: () => '', thinkingActivity: () => '' }
 })

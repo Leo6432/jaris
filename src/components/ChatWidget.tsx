@@ -136,6 +136,20 @@ export default function ChatWidget({ inactive = false }: { inactive?: boolean })
     return window.jaris.onChatStreamToken((delta) => setReply((prev) => prev + delta))
   }, [])
 
+  // Étape 542 (« Montrer à Jaris ») : la zone entourée arrive comme une image jointe ; la barre repart d'une question
+  // neuve (une réponse précédente encore affichée est remise au repos), clavier prêt pour la question.
+  useEffect(() => {
+    return window.jaris.onShownImage?.((image) => {
+      if (!image || image.target !== 'chat') return
+      setQuestion(null)
+      setReply('')
+      setError(null)
+      setProgress(null)
+      setAttachment({ dataUrl: image.dataUrl, base64: image.base64, name: t('show.attachmentName') })
+      inputRef.current?.focus()
+    })
+  }, [])
+
   // Même raison que dans ChatPanel : un appel d'outil peut prendre longtemps sans fragment de réponse. Les
   // journaux techniques sont transformés en état humain ; « Outil appelé » et le résultat brut ne doivent
   // jamais apparaître dans le widget.

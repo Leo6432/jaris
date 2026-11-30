@@ -56,6 +56,16 @@ const overrides = {
     return window.__profile ?? { name: 'Léo' }
   },
   saveProfile: async () => {},
+  // Étape 542 : l'enregistreur de raccourcis (le main revérifie, et peut refuser avec la vraie raison).
+  setShortcut: async (kind, accelerator) => {
+    window.__shortcuts = [...(window.__shortcuts ?? []), [kind, accelerator]]
+    if (window.__shortcutRefusal) throw new Error(window.__shortcutRefusal)
+    window.__profile = { ...(window.__profile ?? { name: 'Léo' }), [kind === 'talk' ? 'talkShortcut' : 'showShortcut']: accelerator }
+    return window.__profile
+  },
+  setShortcutRecording: (recording) => {
+    window.__recording = [...(window.__recording ?? []), recording]
+  },
   patchProfile: async (change) => {
     // Déjà nettoyée par le preload (ipcErrorMessage à la source), comme toute erreur réelle.
     if (window.__patchFails) throw new Error('Disque plein : réglage non enregistré.')
@@ -255,7 +265,8 @@ async function openRanking(page) {
 test('onglets réduits : les anciens onglets Micro/Activation/Mise à jour/Stockage/Historique ont disparu', options, async () => {
   await withOptions(async (page) => {
     const labels = await page.$$eval('.options-menu__tab', (els) => els.map((el) => el.textContent?.trim()))
-    assert.deepEqual(labels, ['Ce que Jaris sait faire', 'Voix', 'Modèles', 'Jaris partout', 'Outils MCP', 'Général'], `onglets affichés : ${labels.join(', ')}`)
+    // Étape 542 (Léo : « une rubrique juste pour Déclencher l'écoute ») : la rubrique suit Voix.
+    assert.deepEqual(labels, ['Ce que Jaris sait faire', 'Voix', "Déclencher l'écoute", 'Modèles', 'Jaris partout', 'Outils MCP', 'Général'], `onglets affichés : ${labels.join(', ')}`)
     assert.doesNotMatch(await page.textContent('body'), /Mobile connecté/)
   })
 })
@@ -273,10 +284,14 @@ test('Voix regroupe VRAIMENT le sélecteur de voix, le micro et l’activation s
     // portait qu'UNE ligne, la carte à une seule ligne que la maquette dit d'éliminer) ; "Comment déclencher
     // l'écoute" est redevenu "Déclencher l'écoute" (copie exacte de la maquette).
     const titles = await page.$$eval('.options-menu__section--voix .options-menu__section-title', (els) => els.map((el) => el.textContent))
-    assert.deepEqual(titles, ['La voix de Jaris', 'Son et périphériques', "Déclencher l'écoute"])
+    // Étape 542 : « Déclencher l'écoute » est devenue sa propre rubrique (avec les raccourcis), juste après Voix.
+    assert.deepEqual(titles, ['La voix de Jaris', 'Son et périphériques'])
     // Un réglage de chaque ancien onglet, pour prouver qu'il ne s'agit pas que des titres.
     assert.ok((await page.textContent('.options-menu__section--voix')).includes('Tester le micro'), 'le test micro doit être présent')
-    assert.ok((await page.textContent('.options-menu__section--voix')).includes('Dire « Jaris » à voix haute'), 'la case Activation doit être présente')
+    await page.click('.options-menu__tab:has-text("Déclencher l")')
+    const wakeTitles = await page.$$eval('.options-menu__section--ecoute .options-menu__section-title', (els) => els.map((el) => el.textContent))
+    assert.deepEqual(wakeTitles, ["Lancer l'écoute", 'Raccourcis'])
+    assert.ok((await page.textContent('.options-menu__section--ecoute')).includes('Dire « Jaris » à voix haute'), 'la case Activation doit être présente')
   })
 })
 
@@ -1136,6 +1151,7 @@ test('Modèles : modèle d’image déjà téléchargé → aucune note de tél�
 
 test('Voix : le test du mot « Jaris » regroupe les essais en tableau — réussites, puis chaque mot raté avec son nombre de fois', options, async () => {
   await withOptions(async (page) => {
+    await page.click('.options-menu__tab:has-text("Déclencher l")')
     const row = page.locator('.options-menu__row', { hasText: 'Tester le mot « Jaris »' })
     await row.locator('button').click()
     assert.equal(await page.evaluate(() => window.__wakeTest), 'on')
@@ -1187,7 +1203,8 @@ test('Voix : le test micro dit POURQUOI il ne démarre pas quand l’écoute cha
     const color = await page.$eval('.options-menu__voice-test-issue', (el) => getComputedStyle(el).color)
     assert.notEqual(color, 'rgb(0, 0, 0)', 'le message doit être habillé par le CSS de Jaris')
 
-    // Même garde sur le test du mot « Jaris », message affiché sous CE test-là.
+    // Même garde sur le test du mot « Jaris », message affiché sous CE test-là (étape 542 : dans sa rubrique).
+    await page.click('.options-menu__tab:has-text("Déclencher l")')
     const wakeRow = page.locator('.options-menu__row', { hasText: 'Tester le mot « Jaris »' })
     await wakeRow.locator('button').click()
     await page.waitForFunction(() => document.querySelectorAll('.options-menu__voice-test-issue').length === 1)
@@ -1286,7 +1303,7 @@ test('accessibilité : onglet affiché marqué, voix nommées, menus du micro et
     await page.waitForSelector('.options-menu__voice-picker')
     assert.deepEqual(
       await page.$$eval('.options-menu__tab', (tabs) => tabs.map((tab) => [tab.textContent, tab.getAttribute('aria-current')])),
-      [['Ce que Jaris sait faire', null], ['Voix', 'page'], ['Modèles', null], ['Jaris partout', null], ['Outils MCP', null], ['Général', null]]
+      [['Ce que Jaris sait faire', null], ['Voix', 'page'], ["Déclencher l'écoute", null], ['Modèles', null], ['Jaris partout', null], ['Outils MCP', null], ['Général', null]]
     )
     // Pastilles de voix : plus seulement « M1 », mais ce qu'elle est, et laquelle est choisie.
     const m1 = page.getByRole('button', { name: 'M1 : Vive, énergique' })
@@ -1396,5 +1413,54 @@ test('étape 538 : Général → « Son au démarrage », activé par défaut, c
     await toggle.click()
     await page.waitForFunction(() => (window.__patched ?? []).some((c) => 'startupSound' in c))
     assert.equal(JSON.stringify(await page.evaluate(() => window.__patched.find((c) => 'startupSound' in c))), '{"startupSound":false}')
+  })
+})
+
+// Étape 542 (Léo : « utilise pas … plus …, juste ça enregistre : on fait le raccourci qu'on veut et c'est bon »).
+test('Déclencher l’écoute : un clic sur la case, les touches voulues, c’est enregistré ; la vraie raison d’un refus', options, async () => {
+  await withOptions(async (page) => {
+    await page.click('.options-menu__tab:has-text("Déclencher l")')
+    const talk = page.getByRole('button', { name: 'Parler à Jaris' })
+    const show = page.getByRole('button', { name: "Montrer à Jaris (entourer l'écran)" })
+    assert.equal(await talk.textContent(), 'Ctrl+Alt+J', 'Ctrl+Alt+J tant que Léo n’a rien changé')
+    assert.equal(await show.textContent(), 'Cliquer pour choisir', 'pas de raccourci par défaut pour « Montrer »')
+    // Un seul bouton par ligne : pas de « Modifier » ni de touches séparées par des « + ».
+    assert.equal(await page.locator('.options-menu__section--ecoute .shortcut-recorder button:has-text("Modifier")').count(), 0)
+
+    await show.click()
+    assert.equal(await show.textContent(), 'Appuie sur les touches…')
+    assert.deepEqual(await page.evaluate(() => window.__recording), [true], 'Jaris rend ses raccourcis pendant l’enregistrement')
+    // Une touche seule ou un modificateur seul ne termine rien.
+    await page.keyboard.press('a')
+    await page.keyboard.down('Control')
+    await page.keyboard.down('Shift')
+    assert.equal(await page.evaluate(() => window.__shortcuts), undefined)
+    await page.keyboard.press('KeyE')
+    await page.keyboard.up('Shift')
+    await page.keyboard.up('Control')
+    await page.waitForFunction(() => document.querySelector(`[aria-label="Montrer à Jaris (entourer l'écran)"]`).textContent === 'Ctrl+Maj+E')
+    assert.deepEqual(await page.evaluate(() => window.__shortcuts), [['show', 'Control+Shift+E']])
+    assert.deepEqual(await page.evaluate(() => window.__recording), [true, false], 'raccourcis rendus à Jaris après')
+
+    // Refusé par le main (déjà pris par une autre application) : la vraie raison, sous la case.
+    await page.evaluate(() => { window.__shortcutRefusal = 'Ce raccourci est déjà pris par une autre application. Choisis-en un autre.' })
+    await talk.click()
+    await page.keyboard.press('Control+Alt+KeyK')
+    await page.waitForSelector('.shortcut-recorder__error')
+    assert.match(await page.textContent('.shortcut-recorder__error'), /déjà pris par une autre application/)
+    assert.equal(await talk.textContent(), 'Ctrl+Alt+J', 'l’ancien raccourci reste')
+
+    // Échap annule sans rien changer ; la croix retire le raccourci.
+    await page.evaluate(() => { window.__shortcutRefusal = null; window.__shortcuts = [] })
+    await show.click()
+    await page.keyboard.press('Escape')
+    assert.equal(await show.textContent(), 'Ctrl+Maj+E')
+    await page.click(`.shortcut-recorder:has([aria-label="Montrer à Jaris (entourer l'écran)"]) .shortcut-recorder__remove`)
+    await page.waitForFunction(() => document.querySelector(`[aria-label="Montrer à Jaris (entourer l'écran)"]`).textContent === 'Cliquer pour choisir')
+    assert.deepEqual(await page.evaluate(() => window.__shortcuts), [['show', null]])
+    // La case en cours d'enregistrement se voit (liseré turquoise de l'orbe).
+    await show.click()
+    const border = await show.evaluate((el) => getComputedStyle(el).borderTopColor)
+    assert.notEqual(border, await talk.evaluate((el) => getComputedStyle(el).borderTopColor))
   })
 })

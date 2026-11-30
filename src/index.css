@@ -12269,19 +12269,20 @@ input.reply-ui__field-input {
   color: var(--island-danger);
 }
 /* L'image jointe : une petite vignette dans la barre, avec sa croix pour la retirer. */
+/* Étape 542 (prototype « Montrer à Jaris » validé) : assez grande pour reconnaître ce qu'on a montré, avec le liseré de l'orbe. */
 .chat-widget__thumb {
   position: relative;
   flex: 0 0 auto;
-  width: 28px;
-  height: 28px;
+  width: 58px;
+  height: 40px;
 }
 .chat-widget__thumb img {
   display: block;
-  width: 28px;
-  height: 28px;
+  width: 58px;
+  height: 40px;
   object-fit: cover;
-  border-radius: 7px;
-  border: 1px solid var(--island-line);
+  border-radius: 8px;
+  box-shadow: 0 0 0 1.5px #33e6c8, 0 0 10px rgba(51, 230, 200, 0.45);
 }
 .chat-widget__thumb-remove {
   position: absolute;
@@ -12300,11 +12301,11 @@ input.reply-ui__field-input {
 }
 .chat-widget__question-image {
   display: block;
-  max-width: 120px;
-  max-height: 80px;
+  max-width: 180px;
+  max-height: 120px;
   object-fit: cover;
   border-radius: 10px;
-  border: 1px solid var(--island-line);
+  box-shadow: 0 0 0 1.5px #33e6c8;
 }
 
 /* Étape 436 : « Tout tester » ou « Choisir les modèles » (mêmes cases que le choix des modèles d'un duel), avec ce qui
@@ -13078,4 +13079,198 @@ input.reply-ui__field-input {
   color: var(--hud-text-dim);
   font-size: 13px;
   line-height: 1.5;
+}
+
+/* ============================================================================
+   Étape 542 — « Montrer à Jaris » : l'écran figé (CircleCapture.tsx), fenêtre plein écran à part.
+   La capture figée, un léger voile, le bord turquoise de l'orbe, la consigne en haut, le trait au canvas.
+   ============================================================================ */
+.circle-capture {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: #000;
+  cursor: crosshair;
+  user-select: none;
+}
+.circle-capture__frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  pointer-events: none;
+}
+.circle-capture__veil {
+  position: absolute;
+  inset: 0;
+  background: rgba(5, 12, 20, 0.3);
+  transition: background 200ms ease;
+  pointer-events: none;
+}
+.circle-capture__veil--clear {
+  background: rgba(5, 12, 20, 0);
+}
+.circle-capture__trace {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.circle-capture__edge {
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 0 0 2px #33e6c8, inset 0 0 40px rgba(51, 230, 200, 0.45);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 200ms ease;
+}
+.circle-capture--ready .circle-capture__edge {
+  opacity: 1;
+}
+.circle-capture__hint {
+  position: absolute;
+  top: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 16px 9px 12px;
+  border-radius: 999px;
+  background: rgba(10, 14, 20, 0.86);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(51, 230, 200, 0.35);
+  pointer-events: none;
+}
+.circle-capture__cancel {
+  font-weight: 400;
+  color: #9fb3c8;
+  margin-left: 6px;
+}
+.circle-capture__dot {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #c9fff6, #33e6c8 45%, #0b8a78 100%);
+  box-shadow: 0 0 12px #33e6c8;
+}
+
+/* Étape 542 : la zone montrée dans la capsule vocale, sous l'orbe et le statut (prototype validé). */
+.voice-island__shown {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 2px 14px 12px 12px;
+  color: var(--island-text);
+}
+.voice-island__shown img {
+  width: 96px;
+  height: 66px;
+  object-fit: cover;
+  border-radius: 10px;
+  box-shadow: 0 0 0 1.5px #33e6c8, 0 0 14px rgba(51, 230, 200, 0.45);
+}
+.voice-island__shown-label {
+  flex: 1;
+  min-width: 0;
+  font-size: 13.5px;
+  color: var(--island-text-dim);
+}
+.voice-island__shown-remove {
+  flex: 0 0 auto;
+  padding: 4px 6px;
+  font-size: 13px;
+  color: var(--island-text-dim);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.app--widget-collapsed .voice-island__shown {
+  display: none;
+}
+
+/* Étape 542 : l'enregistreur de raccourci d'Options (ShortcutRecorder.tsx) — une case, un clic, les touches voulues. */
+.shortcut-recorder {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  min-width: 0;
+}
+.shortcut-recorder__controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.shortcut-recorder__key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 180px;
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid var(--hud-line);
+  background: var(--hud-panel-raised);
+  color: var(--hud-text);
+  font-family: var(--hud-font-mono);
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.shortcut-recorder__key--empty {
+  font-family: inherit;
+  font-weight: 400;
+  color: var(--hud-text-dim);
+}
+.shortcut-recorder__key--recording {
+  font-family: inherit;
+  font-weight: 500;
+  color: #33e6c8;
+  border-color: #33e6c8;
+  box-shadow: 0 0 0 1px #33e6c8, 0 0 14px rgba(51, 230, 200, 0.35);
+}
+/* Même couleur active que la colonne en clair (étape 540) : le turquoise de l'orbe est illisible sur blanc. */
+@media (prefers-color-scheme: light) {
+  .shortcut-recorder__key--recording {
+    color: #0b8a78;
+    border-color: #0b8a78;
+    box-shadow: 0 0 0 1px #0b8a78, 0 0 14px rgba(11, 138, 120, 0.3);
+  }
+}
+.shortcut-recorder__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: shortcut-recorder-pulse 1s ease-in-out infinite;
+}
+@keyframes shortcut-recorder-pulse {
+  50% {
+    opacity: 0.3;
+  }
+}
+.shortcut-recorder__remove {
+  padding: 6px 8px;
+  font-size: 14px;
+  color: var(--hud-text-dim);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.shortcut-recorder__error {
+  margin: 0;
+  max-width: 320px;
+  font-size: 12.5px;
+  text-align: right;
+  color: var(--hud-danger);
 }

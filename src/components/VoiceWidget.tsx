@@ -82,9 +82,12 @@ interface VoiceWidgetProps {
   activity: string | null
   audioElRef: RefObject<HTMLAudioElement>
   onOpen: () => void
+  /** Étape 542 : la zone de l'écran montrée à Jaris, lue avec la phrase dite (null : aucune). */
+  shownImage?: string | null
+  onRemoveShown?: () => void
 }
 
-export default function VoiceWidget({ emotion, transcript, reply, activity, audioElRef, onOpen }: VoiceWidgetProps): JSX.Element {
+export default function VoiceWidget({ emotion, transcript, reply, activity, audioElRef, onOpen, shownImage = null, onRemoveShown }: VoiceWidgetProps): JSX.Element {
   const resting = emotion === 'idle'
   // Ce qui s'écrit dans la capsule : pendant l'écoute, les mots entendus en direct ; pendant la réflexion, ce que
   // Jaris fait (recherche, outil) ; sinon son état.
@@ -125,6 +128,24 @@ export default function VoiceWidget({ emotion, transcript, reply, activity, audi
           )}
         </span>
       </div>
+      {/* Étape 542 (prototype validé) : ce qui a été entouré reste visible tant que Jaris ne l'a pas lu. */}
+      {shownImage && !resting && (
+        <div className="voice-island__shown">
+          <img src={shownImage} alt={t('show.attachmentName')} />
+          <span className="voice-island__shown-label">{t('show.shownLabel')}</span>
+          {onRemoveShown && (
+            <button
+              type="button"
+              className="voice-island__shown-remove"
+              onClick={onRemoveShown}
+              title={t('composer.attachment.remove')}
+              aria-label={t('composer.attachment.remove')}
+            >
+              ✕
+            </button>
+          )}
+        </div>
+      )}
       <div className="voice-island__body" aria-hidden={!open}>
         {question && <p className="voice-island__question">{t('common.quoted', { text: question })}</p>}
         {answer && <p className="voice-island__reply">{answer}</p>}

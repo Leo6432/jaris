@@ -45,21 +45,26 @@ test('toutes les fenêtres passent par la même garde, et plus aucune n’ouvre 
 })
 
 test('la touche + n’est réservée que si elle est activée, et jamais quand Jaris a le focus', () => {
-  const sync = main.slice(main.indexOf('function syncWakeShortcut('), main.indexOf('function setWakeShortcutWanted('))
-  assert.match(sync, /const wanted = wakeShortcutWanted && BrowserWindow\.getFocusedWindow\(\) === null/)
+  const sync = main.slice(main.indexOf('function syncWakeShortcut('), main.indexOf('function syncShowShortcut('))
+  // Étape 542 : la liste suit les réglages (touche +, raccourci « Parler à Jaris » choisi), rendue pendant l'enregistrement.
+  assert.match(sync, /BrowserWindow\.getFocusedWindow\(\) === null && !shortcutsPaused \? wantedWakeAccelerators : \[\]/)
   assert.match(sync, /globalShortcut\.unregister\(accelerator\)/)
-  assert.match(sync, /for \(const accelerator of WAKE_SHORTCUTS\)/)
-  // Étape 346 : un portable sans pavé numérique ouvre la barre du Chat par Ctrl+Alt+J, avec les mêmes règles.
-  assert.match(main, /const WAKE_SHORTCUTS = \[WAKE_SHORTCUT, 'Control\+Alt\+J'\]/)
+  const apply = main.slice(main.indexOf('function applyShortcutSettings('), main.indexOf('function setShortcutsPaused('))
+  assert.match(apply, /if \(profile\?\.activationKeyEnabled !== false\) list\.push\(WAKE_SHORTCUT\)/)
+  // Étape 346 puis 542 : Ctrl+Alt+J par défaut (portable sans pavé numérique), réglable, une seule règle partagée.
+  assert.match(apply, /const talk = effectiveTalkShortcut\(profile\)/)
   const code = main.split('\n').filter((line) => !/^\s*(\*|\/\/)/.test(line)).join('\n')
-  assert.equal(code.match(/globalShortcut\.register\(/g).length, 1, 'enregistrée à un seul endroit, sous condition')
+  // Trois endroits seulement : l'écoute (sous condition), « Montrer à Jaris », et l'essai d'un raccourci aussitôt rendu.
+  assert.equal(code.match(/globalShortcut\.register\(/g).length, 3)
+  const probe = main.slice(main.indexOf('function shortcutAvailable('), main.indexOf('async function setShortcut('))
+  assert.match(probe, /globalShortcut\.register\(accelerator, \(\) => \{\}\)\) return false\n\s*globalShortcut\.unregister\(accelerator\)/)
   assert.match(main, /app\.on\('browser-window-focus', syncWakeShortcutSoon\)/)
   assert.match(main, /app\.on\('browser-window-blur', syncWakeShortcutSoon\)/)
-  assert.match(main, /readProfileAtStartup\(\)\n\s*if \(profile === undefined\) return\n\s*setWakeShortcutWanted\(profile\?\.activationKeyEnabled !== false\)/)
+  assert.match(main, /readProfileAtStartup\(\)\n\s*if \(profile === undefined\) return\n\s*applyShortcutSettings\(profile \?\? null\)/)
   for (const channel of ['IPC_CHANNELS.saveProfile,', 'IPC_CHANNELS.patchProfile,']) {
     const at = main.indexOf(channel)
     assert.ok(at > -1, channel)
-    assert.match(main.slice(at, at + 400), /setWakeShortcutWanted\(/, `${channel} remet la touche à jour`)
+    assert.match(main.slice(at, at + 400), /applyShortcutSettings\(/, `${channel} remet les raccourcis à jour`)
   }
 })
 

@@ -154,7 +154,11 @@ async function withPage(colorScheme, width, flags, run) {
   }
 }
 
-const openMode = (page, label) => page.click(`.app-rail .rail__item:has-text("${label}")`)
+// Étape 542 : les Options ont leur propre colonne — on en sort par « Retour à Jaris » avant de choisir un mode.
+const openMode = async (page, label) => {
+  if (label !== 'Options' && (await page.isVisible('.app-rail .rail__item:has-text("Retour à Jaris")'))) await page.click('.app-rail .rail__item:has-text("Retour à Jaris")')
+  await page.click(`.app-rail .rail__item:has-text("${label}")`)
+}
 const openOptions = async (page, tab) => {
   await openMode(page, 'Options')
   await page.click(`.options-page__navigation button:has-text("${tab}")`)

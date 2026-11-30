@@ -32,6 +32,7 @@ const ENTRY = `
 import { createRoot } from 'react-dom/client'
 import ChatWidget, { computeReplyDismissDelayMs } from './src/components/ChatWidget'
 import VoiceWidget from './src/components/VoiceWidget'
+import CircleCapture from './src/components/CircleCapture'
 
 window.__computeReplyDismissDelayMs = computeReplyDismissDelayMs
 window.__heights = []
@@ -69,8 +70,18 @@ const overrides = {
     window.__openedChatBar += 1
     window.__renderChatWidget(false)
   },
-  getProfile: async () => ({ name: 'Léo', soundEffectsEnabled: false })
+  getProfile: async () => ({ name: 'Léo', soundEffectsEnabled: false }),
+  // Étape 542 : « Montrer à Jaris » — la zone envoyée par le main, et l'écran figé.
+  onShownImage: (listener) => {
+    window.__shownListeners = [...(window.__shownListeners ?? []), listener]
+    return () => { window.__shownListeners = window.__shownListeners.filter((entry) => entry !== listener) }
+  },
+  clearShownImage: () => { window.__shownCleared = (window.__shownCleared ?? 0) + 1 },
+  getCircleFrame: async () => window.__circleFrame ?? null,
+  circleDone: (points, viewport) => { window.__circleDone = { points, viewport } },
+  circleCancel: () => { window.__circleCancelled = (window.__circleCancelled ?? 0) + 1 }
 }
+window.__emitShown = (image) => (window.__shownListeners ?? []).forEach((listener) => listener(image))
 
 window.jaris = new Proxy({}, {
   get: (_target, name) => {
@@ -103,6 +114,12 @@ window.__renderVoice = (emotion, transcript, reply, activity) => root.render(
     <VoiceWidget emotion={emotion} transcript={transcript} reply={reply} activity={activity} audioElRef={audio} onOpen={() => { window.__openedSettings += 1 }} />
   </div>
 )
+window.__renderVoiceShown = (emotion, shown) => root.render(
+  <div className={\`app app--widget\${emotion === 'idle' ? ' app--widget-collapsed' : ''}\`}>
+    <VoiceWidget emotion={emotion} transcript="" reply="" activity={null} audioElRef={audio} onOpen={() => {}} shownImage={shown} onRemoveShown={() => window.jaris.clearShownImage()} />
+  </div>
+)
+window.__renderCircle = () => root.render(<CircleCapture />)
 window.__renderVoiceRest = () => root.render(
   <div className="app app--widget app--widget-collapsed">
     <VoiceWidget emotion="idle" transcript="" reply="" activity={null} audioElRef={audio} onOpen={() => {}} />
@@ -791,4 +808,120 @@ test('widget Chat : glisser une image ouvre la barre, la joint, et elle part ave
     assert.equal(sent[0], '')
     assert.ok(typeof sent[1] === 'string' && sent[1].length > 20 && !sent[1].startsWith('data:'), 'l’image part en base64, sans préfixe')
   })
+})
+
+// --- Étape 542 (« Montrer à Jaris », prototype validé par Léo) ----------------------------------------------------
+
+/** Une petite image (PNG) dessinée dans la page : la zone qu'aurait entourée Léo. */
+const ZONE = () => {
+  const canvas = document.createElement('canvas')
+  canvas.width = 120
+  canvas.height = 80
+  const ctx = canvas.getContext('2d')
+  ctx.fillStyle = '#d33'
+  ctx.fillRect(0, 0, 120, 80)
+  const dataUrl = canvas.toDataURL('image/png')
+  return { dataUrl, base64: dataUrl.split(',')[1] }
+}
+
+test('étape 542 : la zone montrée arrive dans la barre du Chat comme pièce jointe, et part avec la question', options, async () => {
+  await withWidget(async (page) => {
+    await page.setViewportSize({ width: 460, height: 400 })
+    // Une zone destinée au widget vocal n'atterrit jamais dans le Chat.
+    await page.evaluate((zone) => window.__emitShown({ ...new Function(`return (${zone})()`)(), target: 'voice' }), ZONE.toString())
+    await page.waitForTimeout(100)
+    assert.equal(await page.locator('.chat-widget__thumb').count(), 0)
+    await page.evaluate((zone) => window.__emitShown({ ...new Function(`return (${zone})()`)(), target: 'chat' }), ZONE.toString())
+    await page.waitForSelector('.chat-widget__thumb img')
+    // Assez grande pour reconnaître ce qu'on a montré (prototype validé : 58×40), avec le liseré turquoise.
+    const thumb = await page.$eval('.chat-widget__thumb img', (img) => {
+      const rect = img.getBoundingClientRect()
+      return { width: rect.width, height: rect.height, shadow: getComputedStyle(img).boxShadow }
+    })
+    assert.deepEqual([thumb.width, thumb.height], [58, 40])
+    assert.match(thumb.shadow, /51, 230, 200/)
+    assert.equal(await page.$eval('.chat-widget__input', (el) => document.activeElement === el), true, 'clavier prêt pour la question')
+    await page.evaluate(() => window.__emitShown(null))
+    assert.equal(await page.locator('.chat-widget__thumb').count(), 1, 'la vignette du Chat ne dépend pas de celle de la voix')
+    await page.fill('.chat-widget__input', 'Pourquoi ça plante ?')
+    await page.press('.chat-widget__input', 'Enter')
+    await page.waitForSelector('.chat-widget__question-image')
+    const sent = await page.evaluate(() => window.__sent.at(-1))
+    assert.equal(sent[0], 'Pourquoi ça plante ?')
+    assert.ok(sent[1] && sent[1].length > 100, 'l’image part avec la question')
+    const shown = await page.$eval('.chat-widget__question-image', (img) => img.getBoundingClientRect().width)
+    assert.ok(shown > 100, `image de la question lisible (${shown}px)`)
+  })
+})
+
+test('étape 542 : dans la capsule vocale, la zone montrée reste visible jusqu’à sa lecture, et se retire', options, async () => {
+  await withWidget(async (page) => {
+    await page.setViewportSize({ width: 500, height: 460 })
+    const zone = await page.evaluate((code) => new Function(`return (${code})()`)().dataUrl, ZONE.toString())
+    await page.evaluate((shown) => window.__renderVoiceShown('listening', shown), zone)
+    await page.waitForSelector('.voice-island__shown img')
+    // La capsule change de forme en s'animant : mesurer une fois l'animation finie (sinon, faux échec sous charge).
+    await page.waitForFunction(() => document.getAnimations().length === 0 && document.querySelector('.voice-island__shown img').complete)
+    const box = await page.$eval('.voice-island__shown img', (img) => {
+      const rect = img.getBoundingClientRect()
+      const island = img.closest('.voice-island').getBoundingClientRect()
+      return { width: rect.width, height: rect.height, inside: rect.right <= island.right && rect.bottom <= island.bottom }
+    })
+    assert.deepEqual(box, { width: 96, height: 66, inside: true })
+    assert.equal(await page.textContent('.voice-island__shown-label'), 'Tu as montré ceci à Jaris')
+    await page.click('.voice-island__shown-remove')
+    assert.equal(await page.evaluate(() => window.__shownCleared), 1)
+    // Au repos (capsule repliée), rien n'est dessiné.
+    await page.evaluate((shown) => window.__renderVoiceShown('idle', shown), zone)
+    // root.render ne dessine pas de façon synchrone : attendre le rendu (sinon le test lit l'état d'avant).
+    await page.waitForFunction(() => document.querySelector('.app--widget-collapsed') !== null)
+    assert.equal(await page.locator('.voice-island__shown').count(), 0)
+  }, 'dark')
+})
+
+test('étape 542 : l’écran figé — on entoure à la souris, le trait se dessine, la zone part ; Échap et clic droit annulent', options, async () => {
+  await withWidget(async (page) => {
+    await page.setViewportSize({ width: 1000, height: 640 })
+    await page.evaluate(() => {
+      const canvas = document.createElement('canvas')
+      canvas.width = 1000
+      canvas.height = 640
+      const ctx = canvas.getContext('2d')
+      ctx.fillStyle = '#123'
+      ctx.fillRect(0, 0, 1000, 640)
+      window.__circleFrame = canvas.toDataURL('image/jpeg')
+      window.__renderCircle()
+    })
+    await page.waitForSelector('.circle-capture--ready .circle-capture__frame')
+    assert.equal(await page.textContent('.circle-capture__hint'), 'Entoure ce que tu veux montrer à JarisÉchap pour annuler')
+    const frame = await page.$eval('.circle-capture__frame', (img) => [img.getBoundingClientRect().width, img.getBoundingClientRect().height])
+    assert.deepEqual(frame, [1000, 640], 'l’image figée couvre tout l’écran')
+    // Un clic n'est pas une zone : rien ne part.
+    await page.mouse.click(300, 300)
+    await page.waitForTimeout(400)
+    assert.equal(await page.evaluate(() => window.__circleDone), undefined)
+    // Le trait suit la souris (pixels turquoise sur le canvas pendant le tracé).
+    const ring = Array.from({ length: 40 }, (_, i) => [500 + Math.cos((i / 40) * 2 * Math.PI) * 120, 320 + Math.sin((i / 40) * 2 * Math.PI) * 80])
+    await page.mouse.move(...ring[0])
+    await page.mouse.down()
+    for (const point of ring.slice(1, 25)) await page.mouse.move(...point)
+    await page.waitForTimeout(50)
+    const lit = await page.$eval('.circle-capture__trace', (canvas) => {
+      const ratio = canvas.width / canvas.clientWidth
+      const [r, g, b, a] = canvas.getContext('2d').getImageData(Math.round(620 * ratio), Math.round(320 * ratio), 1, 1).data
+      return { r, g, b, a }
+    })
+    assert.ok(lit.a > 0 && lit.g > 150 && lit.b > 150, `trait turquoise sous la souris : ${JSON.stringify(lit)}`)
+    for (const point of ring.slice(25)) await page.mouse.move(...point)
+    await page.mouse.up()
+    await page.waitForFunction(() => window.__circleDone)
+    const done = await page.evaluate(() => window.__circleDone)
+    assert.deepEqual(done.viewport, { width: 1000, height: 640 })
+    assert.equal(done.points.length, 40)
+    assert.deepEqual(done.points[0], [620, 320])
+    // Échap et clic droit annulent.
+    await page.keyboard.press('Escape')
+    await page.mouse.click(100, 100, { button: 'right' })
+    assert.equal(await page.evaluate(() => window.__circleCancelled), 2)
+  }, 'dark')
 })

@@ -77,6 +77,7 @@ const ICON_MORE = 'M4 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0M11 12a1 1 0 1 0 2 0a1 1 0 1
 /** Le crayon « nouveau » (le même que Workspace.tsx). */
 const ICON_NEW = 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z'
 const ICON_TASKS = 'M8 2v4M16 2v4M3 9h18M5 4h14a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM9 15l2 2 4-4'
+const ICON_BACK = 'M15 18l-6-6 6-6'
 const ICON_MACHINE = 'M4 4h16v6H4zM4 14h16v6H4zM8 7h.01M8 17h.01'
 
 const ICON_BRAIN =
@@ -299,6 +300,9 @@ export default function App(): JSX.Element {
   const [newModels, setNewModels] = useState<string[]>([])
   // Étape 252 : ce que Jaris fait pendant une demande vocale (« Je réfléchis… 12 s »), `null` hors demande.
   const [voiceActivity, setVoiceActivity] = useState<string | null>(null)
+  // Étape 542 : la zone de l'écran montrée à Jaris, affichée dans la capsule vocale jusqu'à sa lecture.
+  const [shownImage, setShownImage] = useState<string | null>(null)
+  useEffect(() => window.jaris.onShownImage?.((image) => setShownImage(image && image.target === 'voice' ? image.dataUrl : null)), [])
   const [appMode, setAppMode] = useState<AppMode>('voice')
   const [ollamaVersionStatus, setOllamaVersionStatus] = useState<OllamaVersionStatus | null>(null)
   const [ollamaPopupDismissed, setOllamaPopupDismissed] = useState(false)
@@ -856,7 +860,14 @@ export default function App(): JSX.Element {
             <div className="panel__new" ref={setNewSlot} hidden={!panelOpen || !hasList || screenShown} />
             {/* Étape 541 : sur un écran sans liste (Tâches planifiées, Vocal, Duel, Options…), « Nouvelle conversation »
                 reste en haut, comme ChatGPT : elle ouvre le Chat sur une conversation neuve. */}
-            {panelOpen && (screenShown || !currentMode.panel) && (
+            {/* Étape 542 (Léo : « dans les paramètres ça doit pas utiliser la même colonne que Planifié etc. ») : les Options
+                ont leur propre colonne — un retour vers Jaris, puis leurs rubriques ; ni modes, ni tâches, ni outils. */}
+            {optionsShown && (
+              <div className="app-rail__group app-rail__group--back">
+                <RailButton label={t('options.back')} icon={ICON_BACK} active={false} onClick={() => setOptionsShown(false)} />
+              </div>
+            )}
+            {panelOpen && !optionsShown && (screenShown || !currentMode.panel) && (
               <div className="panel__new">
                 <button className="workspace__new" onClick={() => void window.jaris.createConversation().then(() => selectMode('chat'))} title={t('chat.new')}>
                   <LineIcon d={ICON_NEW} size={18} />
@@ -865,9 +876,12 @@ export default function App(): JSX.Element {
               </div>
             )}
             {/* Étape 541 : les tâches planifiées, sous « Nouvelle conversation » (prototype validé par Léo). */}
+            {!optionsShown && (
             <div className="app-rail__group app-rail__group--tasks">
               <RailButton label={t('scheduled.title')} icon={ICON_TASKS} active={tasksShown} onClick={openTasks} />
             </div>
+            )}
+            {!optionsShown && (
             <div className="app-rail__group">
               {MODES.filter(({ id }) => !MORE_MODES.includes(id)).map(({ id, label, title, icon }) => (
                 <RailButton
@@ -881,6 +895,7 @@ export default function App(): JSX.Element {
               ))}
               <RailMoreMenu active={!screenShown && MORE_MODES.includes(appMode)} current={appMode} onSelect={selectMode} />
             </div>
+            )}
             {/* La liste de l'écran (conversations, projets, images, vidéos, sections d'Options). */}
             <section className="app-sidebar" aria-label={listTitle} hidden={!panelOpen || !hasList}>
               {optionsShown && (
@@ -890,6 +905,7 @@ export default function App(): JSX.Element {
               )}
               <div className="panel__list" ref={setRecentsSlot} />
             </section>
+            {!optionsShown && (
             <div className="app-rail__group app-rail__group--end">
               {/* Étape 437 (Léo : « un bouton à gauche, Machine ») : la pastille dit qu'une machine louée fait tourner les modèles. */}
               <div className={`rail__machine${machineConnected ? ' rail__machine--on' : ''}`}>
@@ -931,6 +947,7 @@ export default function App(): JSX.Element {
                 {t('app.local')}{appVersion ? ` · v${appVersion}` : ''}
               </div>
             </div>
+            )}
           </nav>
 
           <main className="app-main">
@@ -1149,6 +1166,8 @@ export default function App(): JSX.Element {
         activity={voiceActivity}
         audioElRef={audioRef}
         onOpen={() => window.jaris.openSettings()}
+        shownImage={shownImage}
+        onRemoveShown={() => window.jaris.clearShownImage()}
       />
       {widgetAudio}
     </div>

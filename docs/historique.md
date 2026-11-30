@@ -13638,3 +13638,46 @@ prévue : « la lancer au démarrage ».
   disque : ordre, pas de relance, notification, erreur réelle gardée, changement d'heure ; liste blanche ; « Déplacer »),
   test-window-chrome-ui (entrée avant les modes, créer « chaque vendredi 18:30 », désactiver, lancer, supprimer).
 - Vérifié par les tests ; pas encore en usage réel sur Windows (notification, clic sur la notification).
+
+## Étape 542 — « Montrer à Jaris » (entourer l'écran), raccourcis réglables, Options dans leur propre colonne (0.88.0)
+
+Léo : « ajouter la possibilité d'entourer avec la souris pour Jaris » ; « dès qu'on appuie ça se fige, l'écran, on peut
+entourer, et la souris lance un trait derrière elle pour bien voir ce qu'on a montré » ; « ça doit pas ouvrir Jaris, on
+doit l'utiliser avec les widgets » ; Options : « ça doit pas utiliser la même colonne que Planifié etc. », « une rubrique
+juste pour Déclencher l'écoute, avec tout Déclencher l'écoute plus raccourcis », « juste ça enregistre, on fait le
+raccourci qu'on veut et c'est bon ». Prototypes filmés (grande fenêtre, puis widgets) et maquettes d'Options validés.
+- **Montrer à Jaris** (main.ts `showToJaris`, `circleCapture.ts`, `CircleCapture.tsx`, `shared/circle.ts`) : la capture
+  de l'écran sous la souris est prise AVANT tout affichage (pixels réels), puis une fenêtre plein écran au-dessus de tout
+  (`screen-saver`, invisible aux captures) l'affiche figée : voile, bord turquoise, consigne, trait lumineux de l'orbe
+  (3 passes : halo, trait, cœur blanc ; un dessin par image affichée). Échap, clic droit ou quitter la fenêtre annulent ;
+  un clic ou un trait minuscule (< 24 px) laisse recommencer. La zone (boîte de la trace + 8 px) est découpée dans la
+  capture d'ORIGINE côté main (texte net), réduite à 1280 px de large au plus. Seule la fenêtre de l'écran figé est
+  écoutée (identifiant de l'expéditeur vérifié).
+- Arrivée **dans le widget du mode en cours**, jamais la grande fenêtre (ouverte, elle s'écarte d'abord en widget comme
+  pour le pilotage) : Chat → pièce jointe de la barre (vignette 58×40 au liseré turquoise, clavier prêt) ; Vocal →
+  vignette 96×66 dans la capsule, Jaris écoute, la phrase dite part avec la zone vers le modèle de VISION (même chemin
+  que l'image jointe du Chat, `describeImage`), puis la zone est oubliée (lue, retirée par ✕, ou phrase vide). Modes
+  sans widget (Code, Image…) ou Options ouvertes : notification qui dit quoi faire, rien ne se fige.
+- **Raccourcis réglables** (`shared/shortcuts.ts`, seule source des règles) : « Parler à Jaris » = Ctrl+Alt+J tant que
+  rien n'est changé (un profil qui avait décoché « touche + » avant cette étape garde Ctrl+Alt+J coupé), « Montrer à
+  Jaris » = aucun au départ (choix de Léo). Accepté : Ctrl/Alt/Win + une touche, ou une touche F / du pavé seule —
+  jamais une lettre seule ni Maj + lettre (elle serait volée à tout le PC). Le main revérifie (forme, doublon dans
+  Jaris, déjà pris par une autre application — essayé pour de vrai avec `globalShortcut`, rendu aussitôt) et renvoie la
+  vraie raison. Pendant l'enregistrement, Jaris rend tous ses raccourcis (sinon l'ancien se déclencherait), au plus
+  tard après une minute. « Montrer » est réservé en permanence ; l'écoute garde la règle de l'étape 328 (rendue quand
+  une fenêtre de Jaris a le focus). « touche + » ne règle plus que le pavé numérique.
+- **Options** : rubrique « Déclencher l'écoute » (après Voix) = « Lancer l'écoute » (touche +, cercle, mot « Jaris »,
+  test) + « Raccourcis » (`ShortcutRecorder` : une case, un clic, les touches, ✕ pour retirer, Échap annule). Colonne
+  propre : « Retour à Jaris » puis les rubriques ; ni Nouvelle conversation, ni tâches, ni modes, ni outils.
+- 24 langues (24 textes ; Ctrl = « Strg » en allemand, Maj/Shift/Umschalt/Mayús…). Ancien texte « touche + (ou
+  Ctrl+Alt+J) » retiré ; « réactive le clic… dans Options → Voix » renvoie désormais vers « Déclencher l'écoute ».
+- Tests (mordent) : test-show-to-jaris.mjs (raccourcis, découpe, écran figé avec faux Electron : bon écran, pixels réels,
+  garde de l'expéditeur, annulations, réduction), test-voice-pipeline-346 (zone lue une seule fois, oubliée sans phrase),
+  test-chat-widget-ui (pièce jointe, capsule, vrai tracé à la souris dans un navigateur : pixels turquoise, clic ignoré,
+  Échap/clic droit), test-options-reorganization-ui (enregistreur, refus réel, Échap, ✕), test-window-chrome-ui
+  (colonne d'Options), test-main-guards (règles d'enregistrement).
+- Vérifié par les tests et le build ; PAS encore en usage réel sur Windows (globalShortcut, fenêtre figée au-dessus de
+  la barre des tâches, focus de l'écran figé, multi-écrans à échelles différentes).
+- Au passage (suite complète) : deux nouveaux tests échouaient sous charge seulement — mesure prise avant le rendu de
+  React ou avant l'affichage de la fausse fenêtre. Ils attendent maintenant l'état réel (jamais un délai fixe) et
+  mordent toujours ; un test attendait encore « Options → Voix » dans le message du clic désactivé.

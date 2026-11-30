@@ -16,6 +16,8 @@ import { listMemoryTitles } from './memoryStore'
 import { appendJournal, formatElapsed } from './requestJournal'
 import { activityFromLog, formatActivity, thinkingActivity } from '../../shared/voiceActivity'
 import { t } from '../../shared/i18n'
+import { IMAGE_CHAT_SYSTEM_PROMPT, describeImage } from './vision'
+import { config } from '../config'
 
 /** Retour à idle après une erreur (pas d'audio en cours, donc pas besoin d'attendre une fin de lecture). */
 const ERROR_IDLE_DELAY_MS = 2500
@@ -184,6 +186,8 @@ export class VoicePipeline extends EventEmitter {
    */
   private busy = false
   private pendingAdditions: string[] = []
+  /** Étape 542 : la zone de l'écran montrée à Jaris (base64), lue avec la prochaine phrase puis oubliée. */
+  private shownImage: string | null = null
   /**
    * Étape 346 : phrases arrivées pendant la réflexion mais qui ne s'y fusionnent pas (réflexion déjà longue, ou action
    * déjà faite sur le PC) — traitées comme nouvelles demandes une fois la réponse en cours donnée. Avant, tout était
@@ -309,6 +313,13 @@ export class VoicePipeline extends EventEmitter {
   /** Étape 214 : transcrit un message vocal du téléphone avec le modèle déjà chargé pour le micro. */
   transcribeFile(path: string): Promise<string> {
     return this.voice.transcribeFile(path)
+  }
+
+  /** Étape 542 : « Montrer à Jaris » (ou `null` : retirée, utilisée, ou phrase vide). Annoncé par 'shownImage'. */
+  setShownImage(base64: string | null): void {
+    if (this.shownImage === base64) return
+    this.shownImage = base64
+    this.emit('shownImage', base64)
   }
 
   triggerWake(): void {
@@ -454,6 +465,8 @@ export class VoicePipeline extends EventEmitter {
       if (combined) this.emit('transcript', combined)
 
       if (!combined) {
+        // Étape 542 : une zone montrée sans phrase dite ne reste pas en attente pour une demande future sans rapport.
+        this.setShownImage(null)
         await this.speak(t('voice.heardNothing'))
         break
       }
@@ -487,6 +500,7 @@ export class VoicePipeline extends EventEmitter {
       let reply = ''
       let aborted = false
       let generatedImage: string | undefined
+      let shownUsed = false
       // Étape 207 : la phrase telle que Jaris va la traiter — corrigée si le correcteur est actif et a trouvé
       // un mot mal compris, sinon exactement ce qui a été entendu.
       let question = combined
@@ -516,7 +530,14 @@ export class VoicePipeline extends EventEmitter {
         // visible ici, sans avoir à redémarrer Jaris ni changer d'onglet dans un ordre précis.
         // Étape 253 : à la voix, seuls les échanges récents (VOICE_CONTEXT_MAX_AGE_MS) — pas la recette d'il y a 3 h.
         const history = await getSessionHistory({ maxAgeMs: VOICE_CONTEXT_MAX_AGE_MS })
-        reply = await converse(
+        // Étape 542 (« Montrer à Jaris ») : une zone de l'écran entourée juste avant — la phrase dite porte sur elle.
+        // Même chemin que l'image jointe du Chat (chatSession.ts) : le modèle de vision répond, sa réponse est dite.
+        const shown = this.shownImage
+        if (shown) {
+          this.emit('log', t('chat.readingImage'))
+          reply = await describeImage(shown, question, profile?.visionModel ?? config.ollama.visionModel, IMAGE_CHAT_SYSTEM_PROMPT, controller.signal)
+          shownUsed = true
+        } else reply = await converse(
           question,
           profile?.name ?? null,
           // Passe par main.ts (fireReminder) : notification Windows en plus de la voix, comme depuis le Chat.
@@ -568,6 +589,7 @@ export class VoicePipeline extends EventEmitter {
         continue
       }
 
+      if (shownUsed) this.setShownImage(null)
       pushSessionExchange(question, reply)
 
       // En arrière-plan, sans attendre : la mémoire longue durée s'enrichit toute seule à partir de la

@@ -185,6 +185,8 @@ import { appIconFor, createAppIcon, createTrayIcon, trayIconFor, writeTaskbarIco
 import { isOrbEmotion, type OrbEmotion } from '../shared/emotionColors'
 import { languageState, loadLanguageSetting, saveLanguageSetting } from './services/language'
 import { t } from '../shared/i18n'
+import { effectiveShowShortcut, effectiveTalkShortcut, parseAccelerator } from '../shared/shortcuts'
+import { circleCancel, circleCaptureOpen, circleDone, circleFrameFor, startCircleCapture } from './services/circleCapture'
 import type { LanguageSetting } from '../shared/i18n/languages'
 import { VoicePipeline } from './services/voicePipeline'
 import { listAudioInputDevices } from './services/voiceClient'
@@ -243,6 +245,7 @@ import {
   type TestResultsExportResult,
   type SpeedExportResult,
   type Profile,
+  type ShownImage,
   type SoundCue,
   type VoiceReplyPayload,
   type VoiceSetupStatusPayload,
@@ -1528,6 +1531,11 @@ async function startVoicePipeline(): Promise<void> {
   })
   pipeline.on('reminder', fireReminder)
   pipeline.on('transcript', (text: string) => broadcast(IPC_CHANNELS.transcript, text))
+  // Étape 542 : la zone montrée suit l'état du pipeline (retirée, utilisée par la phrase, phrase vide).
+  pipeline.on('shownImage', (base64: string | null) => {
+    if (!base64) currentShownImage = null
+    broadcast(IPC_CHANNELS.shownImage, base64 ? currentShownImage : null)
+  })
   pipeline.on('activity', (text: string | null) => broadcast(IPC_CHANNELS.voiceActivity, text))
   pipeline.on('reply', (payload: VoiceReplyPayload) => broadcast(IPC_CHANNELS.reply, payload))
   // Étape 346 : ce qui est dit à voix haute apparaît aussi dans le Chat, sans attendre un changement de fenêtre.
@@ -1608,9 +1616,16 @@ const WAKE_SHORTCUT = 'numadd'
  * s'ouvrir que par la voix. Ctrl+Alt+J (J comme Jaris) existe sur tous les claviers et ne sert à rien sous Windows ;
  * mêmes règles que « + » : réglage d'Options, et rendue tant qu'une fenêtre de Jaris a le focus.
  */
-const WAKE_SHORTCUTS = [WAKE_SHORTCUT, 'Control+Alt+J']
-let wakeShortcutWanted = false
+/** Étape 542 : la liste réservée suit les réglages (touche « + », raccourci « Parler à Jaris » choisi dans Options). */
+let wantedWakeAccelerators: string[] = []
 const registeredWakeShortcuts = new Set<string>()
+/**
+ * Étape 542 : pendant qu'Options enregistre un nouveau raccourci, Jaris rend TOUS les siens — sinon appuyer sur le
+ * raccourci déjà choisi le déclencherait au lieu de l'enregistrer. Rendu au plus tard après une minute (écran fermé
+ * en route).
+ */
+let shortcutsPaused = false
+let shortcutsPauseTimer: ReturnType<typeof setTimeout> | null = null
 
 function onWakeShortcut(accelerator: string): void {
   console.log(`[jaris] Raccourci global ${accelerator} déclenché (pipeline ${pipeline ? 'prêt' : 'PAS prêt'}).`)
@@ -1618,20 +1633,20 @@ function onWakeShortcut(accelerator: string): void {
   void getProfile()
     .catch(() => null)
     .then((profile) => {
-      if (profile?.activationKeyEnabled === false) return
+      if (accelerator === WAKE_SHORTCUT ? profile?.activationKeyEnabled === false : effectiveTalkShortcut(profile) !== accelerator) return
       triggerVisibleWake()
     })
 }
 
 function syncWakeShortcut(): void {
-  const wanted = wakeShortcutWanted && BrowserWindow.getFocusedWindow() === null
-  for (const accelerator of WAKE_SHORTCUTS) {
-    if (wanted === registeredWakeShortcuts.has(accelerator)) continue
-    if (!wanted) {
-      globalShortcut.unregister(accelerator)
-      registeredWakeShortcuts.delete(accelerator)
-      continue
-    }
+  const wanted = new Set(BrowserWindow.getFocusedWindow() === null && !shortcutsPaused ? wantedWakeAccelerators : [])
+  for (const accelerator of [...registeredWakeShortcuts]) {
+    if (wanted.has(accelerator)) continue
+    globalShortcut.unregister(accelerator)
+    registeredWakeShortcuts.delete(accelerator)
+  }
+  for (const accelerator of wanted) {
+    if (registeredWakeShortcuts.has(accelerator)) continue
     try {
       if (globalShortcut.register(accelerator, () => onWakeShortcut(accelerator))) registeredWakeShortcuts.add(accelerator)
       else {
@@ -1645,10 +1660,130 @@ function syncWakeShortcut(): void {
   }
 }
 
-/** Options → Voix, « touche + » : relu au démarrage et à chaque enregistrement du profil. */
-function setWakeShortcutWanted(wanted: boolean): void {
-  wakeShortcutWanted = wanted
+
+/** Étape 542 : « Montrer à Jaris », réservé tout le temps (même Jaris au premier plan) — c'est Léo qui l'a choisi. */
+let showAccelerator: string | null = null
+let showRegistered: string | null = null
+
+function syncShowShortcut(): void {
+  const wanted = shortcutsPaused ? null : showAccelerator
+  if (showRegistered === wanted) return
+  if (showRegistered) {
+    globalShortcut.unregister(showRegistered)
+    showRegistered = null
+  }
+  if (!wanted) return
+  try {
+    if (globalShortcut.register(wanted, () => void showToJaris())) showRegistered = wanted
+    else console.warn(`[jaris] Impossible de réserver le raccourci « Montrer à Jaris » ${wanted} (déjà pris par une autre appli).`)
+  } catch (err) {
+    console.warn(`[jaris] Raccourci « Montrer à Jaris » ${wanted} invalide : ${err instanceof Error ? err.message : String(err)}`)
+  }
+}
+
+/** Étape 542 : la zone montrée en attente dans le widget vocal (celle du Chat devient une pièce jointe de la barre). */
+let currentShownImage: ShownImage | null = null
+
+function notifyShowProblem(body: string): void {
+  if (Notification.isSupported()) new Notification({ title: t('show.title'), body }).show()
+}
+
+/** Envoie au widget, une fois sa page chargée (un widget tout juste créé n'écoute pas encore). */
+function sendToWidget(channel: string, payload: unknown): void {
+  const win = widgetWindow
+  if (!win || win.isDestroyed()) return
+  if (win.webContents.isLoading()) win.webContents.once('did-finish-load', () => win.webContents.send(channel, payload))
+  else win.webContents.send(channel, payload)
+}
+
+/**
+ * Étape 542 (Léo : « ça doit pas ouvrir Jaris, on doit l'utiliser avec les widgets ») : « Montrer à Jaris ». L'écran se
+ * fige, Léo entoure une zone, elle arrive dans le widget du mode en cours — barre du Chat (pièce jointe, il tape sa
+ * question) ou capsule vocale (vignette, Jaris écoute et lit la zone avec la phrase dite). La grande fenêtre, si elle
+ * était ouverte, s'écarte d'abord en widget : on montre ce qu'il y a derrière Jaris.
+ */
+async function showToJaris(): Promise<void> {
+  if (!startupRevealed || circleCaptureOpen()) return
+  if (optionsOpen) return notifyShowProblem(t('show.closeOptions'))
+  if (modeWithoutWidget()) return notifyShowProblem(t('show.needsWidget'))
+  const target: ShownImage['target'] = currentWidgetMode() === 'chat' ? 'chat' : 'voice'
+  if (target === 'voice') {
+    const reason = listeningUnavailable()
+    if (reason !== null || !pipeline) return reportWakeUnavailable(reason ?? t('main.voiceNotReady'))
+  }
+  if (fullWindow && !fullWindow.isDestroyed() && fullWindow.isVisible() && !fullWindow.isMinimized()) {
+    fullWindow.hide()
+    showWidgetWindow()
+    applyListeningForActiveMode()
+    // Le temps que Windows retire vraiment la fenêtre avant la capture (même délai que le pilotage).
+    await new Promise((resolve) => setTimeout(resolve, 400))
+  }
+  let result: Awaited<ReturnType<typeof startCircleCapture>>
+  try {
+    result = await startCircleCapture()
+  } catch (err) {
+    return notifyShowProblem(t('show.captureFailed', { error: err instanceof Error ? err.message : String(err) }))
+  }
+  if (!result) return
+  const shown: ShownImage = { ...result, target }
+  if (target === 'chat') {
+    openChatWidgetBar()
+    sendToWidget(IPC_CHANNELS.shownImage, shown)
+    return
+  }
+  currentShownImage = shown
+  pipeline?.setShownImage(shown.base64)
+  triggerVisibleWake()
+}
+
+/** Options : relu au démarrage et à chaque enregistrement du profil. */
+function applyShortcutSettings(profile: Profile | null): void {
+  const list: string[] = []
+  if (profile?.activationKeyEnabled !== false) list.push(WAKE_SHORTCUT)
+  const talk = effectiveTalkShortcut(profile)
+  if (talk && !list.includes(talk)) list.push(talk)
+  wantedWakeAccelerators = list
   syncWakeShortcut()
+  showAccelerator = effectiveShowShortcut(profile)
+  syncShowShortcut()
+}
+
+function setShortcutsPaused(paused: boolean): void {
+  shortcutsPaused = paused
+  if (shortcutsPauseTimer) clearTimeout(shortcutsPauseTimer)
+  shortcutsPauseTimer = paused ? setTimeout(() => setShortcutsPaused(false), 60_000) : null
+  syncWakeShortcut()
+  syncShowShortcut()
+}
+
+/** Un raccourci libre ? Essayé pour de vrai : seul Windows sait si une autre application l'a déjà pris. */
+function shortcutAvailable(accelerator: string): boolean {
+  if (registeredWakeShortcuts.has(accelerator) || showRegistered === accelerator) return true
+  try {
+    if (!globalShortcut.register(accelerator, () => {})) return false
+    globalShortcut.unregister(accelerator)
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** Étape 542 : Options → Déclencher l'écoute → Raccourcis. Revérifié ici (forme, doublon, déjà pris ailleurs). */
+async function setShortcut(kind: unknown, value: unknown): Promise<Profile | null> {
+  if (kind !== 'talk' && kind !== 'show') throw new Error(t('shortcut.error.invalid'))
+  const accelerator = value === null ? null : parseAccelerator(value)
+  if (value !== null && !accelerator) throw new Error(t('shortcut.error.invalid'))
+  const profile = await getProfile()
+  if (accelerator) {
+    const other = kind === 'talk' ? effectiveShowShortcut(profile) : effectiveTalkShortcut(profile)
+    if (accelerator === other || (accelerator === WAKE_SHORTCUT && profile?.activationKeyEnabled !== false)) {
+      throw new Error(t('shortcut.error.duplicate'))
+    }
+    if (!shortcutAvailable(accelerator)) throw new Error(t('shortcut.error.taken'))
+  }
+  const updated = await patchProfile(kind === 'talk' ? { talkShortcut: accelerator } : { showShortcut: accelerator })
+  applyShortcutSettings(updated)
+  return updated
 }
 
 // Un peu après l'évènement : pendant la perte de focus, Windows peut encore dire la fenêtre active, et passer d'une
@@ -1727,13 +1862,20 @@ app.whenReady().then(async () => {
   ipcMain.handle(IPC_CHANNELS.getProfile, () => getProfile())
   ipcMain.handle(IPC_CHANNELS.saveProfile, async (_event, profile: Profile) => {
     await saveProfile(profile)
-    setWakeShortcutWanted(profile.activationKeyEnabled !== false)
+    applyShortcutSettings(profile)
   })
   ipcMain.handle(IPC_CHANNELS.patchProfile, async (_event, change: Partial<Profile>): Promise<Profile | null> => {
     const updated = await patchProfile(change)
-    if (updated) setWakeShortcutWanted(updated.activationKeyEnabled !== false)
+    if (updated) applyShortcutSettings(updated)
     return updated
   })
+  // Étape 542 : raccourcis réglables et « Montrer à Jaris » (écran figé : seule sa fenêtre est écoutée, circleCapture.ts).
+  ipcMain.handle(IPC_CHANNELS.setShortcut, (_event, kind: unknown, value: unknown) => setShortcut(kind, value))
+  ipcMain.on(IPC_CHANNELS.shortcutRecording, (_event, recording: unknown) => setShortcutsPaused(recording === true))
+  ipcMain.handle(IPC_CHANNELS.circleFrame, (event) => circleFrameFor(event.sender.id))
+  ipcMain.on(IPC_CHANNELS.circleDone, (event, points: unknown, viewport: unknown) => circleDone(event.sender.id, points, viewport))
+  ipcMain.on(IPC_CHANNELS.circleCancel, (event) => circleCancel(event.sender.id))
+  ipcMain.on(IPC_CHANNELS.clearShownImage, () => pipeline?.setShownImage(null))
   ipcMain.handle(IPC_CHANNELS.openMemoryFolder, async () => {
     await ensureMemoryDir()
     await shell.openPath(getMemoryDir())
@@ -2888,7 +3030,7 @@ app.whenReady().then(async () => {
   // — jamais l'écran de premier lancement, dont le premier enregistrement écraserait le vrai profil.
   const profile = await readProfileAtStartup()
   if (profile === undefined) return
-  setWakeShortcutWanted(profile?.activationKeyEnabled !== false)
+  applyShortcutSettings(profile ?? null)
   onboardingDone = Boolean(profile?.capacityScanDone)
   // Étape 165 : lancé par Windows à l'ouverture de session (Options → Général), Jaris s'affiche en grand au
   // lieu de démarrer discrètement — « dès que le PC démarre on voit la fenêtre Jaris et pas le fond d'écran ».

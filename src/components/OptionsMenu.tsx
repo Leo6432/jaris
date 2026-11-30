@@ -18,6 +18,8 @@ import { CAPABILITIES } from '../../shared/capabilities'
 import AppUpdateProgress from './AppUpdateProgress'
 import { SettingGroup, SettingRow, Toggle } from './SettingsLayout'
 import AnywhereSettings from './AnywhereSettings'
+import ShortcutRecorder from './ShortcutRecorder'
+import { effectiveShowShortcut, effectiveTalkShortcut } from '../../shared/shortcuts'
 import McpSettings from './McpSettings'
 import MyModelPicks from './MyModelPicks'
 import MemoryModeChoice from './MemoryModeChoice'
@@ -124,7 +126,7 @@ export function groupWakeHeard(heard: WakeTestHeardPayload[]): WakeTestRow[] {
 // même onglet chez ChatGPT/Claude (thème, langue, effacer les discussions...). 9 onglets -> 5.
 // Étape 214 : « Téléphone » revient (Léo : « on va faire parler depuis son téléphone »), cette fois pour
 // parler à Jaris depuis le téléphone — rien à voir avec l'ancien onglet Mobile connecté retiré à l'étape 116.
-type Tab = 'capacites' | 'voix' | 'modeles' | 'telephone' | 'mcp' | 'general'
+type Tab = 'capacites' | 'voix' | 'ecoute' | 'modeles' | 'telephone' | 'mcp' | 'general'
 
 /**
  * Titre (étape 534 : plus de sous-titre, Léo ne veut plus de petits textes — voir docs/textes-retires.md) en tête de chaque page de réglages (design importé, "Options Jaris.dc.html") —
@@ -136,6 +138,8 @@ type Tab = 'capacites' | 'voix' | 'modeles' | 'telephone' | 'mcp' | 'general'
  */
 const TAB_META: Partial<Record<Tab, { title: MessageKey }>> = {
   voix: { title: 'options.tab.voice' },
+  // Étape 542 (Léo : « une rubrique juste pour Déclencher l'écoute, avec tout Déclencher l'écoute plus raccourcis »).
+  ecoute: { title: 'options.wake.group' },
   modeles: { title: 'options.tab.models' },
   telephone: { title: 'options.tab.phone' },
   mcp: { title: 'options.tab.mcp' },
@@ -798,6 +802,13 @@ export default function OptionsMenu({ embedded = false, navSlot = null }: Option
           {t('options.tab.voice')}
         </button>
         <button
+          className={`options-menu__tab${tab === 'ecoute' ? ' options-menu__tab--active' : ''}`}
+          aria-current={tab === 'ecoute' ? 'page' : undefined}
+          onClick={() => setTab('ecoute')}
+        >
+          {t('options.wake.group')}
+        </button>
+        <button
           className={`options-menu__tab${tab === 'modeles' ? ' options-menu__tab--active' : ''}`}
           aria-current={tab === 'modeles' ? 'page' : undefined}
           onClick={() => setTab('modeles')}
@@ -1057,11 +1068,15 @@ export default function OptionsMenu({ embedded = false, navSlot = null }: Option
                 </p>
               )}
             </SettingGroup>
+          </div>
+        )}
 
-            <SettingGroup title={t('options.wake.group')}>
-              <SettingRow label={t('options.wake.key')}>
+        {tab === 'ecoute' && (
+          <div className="options-menu__section options-menu__section--ecoute">
+            <SettingGroup title={t('options.wake.listenGroup')}>
+              <SettingRow label={t('options.wake.numpadKey')}>
                 <Toggle
-                  label={t('options.wake.key')}
+                  label={t('options.wake.numpadKey')}
                   checked={profile?.activationKeyEnabled !== false}
                   onChange={(next) => void toggleActivationKey(next)}
                 />
@@ -1126,6 +1141,25 @@ export default function OptionsMenu({ embedded = false, navSlot = null }: Option
                   )}
                 </div>
               )}
+            </SettingGroup>
+            {/* Étape 542 : les raccourcis s'enregistrent en un clic (ShortcutRecorder) ; « Montrer à Jaris » sans raccourci au départ. */}
+            <SettingGroup title={t('options.shortcuts.group')}>
+              <SettingRow label={t('options.shortcuts.talk')}>
+                <ShortcutRecorder
+                  kind="talk"
+                  value={profile ? effectiveTalkShortcut(profile) : null}
+                  label={t('options.shortcuts.talk')}
+                  onSaved={() => void window.jaris.getProfile().then((fresh) => fresh && setProfile(fresh))}
+                />
+              </SettingRow>
+              <SettingRow label={t('options.shortcuts.show')}>
+                <ShortcutRecorder
+                  kind="show"
+                  value={effectiveShowShortcut(profile)}
+                  label={t('options.shortcuts.show')}
+                  onSaved={() => void window.jaris.getProfile().then((fresh) => fresh && setProfile(fresh))}
+                />
+              </SettingRow>
             </SettingGroup>
           </div>
         )}

@@ -173,7 +173,8 @@ test('un changement d’état seul ne fait jamais apparaître de raison, mais me
 
 test('clic désactivé dans Options → Voix : le bouton et l’orbe disent où le réactiver au lieu de ne rien faire', options, async () => {
   await withVoiceScreen(async (page) => {
-    const expected = 'Le clic pour parler est désactivé : réactive « Clic sur le cercle de Jaris » dans Options → Voix.'
+    // Étape 542 : le réglage a rejoint la rubrique « Déclencher l'écoute ».
+    const expected = "Le clic pour parler est désactivé : réactive « Clic sur le cercle de Jaris » dans Options → Déclencher l'écoute."
     const leaveAndComeBack = async () => {
       await page.click('.rail__item:has-text("Chat")')
       await page.click('.rail__item:has-text("Vocal")')

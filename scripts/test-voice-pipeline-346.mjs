@@ -32,7 +32,7 @@ class FakeVoiceClient extends EventEmitter {
 }
 
 const noop = () => {}
-const harness = { converse: async () => 'Réponse.', exchanges: [], audio: null, journal: [], ttsError: null }
+const harness = { converse: async () => 'Réponse.', describeImage: async () => 'Vu.', exchanges: [], audio: null, journal: [], ttsError: null }
 const { VoicePipeline, normalizeSpokenSymbols, isPresenceCheck, wavDurationMs, speechFallbackIdleMs } = loadTsModule('electron/services/voicePipeline.ts', {
   events: { EventEmitter },
   crypto: { randomUUID: () => 'id' },
@@ -52,7 +52,8 @@ const { VoicePipeline, normalizeSpokenSymbols, isPresenceCheck, wavDurationMs, s
   './appLauncher': { installedAppNames: async () => [] },
   './memoryStore': { listMemoryTitles: async () => [] },
   './ollama': { structuredChat: async () => '', preferLoadedModel: async (_c, preferred) => preferred },
-  '../config': { config: { ollama: { model: 'm', numCtx: 8192 } } },
+  '../config': { config: { ollama: { model: 'm', numCtx: 8192, visionModel: 'vision-par-defaut' } } },
+  './vision': { IMAGE_CHAT_SYSTEM_PROMPT: 'prompt-image', describeImage: (...args) => harness.describeImage(...args) },
   './requestJournal': { appendJournal: async (lines) => { harness.journal.push(...lines) }, formatElapsed: () => '' },
   '../../shared/voiceActivity': { activityFromLog: () => null, formatActivity: () => '', thinkingActivity: () => '' }
 })
@@ -347,4 +348,43 @@ test('étape 505 : lecture à voix haute impossible — « Oups », et la VRAIE 
   } finally {
     harness.ttsError = null
   }
+})
+
+// Étape 542 (« Montrer à Jaris ») : la zone entourée part avec la phrase dite suivante vers le modèle de vision (même
+// chemin que l'image jointe du Chat), puis elle est oubliée — jamais réutilisée pour une demande sans rapport.
+test('étape 542 : la zone montrée est lue avec la phrase suivante, une seule fois', async () => {
+  const asked = []
+  const seen = []
+  harness.converse = async (question) => {
+    asked.push(question)
+    return 'Réponse normale.'
+  }
+  harness.describeImage = async (image, question, model, prompt) => {
+    seen.push([image, question, model, prompt])
+    return 'C’est un tableau de Van Gogh.'
+  }
+  const { pipeline, voice } = await started()
+  const announced = []
+  pipeline.on('shownImage', (image) => announced.push(image))
+  pipeline.setShownImage('ZONE')
+  voice.emit('transcript', 'C’est quel tableau ?')
+  await wait(30)
+  assert.deepEqual(seen, [['ZONE', 'C’est quel tableau ?', 'vision-par-defaut', 'prompt-image']])
+  assert.deepEqual(asked, [], 'la conversation normale n’a pas répondu à la place de la vision')
+  assert.deepEqual(announced, ['ZONE', null], 'la vignette disparaît une fois la zone lue')
+  voice.emit('transcript', 'Et quelle heure est-il ?')
+  await wait(30)
+  assert.equal(seen.length, 1, 'la zone n’est pas relue pour la demande suivante')
+  assert.deepEqual(asked, ['Et quelle heure est-il ?'])
+})
+
+test('étape 542 : une zone montrée sans phrase dite est oubliée', async () => {
+  harness.describeImage = async () => assert.fail('rien à lire')
+  const { pipeline, voice } = await started()
+  const announced = []
+  pipeline.on('shownImage', (image) => announced.push(image))
+  pipeline.setShownImage('ZONE')
+  voice.emit('transcript', '')
+  await wait(30)
+  assert.deepEqual(announced, ['ZONE', null])
 })

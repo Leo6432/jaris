@@ -4,6 +4,7 @@ import type { ImageQuality } from '../shared/imageModel'
 import type { DuelAdviceEffort, DuelAdviceModel, DuelCategory, DuelOutcome, DuelSide } from '../shared/duel'
 import type { MachineView, RemoteMachineSettings } from '../shared/machine'
 import type { ScheduledTasksView, TaskDraft } from '../shared/scheduledTasks'
+import type { ShortcutKind } from '../shared/shortcuts'
 import type { McpServerView } from '../shared/mcp'
 import { contextBridge, ipcRenderer } from 'electron'
 import { ipcErrorMessage } from '../shared/ipcError'
@@ -70,6 +71,7 @@ import {
   type ModelChoiceInfo,
   type ModelChoiceMode,
   type Profile,
+  type ShownImage,
   type RuntimeSetupProgress,
   type RuntimeSetupStatus,
   type SoundCue,
@@ -330,6 +332,15 @@ const api = {
   scheduledTasksRunNow: (id: string): Promise<ScheduledTasksView> => invoke(IPC_CHANNELS.scheduledTasksRunNow, id),
   onScheduledTasksChanged: (cb: (view: ScheduledTasksView) => void) => subscribe(IPC_CHANNELS.scheduledTasksChanged, cb),
   onOpenChatConversation: (cb: () => void) => subscribe(IPC_CHANNELS.openChatConversation, cb),
+  // Étape 542 : raccourcis réglables et « Montrer à Jaris ».
+  setShortcut: (kind: ShortcutKind, accelerator: string | null): Promise<Profile | null> => invoke(IPC_CHANNELS.setShortcut, kind, accelerator),
+  setShortcutRecording: (recording: boolean): void => ipcRenderer.send(IPC_CHANNELS.shortcutRecording, recording),
+  getCircleFrame: (): Promise<string | null> => invoke(IPC_CHANNELS.circleFrame),
+  circleDone: (points: Array<[number, number]>, viewport: { width: number; height: number }): void =>
+    ipcRenderer.send(IPC_CHANNELS.circleDone, points, viewport),
+  circleCancel: (): void => ipcRenderer.send(IPC_CHANNELS.circleCancel),
+  onShownImage: (cb: (image: ShownImage | null) => void) => subscribe(IPC_CHANNELS.shownImage, cb),
+  clearShownImage: (): void => ipcRenderer.send(IPC_CHANNELS.clearShownImage),
   duelHistoryApp: (voteId: string, side: DuelSide): Promise<string | null> => invoke(IPC_CHANNELS.duelHistoryApp, voteId, side),
   duelHistoryCode: (voteId: string, side: DuelSide): Promise<string | null> => invoke(IPC_CHANNELS.duelHistoryCode, voteId, side),
   duelExport: (voteId?: string): Promise<DuelExportResult> => invoke(IPC_CHANNELS.duelExport, voteId),

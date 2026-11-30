@@ -14,6 +14,7 @@ import '@fontsource-variable/instrument-sans/wght.css'
 import '@fontsource/geist-mono/latin-400.css'
 import '@fontsource/geist-mono/latin-500.css'
 import App from './App'
+import CircleCapture from './components/CircleCapture'
 import ScreenScan from './components/ScreenScan'
 import StartupSplash from './components/StartupSplash'
 import './index.css'
@@ -27,11 +28,14 @@ import { startRendererErrorReports } from './lib/errorReports'
 initRendererLanguage()
 // Étape 527 : rapports d'erreurs anonymes de l'écran — seulement avec l'accord (jamais l'écran de démarrage ni le scan).
 const reportsMode = new URLSearchParams(window.location.search).get('mode')
-if (reportsMode !== 'scan' && reportsMode !== 'splash') startRendererErrorReports()
+if (reportsMode !== 'scan' && reportsMode !== 'splash' && reportsMode !== 'circle') startRendererErrorReports()
 
 const mode = new URLSearchParams(window.location.search).get('mode')
 
 // Étape 294 : l'écran de démarrage est lui aussi un arbre à part — rien de Jaris n'est prêt pendant qu'il s'affiche.
+// Étape 542 : l'écran figé de « Montrer à Jaris » aussi (CircleCapture.tsx).
 ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
-  <React.StrictMode>{mode === 'scan' ? <ScreenScan /> : mode === 'splash' ? <StartupSplash /> : <App />}</React.StrictMode>
+  <React.StrictMode>
+    {mode === 'scan' ? <ScreenScan /> : mode === 'splash' ? <StartupSplash /> : mode === 'circle' ? <CircleCapture /> : <App />}
+  </React.StrictMode>
 )
