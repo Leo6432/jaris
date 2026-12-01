@@ -10,6 +10,7 @@ import type {
   ModelsLocationStatus,
   OllamaVersionStatus,
   Profile,
+  ThemeSetting,
   UpdateProgress,
   MicTestDonePayload,
   WakeTestHeardPayload
@@ -1225,6 +1226,23 @@ export default function OptionsMenu({ embedded = false, navSlot = null }: Option
                       {language.name}
                     </option>
                   ))}
+                </select>
+              </SettingRow>
+            </SettingGroup>
+
+            {/* Étape 545 (Léo : « par défaut celui du système, ne le demande PAS au début ») : le main applique le
+                choix à toutes les fenêtres (applyThemeSetting) ; absent du profil = Système. */}
+            <SettingGroup title={t('options.theme.label')}>
+              <SettingRow label={t('options.theme.label')}>
+                <select
+                  className="options-menu__select"
+                  value={profile?.theme ?? 'system'}
+                  onChange={(e) => void saveProfileFlag({ theme: e.target.value as ThemeSetting })}
+                  aria-label={t('options.theme.label')}
+                >
+                  <option value="system">{t('options.theme.system')}</option>
+                  <option value="light">{t('options.theme.light')}</option>
+                  <option value="dark">{t('options.theme.dark')}</option>
                 </select>
               </SettingRow>
             </SettingGroup>

@@ -229,7 +229,7 @@ function buildPage() {
 
   writeFileSync(entryPath, ENTRY)
   try {
-    buildSync({ entryPoints: [entryPath], bundle: true, format: 'iife', jsx: 'automatic', alias: { '@': join(projectRoot, 'src') }, loader: { '.png': 'dataurl' }, outfile: bundlePath })
+    buildSync({ entryPoints: [entryPath], bundle: true, format: 'iife', jsx: 'automatic', alias: { '@': join(projectRoot, 'src') }, loader: { '.png': 'dataurl', '.webp': 'dataurl' }, outfile: bundlePath })
   } finally {
     rmSync(entryPath, { force: true })
   }
@@ -331,7 +331,7 @@ test('Général regroupe VRAIMENT mise à jour, fichiers/moteur local et histori
     // (maquette "Options Jaris.dc.html"), remis ici à l'étape 122 sur demande explicite de Léo ("deplace
     // Fichiers et moteur local avec dossier etc... dans général") — voir le test "Modèles regroupe..."
     // ci-dessous, qui vérifie qu'il a bien disparu de Modèles plutôt que d'avoir simplement été dupliqué.
-    assert.deepEqual(titles, ['Langue', 'Démarrage', "Rapports d'erreurs", 'Mise à jour', 'Fichiers et moteur local', 'Historique des conversations', 'Journal des demandes'])
+    assert.deepEqual(titles, ['Langue', 'Thème', 'Démarrage', "Rapports d'erreurs", 'Mise à jour', 'Fichiers et moteur local', 'Historique des conversations', 'Journal des demandes'])
     const content = await page.textContent('.options-page__content')
     assert.ok(content.includes('Rechercher une mise à jour'), 'la section mise à jour doit être présente')
     assert.ok(content.includes('Dossier de Jaris'), 'le déplacement du dossier de Jaris doit être présent')
@@ -1432,6 +1432,21 @@ test('étape 538 : Général → « Son au démarrage », activé par défaut, c
   })
 })
 
+// Étape 545 (Léo : « pouvoir choisir le thème dans les paramètres, par défaut celui du système »).
+test('étape 545 : Général → « Thème », Système par défaut, Clair/Sombre enregistrés dans le profil', options, async () => {
+  await withOptions(async (page) => {
+    await page.click('.options-menu__tab:has-text("Général")')
+    const select = page.locator('select[aria-label="Thème"]')
+    await select.waitFor()
+    assert.equal(await select.inputValue(), 'system')
+    assert.deepEqual(await select.evaluate((el) => [...el.options].map((o) => `${o.value}:${o.textContent}`)), ['system:Système', 'light:Clair', 'dark:Sombre'])
+    await select.selectOption('dark')
+    await page.waitForFunction(() => (window.__patched ?? []).some((c) => 'theme' in c))
+    assert.equal(JSON.stringify(await page.evaluate(() => window.__patched.find((c) => 'theme' in c))), '{"theme":"dark"}')
+    assert.equal(await select.inputValue(), 'dark')
+  })
+})
+
 // Étape 542 (Léo : « utilise pas … plus …, juste ça enregistre : on fait le raccourci qu'on veut et c'est bon »).
 test('Déclencher l’écoute : un clic sur la case, les touches voulues, c’est enregistré ; la vraie raison d’un refus', options, async () => {
   await withOptions(async (page) => {
@@ -1516,3 +1531,29 @@ test('étape 543 : Options — l’étape Tailscale a la forme d’une carte, «
     assert.ok(air >= 14, `« Mémoire des modèles » à ${air} px du haut de sa carte`)
   }, "window.__phoneAccess = { enabled: true, state: 'login', message: null, address: null, devices: [] }")
 })
+
+// Étape 544 (Léo, capture de la page Téléphone : « pourquoi ça met connecter ton téléphone, et en bas téléphones
+// connectés, déconnecter ? ») : la liste des téléphones et « Se déconnecter de Tailscale » n'apparaissent qu'une fois
+// Tailscale connecté (prêt, ou dernière étape Funnel) — jamais pendant le démarrage, la connexion ou une erreur.
+for (const [state, shown] of [['starting', false], ['login', false], ['error', false], ['enable_funnel', true], ['ready', true]]) {
+  test(`étape 544 : téléphone « ${state} » — téléphones connectés et déconnexion ${shown ? 'affichés' : 'cachés'}`, options, async () => {
+    await withOptions(async (page) => {
+      await page.click('.options-menu__tab:has-text("Jaris partout")')
+      await page.waitForSelector('.phone-access')
+      await page.waitForTimeout(100)
+      const text = await page.textContent('.phone-access')
+      assert.equal(text.includes('Téléphones connectés'), shown, 'groupe « Téléphones connectés »')
+      assert.equal(text.includes('Se déconnecter de Tailscale'), shown, '« Se déconnecter de Tailscale »')
+      if (state === 'ready') {
+        // « Aucun téléphone pour l'instant » a de l'air sous le titre de sa carte (mesuré sur le texte lui-même).
+        const air = await page.evaluate(() => {
+          const empty = document.querySelector('.phone-access__empty')
+          const range = document.createRange()
+          range.selectNodeContents(empty)
+          return range.getBoundingClientRect().top - empty.closest('.options-menu__group-rows').getBoundingClientRect().top
+        })
+        assert.ok(air >= 14, `« Aucun téléphone » à ${air} px du haut de sa carte`)
+      }
+    }, `window.__phoneAccess = { enabled: true, state: '${state}', message: ${state === 'error' ? "'Tailscale ne répond pas'" : 'null'}, address: ${state === 'ready' ? "'https://pc.ts.net'" : 'null'}, devices: [] }`)
+  })
+}

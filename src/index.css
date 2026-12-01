@@ -11846,11 +11846,15 @@ input.reply-ui__field-input {
 }
 
 .composer__menu {
-  /* Bord à bord avec le champ (son cadre de 1 px compris). */
+  /* Étape 545 (Léo, capture du mode Code : « la taille est un peu abusée ») : plus bord à bord avec le champ (une
+     seule ligne « Joindre une image » sur toute la largeur de l'écran) ; aligné à gauche sur le « + », à la taille
+     de son contenu, jamais plus large que le champ. */
   left: -1px;
-  right: -1px;
+  right: auto;
+  width: max-content;
+  min-width: 220px;
+  max-width: calc(100% + 2px);
   bottom: calc(100% + 8px);
-  min-width: 0;
   max-height: min(360px, 60vh);
   overflow-y: auto;
   padding: 6px;
@@ -13296,4 +13300,170 @@ input.reply-ui__field-input {
 }
 .options-page .options-menu__group-rows > .memory-mode:first-child {
   padding-top: 14px;
+}
+
+/* Étape 544 (Léo, captures) : petits défauts.
+   - « Machine » : sa zone de sélection était plus étroite que Vidéo, Code, Options… — le bouton remplit sa ligne. */
+.rail__machine > .rail__item {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* - Lettres coupées (« g » d'Image, « p »…) : une hauteur de ligne trop serrée sous overflow: hidden coupait le bas des
+     lettres. Assez de place pour les jambages, sans changer la taille du texte. */
+.app-header__title.app-header__title {
+  line-height: 1.5;
+}
+
+.app-rail--open .rail__label,
+.workspace__item-title,
+.code-preview__title {
+  line-height: 1.4;
+}
+
+/* - Page Téléphone : « Aucun téléphone pour l'instant » collé au titre de sa carte. */
+.options-page .options-menu__group-rows > .phone-access__empty:first-child {
+  padding: 14px 0 4px;
+}
+
+/* Étape 546 (Léo : « en bas à gauche, un changelog avec toutes les mises à jour, avec une image, pour présenter ») : la
+   page « Nouveautés ». Une carte par version : sa capture en haut, puis version, date, titre et ce qui change. */
+.rail__news {
+  position: relative;
+  display: flex;
+}
+
+.rail__news > .rail__item {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* Une nouvelle version pas encore ouverte : une pastille turquoise de l'orbe sur l'icône. */
+.rail__news--unseen::after {
+  content: '';
+  position: absolute;
+  top: 8px;
+  right: 14px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #33e6c8;
+  box-shadow: 0 0 0 2px var(--jv-side);
+  pointer-events: none;
+}
+
+.app-rail--open .rail__news--unseen::after {
+  top: 6px;
+  right: auto;
+  left: 24px;
+}
+
+.changelog-page {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 32px 24px 40px;
+}
+
+.changelog-page__inner {
+  display: flex;
+  max-width: 760px;
+  flex-direction: column;
+  gap: 20px;
+  margin: 0 auto;
+}
+
+/* La barre du haut dit déjà « Nouveautés » : le titre reste pour les lecteurs d'écran (comme Machine, étape 443). */
+.changelog-page__title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.changelog-entry {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--hud-line);
+  border-radius: 20px;
+  background: var(--hud-panel);
+}
+
+.changelog-entry__image {
+  display: block;
+  width: 100%;
+  aspect-ratio: 2 / 1;
+  object-fit: cover;
+  border-bottom: 1px solid var(--hud-line);
+  user-select: none;
+}
+
+.changelog-entry__body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 20px 24px 24px;
+}
+
+.changelog-entry__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: var(--hud-text-dim);
+  font-size: 13px;
+}
+
+.changelog-entry__version {
+  color: var(--hud-text);
+  font-weight: 600;
+}
+
+.changelog-entry__latest {
+  padding: 2px 9px;
+  border-radius: 999px;
+  color: #04241f;
+  background: #33e6c8;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.changelog-entry__date::before {
+  content: '·';
+  margin-right: 8px;
+}
+
+.changelog-entry__title.changelog-entry__title {
+  margin: 0;
+  color: var(--hud-text);
+  font-size: 22px;
+  line-height: 1.3;
+}
+
+.changelog-entry__items {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 4px 0 0;
+  padding-left: 20px;
+  color: var(--hud-text);
+  font-size: 14.5px;
+  line-height: 1.55;
+}
+
+.changelog-entry__items li::marker {
+  color: #33e6c8;
+}
+
+@media (prefers-color-scheme: light) {
+  .changelog-entry__items li::marker {
+    color: #087565;
+  }
 }

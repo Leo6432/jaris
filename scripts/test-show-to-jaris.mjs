@@ -208,6 +208,47 @@ test('écran figé : un trait raté laisse recommencer ; Échap, clic droit ou q
   await done
 })
 
+// Étape 545 (audit) : deux pressions pendant la capture (avant que la fenêtre existe) ouvraient deux écrans figés ;
+// le premier restait orphelin, noir, au-dessus de tout, et plus rien ne le fermait.
+test('étape 545 : deux pressions rapprochées pendant la capture n’ouvrent qu’un seul écran figé, qui se ferme', async () => {
+  const { state, capture } = loadCapture()
+  state.cursor = { x: 10, y: 10 }
+  const first = capture.startCircleCapture()
+  // Pendant la capture (asynchrone) : déjà « ouvert », une seconde pression ne fait rien.
+  assert.equal(capture.circleCaptureOpen(), true)
+  assert.equal(await capture.startCircleCapture(), null)
+  await shown(state, 0)
+  assert.equal(state.windows.length, 1, 'une seule fenêtre')
+  state.windows[0].emit('blur')
+  assert.equal(await first, null)
+  assert.equal(capture.circleCaptureOpen(), false)
+  // Une capture qui échoue ne bloque pas les suivantes.
+  const failing = loadCapture()
+  failing.electron.desktopCapturer.getSources = async () => []
+  await assert.rejects(failing.capture.startCircleCapture())
+  assert.equal(failing.capture.circleCaptureOpen(), false)
+})
+
+// Un écran figé fermé par sa propre fenêtre ne ferme jamais celui d'une autre session ouverte ensuite.
+test('étape 545 : la fermeture tardive d’une ancienne fenêtre ne ferme pas l’écran figé suivant', async () => {
+  const { state, capture } = loadCapture()
+  state.cursor = { x: 10, y: 10 }
+  const first = capture.startCircleCapture()
+  await shown(state, 0)
+  const old = state.windows[0]
+  capture.circleCancel(old.webContents.id)
+  assert.equal(await first, null)
+  const second = capture.startCircleCapture()
+  await shown(state, 1)
+  // Le « blur » de l'ancienne fenêtre arrive en retard (setTimeout 0) : il ne doit rien fermer.
+  old.emit('blur')
+  await new Promise((resolve) => setTimeout(resolve, 10))
+  assert.equal(state.windows[1].destroyed, false)
+  assert.equal(capture.circleCaptureOpen(), true)
+  capture.circleCancel(state.windows[1].webContents.id)
+  assert.equal(await second, null)
+})
+
 test('écran figé : une grande zone est réduite à la largeur lue par le modèle de vision', async () => {
   const { state, capture } = loadCapture()
   state.cursor = { x: 10, y: 10 }

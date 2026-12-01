@@ -185,7 +185,7 @@ function buildPage() {
         '--bundle',
         '--format=iife',
         '--loader:.tsx=tsx',
-        '--loader:.png=dataurl',
+        '--loader:.png=dataurl', '--loader:.webp=dataurl',
         '--jsx=automatic',
         `--alias:@=${join(projectRoot, 'src')}`,
         `--outfile=${bundlePath}`

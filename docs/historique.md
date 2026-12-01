@@ -13733,3 +13733,83 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
   reorganization-ui (carte Tailscale, air de « Mémoire des modèles »), test-benchmark-cases, test-capabilities.
 - **Vignette du widget Chat** (Léo, capture : « règle ce dépassement ») : à 58×40 px, elle dépassait de la barre de
   40 px, croix comprise → 46×30 px, croix ramenée à l'intérieur ; test : vignette ET croix dans la barre (mord).
+
+## Étape 544 — Petits défauts : Machine, lettres coupées, page téléphone (pas encore publiée)
+
+- Léo, captures : « quand je clique sur Machine, la zone de sélection est plus petite que Vidéo, Code… » ; « Image, le g
+  est coupé » ; page Téléphone : « pourquoi ça met connecter ton téléphone, et en bas téléphones connectés, déconnecter ? ».
+- Machine : son bouton est dans un `div.rail__machine` (pour la pastille) en `display: flex` ; il ne remplissait pas sa
+  ligne. `.rail__machine > .rail__item { flex: 1 1 auto }`.
+- Lettres coupées : titres sous `overflow: hidden` avec une hauteur de ligne serrée (le bas des « g », « p » coupé).
+  Hauteur de ligne 1,5 pour le titre du haut, 1,4 pour les libellés de la colonne, les conversations et l'appli du Code.
+- Téléphone : « Téléphones connectés » et « Se déconnecter de Tailscale » ne s'affichent qu'une fois Tailscale connecté
+  (`ready` ou `enable_funnel`), plus pendant le démarrage, la connexion ou une erreur. « Aucun téléphone pour
+  l'instant » prend de l'air sous le titre de sa carte.
+- Tests : `test-window-chrome-ui` (largeurs égales des lignes du bas, aucun titre coupé en Image et Chat) ;
+  `test-options-reorganization-ui` (5 états du téléphone, air mesuré sur le texte). Les deux mordent.
+- Note : le conteneur de travail a redémarré avant la publication et a effacé ces changements non poussés ; ils ont été
+  refaits à l'identique à partir de la conversation (étapes 544 et 545).
+
+## Étape 545 — Thème dans Options, menu « + » à la taille de son contenu (pas encore publiée)
+
+- Léo : « ajoute pouvoir choisir le thème dans les paramètres, mais par défaut c'est celui du système, et ne demande
+  PAS le thème au début ».
+- Options → Général → « Thème » : Système (par défaut), Clair, Sombre. Enregistré dans le profil (`theme`) ; absent ou
+  inconnu = celui du système. Aucune question au premier lancement.
+- Le main l'applique par `nativeTheme.themeSource` (`applyThemeSetting`, appelé par `applyProfileSettings`) :
+  - au démarrage, AVANT l'écran de démarrage et la fenêtre (pas d'éclair du thème de Windows) ;
+  - à chaque enregistrement du profil.
+- `themeSource` change `prefers-color-scheme` dans toutes les fenêtres (Jaris, widget, démarrage) : le CSS clair/sombre
+  existant suit sans rien d'autre. Le fond natif de la fenêtre suit aussi (`nativeTheme.on('updated')`).
+- Textes dans les 24 langues.
+- Menu « + » du champ (capture de Léo en mode Code : « la taille est un peu abusée ») : une seule ligne « Joindre une
+  image » s'étalait sur toute la largeur, parce que l'étape 428 l'avait mis bord à bord avec le champ. Il est maintenant
+  aligné à gauche sur le « + », à la taille de son contenu (au moins 220 px), jamais plus large que le champ. La demande
+  récente de Léo l'emporte sur l'étape 428.
+- Tests :
+  - `test-main-guards` : valeur par défaut, thème appliqué avant les fenêtres, fond natif ;
+  - `test-options-reorganization-ui` : Système par défaut, choix enregistré, liste des groupes de Général ;
+  - `test-chat-conversations-ui` (étape 428) : menu étroit, aligné à gauche, aucun libellé coupé ;
+  - `test-github-ui` : menu à une ligne en mode Code, 260 px au plus.
+  Tous mordent.
+
+## Étape 546 — Audit (bugs + concurrence), deux bugs graves corrigés, page « Nouveautés » (0.90.0)
+
+- Léo : « scanne et trouve des bugs visibles et invisibles, et regarde ChatGPT et la concurrence pour des idées ». Quatre
+  recherches en parallèle (process main ; conversation/voix ; écrans en clair/sombre à 760 et 1280 px ; concurrence).
+  Environ 30 défauts distincts, chacun reproduit par script ou mesuré. Léo : « tout corriger », puis ajouter le bouton
+  « Lire à voix haute » sous les réponses du Chat et les PDF/Word dans le Chat.
+- Corrigés dans cette version (les deux plus graves) :
+  - « Montrer à Jaris » pressé deux fois pendant la capture (avant que la fenêtre existe) ouvrait deux écrans figés ; le
+    premier restait orphelin, noir, au-dessus de tout, et plus rien ne le fermait. `circleCapture.ts` : drapeau
+    `starting` posé avant toute attente, et chaque fenêtre ne ferme que SA session (`finish(own, …)`).
+  - En vocal, une zone montrée dont la lecture échouait (modèle de vision absent…) restait en attente : toutes les
+    demandes vocales suivantes partaient vers la vision. La zone sert maintenant à la phrase qui suit, réussie ou non,
+    et est oubliée à toute sortie de `runTranscript`, sur une erreur d'écoute, une phrase ignorée (écoute suspendue) et
+    au redémarrage du moteur vocal (main.ts). La réponse sur la zone est dite sans mise en forme
+    (`IMAGE_VOICE_SYSTEM_PROMPT` + `stripMarkdownForVoice`).
+- Restent à faire (étapes suivantes, déjà listés à Léo) :
+  - tâches planifiées : clic sur la notification sans `switchConversation` ; tâche supprimée pendant qu'une autre tourne
+    lancée quand même ; « une fois » à une heure passée acceptée ; message d'erreur générique ; notification toutes les
+    30 s si le disque est plein ; « Déplacer » ne met pas le planificateur en pause ;
+  - compréhension : `asksForRecurringTask` sur toute la phrase (négations, contenu cité) ; « ouvre le fichier X » pris
+    par `directAppRequest` ; `\b` ne connaît pas « é » (« évite » jamais vu comme négation) ; question de connaissance
+    décidée sur le contenu collé ; nom d'outil « files » dans un bloc de code ; raccourcis directs non comptés comme
+    actions ; état « J'écoute » affiché pendant la réflexion ; `recall_memory` vide ; raccourcis AZERTY (`code` vs touche) ;
+  - écrans : texte d'aide du mode Code coupé, liens du Cerveau invisibles (`linkOpacity`), marges des cartes d'Options,
+    contrastes en clair, formulaire de tâche, police du widget Chat, Markdown brut (citations, liens), titre en double
+    des Tâches, petits décalages.
+- Page « Nouveautés » (Léo : « en bas à gauche, ajoute un changelog avec toutes les mises à jour, avec une image, pour
+  présenter, et ajoute juste la mise à jour qu'on va publier, pour l'instant ») :
+  - bouton en tête du groupe du bas de la colonne, pastille turquoise tant que la dernière version n'a pas été ouverte
+    (profil `changelogSeen`) ;
+  - une carte par version : image, version, « Nouveau », date dans la langue de Jaris, titre, points ;
+  - données dans `src/lib/changelog.ts` (la plus récente en premier), textes dans les 24 langues, image dans
+    `src/assets/changelog/` ;
+  - l'image de 0.90.0 : l'orbe de Jaris, moitié sombre, moitié claire, SANS texte (elle sert à toutes les langues, et
+    sans le prénom du faux profil des tests) ;
+  - le test vérifie que la page présente la version de `package.json` : chaque nouvelle version publiée doit ajouter son
+    entrée en tête (image + textes 24 langues).
+- Les faux ponts des tests qui compilent l'App acceptent maintenant les images `.webp` (`loader`).
+- Tests : `test-show-to-jaris` (double pression, ancienne fenêtre qui ne ferme pas la suivante), `test-voice-pipeline-346`
+  (échec de lecture, réponse sans mise en forme, erreur d'écoute), `test-window-chrome-ui` (Nouveautés). Tous mordent.

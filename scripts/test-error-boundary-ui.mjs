@@ -84,7 +84,7 @@ function buildPage() {
       format: 'iife',
       jsx: 'automatic',
       alias: { '@': join(projectRoot, 'src') },
-      loader: { '.png': 'dataurl' },
+      loader: { '.png': 'dataurl', '.webp': 'dataurl' },
       outfile: bundlePath,
       logLevel: 'error'
     })

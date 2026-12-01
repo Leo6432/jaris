@@ -25,6 +25,8 @@ import type { AppVersionStatus, MemoryGraph, OllamaVersionStatus, WidgetMode, Wi
 import ModelEffortPicker from '@/components/ModelEffortPicker'
 import { ShellSlotsContext, WORKSPACE_SEARCH_EVENT } from '@/lib/shellContext'
 import logo160 from '@/assets/jaris-logo-160.png'
+import ChangelogPanel from './components/ChangelogPanel'
+import { LATEST_CHANGELOG_VERSION } from './lib/changelog'
 import { t, tn, useLanguage } from '@/lib/i18n'
 import { ipcErrorMessage } from '@/lib/ipcError'
 import { ICON_SUPPORT, PRIVACY_URL, SUPPORT_URL } from '@/lib/support'
@@ -80,6 +82,8 @@ const ICON_NEW = 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z'
 const ICON_TASKS = 'M8 2v4M16 2v4M3 9h18M5 4h14a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM9 15l2 2 4-4'
 const ICON_BACK = 'M15 18l-6-6 6-6'
 const ICON_MACHINE = 'M4 4h16v6H4zM4 14h16v6H4zM8 7h.01M8 17h.01'
+// Étape 546 : « Nouveautés » — un cadeau (une mise à jour, c'est quelque chose de neuf à découvrir).
+const ICON_NEWS = 'M3 8h18v4H3zM5 12v9h14v-9M12 8v13M12 8S10.5 3 8 3a2.5 2.5 0 0 0 0 5M12 8s1.5-5 4-5a2.5 2.5 0 0 1 0 5'
 
 const ICON_BRAIN =
   'M9.5 3a3.5 3.5 0 0 0-3.4 4.4A3.5 3.5 0 0 0 5 13.6 3.5 3.5 0 0 0 9.5 21H12V3H9.5ZM14.5 3a3.5 3.5 0 0 1 3.4 4.4 3.5 3.5 0 0 1 1.1 6.2 3.5 3.5 0 0 1-4.5 7.4H12V3h2.5Z'
@@ -320,6 +324,20 @@ export default function App(): JSX.Element {
   const [machineShown, setMachineShown] = useState(false)
   // Étape 541 : la page des tâches planifiées, un écran de la colonne comme Machine ou Options.
   const [tasksShown, setTasksShown] = useState(false)
+  // Étape 546 : la page « Nouveautés » (les mises à jour, src/lib/changelog.ts), un écran de la colonne comme Machine.
+  const [newsShown, setNewsShown] = useState(false)
+  // La dernière version vue sur cette page ; `undefined` tant que le profil n'est pas relu (pas de pastille qui clignote).
+  const [changelogSeen, setChangelogSeen] = useState<string | null | undefined>(undefined)
+  useEffect(() => {
+    void window.jaris
+      .getProfile()
+      .catch(() => null)
+      .then((profile) => setChangelogSeen(profile?.changelogSeen ?? null))
+  }, [])
+  const markChangelogSeen = (): void => {
+    setChangelogSeen(LATEST_CHANGELOG_VERSION)
+    void window.jaris.patchProfile({ changelogSeen: LATEST_CHANGELOG_VERSION }).catch(() => undefined)
+  }
   // Étape 541 : clic sur la notification d'une tâche planifiée — le main a déjà choisi sa conversation, on montre le Chat.
   useEffect(
     () =>
@@ -328,6 +346,7 @@ export default function App(): JSX.Element {
         setOptionsShown(false)
         setMemoryGraph(null)
         setMachineShown(false)
+        setNewsShown(false)
         setTasksShown(false)
       }),
     []
@@ -450,6 +469,7 @@ export default function App(): JSX.Element {
       .then((graph) => {
         setOptionsShown(false)
         setMachineShown(false)
+        setNewsShown(false)
         setTasksShown(false)
         setMemoryGraph(graph)
         closeSidebarIfNarrow()
@@ -808,7 +828,7 @@ export default function App(): JSX.Element {
     // La section récente n'est visible que pour les écrans qui ont quelque chose à lister. Son conteneur
     // reste monté quand la barre se replie afin que Workspace conserve ses emplacements de portail.
     // Un écran du rail qui n'est pas un mode (Options, Cerveau) remplace le contenu sans changer le mode réel.
-    const screenShown = optionsShown || !!memoryGraph || machineShown || tasksShown
+    const screenShown = optionsShown || !!memoryGraph || machineShown || tasksShown || newsShown
     // La colonne de liste ne montre que la liste de l'écran affiché, ou les sections d'Options. Étape 270 (Léo :
     // « pourquoi j'ai une conversation dans le mode vocal, faut pas ça à gauche ») : sans liste à lui (Agent
     // vocal, Cerveau), l'écran n'a pas de colonne — la barre d'icônes, elle, ne bouge pas.
@@ -819,6 +839,7 @@ export default function App(): JSX.Element {
       setOptionsShown(false)
       setMemoryGraph(null)
       setMachineShown(false)
+      setNewsShown(false)
       setTasksShown(false)
       closeSidebarIfNarrow()
     }
@@ -826,6 +847,7 @@ export default function App(): JSX.Element {
       setOptionsShown(false)
       setMemoryGraph(null)
       setMachineShown(false)
+      setNewsShown(false)
       setTasksShown(true)
       closeSidebarIfNarrow()
     }
@@ -910,6 +932,23 @@ export default function App(): JSX.Element {
             </section>
             {!optionsShown && (
             <div className="app-rail__group app-rail__group--end">
+              {/* Étape 546 (Léo : « en bas à gauche, un changelog avec toutes les mises à jour, avec une image ») ; une
+                  pastille tant que la dernière version n'a pas été ouverte. */}
+              <div className={`rail__news${changelogSeen !== undefined && changelogSeen !== LATEST_CHANGELOG_VERSION ? ' rail__news--unseen' : ''}`}>
+                <RailButton
+                  label={t('changelog.title')}
+                  icon={ICON_NEWS}
+                  active={newsShown}
+                  onClick={() => {
+                    setOptionsShown(false)
+                    setMemoryGraph(null)
+                    setTasksShown(false)
+                    setMachineShown(false)
+                    setNewsShown(true)
+                    closeSidebarIfNarrow()
+                  }}
+                />
+              </div>
               {/* Étape 437 (Léo : « un bouton à gauche, Machine ») : la pastille dit qu'une machine louée fait tourner les modèles. */}
               <div className={`rail__machine${machineConnected ? ' rail__machine--on' : ''}`}>
                 <RailButton
@@ -921,6 +960,7 @@ export default function App(): JSX.Element {
                     setOptionsShown(false)
                     setMemoryGraph(null)
                     setTasksShown(false)
+                    setNewsShown(false)
                     setMachineShown(true)
                     closeSidebarIfNarrow()
                   }}
@@ -940,6 +980,7 @@ export default function App(): JSX.Element {
                 onClick={() => {
                   setMemoryGraph(null)
                   setMachineShown(false)
+                  setNewsShown(false)
                   setTasksShown(false)
                   setOptionsShown(true)
                   closeSidebarIfNarrow()
@@ -960,7 +1001,7 @@ export default function App(): JSX.Element {
               <span
                 className="app-header__title"
                 ref={screenShown ? undefined : setTitleSlot}
-                data-label={optionsShown ? t('options.title') : memoryGraph ? t('app.brain.title') : machineShown ? t('machine.title') : tasksShown ? t('scheduled.title') : t(currentMode.title)}
+                data-label={optionsShown ? t('options.title') : memoryGraph ? t('app.brain.title') : machineShown ? t('machine.title') : tasksShown ? t('scheduled.title') : newsShown ? t('changelog.title') : t(currentMode.title)}
               />
             </header>
 
@@ -1016,6 +1057,12 @@ export default function App(): JSX.Element {
             {machineShown && (
               <ErrorBoundary label={t('machine.title')}>
                 <MachinePanel />
+              </ErrorBoundary>
+            )}
+
+            {newsShown && (
+              <ErrorBoundary label={t('changelog.title')}>
+                <ChangelogPanel onSeen={markChangelogSeen} />
               </ErrorBoundary>
             )}
 

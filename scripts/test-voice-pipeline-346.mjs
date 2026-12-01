@@ -43,7 +43,11 @@ const { VoicePipeline, normalizeSpokenSymbols, isPresenceCheck, wavDurationMs, s
   },
   './tts': { synthesizeSpeech: async () => { if (harness.ttsError) throw new Error(harness.ttsError); return harness.audio ?? Buffer.from([1, 2, 3, 4]) } },
   './conversationStore': { appendConversationEntry: async () => {}, getActiveConversationId: async () => 'conv' },
-  './assistant': { converse: (...args) => harness.converse(...args), LOOKUP_TOOLS: new Set(['search_web', 'read_web_page', 'recall_memory', 'get_system_stats']) },
+  './assistant': {
+    converse: (...args) => harness.converse(...args),
+    LOOKUP_TOOLS: new Set(['search_web', 'read_web_page', 'recall_memory', 'get_system_stats']),
+    stripMarkdownForVoice: (text) => text.replace(/\*\*(.+?)\*\*/g, '$1').replace(/^[-*]\s+/gm, '').replace(/\n+/g, ' ').trim()
+  },
   './conversationSession': { VOICE_CONTEXT_MAX_AGE_MS: 1, clearSessionHistory: noop, getSessionHistory: async () => [], pushSessionExchange: noop },
   './memoryExtractor': { cancelMemoryExtraction: noop, extractMemoryFromExchange: noop },
   './profileStore': { getProfile: async () => ({ voiceCorrectionEnabled: false }) },
@@ -54,7 +58,7 @@ const { VoicePipeline, normalizeSpokenSymbols, isPresenceCheck, wavDurationMs, s
   './memoryStore': { listMemoryTitles: async () => [] },
   './ollama': { structuredChat: async () => '', preferLoadedModel: async (_c, preferred) => preferred },
   '../config': { config: { ollama: { model: 'm', numCtx: 8192, visionModel: 'vision-par-defaut' } } },
-  './vision': { IMAGE_CHAT_SYSTEM_PROMPT: 'prompt-image', describeImage: (...args) => harness.describeImage(...args) },
+  './vision': { IMAGE_VOICE_SYSTEM_PROMPT: 'prompt-image-voix', describeImage: (...args) => harness.describeImage(...args) },
   './requestJournal': { appendJournal: async (lines) => { harness.journal.push(...lines) }, formatElapsed: () => '' },
   '../../shared/voiceActivity': { activityFromLog: () => null, formatActivity: () => '', thinkingActivity: () => '' }
 })
@@ -370,7 +374,7 @@ test('étape 542 : la zone montrée est lue avec la phrase suivante, une seule f
   pipeline.setShownImage('ZONE')
   voice.emit('transcript', 'C’est quel tableau ?')
   await wait(30)
-  assert.deepEqual(seen, [['ZONE', 'C’est quel tableau ?', 'vision-par-defaut', 'prompt-image']])
+  assert.deepEqual(seen, [['ZONE', 'C’est quel tableau ?', 'vision-par-defaut', 'prompt-image-voix']])
   assert.deepEqual(asked, [], 'la conversation normale n’a pas répondu à la place de la vision')
   assert.deepEqual(announced, ['ZONE', null], 'la vignette disparaît une fois la zone lue')
   voice.emit('transcript', 'Et quelle heure est-il ?')
@@ -387,6 +391,54 @@ test('étape 542 : une zone montrée sans phrase dite est oubliée', async () =>
   pipeline.setShownImage('ZONE')
   voice.emit('transcript', '')
   await wait(30)
+  assert.deepEqual(announced, ['ZONE', null])
+})
+
+// Étape 545 (audit) : si le modèle de vision échouait, la zone restait en attente — toutes les demandes vocales
+// suivantes (« ouvre Spotify », « quelle heure est-il ») repartaient vers la vision avec l'ancienne capture.
+test('étape 545 : une lecture de la zone qui échoue l’oublie quand même ; la demande suivante va à la conversation', async () => {
+  const asked = []
+  let reads = 0
+  harness.converse = async (question) => {
+    asked.push(question)
+    return 'Réponse normale.'
+  }
+  harness.describeImage = async () => {
+    reads++
+    throw new Error('modèle de vision introuvable')
+  }
+  const { pipeline, voice } = await started()
+  const announced = []
+  pipeline.on('shownImage', (image) => announced.push(image))
+  pipeline.setShownImage('ZONE')
+  voice.emit('transcript', 'C’est quoi ce bouton ?')
+  await wait(30)
+  assert.deepEqual(announced, ['ZONE', null], 'zone oubliée malgré l’échec')
+  voice.emit('transcript', 'Ouvre Spotify')
+  await wait(30)
+  assert.equal(reads, 1)
+  assert.deepEqual(asked, ['Ouvre Spotify'])
+})
+
+// Étape 545 (audit) : la réponse sur la zone montrée est DITE — sans gras ni puces lus à voix haute.
+test('étape 545 : la réponse sur la zone montrée est dite sans mise en forme', async () => {
+  harness.describeImage = async () => '**Le bouton** sert à :\n- envoyer'
+  const { pipeline, voice } = await started()
+  const replies = []
+  pipeline.on('reply', (payload) => replies.push(payload.text ?? payload))
+  pipeline.setShownImage('ZONE')
+  voice.emit('transcript', 'C’est quoi ?')
+  await wait(30)
+  assert.ok(harness.exchanges.some((e) => e.reply === 'Le bouton sert à : envoyer'), JSON.stringify(harness.exchanges.at(-1)))
+})
+
+// Étape 545 (audit) : l'écoute qui échoue (« Oups ») ou suspendue ne garde pas la zone pour une demande future.
+test('étape 545 : une erreur d’écoute oublie la zone montrée', async () => {
+  const { pipeline, voice } = await started()
+  const announced = []
+  pipeline.on('shownImage', (image) => announced.push(image))
+  pipeline.setShownImage('ZONE')
+  voice.emit('error', new Error('micro débranché'))
   assert.deepEqual(announced, ['ZONE', null])
 })
 

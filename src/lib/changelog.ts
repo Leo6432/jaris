@@ -1,0 +1,33 @@
+import type { MessageKey } from '../../shared/i18n'
+import release0900 from '@/assets/changelog/0.90.0.webp'
+
+/**
+ * Étape 546 (Léo : « en bas à gauche, ajoute un changelog avec toutes les mises à jour, avec une image, pour présenter, et
+ * ajoute juste la mise à jour qu'on va publier, pour l'instant ») : la page « Nouveautés ».
+ *
+ * Une entrée par version publiée, la plus récente EN PREMIER (elle décide de la pastille « nouveau »). Les textes passent
+ * par le catalogue (24 langues) ; l'image est une vraie capture de Jaris (jamais une capture d'une autre application).
+ * À chaque nouvelle version : ajouter son entrée en tête, son image dans src/assets/changelog/, ses textes dans fr.ts et
+ * les 23 autres langues.
+ */
+export interface ChangelogEntry {
+  version: string
+  /** AAAA-MM-JJ, affichée dans la langue de Jaris. */
+  date: string
+  image: string
+  title: MessageKey
+  items: MessageKey[]
+}
+
+export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '0.90.0',
+    date: '2026-12-01',
+    image: release0900,
+    title: 'changelog.v0900.title',
+    items: ['changelog.v0900.theme', 'changelog.v0900.news', 'changelog.v0900.show', 'changelog.v0900.menu', 'changelog.v0900.fixes']
+  }
+]
+
+/** La version la plus récente de la page : tant que Léo ne l'a pas ouverte, le bouton porte une pastille. */
+export const LATEST_CHANGELOG_VERSION = CHANGELOG[0].version

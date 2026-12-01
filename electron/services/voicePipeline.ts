@@ -4,7 +4,7 @@ import type { JarisEmotion, MicTestDonePayload, SoundCue, VoiceReplyPayload, Wak
 import { VoiceClient, listeningUnavailableReason } from './voiceClient'
 import { synthesizeSpeech } from './tts'
 import { appendConversationEntry, getActiveConversationId } from './conversationStore'
-import { LOOKUP_TOOLS, converse } from './assistant'
+import { LOOKUP_TOOLS, converse, stripMarkdownForVoice } from './assistant'
 import { VOICE_CONTEXT_MAX_AGE_MS, clearSessionHistory, getSessionHistory, pushSessionExchange } from './conversationSession'
 import { cancelMemoryExtraction, extractMemoryFromExchange } from './memoryExtractor'
 import { getProfile } from './profileStore'
@@ -16,7 +16,7 @@ import { listMemoryTitles } from './memoryStore'
 import { appendJournal, formatElapsed } from './requestJournal'
 import { activityFromLog, formatActivity, thinkingActivity } from '../../shared/voiceActivity'
 import { t } from '../../shared/i18n'
-import { IMAGE_CHAT_SYSTEM_PROMPT, describeImage } from './vision'
+import { IMAGE_VOICE_SYSTEM_PROMPT, describeImage } from './vision'
 import { config } from '../config'
 
 /** Retour à idle après une erreur (pas d'audio en cours, donc pas besoin d'attendre une fin de lecture). */
@@ -239,7 +239,10 @@ export class VoicePipeline extends EventEmitter {
       // écoutait) — ignorée, mais l'émotion repasse au repos : avant, « J'écoute » restait affiché pour toujours, et
       // la grande zone invisible du widget déplié continuait de capter les clics en haut de l'écran.
       if (this.suspended) {
-        if (!this.busy) this.scheduleIdle(0)
+        if (!this.busy) {
+          this.scheduleIdle(0)
+          this.setShownImage(null)
+        }
         return
       }
       const addition = normalizeSpokenSymbols(text.trim())
@@ -276,6 +279,8 @@ export class VoicePipeline extends EventEmitter {
       void appendJournal(['', `Voix — erreur de l'écoute : ${err.message}`])
       this.setEmotion('surprised')
       this.scheduleIdle(ERROR_IDLE_DELAY_MS)
+      // Étape 545 (audit) : l'écoute a échoué, la phrase sur la zone montrée ne viendra pas.
+      if (!this.busy) this.setShownImage(null)
     })
     this.voice.on('micTestStarted', () => this.emit('micTestStarted'))
     this.voice.on('micTestLevel', (level: number) => this.emit('micTestLevel', level))
@@ -534,9 +539,13 @@ export class VoicePipeline extends EventEmitter {
         // Même chemin que l'image jointe du Chat (chatSession.ts) : le modèle de vision répond, sa réponse est dite.
         const shown = this.shownImage
         if (shown) {
-          this.emit('log', t('chat.readingImage'))
-          reply = await describeImage(shown, question, profile?.visionModel ?? config.ollama.visionModel, IMAGE_CHAT_SYSTEM_PROMPT, controller.signal)
+          // Étape 545 (audit) : la zone sert à CETTE phrase, réussie ou non. Posé avant l'appel : si le modèle de vision
+          // échouait, la zone restait en attente et détournait toutes les demandes vocales suivantes vers la vision.
           shownUsed = true
+          this.emit('log', t('chat.readingImage'))
+          reply = stripMarkdownForVoice(
+            await describeImage(shown, question, profile?.visionModel ?? config.ollama.visionModel, IMAGE_VOICE_SYSTEM_PROMPT, controller.signal)
+          )
         } else reply = await converse(
           question,
           profile?.name ?? null,
@@ -606,6 +615,9 @@ export class VoicePipeline extends EventEmitter {
       break
     }
 
+    // Étape 545 (audit) : quelle que soit la sortie (réponse, erreur, sécurité GPU, phrase vide), la zone montrée ne
+    // reste jamais en attente pour une demande future sans rapport. Gardée seulement pendant une phrase fusionnée.
+    this.setShownImage(null)
     this.busy = false
 
     // Une phrase captée pendant la synthèse/lecture audio de la réponse qui vient d'être donnée : trop

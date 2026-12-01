@@ -195,7 +195,10 @@ export default function PhoneAccessSettings(): JSX.Element {
         </SettingGroup>
       )}
 
-      {enabled && (
+      {/* Étape 544 (Léo : « pourquoi ça met connecter ton téléphone, et en bas téléphones connectés, déconnecter ? ») :
+          la liste des téléphones et « Se déconnecter de Tailscale » n'ont de sens qu'une fois Tailscale connecté — prêt,
+          ou à la dernière étape (Funnel). Pendant le démarrage, la connexion ou une erreur, rien à lister ni à déconnecter. */}
+      {enabled && (status.state === 'ready' || status.state === 'enable_funnel') && (
         <SettingGroup title={t('phone.devices')}>
           {status.devices.length === 0 ? (
             <p className="phone-access__empty">{t('phone.devices.none')}</p>

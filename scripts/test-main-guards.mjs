@@ -59,12 +59,30 @@ test('la touche + n’est réservée que si elle est activée, et jamais quand J
   assert.match(probe, /globalShortcut\.register\(accelerator, \(\) => \{\}\)\) return false\n\s*globalShortcut\.unregister\(accelerator\)/)
   assert.match(main, /app\.on\('browser-window-focus', syncWakeShortcutSoon\)/)
   assert.match(main, /app\.on\('browser-window-blur', syncWakeShortcutSoon\)/)
-  assert.match(main, /readProfileAtStartup\(\)\n\s*if \(profile === undefined\) return\n\s*applyShortcutSettings\(profile \?\? null\)/)
+  assert.match(main, /readProfileAtStartup\(\)\n\s*if \(profile === undefined\) return\n\s*applyProfileSettings\(profile \?\? null\)/)
   for (const channel of ['IPC_CHANNELS.saveProfile,', 'IPC_CHANNELS.patchProfile,']) {
     const at = main.indexOf(channel)
     assert.ok(at > -1, channel)
-    assert.match(main.slice(at, at + 400), /applyShortcutSettings\(/, `${channel} remet les raccourcis à jour`)
+    assert.match(main.slice(at, at + 400), /applyProfileSettings\(/, `${channel} remet les raccourcis à jour`)
   }
+  const profileSettings = main.slice(main.indexOf('function applyProfileSettings('), main.indexOf('function applyShortcutSettings('))
+  assert.match(profileSettings, /applyShortcutSettings\(profile\)/)
+})
+
+// Étape 545 (Léo : « choisir le thème dans les paramètres, par défaut celui du système, ne le demande PAS au début »).
+test('étape 545 : le thème du profil est appliqué à toutes les fenêtres, Système par défaut et pour toute valeur inconnue', () => {
+  const theme = main.slice(main.indexOf('function applyThemeSetting('), main.indexOf('function applyProfileSettings('))
+  assert.match(theme, /profile\?\.theme === 'light' \|\| profile\?\.theme === 'dark' \? profile\.theme : 'system'/)
+  assert.match(theme, /nativeTheme\.themeSource = wanted/)
+  const profileSettings = main.slice(main.indexOf('function applyProfileSettings('), main.indexOf('function applyShortcutSettings('))
+  assert.match(profileSettings, /applyThemeSetting\(profile\)/)
+  // Appliqué AVANT la création des fenêtres (sinon un éclair du thème de Windows au démarrage).
+  const startup = main.indexOf('applyProfileSettings(profile ?? null)')
+  assert.ok(startup > -1 && startup < main.indexOf('fullWindow = createFullWindow(!onboardingDone)'), 'thème appliqué avant la fenêtre')
+  assert.ok(startup < main.indexOf('splashWindow = createSplashWindow()'), 'thème appliqué avant l’écran de démarrage')
+  // Le fond natif suit un changement de thème (choisi dans Options ou changé dans Windows).
+  const updated = main.slice(main.indexOf("nativeTheme.on('updated'"), main.indexOf("nativeTheme.on('updated'") + 500)
+  assert.match(updated, /fullWindow\.setBackgroundColor\(nativeTheme\.shouldUseDarkColors/)
 })
 
 test('« Ouvrir le dossier » n’ouvre que le dossier d’une application générée', () => {

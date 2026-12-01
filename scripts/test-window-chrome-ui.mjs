@@ -38,7 +38,9 @@ const conv = [
   { id: 'a', title: 'Recette de crêpes', createdAt: '2026-10-07T09:00:00Z', updatedAt: '2026-10-07T09:00:00Z' }
 ]
 const known = {
-  getProfile: async () => (flags.noProfile ? null : { name: 'Léo', capacityScanDone: !flags.scan, models: {} }),
+  getProfile: async () => (flags.noProfile ? null : { name: 'Léo', capacityScanDone: !flags.scan, models: {}, changelogSeen: flags.changelogSeen }),
+  // Étape 546 : ce que l'écran enregistre dans le profil (la page « Nouveautés » marque la dernière version vue).
+  patchProfile: async (change) => { (window.__patched ||= []).push(change); return null },
   getRuntimeSetupStatus: async () => (flags.runtime ? { ready: false, missing: ['Python'] } : { ready: true, missing: [] }),
   getSetupStatus: async () => ({ ready: true, missing: [] }),
   getWindowChrome: async () => ({ titleBar: true }),
@@ -106,7 +108,7 @@ function buildPage() {
       format: 'iife',
       jsx: 'automatic',
       alias: { '@': join(projectRoot, 'src') },
-      loader: { '.png': 'dataurl', '.svg': 'dataurl' },
+      loader: { '.png': 'dataurl', '.webp': 'dataurl', '.svg': 'dataurl' },
       define: { 'process.env.NODE_ENV': '"production"' },
       outfile: bundlePath,
       logLevel: 'silent'
@@ -279,9 +281,10 @@ test('façon ChatGPT : une seule colonne — modes en haut, liste au milieu, out
     assert.ok(rail0.width >= 250 && rail0.width <= 270, `colonne de ${rail0.width}px`)
     // Étape 273 : pas de bouton Widget. Étape 355 puis Léo : Duel et Classement derrière « Plus ». Étape 437 : Machine ;
     // étape 474 : « Support » (le Discord de Jaris), en bas. Étape 541 : « Tâches planifiées », sous les modes.
-    assert.equal(await page.locator('.app-rail .rail__item').count(), 11, 'les 5 modes, « Plus », « Tâches planifiées » et les 4 outils')
+    // Étape 546 : « Nouveautés », en tête du groupe du bas.
+    assert.equal(await page.locator('.app-rail .rail__item').count(), 12, 'les 5 modes, « Plus », « Tâches planifiées » et les 5 outils')
     assert.equal(await page.locator('.app-rail .app-rail__group--tasks .rail__item').count(), 1, 'entrée « Tâches planifiées »')
-    assert.deepEqual(await page.locator('.app-rail__group--end .rail__label').allTextContents(), ['Machine', 'Cerveau', 'Support', 'Options'])
+    assert.deepEqual(await page.locator('.app-rail__group--end .rail__label').allTextContents(), ['Nouveautés', 'Machine', 'Cerveau', 'Support', 'Options'])
     const support = page.locator('.app-rail__group--end a.rail__item:has-text("Support")')
     assert.equal(await support.getAttribute('href'), 'https://discord.gg/dVAQV7eJtr')
     assert.equal(await support.getAttribute('target'), '_blank', 'ouvert dans le navigateur de Windows (setWindowOpenHandler)')
@@ -473,6 +476,77 @@ test('étape 437 : le bouton Machine de la barre d’icônes ouvre sa page ; une
     assert.equal(dot.width, '9px')
     assert.notEqual(dot.background, 'rgba(0, 0, 0, 0)', 'la pastille est bien colorée')
   })
+})
+
+// Étape 544 (Léo, captures : « quand je clique sur Machine, la zone de sélection est plus petite que Vidéo, Code… » et
+// « Image, le g est coupé ») : toutes les lignes du bas de la colonne ont la même largeur, et aucun titre n'est coupé.
+test('étape 544 : Machine sélectionnée aussi large que les autres lignes ; aucune lettre coupée (Image, Chat)', options, async () => {
+  await withPage(async (page) => {
+    const machine = page.locator('.app-rail__group--end .rail__item:has-text("Machine")')
+    await machine.waitFor()
+    await machine.click()
+    await page.waitForSelector('.machine-page')
+    const widths = await page.$$eval('.app-rail__group--end .rail__item', (els) => els.map((el) => Math.round(el.getBoundingClientRect().width)))
+    assert.ok(widths.length >= 2, `${widths.length} lignes`)
+    assert.equal(new Set(widths).size, 1, `largeurs des lignes du bas : ${widths.join(', ')}`)
+    // Un texte coupé en bas (overflow: hidden) : sa boîte est plus basse que ce que demandent ses jambages.
+    const clipped = async () =>
+      page.evaluate(() =>
+        [...document.querySelectorAll('.app-header__title, .app-rail--open .rail__label, .workspace__item-title, .code-preview__title')]
+          .filter((el) => el.textContent.trim() && el.getClientRects().length)
+          .filter((el) => el.clientHeight < parseFloat(getComputedStyle(el).fontSize) * 1.3)
+          .map((el) => `${el.className} « ${el.textContent.trim()} » ${el.clientHeight}px`)
+      )
+    for (const mode of ['Image', 'Chat']) {
+      await page.click(`.app-rail .rail__item:has-text("${mode}")`)
+      await page.waitForTimeout(100)
+      assert.deepEqual(await clipped(), [], `${mode} : texte coupé`)
+    }
+  })
+})
+
+// Étape 546 (Léo : « en bas à gauche, un changelog avec toutes les mises à jour, avec une image, pour présenter, et
+// juste la mise à jour qu'on va publier, pour l'instant »).
+test('étape 546 : « Nouveautés » en bas de la colonne — pastille tant que pas vue, la page présente la version avec son image', options, async () => {
+  const pkg = JSON.parse(readFileSync(join(projectRoot, 'package.json'), 'utf8'))
+  await withPage(async (page) => {
+    const button = page.locator('.app-rail__group--end .rail__item:has-text("Nouveautés")')
+    await button.waitFor()
+    // Dans le groupe du bas, en premier.
+    assert.equal(await page.$eval('.app-rail__group--end', (el) => el.querySelector('.rail__item').textContent.trim()), 'Nouveautés')
+    await page.waitForSelector('.rail__news--unseen')
+    await button.click()
+    await page.waitForSelector('.changelog-entry')
+    assert.equal(await page.locator('.changelog-entry').count(), 1, 'pour l’instant, seulement la mise à jour publiée')
+    const entry = await page.$eval('.changelog-entry', (el) => ({
+      version: el.querySelector('.changelog-entry__version').textContent,
+      latest: el.querySelector('.changelog-entry__latest')?.textContent,
+      title: el.querySelector('.changelog-entry__title').textContent,
+      items: el.querySelectorAll('.changelog-entry__items li').length,
+      image: (() => { const img = el.querySelector('.changelog-entry__image'); return { loaded: img.complete && img.naturalWidth > 0, ratio: Math.round((img.getBoundingClientRect().width / img.getBoundingClientRect().height) * 10) / 10 } })()
+    }))
+    assert.equal(entry.version, `Version ${pkg.version}`, 'la page présente la version publiée')
+    assert.equal(entry.latest, 'Nouveau')
+    assert.match(entry.title, /Thème clair ou sombre/)
+    assert.ok(entry.items >= 3, `${entry.items} points`)
+    assert.deepEqual(entry.image, { loaded: true, ratio: 2 })
+    assert.equal(await page.textContent('.app-header__title'), '', 'titre du haut fourni par data-label')
+    assert.equal(await page.$eval('.app-header__title', (el) => el.dataset.label), 'Nouveautés')
+    // Ouverte : la version est marquée vue, la pastille disparaît.
+    await page.waitForFunction(() => (window.__patched || []).some((c) => c.changelogSeen))
+    assert.deepEqual(await page.evaluate(() => window.__patched.find((c) => c.changelogSeen)), { changelogSeen: pkg.version })
+    await page.waitForSelector('.rail__news--unseen', { state: 'detached' })
+    // Un autre écran referme la page.
+    await page.click('.app-rail__group--end .rail__item:has-text("Machine")')
+    await page.waitForSelector('.changelog-page', { state: 'detached' })
+    assert.equal(await page.locator('.machine-page').count(), 1)
+  })
+  // Déjà vue : pas de pastille.
+  await withPage(async (page) => {
+    await page.waitForSelector('.rail__news')
+    await page.waitForTimeout(150)
+    assert.equal(await page.locator('.rail__news--unseen').count(), 0)
+  }, { flags: { changelogSeen: pkg.version } })
 })
 
 // Étape 474 : avec « Support » en plus, la barre d'icônes tient encore à la hauteur minimale de la fenêtre (600 px).

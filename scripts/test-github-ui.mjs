@@ -169,7 +169,7 @@ function buildPage() {
   try {
     execFileSync(
       'npx',
-      ['esbuild', entryPath, '--bundle', '--format=iife', '--loader:.tsx=tsx', '--loader:.png=dataurl', '--jsx=automatic', `--alias:@=${join(projectRoot, 'src')}`, `--outfile=${bundlePath}`],
+      ['esbuild', entryPath, '--bundle', '--format=iife', '--loader:.tsx=tsx', '--loader:.png=dataurl', '--loader:.webp=dataurl', '--jsx=automatic', `--alias:@=${join(projectRoot, 'src')}`, `--outfile=${bundlePath}`],
       { cwd: projectRoot, stdio: 'pipe' }
     )
   } finally {
@@ -314,6 +314,14 @@ test('dépôt ouvert : le bouton « + » permet de joindre une capture, envoyée
       window.__nextPickedFile = { name: 'site.png', type: 'image/png', base64: data }
     }, base64)
     await page.click('.composer__plus')
+    // Étape 545 (capture de Léo : « la taille est un peu abusée ») : une seule ligne ne prend plus toute la largeur.
+    const menuWidth = await page.evaluate(() => {
+      const m = document.querySelector('.composer__menu').getBoundingClientRect()
+      const c = document.querySelector('.composer').getBoundingClientRect()
+      return { menu: Math.round(m.width), composer: Math.round(c.width), left: Math.round(m.left - c.left) }
+    })
+    assert.ok(menuWidth.menu <= 260 && menuWidth.menu < menuWidth.composer - 60, `menu « + » de ${menuWidth.menu} px pour un champ de ${menuWidth.composer} px`)
+    assert.ok(Math.abs(menuWidth.left) <= 1, 'aligné à gauche sur le champ')
     await page.click('.composer__menu-item:has-text("Joindre une image")')
     await page.waitForSelector('.composer__attachment img')
     // Une image seule suffit : « Envoyer » est actif sans texte.

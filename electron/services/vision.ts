@@ -22,6 +22,15 @@ export const IMAGE_CHAT_SYSTEM_PROMPT =
   'lecture.'
 
 /**
+ * Étape 545 (audit) : « Montrer à Jaris » en vocal — la réponse est DITE. La consigne du Chat invitait aux listes et au
+ * gras, lus ensuite à voix haute. Même règle que le canal 'voice' de converse() : des phrases, sans mise en forme.
+ */
+export const IMAGE_VOICE_SYSTEM_PROMPT =
+  "Tu es Jaris. L'utilisateur te montre une zone de son écran et te pose une question dessus, à voix haute. Réponds " +
+  'en français, en deux ou trois phrases courtes faites pour être dites, sans liste, sans titre ni mise en forme, ' +
+  "et sans inventer : si un détail est illisible ou absent de l'image, dis-le franchement."
+
+/**
  * Image jointe en mode Code (étape 91) : le modèle de code n'est PAS un modèle de vision, et les deux ne
  * tiennent de toute façon pas ensemble en VRAM sur une carte 8 Go (voir assistant.ts). L'image est donc
  * traduite en TEXTE par le modèle de vision, puis ce texte seul part au modèle de code — d'où un prompt qui

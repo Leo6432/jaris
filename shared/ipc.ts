@@ -228,7 +228,16 @@ export interface Profile {
   talkShortcut?: string | null
   /** Étape 542 : raccourci « Montrer à Jaris » (entourer une zone de l'écran). Absent ou `null` = aucun (choix de Léo). */
   showShortcut?: string | null
+  /**
+   * Étape 545 (Léo : « pouvoir choisir le thème dans les paramètres, par défaut celui du système, ne le demande PAS
+   * au début ») : Options → Général. Absent = celui de Windows.
+   */
+  theme?: ThemeSetting
+  /** Étape 546 : la dernière version ouverte dans la page « Nouveautés » (absent = jamais ouverte : pastille sur le bouton). */
+  changelogSeen?: string
 }
+
+export type ThemeSetting = 'system' | 'light' | 'dark'
 
 /**
  * Étape 542 : la zone de l'écran entourée par « Montrer à Jaris », envoyée au widget du mode en cours (Chat : pièce

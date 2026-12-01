@@ -59,7 +59,7 @@ function buildBundle() {
   const entryPath = join(projectRoot, 'tmp-startup-splash-entry.tsx')
   writeFileSync(entryPath, ENTRY)
   try {
-    buildSync({ entryPoints: [entryPath], bundle: true, format: 'iife', jsx: 'automatic', alias: { '@': join(projectRoot, 'src') }, loader: { '.png': 'dataurl' }, outfile: join(outDir, 'bundle.js'), logLevel: 'error' })
+    buildSync({ entryPoints: [entryPath], bundle: true, format: 'iife', jsx: 'automatic', alias: { '@': join(projectRoot, 'src') }, loader: { '.png': 'dataurl', '.webp': 'dataurl' }, outfile: join(outDir, 'bundle.js'), logLevel: 'error' })
   } finally {
     rmSync(entryPath, { force: true })
   }

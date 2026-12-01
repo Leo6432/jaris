@@ -354,7 +354,7 @@ export interface ConverseRestrictions {
  * de sécurité indépendant du prompt, comme le nettoyage des émojis côté synthèse vocale (voir tts.ts).
  * Jamais appliqué au canal chat, qui a explicitement le droit d'utiliser ce genre de mise en forme.
  */
-function stripMarkdownForVoice(text: string): string {
+export function stripMarkdownForVoice(text: string): string {
   return text
     .replace(/\*\*(.+?)\*\*/g, '$1')
     .replace(/__(.+?)__/g, '$1')

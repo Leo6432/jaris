@@ -83,7 +83,7 @@ function buildPage() {
       format: 'iife',
       jsx: 'automatic',
       alias: { '@': join(projectRoot, 'src') },
-      loader: { '.png': 'dataurl', '.svg': 'dataurl' },
+      loader: { '.png': 'dataurl', '.webp': 'dataurl', '.svg': 'dataurl' },
       define: { 'process.env.NODE_ENV': '"production"' },
       outfile: bundlePath,
       logLevel: 'silent'

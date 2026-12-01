@@ -1503,6 +1503,12 @@ async function startVoicePipeline(): Promise<void> {
   pipeline?.stop()
   const current = new VoicePipeline()
   pipeline = current
+  // Étape 545 (audit) : le nouveau moteur n'a pas de zone montrée — l'écran ne doit plus en afficher une (sa croix ne
+  // ferait plus rien, et la phrase suivante serait traitée sans elle).
+  if (currentShownImage) {
+    currentShownImage = null
+    broadcast(IPC_CHANNELS.shownImage, null)
+  }
   // Étape 328 : un moteur relancé depuis Options (micro, mot d'activation) écoutait de nouveau alors qu'on n'est
   // pas en mode vocal. L'état de pause est posé avant son démarrage : il le transmet au moteur dès son lancement.
   applyListeningForActiveMode()
@@ -1737,7 +1743,21 @@ async function showToJaris(): Promise<void> {
   triggerVisibleWake(true)
 }
 
+/**
+ * Étape 545 : le thème choisi dans Options → Général, absent = celui de Windows. `themeSource` change
+ * `prefers-color-scheme` dans TOUTES les fenêtres (Jaris, widget, écran de démarrage) : le CSS suit sans rien d'autre.
+ */
+function applyThemeSetting(profile: Profile | null): void {
+  const wanted = profile?.theme === 'light' || profile?.theme === 'dark' ? profile.theme : 'system'
+  if (nativeTheme.themeSource !== wanted) nativeTheme.themeSource = wanted
+}
+
 /** Options : relu au démarrage et à chaque enregistrement du profil. */
+function applyProfileSettings(profile: Profile | null): void {
+  applyThemeSetting(profile)
+  applyShortcutSettings(profile)
+}
+
 function applyShortcutSettings(profile: Profile | null): void {
   const talk = effectiveTalkShortcut(profile)
   wantedWakeAccelerators = talk ? [talk] : []
@@ -1860,11 +1880,11 @@ app.whenReady().then(async () => {
   ipcMain.handle(IPC_CHANNELS.getProfile, () => getProfile())
   ipcMain.handle(IPC_CHANNELS.saveProfile, async (_event, profile: Profile) => {
     await saveProfile(profile)
-    applyShortcutSettings(profile)
+    applyProfileSettings(profile)
   })
   ipcMain.handle(IPC_CHANNELS.patchProfile, async (_event, change: Partial<Profile>): Promise<Profile | null> => {
     const updated = await patchProfile(change)
-    if (updated) applyShortcutSettings(updated)
+    if (updated) applyProfileSettings(updated)
     return updated
   })
   // Étape 542 : raccourcis réglables et « Montrer à Jaris » (écran figé : seule sa fenêtre est écoutée, circleCapture.ts).
@@ -2294,7 +2314,10 @@ app.whenReady().then(async () => {
   // Thème clair/sombre changé dans Windows pendant que Jaris tourne : la page suit toute seule
   // (prefers-color-scheme), mais les symboles des boutons de la barre de titre viennent d'ici.
   nativeTheme.on('updated', () => {
-    if (!fullWindow || fullWindow.isDestroyed() || process.platform !== 'win32') return
+    if (!fullWindow || fullWindow.isDestroyed()) return
+    // Étape 545 : le fond natif suit aussi (sinon un éclair de l'ancien fond au redimensionnement).
+    fullWindow.setBackgroundColor(nativeTheme.shouldUseDarkColors ? '#000000' : '#f9f9f9')
+    if (process.platform !== 'win32') return
     fullWindow.setTitleBarOverlay(titleBarOverlay())
   })
   // Étape 437 : Options → Modèles parle des modèles de CE PC, même quand une machine louée fait tourner les modèles.
@@ -3028,7 +3051,7 @@ app.whenReady().then(async () => {
   // — jamais l'écran de premier lancement, dont le premier enregistrement écraserait le vrai profil.
   const profile = await readProfileAtStartup()
   if (profile === undefined) return
-  applyShortcutSettings(profile ?? null)
+  applyProfileSettings(profile ?? null)
   onboardingDone = Boolean(profile?.capacityScanDone)
   // Étape 165 : lancé par Windows à l'ouverture de session (Options → Général), Jaris s'affiche en grand au
   // lieu de démarrer discrètement — « dès que le PC démarre on voit la fenêtre Jaris et pas le fond d'écran ».

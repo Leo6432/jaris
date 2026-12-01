@@ -28,6 +28,12 @@ interface Session {
 }
 
 let session: Session | null = null
+/**
+ * Bug trouvé à l'audit (étape 545) : la capture prend quelques centaines de ms AVANT que `session` existe ; deux pressions
+ * rapprochées ouvraient deux écrans figés, et le premier restait orphelin (noir, plus rien ne le fermait). Posé avant
+ * toute attente, retiré seulement quand l'écran figé est refermé (ou que la capture a échoué).
+ */
+let starting = false
 
 function loadCircleRenderer(win: BrowserWindow): void {
   if (!app.isPackaged && process.env['ELECTRON_RENDERER_URL']) win.loadURL(`${process.env['ELECTRON_RENDERER_URL']}?mode=circle`)
@@ -43,18 +49,18 @@ async function captureDisplay(display: Electron.Display): Promise<NativeImage> {
   return source.thumbnail
 }
 
-function finish(result: CircleResult | null): void {
-  const current = session
+/** Ferme UNE session (celle de la fenêtre qui le demande), jamais une autre ouverte entre-temps. */
+function finish(current: Session | null, result: CircleResult | null): void {
   if (!current || current.done) return
   current.done = true
-  session = null
+  if (session === current) session = null
   if (!current.win.isDestroyed()) current.win.destroy()
   current.resolve(result)
 }
 
 /** Un écran figé déjà ouvert ? Une seconde pression du raccourci ne doit pas en empiler un autre. */
 export function circleCaptureOpen(): boolean {
-  return session !== null
+  return session !== null || starting
 }
 
 /**
@@ -62,7 +68,16 @@ export function circleCaptureOpen(): boolean {
  * (autorisation d'écran refusée, aucun écran trouvé).
  */
 export async function startCircleCapture(): Promise<CircleResult | null> {
-  if (session) return null
+  if (session || starting) return null
+  starting = true
+  try {
+    return await openCircleCapture()
+  } finally {
+    starting = false
+  }
+}
+
+async function openCircleCapture(): Promise<CircleResult | null> {
   const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint())
   const image = await captureDisplay(display)
   const frame = `data:image/jpeg;base64,${image.toJPEG(90).toString('base64')}`
@@ -89,15 +104,16 @@ export async function startCircleCapture(): Promise<CircleResult | null> {
   // Le cadre lui-même ne doit jamais apparaître dans une capture (le pilotage de l'écran en fait aussi).
   win.setContentProtection(true)
   return new Promise<CircleResult | null>((resolve) => {
-    session = { win, image, frame, resolve, done: false }
+    const own: Session = { win, image, frame, resolve, done: false }
+    session = own
     win.once('ready-to-show', () => {
       win.setBounds({ x, y, width, height })
       win.show()
       win.focus()
     })
     // Quitter l'écran figé (Alt+Tab, Windows+D…) annule : il ne doit jamais rester ouvert derrière une autre fenêtre.
-    win.on('blur', () => setTimeout(() => finish(null), 0))
-    win.on('closed', () => finish(null))
+    win.on('blur', () => setTimeout(() => finish(own, null), 0))
+    win.on('closed', () => finish(own, null))
     loadCircleRenderer(win)
   })
 }
@@ -122,9 +138,9 @@ export function circleDone(senderId: number, points: unknown, viewport: unknown)
   let zone = session.image.crop(rect)
   if (rect.width > CIRCLE_MAX_WIDTH) zone = zone.resize({ width: CIRCLE_MAX_WIDTH, quality: 'best' })
   const base64 = zone.toPNG().toString('base64')
-  finish({ dataUrl: `data:image/png;base64,${base64}`, base64 })
+  finish(session, { dataUrl: `data:image/png;base64,${base64}`, base64 })
 }
 
 export function circleCancel(senderId: number): void {
-  if (session && !session.win.isDestroyed() && session.win.webContents.id === senderId) finish(null)
+  if (session && !session.win.isDestroyed() && session.win.webContents.id === senderId) finish(session, null)
 }

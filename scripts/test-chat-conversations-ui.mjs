@@ -203,7 +203,7 @@ function buildPage() {
         '--bundle',
         '--format=iife',
         '--loader:.tsx=tsx',
-        '--loader:.png=dataurl',
+        '--loader:.png=dataurl', '--loader:.webp=dataurl',
         '--jsx=automatic',
         `--alias:@=${join(projectRoot, 'src')}`,
         `--outfile=${bundlePath}`
@@ -630,7 +630,7 @@ test('étape 426 : chercher une conversation — loupe alignée sur « Récents 
   })
 })
 
-test('étape 428 : menu « + » façon ChatGPT — pleine largeur au-dessus du champ, ce que Jaris sait faire, les services connectés ; un choix pose son début de phrase', options, async () => {
+test('étape 428 : menu « + » façon ChatGPT — au-dessus du champ, à la taille de son contenu, ce que Jaris sait faire, les services connectés ; un choix pose son début de phrase', options, async () => {
   await withPage(async (page) => {
     await page.click('.workspace__new')
     await page.waitForSelector('.empty-state--minimal')
@@ -642,9 +642,11 @@ test('étape 428 : menu « + » façon ChatGPT — pleine largeur au-dessus du c
     const geometry = await page.evaluate(() => {
       const m = document.querySelector('.composer__menu').getBoundingClientRect()
       const c = document.querySelector('.composer').getBoundingClientRect()
-      return { width: Math.abs(m.width - c.width) < 1.5, above: m.bottom <= c.top, logo: document.querySelector('.composer__menu-logo')?.naturalWidth ?? 0 }
+      // Étape 545 (Léo : « la taille est un peu abusée ») : aligné à gauche sur le champ, à la taille de son contenu.
+      const fits = [...document.querySelectorAll('.composer__menu-item')].every((item) => item.scrollWidth <= item.clientWidth + 1)
+      return { narrow: m.width < c.width * 0.6, left: Math.abs(m.left - c.left) < 1.5, fits, above: m.bottom <= c.top, logo: document.querySelector('.composer__menu-logo')?.naturalWidth ?? 0 }
     })
-    assert.deepEqual(geometry, { width: true, above: true, logo: 64 })
+    assert.deepEqual(geometry, { narrow: true, left: true, fits: true, above: true, logo: 64 })
     // Un choix pose son début de phrase, le champ garde le focus : la lettre tapée juste après n'est pas perdue.
     await page.getByRole('menuitem', { name: /Recherche sur le web/ }).click()
     await page.keyboard.type('météo à Laval')
