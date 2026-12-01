@@ -707,7 +707,7 @@ test('étape 542 : le raccourci « Parler à Jaris » choisi marche aussi quand 
 // node_modules/three-forcegraph) — les liens du Cerveau restaient presque invisibles (contraste 1,2:1 en clair).
 test('étape 547 : Cerveau — les liens gardent leur couleur entière (linkOpacity 1)', () => {
   const brain = readFileSync(join(projectRoot, 'src/components/MemoryBrain.tsx'), 'utf8')
-  assert.match(brain, /\.linkColor\(\(\) => colors\.link\)\s*\n(?:\s*\/\/.*\n)*\s*\.linkOpacity\(1\)/)
+  assert.match(brain, /\.linkColor\(\(\) => colors\.link\)\s*\r?\n(?:\s*\/\/.*\r?\n)*\s*\.linkOpacity\(1\)/)
   const lib = readFileSync(join(projectRoot, 'node_modules/three-forcegraph/dist/three-forcegraph.mjs'), 'utf8')
   assert.match(lib, /linkOpacity:\s*\{\s*"?default"?:\s*0\.2/, 'la valeur par défaut de la bibliothèque a changé : revoir ce réglage')
 })
