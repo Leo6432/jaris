@@ -158,7 +158,7 @@ test('quitter la barre avec la souris replie réellement la fenêtre en Chat ina
   assert.match(mainSource, /win\.on\(['"]blur['"],\s*\(\)\s*=>\s*collapseChatWidget\(\)\)/)
   assert.match(mainSource, /function collapseChatWidget\(\)[\s\S]{0,350}?chatWidgetKeepOpen/)
   // Étape 435 : une image jointe protège aussi la barre, comme le texte.
-  assert.match(widgetSource, /setChatWidgetKeepOpen\(input\.length > 0 \|\| expanded \|\| attachment !== null\)/)
+  assert.match(widgetSource, /setChatWidgetKeepOpen\(input\.length > 0 \|\| expanded \|\| attachment !== null \|\| chatDocument !== null\)/)
   assert.match(widgetSource, /onMouseEnter[\s\S]{0,100}?armChatWidgetPointer\(\)/)
 })
 

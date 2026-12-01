@@ -13962,3 +13962,29 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
   - `test-duel-session` : la raison donnée par la vue ;
   - `test-duel-panel-ui` : le texte affiché pour la mémoire et pour le téléchargement.
 - « Nouveautés » : entrée 0.92.1, image sans texte (trois orbes en file, le premier fini).
+
+## Étape 550 — « Joindre une image ou un fichier » (un seul bouton), PDF/Word glissés dans le Chat et son widget (0.93.0)
+
+- Léo, capture : un PDF glissé sur le widget du Chat donnait « Seules les images peuvent être déposées ici. ». Et :
+  « ne mets pas un bouton Joindre une image et un autre PDF, ajoute juste un bouton image et fichiers ».
+- Le menu « + » du Chat n'a plus qu'une entrée : « Joindre une image ou un fichier ».
+  - Un seul sélecteur natif (`pickChatFile`, garde `dialogOpen`) pour les images ET les documents.
+  - Une image revient brute (l'écran la réduit, comme avant) ; un document est lu par le main (`rememberDocument`).
+  - L'ancien `pickChatDocument` est retiré.
+  - Le mode Code garde « Joindre une image » : il ne lit pas de documents.
+- Glisser-déposer (ou coller) un PDF, un Word ou un texte :
+  - dans le champ du Chat (`onFileDrop` de Composer) et sur le widget du Chat ;
+  - l'écran n'a que les octets : `readChatDocument` les envoie au main, qui revérifie le nom (extension) et la taille,
+    lit le texte (`extractDocumentFromBytes`) et ne garde que le NOM du fichier, jamais un chemin (barres de Windows
+    comprises) ;
+  - un fichier inconnu donne la vraie raison ;
+  - « Dépose l'image ou le fichier ici », et le message de refus parle des documents (24 langues).
+- Widget du Chat : la vignette du document dans la barre, et « Une question sur « nom » (facultatif)… ». Le document
+  seul suffit pour envoyer, il est protégé comme un brouillon, et part avec la question (`sendChatMessage(…, id)`).
+- Tests (tous mordent) :
+  - `test-document-text` : octets, nom seul, extension inconnue, taille ;
+  - `test-main-guards` : sélecteur unique, revérification ;
+  - `test-chat-conversations-ui` : menu à une entrée, document choisi, PDF glissé, refus ;
+  - `test-image-attachment-ui` : l'image passe par le sélecteur unique ;
+  - `test-chat-widget-ui` : PDF glissé sur le widget, envoyé avec son identifiant ; fichier inconnu.
+- « Nouveautés » : entrée 0.93.0, image sans texte (un document et une image qui tombent dans la barre).

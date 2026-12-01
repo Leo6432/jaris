@@ -122,3 +122,16 @@ test('étape 548 : la lecture à voix haute revérifie le texte, retire le code 
   assert.match(handler, /\.slice\(0, READ_ALOUD_MAX_CHARS\)/)
   assert.match(handler, /synthesizeSpeech\(spoken\)/)
 })
+
+// Étape 550 (Léo : « pas un bouton image et un autre PDF, juste image et fichiers » ; un PDF glissé sur le widget était
+// refusé) : un sélecteur pour les deux, et un document déposé lu depuis ses octets — revérifiés ici.
+test('étape 550 : « Image ou fichier » — un sélecteur, garde dialogOpen ; un document déposé revérifié par le main', () => {
+  const pick = main.slice(main.indexOf('IPC_CHANNELS.pickChatFile,'), main.indexOf('IPC_CHANNELS.readChatDocument,'))
+  assert.match(pick, /dialogOpen = true[\s\S]*finally \{\s*dialogOpen = false/)
+  assert.match(pick, /extensions: \[\.\.\.Object\.keys\(IMAGE_TYPES_BY_EXTENSION\), \.\.\.DOCUMENT_EXTENSIONS\]/)
+  assert.match(pick, /if \(isDocumentName\(chosen\)\) return \{ kind: 'document', document: rememberDocument\(await extractDocumentText\(chosen\)\) \}/)
+  const read = main.slice(main.indexOf('IPC_CHANNELS.readChatDocument,'), main.indexOf('IPC_CHANNELS.readChatDocument,') + 600)
+  assert.match(read, /typeof name !== 'string' \|\| !\(bytes instanceof ArrayBuffer \|\| ArrayBuffer\.isView\(bytes\)\)\) throw/)
+  assert.match(read, /rememberDocument\(await extractDocumentFromBytes\(name, buffer\)\)/)
+  assert.ok(!main.includes('pickChatDocument'), 'l’ancien sélecteur de documents seuls a disparu')
+})

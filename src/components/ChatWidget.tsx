@@ -5,7 +5,10 @@ import { formatChatProgress } from '@/lib/formatChatProgress'
 import { ELAPSED_HINT_MS, formatDuration } from '@/lib/formatCodeGenProgress'
 import { useElapsedMs } from '@/lib/useElapsedMs'
 import { t } from '@/lib/i18n'
-import { fileToImageAttachment, findImageInDataTransfer, type ImageAttachment } from '@/lib/imageAttachment'
+import { fileToImageAttachment, findImageInDataTransfer, firstFileInDataTransfer, type ImageAttachment } from '@/lib/imageAttachment'
+import { ipcErrorMessage } from '@/lib/ipcError'
+import { DocumentIcon } from './icons'
+import type { PickedChatDocument } from '../../shared/ipc'
 import JarisOrb from './JarisOrb'
 import { VOICE_WIDGET_ORB_SIZE } from './VoiceWidget'
 
@@ -55,6 +58,9 @@ export default function ChatWidget({ inactive = false }: { inactive?: boolean })
   // Étape 435 (Léo : « dans le widget message, pour ajouter une image ») : une image glissée sur la barre est jointe
   // au message, comme dans le Chat — même lecture et même réduction (imageAttachment.ts).
   const [attachment, setAttachment] = useState<ImageAttachment | null>(null)
+  // Étape 550 (capture de Léo : un PDF glissé sur le widget était refusé) : un document lu par le main (son nom ici).
+  const [chatDocument, setChatDocument] = useState<PickedChatDocument | null>(null)
+  const [readingDocument, setReadingDocument] = useState(false)
   const [questionImage, setQuestionImage] = useState<string | null>(null)
   const [dropping, setDropping] = useState(false)
   const [dropError, setDropError] = useState<string | null>(null)
@@ -113,8 +119,8 @@ export default function ChatWidget({ inactive = false }: { inactive?: boolean })
     // vide mais `expanded` reste vrai pendant la réflexion ET une fois la réponse affichée : protéger les
     // deux évite que la question disparaisse précisément pendant que Léo attend de pouvoir lire la réponse.
     // Étape 435 : une image déjà jointe est un brouillon, protégée comme le texte.
-    window.jaris.setChatWidgetKeepOpen(input.length > 0 || expanded || attachment !== null)
-  }, [input, expanded, attachment])
+    window.jaris.setChatWidgetKeepOpen(input.length > 0 || expanded || attachment !== null || chatDocument !== null)
+  }, [input, expanded, attachment, chatDocument])
 
   useEffect(() => {
     if (!dropError) return undefined
@@ -163,20 +169,23 @@ export default function ChatWidget({ inactive = false }: { inactive?: boolean })
   const send = async (): Promise<void> => {
     const prompt = input.trim()
     const image = attachment
-    if ((!prompt && !image) || sending) return
+    const doc = chatDocument
+    if ((!prompt && !image && !doc) || sending) return
 
     setError(null)
     setInput('')
     setAttachment(null)
+    setChatDocument(null)
     setQuestionImage(image?.dataUrl ?? null)
-    setQuestion(prompt)
+    // Étape 550 : même texte que celui gardé par le main (nom du document, puis la question).
+    setQuestion(doc ? `${t('chat.document.sent', { name: doc.name })} · ${prompt || t('chat.document.defaultQuestion')}` : prompt)
     setReply('')
     setProgress(null)
     setSending(true)
     void playSoundCueIfEnabled('send')
 
     try {
-      const message = await window.jaris.sendChatMessage(prompt, image?.base64)
+      const message = await window.jaris.sendChatMessage(prompt, image?.base64, doc?.id)
       setReply(message.content)
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
@@ -243,12 +252,30 @@ export default function ChatWidget({ inactive = false }: { inactive?: boolean })
     if (expanded) return
     const file = findImageInDataTransfer(event.dataTransfer.items)
     if (!file) {
-      setDropError(t('widget.chat.dropNotImage'))
+      // Étape 550 : un PDF, un Word ou un texte — lu par le main depuis ses octets, avec la vraie raison d'un refus.
+      const other = firstFileInDataTransfer(event.dataTransfer.items)
+      if (!other) {
+        setDropError(t('widget.chat.dropNotImage'))
+        return
+      }
+      setDropError(null)
+      setReadingDocument(true)
+      other
+        .arrayBuffer()
+        .then((bytes) => window.jaris.readChatDocument(other.name, bytes))
+        .then((picked) => {
+          setChatDocument(picked)
+          setAttachment(null)
+          inputRef.current?.focus()
+        })
+        .catch((err) => setDropError(ipcErrorMessage(err)))
+        .finally(() => setReadingDocument(false))
       return
     }
     fileToImageAttachment(file, file.name)
       .then((image) => {
         setAttachment(image)
+        setChatDocument(null)
         setDropError(null)
         inputRef.current?.focus()
       })
@@ -332,10 +359,24 @@ export default function ChatWidget({ inactive = false }: { inactive?: boolean })
               </button>
             </span>
           )}
+          {chatDocument && (
+            <span className="chat-widget__thumb chat-widget__thumb--document" title={chatDocument.name}>
+              <DocumentIcon />
+              <button
+                type="button"
+                className="chat-widget__thumb-remove"
+                onClick={() => setChatDocument(null)}
+                title={t('composer.document.remove')}
+                aria-label={t('composer.document.remove')}
+              >
+                ✕
+              </button>
+            </span>
+          )}
           {/* Pendant le glisser, la barre devient la zone où déposer (cadre en pointillés) ; un refus dit pourquoi. */}
-          {(dropping || dropError) && (
+          {(dropping || dropError || readingDocument) && (
             <span className={`chat-widget__drop${dropError ? ' chat-widget__drop--error' : ''}`} role="status">
-              {dropError ?? t('widget.chat.dropHere')}
+              {dropError ?? (readingDocument && !dropping ? t('composer.document.reading') : t('widget.chat.dropHere'))}
             </span>
           )}
           <input
@@ -343,7 +384,9 @@ export default function ChatWidget({ inactive = false }: { inactive?: boolean })
             className="chat-widget__input"
             type="text"
             value={input}
-            placeholder={attachment ? t('widget.chat.placeholderImage') : t('widget.chat.placeholder')}
+            placeholder={
+              chatDocument ? t('widget.chat.placeholderDocument', { name: chatDocument.name }) : attachment ? t('widget.chat.placeholderImage') : t('widget.chat.placeholder')
+            }
             aria-label={t('widget.chat.label')}
             disabled={sending}
             onChange={(event) => setInput(event.target.value)}
@@ -353,7 +396,7 @@ export default function ChatWidget({ inactive = false }: { inactive?: boolean })
               if (event.key === 'Escape') dismiss()
             }}
           />
-          <button className="chat-widget__send" type="submit" disabled={sending || (!input.trim() && !attachment)} title={t('common.send')}>
+          <button className="chat-widget__send" type="submit" disabled={sending || (!input.trim() && !attachment && !chatDocument)} title={t('common.send')}>
             <SendIcon />
           </button>
         </form>

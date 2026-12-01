@@ -63,6 +63,7 @@ import type {
   OllamaVersionStatus,
   PickedImageFile,
   PickedChatDocument,
+  PickedChatFile,
   SaveImageResult,
   DuelExportResult,
   TestResultsExportResult,
@@ -163,7 +164,8 @@ declare global {
       // imageBase64 (étape 91) : image déjà réduite et encodée par src/lib/imageAttachment.ts, sans le
       // préfixe "data:...;base64,". Lue par le modèle de vision, jamais par celui de conversation/de code.
       sendChatMessage: (prompt: string, imageBase64?: string, documentId?: string) => Promise<ChatMessage>
-      pickChatDocument: () => Promise<PickedChatDocument | null>
+      pickChatFile: () => Promise<PickedChatFile | null>
+      readChatDocument: (name: string, bytes: ArrayBuffer) => Promise<PickedChatDocument>
       cancelChat: () => void
       transcribeDictation: (wav: Uint8Array) => Promise<string>
       getChatHistory: () => Promise<ChatMessage[]>

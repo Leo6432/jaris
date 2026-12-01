@@ -44,8 +44,8 @@ window.__sendDelay = 60
 window.__logListeners = []
 window.__emitLog = (message) => window.__logListeners.forEach((listener) => listener(message))
 const overrides = {
-  sendChatMessage: async (prompt, image) => {
-    ;(window.__sent = window.__sent || []).push([prompt, image ?? null])
+  sendChatMessage: async (prompt, image, documentId) => {
+    ;(window.__sent = window.__sent || []).push(documentId ? [prompt, image ?? null, documentId] : [prompt, image ?? null])
     await new Promise((resolve) => setTimeout(resolve, window.__sendDelay))
     return { role: 'assistant', content: "Il fait 18 degrés à Paris, ciel **couvert**." }
   },
@@ -54,6 +54,12 @@ const overrides = {
     return () => { window.__logListeners = window.__logListeners.filter((entry) => entry !== listener) }
   },
   setChatWidgetHeight: (height) => window.__heights.push(height),
+  // Étape 550 : un document déposé sur le widget, lu par le main (comme documentText.ts : seulement PDF, Word, texte).
+  readChatDocument: async (name, bytes) => {
+    if (!/\.(pdf|docx|txt|md|csv)$/i.test(name)) throw new Error('Jaris lit les PDF, les documents Word (.docx) et les fichiers texte.')
+    ;(window.__readDocs = window.__readDocs || []).push([name, bytes.byteLength])
+    return { id: 'doc-widget', name, truncated: false }
+  },
   // Étape 434 : le niveau de la voix pendant l'écoute, envoyé par le main au widget.
   onCaptureLevel: (listener) => { window.__captureLevel = listener; return () => { window.__captureLevel = null } },
   setChatWidgetKeepOpen: (keepOpen) => { window.__keepOpen = keepOpen },
@@ -766,6 +772,35 @@ test('widget vocal : cliquer sur l’orbe ne laisse ni contour ni sélection', o
   })
 })
 
+// Étape 550 (capture de Léo : un PDF glissé sur le widget du Chat était refusé, « Seules les images peuvent être déposées
+// ici ») : un PDF déposé est lu par le main, montré dans la barre, et part avec la question.
+test('étape 550 : widget Chat — un PDF glissé est joint et part avec la question', options, async () => {
+  await withWidget(async (page) => {
+    await page.evaluate(() => window.__renderChatWidget(true))
+    await page.waitForSelector('.chat-widget__idle')
+    await page.evaluate(() => window.__drag = (selector, type, file) => {
+      const data = new DataTransfer()
+      data.items.add(file)
+      document.querySelector(selector).dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: data }))
+    })
+    await page.evaluate(() => window.__drag('.chat-widget__idle', 'dragenter', new File(['%PDF'], 'bonjour.pdf', { type: 'application/pdf' })))
+    await page.waitForSelector('.chat-widget__bar')
+    await page.evaluate(() => window.__drag('.chat-widget__bar', 'drop', new File(['%PDF'], 'bonjour.pdf', { type: 'application/pdf' })))
+    await page.waitForSelector('.chat-widget__thumb--document')
+    assert.deepEqual(await page.evaluate(() => window.__readDocs), [['bonjour.pdf', 4]])
+    assert.equal(await page.getAttribute('.chat-widget__thumb--document', 'title'), 'bonjour.pdf')
+    assert.equal(await page.getAttribute('.chat-widget__input', 'placeholder'), 'Une question sur « bonjour.pdf » (facultatif)…')
+    assert.equal(await page.evaluate(() => window.__keepOpen), true, 'un document joint est protégé comme un brouillon')
+    assert.equal(await page.locator('.chat-widget__send').isDisabled(), false, 'un document seul suffit')
+    await page.fill('.chat-widget__input', 'Résume-le')
+    await page.click('.chat-widget__send')
+    await page.waitForFunction(() => (window.__sent || []).length === 1)
+    assert.deepEqual(await page.evaluate(() => window.__sent[0]), ['Résume-le', null, 'doc-widget'])
+    await page.waitForSelector('.chat-widget__question')
+    assert.match(await page.textContent('.chat-widget__question'), /bonjour\.pdf/)
+  })
+})
+
 // Étape 435 (Léo : « dans le widget message, pour ajouter une image, dans le message ») : glisser une image sur le
 // widget Chat la joint au message.
 test('widget Chat : glisser une image ouvre la barre, la joint, et elle part avec le message', options, async () => {
@@ -785,18 +820,19 @@ test('widget Chat : glisser une image ouvre la barre, la joint, et elle part ave
         document.querySelector(selector).dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: data }))
       }
       window.__png = new File([png], 'capture.png', { type: 'image/png' })
-      window.__txt = new File(['bonjour'], 'notes.txt', { type: 'text/plain' })
+      window.__exe = new File(['MZ'], 'programme.exe', { type: 'application/octet-stream' })
     })
     await page.evaluate(() => window.__drag('.chat-widget__idle', 'dragenter', window.__png))
     assert.equal(await page.evaluate(() => window.__openedForDrop), 1, 'l’indicateur doit ouvrir la barre')
     await page.waitForSelector('.chat-widget__bar')
 
     await page.evaluate(() => window.__drag('.chat-widget__bar', 'dragenter', window.__png))
-    assert.match(await page.textContent('.chat-widget__bar--drop .chat-widget__drop'), /Dépose l'image ici/)
+    assert.match(await page.textContent('.chat-widget__bar--drop .chat-widget__drop'), /Dépose l'image ou le fichier ici/)
 
-    await page.evaluate(() => window.__drag('.chat-widget__bar', 'drop', window.__txt))
+    // Étape 550 : un fichier que Jaris ne sait pas lire — la vraie raison.
+    await page.evaluate(() => window.__drag('.chat-widget__bar', 'drop', window.__exe))
     await page.waitForSelector('.chat-widget__drop--error')
-    assert.match(await page.textContent('.chat-widget__drop--error'), /Seules les images/)
+    assert.match(await page.textContent('.chat-widget__drop--error'), /Jaris lit les PDF/)
 
     await page.evaluate(() => window.__drag('.chat-widget__bar', 'drop', window.__png))
     await page.waitForSelector('.chat-widget__thumb img')

@@ -113,6 +113,17 @@ async function renderToAttachment(originalDataUrl: string, name: string): Promis
 }
 
 /** Première image trouvée dans un collage (Ctrl+V) ou un glisser-déposer, s'il y en a une. */
+/** Étape 550 : le premier fichier déposé ou collé, quel qu'il soit (un PDF, un Word…). */
+export function firstFileInDataTransfer(items: DataTransferItemList | null): File | null {
+  if (!items) return null
+  for (const item of Array.from(items)) {
+    if (item.kind !== 'file') continue
+    const file = item.getAsFile()
+    if (file) return file
+  }
+  return null
+}
+
 export function findImageInDataTransfer(items: DataTransferItemList | null): File | null {
   if (!items) return null
   for (const item of Array.from(items)) {

@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import {
   fileToImageAttachment,
   findImageInDataTransfer,
+  firstFileInDataTransfer,
   pickedFileToImageAttachment,
   type ImageAttachment
 } from '@/lib/imageAttachment'
@@ -74,6 +75,13 @@ interface ComposerProps {
    */
   documentName?: string | null
   onDocumentRemove?: () => void
+  /**
+   * Étape 550 (Léo : « pas un bouton image et un autre PDF, juste image et fichiers ») : fourni (Chat), l'entrée du menu
+   * « + » devient « Joindre une image ou un fichier » et ouvre UN sélecteur pour les deux.
+   */
+  onPickFile?: () => void
+  /** Étape 550 : un fichier qui n'est pas une image, déposé ou collé dans le champ (un PDF, un Word…). */
+  onFileDrop?: (file: File) => void
   /**
    * Étape 426 (Léo, captures de ChatGPT : « fais comme ChatGPT ») : le champ tient sur UNE ligne en pilule — « + », le
    * texte, puis modèle, micro et envoi — et ne s'agrandit (texte au-dessus, boutons en dessous) que quand le texte passe
@@ -166,6 +174,8 @@ export default function Composer({
   addItems = [],
   documentName = null,
   onDocumentRemove,
+  onPickFile,
+  onFileDrop,
   inline = false,
   onMenuOpen
 }: ComposerProps): JSX.Element {
@@ -316,6 +326,12 @@ export default function Composer({
   const handlePaste = (event: React.ClipboardEvent): void => {
     if (!imagesAllowed) return
     const file = findImageInDataTransfer(event.clipboardData.items)
+    const other = file ? null : onFileDrop ? firstFileInDataTransfer(event.clipboardData.items) : null
+    if (other && onFileDrop) {
+      event.preventDefault()
+      onFileDrop(other)
+      return
+    }
     if (!file) return
     event.preventDefault()
     void attach(file)
@@ -324,6 +340,12 @@ export default function Composer({
   const handleDrop = (event: React.DragEvent): void => {
     if (!imagesAllowed) return
     const file = findImageInDataTransfer(event.dataTransfer.items)
+    const other = file ? null : onFileDrop ? firstFileInDataTransfer(event.dataTransfer.items) : null
+    if (other && onFileDrop) {
+      event.preventDefault()
+      onFileDrop(other)
+      return
+    }
     if (!file) return
     event.preventDefault()
     void attach(file, file.name)
@@ -337,7 +359,11 @@ export default function Composer({
   // dans la barre, accompagne maintenant l'entrée « Image » du menu.
   const menuItems: ComposerAddItem[] = [
     ...(imagesAllowed
-      ? [{ id: 'image', label: t('composer.attachImage'), icon: <AttachIcon />, onSelect: () => void pick() }]
+      ? [
+          onPickFile
+            ? { id: 'file', label: t('composer.attachFile'), icon: <AttachIcon />, onSelect: onPickFile }
+            : { id: 'image', label: t('composer.attachImage'), icon: <AttachIcon />, onSelect: () => void pick() }
+        ]
       : []),
     ...addItems
   ]

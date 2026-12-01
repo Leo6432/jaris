@@ -98,3 +98,15 @@ test('étape 548 : pdf.js reste lu dans sa version « legacy » (Node), et l’i
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
   assert.ok(pkg.dependencies['pdfjs-dist'], 'dépendance de l’appli (gardée hors du paquet compilé, empaquetée par electron-builder)')
 })
+
+// Étape 550 : un document DÉPOSÉ (l'écran n'a que ses octets) — même lecture, nom et taille revérifiés.
+test('étape 550 : un document déposé est lu depuis ses octets ; nom inconnu ou fichier trop gros refusés', async () => {
+  const pdf = readFileSync(join(fixtures, 'document-texte.pdf'))
+  const doc = await documentText.extractDocumentFromBytes('C:\\Users\\Léo\\facture.pdf', pdf)
+  assert.equal(doc.name, 'facture.pdf', 'jamais un chemin, seulement le nom')
+  assert.match(doc.text, /Facture n° 42/)
+  await assert.rejects(documentText.extractDocumentFromBytes('programme.exe', Buffer.from('MZ')), /PDF, les documents Word/)
+  await assert.rejects(documentText.extractDocumentFromBytes('enorme.txt', Buffer.alloc(51 * 1024 * 1024)), /trop gros/)
+  assert.equal(documentText.isDocumentName('Rapport.DOCX'), true)
+  assert.equal(documentText.isDocumentName('photo.png'), false)
+})

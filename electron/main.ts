@@ -209,7 +209,7 @@ import { appendJournal, getJournalPath } from './services/requestJournal'
 import { getProfile, patchProfile, saveProfile } from './services/profileStore'
 import { setPilotWindowHooks } from './services/pilotWindows'
 import { captureScreenJpegBase64 } from './services/vision'
-import { DOCUMENT_EXTENSIONS, extractDocumentText, type DocumentText } from './services/documentText'
+import { DOCUMENT_EXTENSIONS, extractDocumentFromBytes, extractDocumentText, isDocumentName, type DocumentText } from './services/documentText'
 import {
   getLaunchAtStartup,
   LOGIN_REVEAL_GRACE_MS,
@@ -243,6 +243,7 @@ import {
   type ModelChoiceMode,
   type PickedImageFile,
   type PickedChatDocument,
+  type PickedChatFile,
   type SaveImageResult,
   type DuelExportResult,
   type TestResultsExportResult,
@@ -1754,6 +1755,15 @@ async function showToJaris(): Promise<void> {
 const pickedDocuments = new Map<string, DocumentText>()
 const MAX_PICKED_DOCUMENTS = 5
 
+/** Garde le texte d'un document lu (jusqu'à l'envoi) ; l'écran n'en reçoit que l'identifiant et le nom. */
+function rememberDocument(document: DocumentText): PickedChatDocument {
+  const id = randomUUID()
+  pickedDocuments.set(id, document)
+  // Quelques documents au plus en mémoire : les plus anciens choix (jamais envoyés) sont oubliés.
+  while (pickedDocuments.size > MAX_PICKED_DOCUMENTS) pickedDocuments.delete(pickedDocuments.keys().next().value as string)
+  return { id, name: document.name, truncated: document.truncated }
+}
+
 /** Étape 548 : « Lire à voix haute » — au-delà, la synthèse durerait trop (une très longue réponse est lue en partie). */
 const READ_ALOUD_MAX_CHARS = 6000
 
@@ -2680,13 +2690,14 @@ app.whenReady().then(async () => {
       document
     )
   })
-  // Étape 548 (Léo : « PDF / Word dans le Chat ») : le sélecteur natif (même garde dialogOpen que pour une image), puis le
-  // texte lu ici. L'écran ne reçoit qu'un identifiant et le nom ; la vraie raison d'un refus remonte telle quelle.
-  ipcMain.handle(IPC_CHANNELS.pickChatDocument, async (): Promise<PickedChatDocument | null> => {
+  // Étape 548 (Léo : « PDF / Word dans le Chat »), étape 550 (« pas un bouton image et un autre PDF, juste image et
+  // fichiers ») : UN sélecteur natif (même garde dialogOpen) pour une image ou un document. Une image revient brute (l'écran
+  // la réduit, comme un collage) ; un document est lu ICI, et l'écran n'en reçoit qu'un identifiant et le nom.
+  ipcMain.handle(IPC_CHANNELS.pickChatFile, async (): Promise<PickedChatFile | null> => {
     const dialogOptions = {
       properties: ['openFile' as const],
-      title: t('main.dialog.pickDocument'),
-      filters: [{ name: t('main.dialog.documents'), extensions: [...DOCUMENT_EXTENSIONS] }]
+      title: t('main.dialog.pickChatFile'),
+      filters: [{ name: t('main.dialog.imagesAndDocuments'), extensions: [...Object.keys(IMAGE_TYPES_BY_EXTENSION), ...DOCUMENT_EXTENSIONS] }]
     }
     dialogOpen = true
     let chosen: string | undefined
@@ -2697,12 +2708,19 @@ app.whenReady().then(async () => {
       dialogOpen = false
     }
     if (!chosen) return null
-    const document = await extractDocumentText(chosen)
-    const id = randomUUID()
-    pickedDocuments.set(id, document)
-    // Quelques documents au plus en mémoire : les plus anciens choix (jamais envoyés) sont oubliés.
-    while (pickedDocuments.size > MAX_PICKED_DOCUMENTS) pickedDocuments.delete(pickedDocuments.keys().next().value as string)
-    return { id, name: document.name, truncated: document.truncated }
+    const extension = extname(chosen).slice(1).toLowerCase()
+    if (isDocumentName(chosen)) return { kind: 'document', document: rememberDocument(await extractDocumentText(chosen)) }
+    return {
+      kind: 'image',
+      // Vide si l'extension est inconnue : l'écran refuse alors avec le même message que pour un collage non supporté.
+      image: { name: basename(chosen), type: IMAGE_TYPES_BY_EXTENSION[extension] ?? '', base64: (await readFile(chosen)).toString('base64') }
+    }
+  })
+  // Étape 550 : un document glissé sur le Chat ou sur son widget — nom et octets revérifiés par documentText.ts.
+  ipcMain.handle(IPC_CHANNELS.readChatDocument, async (_event, name: unknown, bytes: unknown): Promise<PickedChatDocument> => {
+    if (typeof name !== 'string' || !(bytes instanceof ArrayBuffer || ArrayBuffer.isView(bytes))) throw new Error(t('document.error.unsupported'))
+    const buffer = ArrayBuffer.isView(bytes) ? Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength) : Buffer.from(bytes)
+    return rememberDocument(await extractDocumentFromBytes(name, buffer))
   })
   ipcMain.on(IPC_CHANNELS.cancelChat, () => chatSession.cancel())
   // Étape 276 : micro du champ de saisie = dictée. Mêmes garde-fous que le téléphone : un WAV 16 kHz mono, 5 Mo

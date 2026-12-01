@@ -13639,3 +13639,12 @@ input.reply-ui__field-input {
   border-radius: 8px;
   color: var(--hud-text-dim);
 }
+
+/* Étape 550 : un document glissé sur le widget du Chat — la même vignette que l'image, l'icône du document à la place. */
+.chat-widget__thumb--document {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--hud-text-dim);
+  border: 1px solid var(--hud-line);
+}

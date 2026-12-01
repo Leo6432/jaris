@@ -74,6 +74,11 @@ window.jaris = {
     window.__pickCalls += 1
     return Promise.resolve(window.__nextPickedFile)
   },
+  // Étape 550 : dans le Chat, « Joindre une image ou un fichier » ouvre UN sélecteur pour les deux (une image ici).
+  pickChatFile: () => {
+    window.__pickCalls += 1
+    return Promise.resolve(window.__nextPickedFile ? { kind: 'image', image: window.__nextPickedFile } : null)
+  },
   sendChatMessage: (prompt, imageBase64) => {
     window.__sent.push({ prompt, imageBase64 })
     return Promise.resolve({ role: 'assistant', content: 'Réponse de test.' })

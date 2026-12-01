@@ -159,7 +159,13 @@ window.jaris = {
   setModelChoice: () => Promise.resolve(),
   pickImageFile: () => Promise.resolve(null),
   // Étape 548 : le test choisit ce que « Joindre un document » renvoie (ou l'erreur réelle du main).
-  pickChatDocument: () => (window.__documentError ? Promise.reject(new Error(window.__documentError)) : Promise.resolve(window.__document ?? null)),
+  // Étape 550 : un seul sélecteur pour une image ou un document.
+  pickChatFile: () => (window.__documentError ? Promise.reject(new Error(window.__documentError)) : Promise.resolve(window.__document ? { kind: 'document', document: window.__document } : null)),
+  // Étape 550 : un document glissé dans le champ — lu par le main depuis ses octets.
+  readChatDocument: (name, bytes) => {
+    window.__dropped = (window.__dropped ?? []).concat([[name, bytes.byteLength]])
+    return name.endsWith('.exe') ? Promise.reject(new Error('Jaris lit les PDF, les documents Word (.docx) et les fichiers texte.')) : Promise.resolve({ id: 'doc-drop', name, truncated: false })
+  },
   // Étape 185 : le test choisit lui-même la réponse de la fenêtre « Enregistrer sous ».
   saveGeneratedImage: (dataUrl) => {
     window.__saved = (window.__saved ?? []).concat(dataUrl)
@@ -662,14 +668,14 @@ test('étape 548 : « Lire à voix haute » sous une réponse — préparation, 
 })
 
 // Étape 548 (Léo : « PDF / Word dans le Chat »).
-test('étape 548 : « Joindre un document » — son nom dans le champ, envoyé seul ou avec une question, la vraie raison d’un refus', options, async () => {
+test('étape 548 / 550 : « Joindre une image ou un fichier » (un document) — son nom dans le champ, envoyé seul ou avec une question, la vraie raison d’un refus', options, async () => {
   await withPage(async (page) => {
     await page.click('.workspace__new')
     await page.waitForSelector('.empty-state--minimal')
     // Un refus du main (PDF scanné…) : sa vraie raison, rien de joint.
     await page.evaluate(() => (window.__documentError = 'Ce PDF ne contient pas de texte lisible : c’est sans doute une image scannée.'))
     await page.getByRole('button', { name: 'Ajouter' }).click()
-    await page.getByRole('menuitem', { name: /Joindre un document/ }).click()
+    await page.getByRole('menuitem', { name: /Joindre une image ou un fichier/ }).click()
     await page.waitForSelector('.chat-panel__error, [role="alert"]')
     assert.match(await page.textContent('.chat-panel'), /image scannée/)
     assert.equal(await page.locator('.composer__attachment--document').count(), 0)
@@ -679,7 +685,7 @@ test('étape 548 : « Joindre un document » — son nom dans le champ, envoyé 
       window.__document = { id: 'doc-1', name: 'facture.pdf', truncated: false }
     })
     await page.getByRole('button', { name: 'Ajouter' }).click()
-    await page.getByRole('menuitem', { name: /Joindre un document/ }).click()
+    await page.getByRole('menuitem', { name: /Joindre une image ou un fichier/ }).click()
     await page.waitForSelector('.composer__attachment--document')
     assert.equal(await page.textContent('.composer__attachment--document .composer__attachment-name'), 'facture.pdf')
     assert.equal(await page.locator('.composer__send').isDisabled(), false)
@@ -692,9 +698,33 @@ test('étape 548 : « Joindre un document » — son nom dans le champ, envoyé 
     assert.equal(await page.locator('.composer__attachment--document').count(), 0)
     // La croix retire un document choisi.
     await page.getByRole('button', { name: 'Ajouter' }).click()
-    await page.getByRole('menuitem', { name: /Joindre un document/ }).click()
+    await page.getByRole('menuitem', { name: /Joindre une image ou un fichier/ }).click()
     await page.getByRole('button', { name: 'Retirer le document' }).click()
     assert.equal(await page.locator('.composer__attachment--document').count(), 0)
+  })
+})
+
+// Étape 550 (Léo : un PDF glissé était refusé) : un PDF déposé dans le champ du Chat est lu ; un fichier inconnu dit
+// pourquoi.
+test('étape 550 : un PDF glissé dans le champ du Chat est joint ; un fichier inconnu donne la vraie raison', options, async () => {
+  await withPage(async (page) => {
+    await page.click('.workspace__new')
+    await page.waitForSelector('.empty-state--minimal')
+    const dropFile = (name, type) =>
+      page.evaluate(
+        ([name, type]) => {
+          const data = new DataTransfer()
+          data.items.add(new File([new Uint8Array([37, 80, 68, 70])], name, { type }))
+          document.querySelector('.composer').dispatchEvent(new DragEvent('drop', { dataTransfer: data, bubbles: true, cancelable: true }))
+        },
+        [name, type]
+      )
+    await dropFile('facture.pdf', 'application/pdf')
+    await page.waitForSelector('.composer__attachment--document')
+    assert.equal(await page.textContent('.composer__attachment--document .composer__attachment-name'), 'facture.pdf')
+    assert.deepEqual(await page.evaluate(() => window.__dropped), [['facture.pdf', 4]])
+    await dropFile('programme.exe', 'application/octet-stream')
+    await page.waitForFunction(() => /Jaris lit les PDF/.test(document.querySelector('.chat-panel').textContent))
   })
 })
 
@@ -730,7 +760,7 @@ test('étape 428 : menu « + » façon ChatGPT — au-dessus du champ, à la tai
     const menu = page.getByRole('menu', { name: 'Ajouter' })
     await menu.waitFor()
     const labels = await page.$$eval('.composer__menu-label', (els) => els.map((el) => el.textContent))
-    assert.deepEqual(labels, ['Joindre une image', 'Joindre un document (PDF, Word)', 'Créer une image', 'Recherche sur le web', 'Regarder mon écran', 'Rappel', 'Canva'], 'Notion (à connecter) n’y est pas')
+    assert.deepEqual(labels, ['Joindre une image ou un fichier', 'Créer une image', 'Recherche sur le web', 'Regarder mon écran', 'Rappel', 'Canva'], 'Notion (à connecter) n’y est pas')
     const geometry = await page.evaluate(() => {
       const m = document.querySelector('.composer__menu').getBoundingClientRect()
       const c = document.querySelector('.composer').getBoundingClientRect()

@@ -13,12 +13,12 @@ import { wantsChecklist } from '../../shared/uiBlocks'
 import { formatChatProgress } from '@/lib/formatChatProgress'
 import { ELAPSED_HINT_MS, formatDuration } from '@/lib/formatCodeGenProgress'
 import { useElapsedMs } from '@/lib/useElapsedMs'
-import type { ImageAttachment } from '@/lib/imageAttachment'
+import { pickedFileToImageAttachment, type ImageAttachment } from '@/lib/imageAttachment'
 import type { ChatMessage, ConversationList, PickedChatDocument, WebActivity } from '../../shared/ipc'
 import ModelEffortPicker from './ModelEffortPicker'
 import WebActivityBlock from './WebActivityBlock'
 import { mergeWebActivity } from '@/lib/webActivity'
-import { BellIcon, CheckIcon, CopyIcon, DocumentIcon, DownloadIcon, DrawIcon, GlobeIcon, ScreenIcon, SpeakerIcon, StopIcon } from './icons'
+import { BellIcon, CheckIcon, CopyIcon, DownloadIcon, DrawIcon, GlobeIcon, ScreenIcon, SpeakerIcon, StopIcon } from './icons'
 import type { ComposerAddItem } from '@/components/Composer'
 import { MCP_LOGOS } from '@/assets/mcp-logos'
 import { catalogEntry } from '../../shared/mcpCatalog'
@@ -166,14 +166,18 @@ export default function ChatPanel(): JSX.Element {
    */
   const [chatDocument, setChatDocument] = useState<PickedChatDocument | null>(null)
   const [readingDocument, setReadingDocument] = useState(false)
-  const pickDocument = async (): Promise<void> => {
+  /** Étape 550 (Léo : « juste un bouton image et fichiers ») : un sélecteur pour une image ou un document. */
+  const pickFile = async (): Promise<void> => {
     setError(null)
     setReadingDocument(true)
     try {
-      const picked = await window.jaris.pickChatDocument()
-      if (picked) {
-        setChatDocument(picked)
+      const picked = await window.jaris.pickChatFile()
+      if (picked?.kind === 'document') {
+        setChatDocument(picked.document)
         setAttachment(null)
+      } else if (picked?.kind === 'image') {
+        setAttachment(await pickedFileToImageAttachment(picked.image))
+        setChatDocument(null)
       }
     } catch (err) {
       setError(ipcErrorMessage(err))
@@ -181,8 +185,20 @@ export default function ChatPanel(): JSX.Element {
       setReadingDocument(false)
     }
   }
+  /** Étape 550 : un PDF ou un Word glissé (ou collé) dans le champ, lu par le main depuis ses octets. */
+  const dropDocument = async (file: File): Promise<void> => {
+    setError(null)
+    setReadingDocument(true)
+    try {
+      setChatDocument(await window.jaris.readChatDocument(file.name, await file.arrayBuffer()))
+      setAttachment(null)
+    } catch (err) {
+      setError(ipcErrorMessage(err))
+    } finally {
+      setReadingDocument(false)
+    }
+  }
   const menuItems: ComposerAddItem[] = [
-    { id: 'document', label: t('composer.attachDocument'), icon: <DocumentIcon />, onSelect: () => void pickDocument() },
     { id: 'draw', label: t('composer.menu.draw'), icon: <DrawIcon />, prefix: t('composer.menu.draw.prefix') },
     { id: 'web', label: t('composer.menu.web'), icon: <GlobeIcon />, prefix: t('composer.menu.web.prefix') },
     { id: 'screen', label: t('composer.menu.screen'), icon: <ScreenIcon />, prefix: t('composer.menu.screen.prefix') },
@@ -531,6 +547,8 @@ export default function ChatPanel(): JSX.Element {
           }}
           documentName={readingDocument ? t('composer.document.reading') : chatDocument?.name ?? null}
           onDocumentRemove={() => setChatDocument(null)}
+          onPickFile={() => void pickFile()}
+          onFileDrop={(file) => void dropDocument(file)}
           onError={setError}
           submitOnEnter
           inline

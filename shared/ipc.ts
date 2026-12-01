@@ -770,6 +770,9 @@ export interface PickedChatDocument {
   truncated: boolean
 }
 
+/** Étape 550 : ce que « Image ou fichier » a choisi — une image (réduite par l'écran) ou un document (lu par le main). */
+export type PickedChatFile = { kind: 'image'; image: PickedImageFile } | { kind: 'document'; document: PickedChatDocument }
+
 /**
  * Fichier image choisi via le sélecteur NATIF ouvert par le main process (voir `pickImageFile`) : les
  * octets bruts, tels que lus sur le disque, à réduire ensuite côté renderer par le MÊME chemin que le
@@ -1487,7 +1490,10 @@ export const IPC_CHANNELS = {
    */
   pickImageFile: 'jaris:pick-image-file',
   // Étape 548 : un document (PDF, Word, texte) joint dans le Chat, lu par le main ; l'écran n'en reçoit que le nom.
-  pickChatDocument: 'jaris:pick-chat-document',
+  // Étape 550 (Léo : « pas un bouton image et un autre PDF, juste image et fichiers ») : UN sélecteur pour les deux.
+  pickChatFile: 'jaris:pick-chat-file',
+  // Étape 550 : un document glissé sur le Chat ou son widget (l'écran n'a que ses octets).
+  readChatDocument: 'jaris:read-chat-document',
   /** renderer <-> main : enregistre une image dessinée par Jaris là où Léo le choisit (étape 185). */
   saveGeneratedImage: 'jaris:save-generated-image',
   /** Mode Image (étape 200) : état du moteur, installation, dessin, et images déjà dessinées. */

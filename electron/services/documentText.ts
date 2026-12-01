@@ -27,18 +27,38 @@ export interface DocumentText {
 }
 
 export async function extractDocumentText(path: string): Promise<DocumentText> {
-  const extension = extname(path).slice(1).toLowerCase()
-  if (!(DOCUMENT_EXTENSIONS as readonly string[]).includes(extension)) throw new Error(t('document.error.unsupported'))
+  checkDocumentName(basename(path))
   const info = await stat(path)
   if (info.size > MAX_FILE_BYTES) throw new Error(t('document.error.tooBig', { mb: Math.round(MAX_FILE_BYTES / 1024 / 1024) }))
-  const bytes = await readFile(path)
+  return extractDocumentFromBytes(basename(path), await readFile(path))
+}
+
+/** Un document reconnu à son extension (le seul indice fiable d'un fichier choisi ou déposé). */
+export function isDocumentName(name: string): boolean {
+  return (DOCUMENT_EXTENSIONS as readonly string[]).includes(extname(name).slice(1).toLowerCase())
+}
+
+function checkDocumentName(name: string): void {
+  if (!isDocumentName(name)) throw new Error(t('document.error.unsupported'))
+}
+
+/**
+ * Étape 550 (Léo : un PDF glissé sur le widget du Chat était refusé) : le même texte à partir des octets d'un fichier
+ * DÉPOSÉ (l'écran n'a pas son chemin). Nom et taille revérifiés ici : ils viennent de l'écran.
+ */
+export async function extractDocumentFromBytes(name: string, bytes: Buffer): Promise<DocumentText> {
+  checkDocumentName(name)
+  if (bytes.length > MAX_FILE_BYTES) throw new Error(t('document.error.tooBig', { mb: Math.round(MAX_FILE_BYTES / 1024 / 1024) }))
+  const extension = extname(name).slice(1).toLowerCase()
   let raw: string
   if (extension === 'pdf') raw = await pdfText(bytes)
   else if (extension === 'docx') raw = docxText(bytes)
   else raw = bytes.toString('utf8').replace(/^﻿/, '')
   const text = tidy(raw)
   if (!text) throw new Error(extension === 'pdf' ? t('document.error.noText') : t('document.error.empty'))
-  return { name: basename(path), text: text.slice(0, MAX_DOCUMENT_CHARS), truncated: text.length > MAX_DOCUMENT_CHARS }
+  // Le nom seul, jamais un chemin (barres de Windows comprises, quel que soit le système qui lit).
+  const shortName = name.split(/[\\/]/).pop() || name
+  return { name: shortName, text: text.slice(0, MAX_DOCUMENT_CHARS), truncated: text.length > MAX_DOCUMENT_CHARS }
 }
 
 function tidy(text: string): string {

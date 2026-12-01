@@ -62,6 +62,7 @@ import {
   type OllamaVersionStatus,
   type PickedImageFile,
   type PickedChatDocument,
+  type PickedChatFile,
   type SaveImageResult,
   type DuelExportResult,
   type TestResultsExportResult,
@@ -193,7 +194,8 @@ const api = {
   // sans le préfixe "data:image/...;base64,". Traitée par le modèle de VISION, pas par celui de conversation.
   sendChatMessage: (prompt: string, imageBase64?: string, documentId?: string): Promise<ChatMessage> =>
     invoke(IPC_CHANNELS.sendChatMessage, prompt, imageBase64, documentId),
-  pickChatDocument: (): Promise<PickedChatDocument | null> => invoke(IPC_CHANNELS.pickChatDocument),
+  pickChatFile: (): Promise<PickedChatFile | null> => invoke(IPC_CHANNELS.pickChatFile),
+  readChatDocument: (name: string, bytes: ArrayBuffer): Promise<PickedChatDocument> => invoke(IPC_CHANNELS.readChatDocument, name, bytes),
   cancelChat: (): void => ipcRenderer.send(IPC_CHANNELS.cancelChat),
   transcribeDictation: (wav: Uint8Array): Promise<string> => invoke(IPC_CHANNELS.transcribeDictation, wav),
   getChatHistory: (): Promise<ChatMessage[]> => invoke(IPC_CHANNELS.getChatHistory),
