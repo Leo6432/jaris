@@ -4,6 +4,7 @@ import { playSoundCueIfEnabled } from '@/lib/soundDesign'
 import Composer from '@/components/Composer'
 import EmptyState from '@/components/EmptyState'
 import { copyText } from '@/lib/copyText'
+import { ipcErrorMessage } from '@/lib/ipcError'
 import logo from '@/assets/jaris-logo-64.png'
 import Workspace from '@/components/Workspace'
 import { formatRecentDate } from '@/lib/formatRecentDate'
@@ -13,11 +14,11 @@ import { formatChatProgress } from '@/lib/formatChatProgress'
 import { ELAPSED_HINT_MS, formatDuration } from '@/lib/formatCodeGenProgress'
 import { useElapsedMs } from '@/lib/useElapsedMs'
 import type { ImageAttachment } from '@/lib/imageAttachment'
-import type { ChatMessage, ConversationList, WebActivity } from '../../shared/ipc'
+import type { ChatMessage, ConversationList, PickedChatDocument, WebActivity } from '../../shared/ipc'
 import ModelEffortPicker from './ModelEffortPicker'
 import WebActivityBlock from './WebActivityBlock'
 import { mergeWebActivity } from '@/lib/webActivity'
-import { BellIcon, CheckIcon, CopyIcon, DownloadIcon, DrawIcon, GlobeIcon, ScreenIcon } from './icons'
+import { BellIcon, CheckIcon, CopyIcon, DocumentIcon, DownloadIcon, DrawIcon, GlobeIcon, ScreenIcon, SpeakerIcon, StopIcon } from './icons'
 import type { ComposerAddItem } from '@/components/Composer'
 import { MCP_LOGOS } from '@/assets/mcp-logos'
 import { catalogEntry } from '../../shared/mcpCatalog'
@@ -93,6 +94,61 @@ export default function ChatPanel(): JSX.Element {
   }
 
   /**
+   * Étape 548 (Léo : « un petit bouton sous les textes comme sur Claude et ChatGPT, pour écouter à voix haute ») : la
+   * réponse lue par la voix de Jaris (synthèse dans le main, readAloud), sur le haut-parleur choisi dans Options. Une
+   * seule lecture à la fois ; un second clic l'arrête. `readRequest` écarte une synthèse arrivée après un autre clic.
+   */
+  const [reading, setReading] = useState<{ index: number; phase: 'loading' | 'playing' } | null>(null)
+  const [readError, setReadError] = useState<{ index: number; message: string } | null>(null)
+  const readerRef = useRef<HTMLAudioElement | null>(null)
+  const readUrlRef = useRef<string | null>(null)
+  const readRequest = useRef(0)
+  const stopReading = (): void => {
+    readRequest.current += 1
+    readerRef.current?.pause()
+    if (readUrlRef.current) URL.revokeObjectURL(readUrlRef.current)
+    readUrlRef.current = null
+    setReading(null)
+  }
+  const readAloud = async (text: string, index: number): Promise<void> => {
+    if (reading?.index === index) {
+      stopReading()
+      return
+    }
+    stopReading()
+    const request = readRequest.current
+    setReadError(null)
+    setReading({ index, phase: 'loading' })
+    try {
+      const audio = await window.jaris.readAloud(text)
+      if (request !== readRequest.current) return
+      const url = URL.createObjectURL(new Blob([audio], { type: 'audio/wav' }))
+      readUrlRef.current = url
+      const player = readerRef.current ?? (readerRef.current = new Audio())
+      player.src = url
+      player.onended = () => {
+        if (request === readRequest.current) stopReading()
+      }
+      const profile = await window.jaris.getProfile().catch(() => null)
+      const withSink = player as HTMLAudioElement & { setSinkId?: (id: string) => Promise<void> }
+      if (withSink.setSinkId && profile?.audioOutputDeviceId) await withSink.setSinkId(profile.audioOutputDeviceId).catch(() => {})
+      if (request !== readRequest.current) return
+      await player.play()
+      setReading({ index, phase: 'playing' })
+    } catch (err) {
+      if (request !== readRequest.current) return
+      stopReading()
+      setReadError({ index, message: ipcErrorMessage(err) })
+    }
+  }
+  // Quitter le Chat (ou changer de conversation, qui recrée la liste) arrête la lecture.
+  useEffect(() => () => stopReading(), [])
+  useEffect(() => {
+    if (reading && reading.index >= messages.length) stopReading()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [messages.length])
+
+  /**
    * Étape 428 (Léo, capture du menu « + » de ChatGPT : « améliore ça aussi ») : le menu propose ce que Jaris sait
    * vraiment faire depuis le Chat — chaque entrée pose le début de phrase qui déclenche l'outil (modifiable avant
    * l'envoi) — puis les services connectés (« Avec Canva, » : le service est alors VISÉ, étape 423).
@@ -104,7 +160,29 @@ export default function ChatPanel(): JSX.Element {
     void pending.then((list) => setServices(list.filter((server) => server.enabled && server.status === 'ready'))).catch(() => {})
   }
   useEffect(refreshServices, [])
+  /**
+   * Étape 548 (Léo : « PDF / Word dans le Chat ») : le document est lu par le main (sélecteur natif, texte extrait sur le
+   * PC) ; l'écran n'en garde que l'identifiant et le nom. Une image et un document ne partent jamais ensemble.
+   */
+  const [chatDocument, setChatDocument] = useState<PickedChatDocument | null>(null)
+  const [readingDocument, setReadingDocument] = useState(false)
+  const pickDocument = async (): Promise<void> => {
+    setError(null)
+    setReadingDocument(true)
+    try {
+      const picked = await window.jaris.pickChatDocument()
+      if (picked) {
+        setChatDocument(picked)
+        setAttachment(null)
+      }
+    } catch (err) {
+      setError(ipcErrorMessage(err))
+    } finally {
+      setReadingDocument(false)
+    }
+  }
   const menuItems: ComposerAddItem[] = [
+    { id: 'document', label: t('composer.attachDocument'), icon: <DocumentIcon />, onSelect: () => void pickDocument() },
     { id: 'draw', label: t('composer.menu.draw'), icon: <DrawIcon />, prefix: t('composer.menu.draw.prefix') },
     { id: 'web', label: t('composer.menu.web'), icon: <GlobeIcon />, prefix: t('composer.menu.web.prefix') },
     { id: 'screen', label: t('composer.menu.screen'), icon: <ScreenIcon />, prefix: t('composer.menu.screen.prefix') },
@@ -251,12 +329,14 @@ export default function ChatPanel(): JSX.Element {
   const send = async (text?: string): Promise<void> => {
     const prompt = (text ?? input).trim()
     const image = text === undefined ? attachment : null
-    if ((!prompt && !image) || sending) return
+    const doc = text === undefined ? chatDocument : null
+    if ((!prompt && !image && !doc) || sending) return
 
     setError(null)
     if (text === undefined) {
       setInput('')
       setAttachment(null)
+      setChatDocument(null)
     }
     ownSendRef.current = true
     streamRef.current = ''
@@ -272,12 +352,14 @@ export default function ChatPanel(): JSX.Element {
     void playSoundCueIfEnabled('send')
     // Affiché tout de suite, sans attendre la réponse : côté main le message est de toute façon ajouté au
     // fil dès réception, donc les deux restent cohérents.
-    setMessages((prev) => [...prev, { role: 'user', content: prompt, image: image?.dataUrl }])
+    // Étape 548 : même texte que celui gardé par le main (nom du document, puis la question).
+    const shown = doc ? `${t('chat.document.sent', { name: doc.name })}\n\n${prompt || t('chat.document.defaultQuestion')}` : prompt
+    setMessages((prev) => [...prev, { role: 'user', content: shown, image: image?.dataUrl }])
     sendingIn.current = activeIdRef.current
     setWorkingIn(activeIdRef.current)
 
     try {
-      const reply = await window.jaris.sendChatMessage(prompt, image?.base64)
+      const reply = await window.jaris.sendChatMessage(prompt, image?.base64, doc?.id)
       if (answerIsHere()) {
         if (leftDuringSend.current) setMessages(await window.jaris.getChatHistory())
         else setMessages((prev) => [...prev, reply])
@@ -346,7 +428,19 @@ export default function ChatPanel(): JSX.Element {
               {/* Étape 426 : sous chaque réponse, comme ChatGPT — « Copier » (toujours visible sous la dernière, au
                   survol sous les autres). */}
               {message.role === 'assistant' && message.content.trim() && (
-                <div className={`chat-panel__reply-actions${index === messages.length - 1 ? ' chat-panel__reply-actions--last' : ''}`}>
+                <div
+                  className={`chat-panel__reply-actions${index === messages.length - 1 || reading?.index === index ? ' chat-panel__reply-actions--last' : ''}`}
+                >
+                  <button
+                    type="button"
+                    className={`chat-panel__reply-action${reading?.index === index ? ' chat-panel__reply-action--active' : ''}${reading?.index === index && reading.phase === 'loading' ? ' chat-panel__reply-action--loading' : ''}`}
+                    title={reading?.index === index ? t('chat.readAloud.stop') : t('chat.readAloud')}
+                    aria-label={reading?.index === index ? t('chat.readAloud.stop') : t('chat.readAloud')}
+                    aria-pressed={reading?.index === index}
+                    onClick={() => void readAloud(message.content, index)}
+                  >
+                    {reading?.index === index && reading.phase === 'playing' ? <StopIcon /> : <SpeakerIcon />}
+                  </button>
                   <button
                     type="button"
                     className="chat-panel__reply-action"
@@ -356,6 +450,11 @@ export default function ChatPanel(): JSX.Element {
                   >
                     {copiedIndex === index ? <CheckIcon /> : <CopyIcon />}
                   </button>
+                  {readError?.index === index && (
+                    <span className="chat-panel__reply-error" role="alert">
+                      {readError.message}
+                    </span>
+                  )}
                 </div>
               )}
               {/* Étape 173 : image dessinée par Jaris, sous sa réponse et en grand. */}
@@ -426,7 +525,12 @@ export default function ChatPanel(): JSX.Element {
           onStop={() => window.jaris.cancelChat()}
           extraActions={<ModelEffortPicker mode="chat" disabled={sending} />}
           attachment={attachment}
-          onAttachmentChange={setAttachment}
+          onAttachmentChange={(next) => {
+            setAttachment(next)
+            if (next) setChatDocument(null)
+          }}
+          documentName={readingDocument ? t('composer.document.reading') : chatDocument?.name ?? null}
+          onDocumentRemove={() => setChatDocument(null)}
           onError={setError}
           submitOnEnter
           inline

@@ -465,6 +465,59 @@ async function composeNotepadText(
   return text
 }
 
+/** Étape 548 : un document joint dans le Chat (PDF, Word, texte), lu sur le PC par documentText.ts. */
+export interface ChatDocument {
+  name: string
+  text: string
+  truncated: boolean
+}
+
+/** Ce que le modèle lit : le document entre deux repères, puis la question — gardé tel quel dans le contexte de la suite. */
+export function documentPrompt(document: ChatDocument, question: string): string {
+  return `Document « ${document.name} »${document.truncated ? ' (début seulement)' : ''} :\n<<<\n${document.text}\n>>>\n\n${question}`
+}
+
+/**
+ * Étape 548 (Léo : « PDF / Word dans le Chat ») : la réponse à une question sur un document joint. Le modèle moyen, sans
+ * outils ni recherche web — la réponse est DANS le document (une question qui finit par « ? » relançait sinon vers
+ * internet), et aucun repérage d'action (mail, rappel, ouverture…) ne lit le contenu du document : seule la question
+ * de Léo compte. Les échanges précédents de la conversation restent visibles du modèle.
+ */
+export async function answerAboutDocument(
+  document: ChatDocument,
+  question: string,
+  history: OllamaMessage[],
+  signal?: AbortSignal,
+  onToken?: (delta: string) => void
+): Promise<string> {
+  const profile = await getProfile()
+  const model = profile?.models?.medium ?? config.ollama.model
+  const language = languageInfo(currentLanguage()).english
+  const message = await chatWithOllama(
+    [
+      {
+        role: 'system',
+        content:
+          `You are Jaris, a helpful assistant. The user attached a document. Answer in ${language}, using the document: ` +
+          'quote exact figures, names and dates from it. If the answer is not in the document, say so plainly instead of ' +
+          'guessing. Light Markdown (lists, bold) is allowed.' +
+          (document.truncated ? ' Only the beginning of the document was read: say so if the answer may be further on.' : '')
+      },
+      ...history,
+      { role: 'user', content: documentPrompt(document, question) }
+    ],
+    undefined,
+    model,
+    false,
+    signal,
+    undefined, // fenêtre automatique (ollama.ts) : elle suit la longueur du document
+    onToken
+  )
+  const text = normalizeAssistantText(message.content, question).trim()
+  if (!text) throw new Error(t('reply.empty'))
+  return text
+}
+
 /**
  * Étape 402 (Léo, duel « horaires d'une boulangerie à Château-Gontier ») : 10 actions ne suffisaient pas à une
  * recherche normale (chercher, lire une page, recommencer), et tout ce que le modèle avait trouvé était jeté.

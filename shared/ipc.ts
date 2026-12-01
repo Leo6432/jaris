@@ -760,6 +760,17 @@ export interface SaveImageResult {
 }
 
 /**
+ * Étape 548 : un document choisi pour le Chat. Son texte reste dans le main (relu au moment de l'envoi, par `id`) : l'écran
+ * n'affiche que son nom, et ne renvoie jamais un texte qu'il faudrait croire.
+ */
+export interface PickedChatDocument {
+  id: string
+  name: string
+  /** Seul le début a été lu (document très long). */
+  truncated: boolean
+}
+
+/**
  * Fichier image choisi via le sélecteur NATIF ouvert par le main process (voir `pickImageFile`) : les
  * octets bruts, tels que lus sur le disque, à réduire ensuite côté renderer par le MÊME chemin que le
  * collage et le glisser-déposer (fileToImageAttachment/pickedFileToImageAttachment).
@@ -1399,6 +1410,8 @@ export const IPC_CHANNELS = {
   audioEnded: 'jaris:audio-ended',
   /** renderer <-> main : synthétise une phrase d'exemple avec une voix donnée, pour la comparer avant de la choisir. */
   previewVoice: 'jaris:preview-voice',
+  // Étape 548 : « Lire à voix haute » sous une réponse du Chat (la voix de Jaris).
+  readAloud: 'jaris:read-aloud',
   /** renderer (fenêtre réglages) -> main : l'onboarding vient de se terminer, bascule vers le widget flottant. */
   onboardingFinished: 'jaris:onboarding-finished',
   /** renderer (widget) -> main : ouvre la fenêtre de réglages (Options, cerveau de Jaris). */
@@ -1468,6 +1481,8 @@ export const IPC_CHANNELS = {
    * (signalé en usage réel par Léo).
    */
   pickImageFile: 'jaris:pick-image-file',
+  // Étape 548 : un document (PDF, Word, texte) joint dans le Chat, lu par le main ; l'écran n'en reçoit que le nom.
+  pickChatDocument: 'jaris:pick-chat-document',
   /** renderer <-> main : enregistre une image dessinée par Jaris là où Léo le choisit (étape 185). */
   saveGeneratedImage: 'jaris:save-generated-image',
   /** Mode Image (étape 200) : état du moteur, installation, dessin, et images déjà dessinées. */

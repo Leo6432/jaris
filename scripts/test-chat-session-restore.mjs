@@ -20,9 +20,16 @@ const source = ts.transpileModule(readFileSync(new URL('../electron/services/cha
 
 function setup(pastEntries, { historyDelayMs = 0, onConverse = null, store = null } = {}) {
   const appended = []
-  const calls = { converse: 0, vision: [], exchanges: [], memoryCancels: 0, cancelsSeenByConverse: [] }
+  const calls = { converse: 0, vision: [], exchanges: [], memoryCancels: 0, cancelsSeenByConverse: [], documents: [] }
   const modules = {
     './assistant': {
+      // Étape 548 : la question sur un document joint (sans outils), et ce que garde le contexte de la suite.
+      answerAboutDocument: async (document, question, history, _signal, onToken) => {
+        calls.documents.push({ name: document.name, question, history: history.length })
+        onToken?.('Le montant est ')
+        return 'Le montant est de 1 250 €.'
+      },
+      documentPrompt: (document, question) => `Document « ${document.name} » :\n<<<\n${document.text}\n>>>\n\n${question}`,
       converse: async (prompt, ...rest) => {
         calls.converse += 1
         calls.cancelsSeenByConverse.push(calls.memoryCancels)
@@ -405,4 +412,26 @@ test('étape 547 : résultat d’une tâche planifiée écrit dans la conversati
   chatSession.reloadIfShowing('conv-A')
   const after = await chatSession.getVisibleMessages()
   assert.equal(JSON.stringify(after.map((m) => m.content)), JSON.stringify(['avant', 'ok', 'Nouvelles', 'Rien de neuf']))
+})
+
+// Étape 548 (Léo : « PDF / Word dans le Chat ») : la question part avec le document (jamais vers converse : ni outils ni
+// recherche web, rien n'est repéré dans le contenu du document) ; le fil et l'historique montrent seulement son nom ;
+// le contexte de la suite garde son texte (« et la date ? » se comprend au tour suivant).
+test('étape 548 : un document joint — réponse tirée du document, nom affiché, texte gardé pour la suite', async () => {
+  const { chatSession, appended, calls } = setup([])
+  await chatSession.getVisibleMessages()
+  const document = { name: 'facture.pdf', text: 'Montant total : 1 250,00 €', truncated: false }
+  const tokens = []
+  const reply = await chatSession.send('Quel est le montant ?', () => {}, () => {}, undefined, (delta) => tokens.push(delta), undefined, undefined, 'chat', undefined, document)
+  assert.equal(reply.content, 'Le montant est de 1 250 €.')
+  assert.equal(calls.converse, 0, 'jamais par converse (outils, recherche web)')
+  assert.equal(JSON.stringify(calls.documents), JSON.stringify([{ name: 'facture.pdf', question: 'Quel est le montant ?', history: 0 }]))
+  assert.equal(tokens.join(''), 'Le montant est ', 'la réponse s’affiche au fil de l’eau')
+  const visible = await chatSession.getVisibleMessages()
+  assert.equal(visible[0].content, '📄 facture.pdf\n\nQuel est le montant ?')
+  assert.equal(appended[0].transcript, '📄 facture.pdf\n\nQuel est le montant ?', 'l’historique sur le disque ne garde pas tout le texte')
+  assert.match(calls.exchanges[0][0], /<<<\nMontant total : 1 250,00 €\n>>>\n\nQuel est le montant \?/)
+  // Un document envoyé seul est résumé.
+  await chatSession.send('', () => {}, () => {}, undefined, undefined, undefined, undefined, 'chat', undefined, document)
+  assert.equal(calls.documents[1].question, 'Résume ce document.')
 })

@@ -131,7 +131,10 @@ export async function openBrowser(browserPath, { profileRoot = process.env.JARIS
     } catch {
       /* déjà fermé */
     }
-    if (handedOff) await closeThroughPort()
+    // Étape 548 (test devenu rouge le 01/12/2026) : quand le vrai navigateur ouvre son port AVANT que la sortie du lanceur
+    // (code 0) soit vue, `handedOff` restait faux — le lanceur, déjà sorti, était « tué » et le vrai navigateur restait
+    // ouvert (Edge de la version Store). Notre processus sorti de lui-même = le navigateur qui tourne n'est pas le nôtre.
+    if (handedOff || (exited && exitInfo === 'code 0')) await closeThroughPort()
     if (!exited) {
       // Sous Windows, Edge lance des sous-processus : on arrête tout l'arbre.
       if (process.platform === 'win32') await new Promise((r) => execFile('taskkill', ['/pid', String(proc.pid), '/T', '/F'], { windowsHide: true }, () => r()))

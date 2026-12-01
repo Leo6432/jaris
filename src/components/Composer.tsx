@@ -8,6 +8,7 @@ import {
 import { appendDictation } from '@/lib/dictation'
 import { useDictation } from '@/lib/useDictation'
 import { t } from '@/lib/i18n'
+import { DocumentIcon } from './icons'
 
 /**
  * Champ de saisie commun au Chat et au mode Code (étape 92).
@@ -67,6 +68,12 @@ interface ComposerProps {
   imagesAllowed?: boolean
   /** Entrées supplémentaires du menu « + » (étape 191). */
   addItems?: ComposerAddItem[]
+  /**
+   * Étape 548 : un document joint (PDF, Word), montré comme l'image jointe — son nom, et une croix pour le retirer. Un
+   * document seul suffit pour envoyer (Jaris le résume).
+   */
+  documentName?: string | null
+  onDocumentRemove?: () => void
   /**
    * Étape 426 (Léo, captures de ChatGPT : « fais comme ChatGPT ») : le champ tient sur UNE ligne en pilule — « + », le
    * texte, puis modèle, micro et envoi — et ne s'agrandit (texte au-dessus, boutons en dessous) que quand le texte passe
@@ -157,6 +164,8 @@ export default function Composer({
   extraActions,
   imagesAllowed = true,
   addItems = [],
+  documentName = null,
+  onDocumentRemove,
   inline = false,
   onMenuOpen
 }: ComposerProps): JSX.Element {
@@ -322,7 +331,7 @@ export default function Composer({
 
   // Une image seule ("regarde ça", "reproduis cette maquette") est un envoi parfaitement légitime : le
   // bouton ne dépend donc pas que du texte.
-  const canSubmit = !busy && (value.trim().length > 0 || attachment !== null)
+  const canSubmit = !busy && (value.trim().length > 0 || attachment !== null || !!documentName)
 
   // L'image d'abord (Chat, Code), puis ce que l'écran ajoute. Le rappel Ctrl+V, avant affiché
   // dans la barre, accompagne maintenant l'entrée « Image » du menu.
@@ -351,6 +360,25 @@ export default function Composer({
             disabled={busy}
             title={t('composer.attachment.remove')}
             aria-label={t('composer.attachment.remove')}
+          >
+            ✕
+          </button>
+        </div>
+      )}
+
+      {documentName && (
+        <div className="composer__attachment composer__attachment--document">
+          <span className="composer__document-icon" aria-hidden="true">
+            <DocumentIcon />
+          </span>
+          <span className="composer__attachment-name">{documentName}</span>
+          <button
+            type="button"
+            className="composer__attachment-remove"
+            onClick={() => onDocumentRemove?.()}
+            disabled={busy}
+            title={t('composer.document.remove')}
+            aria-label={t('composer.document.remove')}
           >
             ✕
           </button>

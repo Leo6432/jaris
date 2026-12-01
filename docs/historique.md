@@ -13879,3 +13879,59 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
   - `test-options-reorganization-ui` ;
   - `test-chat-widget-ui` ;
   - `test-code-panel-ui`.
+
+## Étape 548 — « Lire à voix haute » et documents (PDF, Word) dans le Chat (0.92.0)
+
+- Léo, après l'étude de la concurrence : « un petit bouton sous les textes, comme sur Claude et ChatGPT, pour écouter à
+  voix haute », et « PDF / Word dans le Chat ».
+- Lire à voix haute :
+  - un bouton haut-parleur sous chaque réponse du Chat, à côté de « Copier » ;
+  - pendant la préparation de la voix, il « respire » ; pendant la lecture, il devient un carré (arrêter) ;
+  - une seule lecture à la fois ; un nouveau clic, un changement de conversation ou la sortie du Chat l'arrêtent ;
+  - synthèse dans le main (`readAloud`) : le texte venu de l'écran est revérifié, le code et la mise en forme sont
+    retirés, 6 000 caractères au plus ;
+  - lu sur le haut-parleur choisi dans Options ;
+  - un échec affiche sa vraie raison sous la réponse.
+- Documents :
+  - « Joindre un document (PDF, Word) » dans le menu « + » du Chat ; sélecteur natif dans le main (garde
+    `dialogOpen`) ;
+  - texte lu sur le PC par `electron/services/documentText.ts` :
+    - PDF : pdf.js, Mozilla, Apache-2.0, 6.5.438, build « legacy » pour Node, importé à la demande ;
+    - .docx : son `word/document.xml` lu directement dans l'archive zip, avec un plafond contre les « bombes zip » ;
+    - .txt, .md, .csv : tels quels ;
+  - plafond de 24 000 caractères ; au-delà, Jaris dit qu'il n'a lu que le début ;
+  - vraies raisons d'un refus : PDF scanné sans texte, protégé par un mot de passe, fichier abîmé, trop gros, format
+    inconnu ;
+  - l'écran ne reçoit qu'un identifiant et le nom ; le texte reste dans le main, relu à l'envoi (`pickedDocuments`,
+    5 au plus) ;
+  - la question part par `answerAboutDocument` (modèle moyen, SANS outils ni recherche web) : rien n'est repéré dans
+    le contenu du document (mail, rappel, ouverture…), seule la question de Léo compte ;
+  - le fil et l'historique montrent « 📄 nom » puis la question, jamais tout le texte ; le contexte court terme garde le
+    texte (`documentPrompt`), « et la date ? » se comprend au tour suivant ;
+  - un document envoyé seul est résumé ;
+  - une image et un document ne partent jamais ensemble.
+- Installeur :
+  - `electron-builder.yml` n'embarque de pdf.js que le build « legacy », les cmaps et les polices (8,7 Mo) ; ni
+    visionneuse, ni cartes de sources, ni `@napi-rs/canvas` (rendu natif, inutile pour du texte) ;
+  - vérifié en vrai ici : paquet Linux construit, `app.asar` extrait, un vrai PDF lu avec le pdf.js empaqueté ;
+  - la CI Windows fait la même vérification (`scripts/check-packaged-pdf.mjs`) ;
+  - le main compilé garde `import("pdfjs-dist/legacy/build/pdf.mjs")`.
+- « Nouveautés » : entrée 0.92.0, image sans texte (l'orbe, une page de document, des ondes sonores).
+- Tests (tous mordent) :
+  - `test-document-text` (vrai pdf.js sur un vrai PDF, un « scan », un .docx, texte trop long, vide, format inconnu,
+    archive abîmée, bombe zip ; fixtures dans `scripts/fixtures/`) ;
+  - `test-chat-session-restore` (réponse tirée du document, jamais par converse, nom affiché, texte gardé pour la
+    suite, document seul résumé) ;
+  - `test-chat-conversations-ui` (bouton de lecture : préparation, lecture, arrêt, fin, erreur ; document : refus,
+    nom dans le champ, identifiant envoyé, croix) ;
+  - `test-main-guards` (lecture à voix haute revérifiée).
+- Vérifié par les tests et le paquet Linux, PAS en usage réel sous Windows : Ollama et la voix ne tournent pas ici.
+- Même version, trouvé par la suite complète : le test « navigateur qui passe la main » (étape 525) échouait, aussi
+  sur la 0.91.0 :
+  - quand le vrai navigateur écrit son port de contrôle AVANT que la sortie du lanceur (code 0) soit vue,
+    `handedOff` restait faux ;
+  - `close()` « tuait » alors le lanceur, déjà sorti, et le vrai navigateur restait ouvert (Edge de la version Store,
+    après un test de code) ;
+  - correctif dans `benchmark-browser.mjs` : notre processus sorti de lui-même en code 0 = fermeture par le port de
+    contrôle ;
+  - le test attend la fermeture par inactivité (le nombre de processus qui baisse), plus 3 s fixes.

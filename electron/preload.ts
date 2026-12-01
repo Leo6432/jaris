@@ -61,6 +61,7 @@ import {
   type ModelsLocationStatus,
   type OllamaVersionStatus,
   type PickedImageFile,
+  type PickedChatDocument,
   type SaveImageResult,
   type DuelExportResult,
   type TestResultsExportResult,
@@ -142,6 +143,7 @@ const api = {
   getMemoryGraph: (): Promise<MemoryGraph> => invoke(IPC_CHANNELS.getMemoryGraph),
   getMemoryNoteContent: (title: string): Promise<string | null> => invoke(IPC_CHANNELS.getMemoryNoteContent, title),
   previewVoice: (voice: string): Promise<ArrayBuffer> => invoke(IPC_CHANNELS.previewVoice, voice),
+  readAloud: (text: string): Promise<ArrayBuffer> => invoke(IPC_CHANNELS.readAloud, text),
   notifyOnboardingFinished: (): void => ipcRenderer.send(IPC_CHANNELS.onboardingFinished),
   openSettings: (): void => ipcRenderer.send(IPC_CHANNELS.openSettings),
   getConversationHistory: (): Promise<ConversationEntry[]> => invoke(IPC_CHANNELS.getConversationHistory),
@@ -189,8 +191,9 @@ const api = {
   acknowledgeNewModels: (): Promise<void> => invoke(IPC_CHANNELS.acknowledgeNewModels),
   // imageBase64 (étape 91) : image jointe, déjà réduite côté renderer (voir src/lib/imageAttachment.ts) et
   // sans le préfixe "data:image/...;base64,". Traitée par le modèle de VISION, pas par celui de conversation.
-  sendChatMessage: (prompt: string, imageBase64?: string): Promise<ChatMessage> =>
-    invoke(IPC_CHANNELS.sendChatMessage, prompt, imageBase64),
+  sendChatMessage: (prompt: string, imageBase64?: string, documentId?: string): Promise<ChatMessage> =>
+    invoke(IPC_CHANNELS.sendChatMessage, prompt, imageBase64, documentId),
+  pickChatDocument: (): Promise<PickedChatDocument | null> => invoke(IPC_CHANNELS.pickChatDocument),
   cancelChat: (): void => ipcRenderer.send(IPC_CHANNELS.cancelChat),
   transcribeDictation: (wav: Uint8Array): Promise<string> => invoke(IPC_CHANNELS.transcribeDictation, wav),
   getChatHistory: (): Promise<ChatMessage[]> => invoke(IPC_CHANNELS.getChatHistory),

@@ -61,7 +61,7 @@ import { getMeasuredSpeeds, loadModelSpeeds } from './services/speedStore'
 import { PUBLISHED_SPEED_REFERENCE, PUBLISHED_SPEEDS } from '../shared/publishedSpeeds'
 import { buildSpeedExport, getSpeedTestModels, isSpeedTestRunning, runSpeedTest, stopSpeedTest } from './services/speedTest'
 import { addCatalogServer, addMcpServers, cancelMcpSignIn, listMcpServers, mcpToolsFor, signInMcpServer, removeMcpServer, restartMcpServer, setMcpChangeListener, setMcpServerEnabled, setMcpToolEnabled, startMcpHub, stopMcpHub } from './services/mcpHub'
-import { converse, setExtraToolSource } from './services/assistant'
+import { converse, setExtraToolSource, stripMarkdownForVoice } from './services/assistant'
 import { SCHEDULED_TASK_RESTRICTIONS } from './services/scheduledTaskAccess'
 import {
   deleteScheduledTask,
@@ -209,6 +209,7 @@ import { appendJournal, getJournalPath } from './services/requestJournal'
 import { getProfile, patchProfile, saveProfile } from './services/profileStore'
 import { setPilotWindowHooks } from './services/pilotWindows'
 import { captureScreenJpegBase64 } from './services/vision'
+import { DOCUMENT_EXTENSIONS, extractDocumentText, type DocumentText } from './services/documentText'
 import {
   getLaunchAtStartup,
   LOGIN_REVEAL_GRACE_MS,
@@ -241,6 +242,7 @@ import {
   type ModelChoiceInfo,
   type ModelChoiceMode,
   type PickedImageFile,
+  type PickedChatDocument,
   type SaveImageResult,
   type DuelExportResult,
   type TestResultsExportResult,
@@ -1748,6 +1750,13 @@ async function showToJaris(): Promise<void> {
  * Chaque changement de conversation remet à zéro le fil affiché ET le contexte court terme envoyé au modèle, côté chat
  * comme côté voix. Étape 547 : un seul endroit, pour la liste ET le clic sur la notification d'une tâche planifiée.
  */
+/** Étape 548 : documents choisis dans le Chat, par identifiant (texte lu par documentText.ts, gardé ici jusqu'à l'envoi). */
+const pickedDocuments = new Map<string, DocumentText>()
+const MAX_PICKED_DOCUMENTS = 5
+
+/** Étape 548 : « Lire à voix haute » — au-delà, la synthèse durerait trop (une très longue réponse est lue en partie). */
+const READ_ALOUD_MAX_CHARS = 6000
+
 function forgetConversationContext(): void {
   chatSession.reset()
   pipeline?.clearHistory()
@@ -1958,6 +1967,15 @@ app.whenReady().then(async () => {
     await appendJournal([])
     if (reveal) shell.showItemInFolder(getJournalPath())
     else await shell.openPath(getJournalPath())
+  })
+  // Étape 548 (Léo : « un petit bouton sous les textes comme sur Claude et ChatGPT pour écouter à voix haute ») : la
+  // réponse lue par la voix de Jaris, sans sa mise en forme (gras, listes). Le texte vient de l'écran : revérifié ici.
+  ipcMain.handle(IPC_CHANNELS.readAloud, async (_event, text: unknown) => {
+    if (typeof text !== 'string' || !text.trim()) throw new Error(t('chat.readAloud.empty'))
+    const spoken = stripMarkdownForVoice(text.replace(/```[\s\S]*?(?:```|$)/g, ' ')).slice(0, READ_ALOUD_MAX_CHARS)
+    if (!spoken.trim()) throw new Error(t('chat.readAloud.empty'))
+    const audio = await synthesizeSpeech(spoken)
+    return audio.buffer.slice(audio.byteOffset, audio.byteOffset + audio.byteLength) as ArrayBuffer
   })
   ipcMain.handle(IPC_CHANNELS.previewVoice, async (_event, voice: string) => {
     const audio = await previewVoice(voice)
@@ -2645,7 +2663,10 @@ app.whenReady().then(async () => {
 
   // Mode Chat (étape 30) : même Jaris, mêmes outils, sans synthèse vocale. Un rappel programmé par écrit
   // est quand même annoncé à voix haute par le pipeline vocal, comme un rappel programmé à la voix.
-  ipcMain.handle(IPC_CHANNELS.sendChatMessage, (event, prompt: string, imageBase64?: string): Promise<ChatMessage> => {
+  ipcMain.handle(IPC_CHANNELS.sendChatMessage, (event, prompt: string, imageBase64?: string, documentId?: unknown): Promise<ChatMessage> => {
+    // Étape 548 : le document est relu ici par son identifiant (lu par le main au choix du fichier), jamais reçu de l'écran.
+    const document = typeof documentId === 'string' ? pickedDocuments.get(documentId) : undefined
+    if (typeof documentId === 'string' && !document) throw new Error(t('document.error.expired'))
     return chatSession.send(
       prompt,
       fireReminder,
@@ -2655,8 +2676,33 @@ app.whenReady().then(async () => {
       imageBase64,
       undefined,
       'chat',
-      (activity: WebActivity) => event.sender.send(IPC_CHANNELS.chatWebActivity, activity)
+      (activity: WebActivity) => event.sender.send(IPC_CHANNELS.chatWebActivity, activity),
+      document
     )
+  })
+  // Étape 548 (Léo : « PDF / Word dans le Chat ») : le sélecteur natif (même garde dialogOpen que pour une image), puis le
+  // texte lu ici. L'écran ne reçoit qu'un identifiant et le nom ; la vraie raison d'un refus remonte telle quelle.
+  ipcMain.handle(IPC_CHANNELS.pickChatDocument, async (): Promise<PickedChatDocument | null> => {
+    const dialogOptions = {
+      properties: ['openFile' as const],
+      title: t('main.dialog.pickDocument'),
+      filters: [{ name: t('main.dialog.documents'), extensions: [...DOCUMENT_EXTENSIONS] }]
+    }
+    dialogOpen = true
+    let chosen: string | undefined
+    try {
+      const result = fullWindow ? await dialog.showOpenDialog(fullWindow, dialogOptions) : await dialog.showOpenDialog(dialogOptions)
+      chosen = result.canceled ? undefined : result.filePaths[0]
+    } finally {
+      dialogOpen = false
+    }
+    if (!chosen) return null
+    const document = await extractDocumentText(chosen)
+    const id = randomUUID()
+    pickedDocuments.set(id, document)
+    // Quelques documents au plus en mémoire : les plus anciens choix (jamais envoyés) sont oubliés.
+    while (pickedDocuments.size > MAX_PICKED_DOCUMENTS) pickedDocuments.delete(pickedDocuments.keys().next().value as string)
+    return { id, name: document.name, truncated: document.truncated }
   })
   ipcMain.on(IPC_CHANNELS.cancelChat, () => chatSession.cancel())
   // Étape 276 : micro du champ de saisie = dictée. Mêmes garde-fous que le téléphone : un WAV 16 kHz mono, 5 Mo

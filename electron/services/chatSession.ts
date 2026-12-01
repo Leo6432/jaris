@@ -1,6 +1,7 @@
 import { randomUUID } from 'crypto'
 import { config } from '../config'
-import { converse, type ConverseRestrictions } from './assistant'
+import { answerAboutDocument, converse, documentPrompt, type ChatDocument, type ConverseRestrictions } from './assistant'
+import type { OllamaMessage } from './ollama'
 import { IMAGE_CHAT_SYSTEM_PROMPT, describeImage } from './vision'
 import { appendConversationEntry, getActiveConversationId, getConversationHistory } from './conversationStore'
 import { clearSessionHistory, getSessionHistory, pushSessionExchange } from './conversationSession'
@@ -180,6 +181,18 @@ class ChatSession {
    * l'image) : une question de suivi ("et la couleur du bouton ?") garde donc le contexte, sans jamais faire
    * grossir conversation-history.json avec des mégaoctets d'image en base64.
    */
+  private async answerAboutDocument(
+    document: ChatDocument,
+    question: string,
+    history: OllamaMessage[],
+    signal: AbortSignal,
+    onToken: (delta: string) => void,
+    onLog: (message: string) => void
+  ): Promise<string> {
+    onLog(t('chat.readingDocument', { name: document.name }))
+    return answerAboutDocument(document, question, history, signal, onToken)
+  }
+
   private async answerAboutImage(prompt: string, imageBase64: string, onLog: (message: string) => void): Promise<string> {
     const profile = await getProfile()
     onLog(t('chat.readingImage'))
@@ -200,7 +213,8 @@ class ChatSession {
     imageBase64?: string,
     restrictions?: ConverseRestrictions,
     channel: 'chat' | 'voice' = 'chat',
-    onWebActivity?: (activity: WebActivity) => void
+    onWebActivity?: (activity: WebActivity) => void,
+    document?: ChatDocument
   ): Promise<ChatMessage> {
     let shown = false
     const markShown = (): void => {
@@ -209,7 +223,7 @@ class ChatSession {
       this.busyListener?.(true)
     }
     try {
-      return await this.answer(markShown, prompt, onReminderFire, onLog, onSoundCue, onToken, imageBase64, restrictions, channel, onWebActivity)
+      return await this.answer(markShown, prompt, onReminderFire, onLog, onSoundCue, onToken, imageBase64, restrictions, channel, onWebActivity, document)
     } finally {
       if (shown) {
         this.inFlight -= 1
@@ -235,7 +249,9 @@ class ChatSession {
     // Onglet Vocal du téléphone : réponse courte, sans liste ni gras, puisqu'elle sera lue à voix haute.
     channel: 'chat' | 'voice' = 'chat',
     // Étape 273 : chaque recherche web ou page lue, dès qu'elle a lieu (bloc dépliable affiché en direct).
-    onWebActivity?: (activity: WebActivity) => void
+    onWebActivity?: (activity: WebActivity) => void,
+    // Étape 548 : un document joint (PDF, Word, texte) — la question porte sur lui.
+    document?: ChatDocument
   ): Promise<ChatMessage> {
     // Nouvelle demande (Chat ou téléphone) : la mémoire automatique de l'échange précédent ne doit pas occuper Ollama
     // devant elle (vu en vrai : environ une minute d'attente). Son échange sera relu à la prochaine réponse.
@@ -247,9 +263,13 @@ class ChatSession {
     const epoch = this.epoch
     const conversationId = await getActiveConversationId()
     const exchangeId = randomUUID()
-    this.pending.set(exchangeId, { conversationId, prompt })
+    // Étape 548 : avec un document, le fil montre son nom puis la question (jamais tout son texte) ; un document envoyé
+    // seul est résumé.
+    const question = document && !prompt.trim() ? t('chat.document.defaultQuestion') : prompt
+    const shown = document ? `${t('chat.document.sent', { name: document.name })}\n\n${question}` : prompt
+    this.pending.set(exchangeId, { conversationId, prompt: shown })
     try {
-      return await this.respond(markShown, epoch, conversationId, exchangeId, prompt, onReminderFire, onLog, onSoundCue, onToken, imageBase64, restrictions, channel, onWebActivity)
+      return await this.respond(markShown, epoch, conversationId, exchangeId, shown, onReminderFire, onLog, onSoundCue, onToken, imageBase64, restrictions, channel, onWebActivity, document, question)
     } finally {
       this.pending.delete(exchangeId)
     }
@@ -268,7 +288,9 @@ class ChatSession {
     imageBase64?: string,
     restrictions?: ConverseRestrictions,
     channel: 'chat' | 'voice' = 'chat',
-    onWebActivity?: (activity: WebActivity) => void
+    onWebActivity?: (activity: WebActivity) => void,
+    document?: ChatDocument,
+    question: string = prompt
   ): Promise<ChatMessage> {
     this.pushVisible({ role: 'user', content: prompt })
     markShown()
@@ -309,7 +331,9 @@ class ChatSession {
       // Étape 47 : session partagée avec le pipeline vocal (conversationSession.ts), relue à chaque envoi —
       // un échange dit à voix haute juste avant est donc déjà visible ici.
       const history = await getSessionHistory()
-      reply = imageBase64
+      reply = document
+        ? await this.answerAboutDocument(document, question, history, controller.signal, relayToken, onLog)
+        : imageBase64
         ? await this.answerAboutImage(prompt, imageBase64, onLog)
         : await converse(
             prompt,
@@ -350,7 +374,8 @@ class ChatSession {
     this.running.delete(controller)
     onSoundCue?.('success')
     // Fil changé pendant la réponse : le contexte court terme est déjà celui du nouveau fil, il ne la reçoit pas.
-    if (epoch === this.epoch) pushSessionExchange(prompt, reply)
+    // Étape 548 : le contexte de la suite garde le texte du document — « et le total ? » se comprend au tour suivant.
+    if (epoch === this.epoch) pushSessionExchange(document ? documentPrompt(document, question) : prompt, reply)
 
     // Exactement comme à la voix : la mémoire longue durée s'enrichit toute seule, et l'échange rejoint
     // l'historique commun (onglet Historique du menu Options, et amorçage du contexte au prochain lancement).

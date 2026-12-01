@@ -62,6 +62,7 @@ import type {
   ModelsLocationStatus,
   OllamaVersionStatus,
   PickedImageFile,
+  PickedChatDocument,
   SaveImageResult,
   DuelExportResult,
   TestResultsExportResult,
@@ -115,6 +116,7 @@ declare global {
       /** null : aucune note à ce titre exact (étape 328). */
       getMemoryNoteContent: (title: string) => Promise<string | null>
       previewVoice: (voice: string) => Promise<ArrayBuffer>
+      readAloud: (text: string) => Promise<ArrayBuffer>
       notifyOnboardingFinished: () => void
       openSettings: () => void
       getConversationHistory: () => Promise<ConversationEntry[]>
@@ -160,7 +162,8 @@ declare global {
       acknowledgeNewModels: () => Promise<void>
       // imageBase64 (étape 91) : image déjà réduite et encodée par src/lib/imageAttachment.ts, sans le
       // préfixe "data:...;base64,". Lue par le modèle de vision, jamais par celui de conversation/de code.
-      sendChatMessage: (prompt: string, imageBase64?: string) => Promise<ChatMessage>
+      sendChatMessage: (prompt: string, imageBase64?: string, documentId?: string) => Promise<ChatMessage>
+      pickChatDocument: () => Promise<PickedChatDocument | null>
       cancelChat: () => void
       transcribeDictation: (wav: Uint8Array) => Promise<string>
       getChatHistory: () => Promise<ChatMessage[]>

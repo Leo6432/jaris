@@ -1,6 +1,6 @@
 {
   "name": "jaris",
-  "version": "0.91.0",
+  "version": "0.92.0",
   "description": "Jaris - assistant IA personnel vocal, 100% local et gratuit",
   "main": "./out/main/main.js",
   "author": "",
@@ -27,6 +27,7 @@
     "@modelcontextprotocol/sdk": "1.32.1",
     "@sentry/electron": "8.4.0",
     "dotenv": "^17.4.2",
+    "pdfjs-dist": "6.5.438",
     "undici": "7.29.0"
   },
   "devDependencies": {

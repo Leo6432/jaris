@@ -147,18 +147,26 @@ window.jaris = {
     return () => {}
   },
   getProfile: () => Promise.resolve({ name: 'Léo', soundEffectsEnabled: false }),
+  // Étape 548 : « Lire à voix haute » — le texte demandé est gardé, l'audio rendu quand le test le décide.
+  readAloud: (text) => {
+    ;(window.__readAloud ||= []).push(text)
+    if (window.__readAloudError) return Promise.reject(new Error(window.__readAloudError))
+    return new Promise((resolve) => (window.__finishReadAloud = () => resolve(new Uint8Array([82, 73, 70, 70]).buffer)))
+  },
   // Étape 428 : un service connecté (dans le menu « + ») et un autre encore à connecter (absent du menu).
   mcpList: () => Promise.resolve([{ id: 'c1', name: 'Canva', enabled: true, status: 'ready', catalogId: 'canva', tools: [] }, { id: 'n1', name: 'Notion', enabled: true, status: 'signin', catalogId: 'notion', tools: [] }]),
   getModelChoice: () => Promise.resolve({ selected: null, installed: [], autoModel: null }),
   setModelChoice: () => Promise.resolve(),
   pickImageFile: () => Promise.resolve(null),
+  // Étape 548 : le test choisit ce que « Joindre un document » renvoie (ou l'erreur réelle du main).
+  pickChatDocument: () => (window.__documentError ? Promise.reject(new Error(window.__documentError)) : Promise.resolve(window.__document ?? null)),
   // Étape 185 : le test choisit lui-même la réponse de la fenêtre « Enregistrer sous ».
   saveGeneratedImage: (dataUrl) => {
     window.__saved = (window.__saved ?? []).concat(dataUrl)
     return Promise.resolve(window.__saveResult ?? { saved: true })
   },
   // Étape 272 : « longue » ne répond qu'une fois « Arrêter » cliqué, comme une vraie réponse interrompue.
-  sendChatMessage: (prompt) => {
+  sendChatMessage: (prompt, _image, documentId) => {
     // « lent » : comme le main, la question rejoint SON fil tout de suite, la réponse quand le test l'envoie.
     if (prompt.startsWith('lent')) {
       const thread = THREADS[window.__state.activeId]
@@ -171,6 +179,8 @@ window.jaris = {
         }
       })
     }
+    // Étape 548 : l'identifiant du document part avec la question (jamais son texte).
+    if (documentId) window.__sentDocuments = (window.__sentDocuments ?? []).concat([[prompt, documentId]])
     if (!prompt.startsWith('longue')) return Promise.resolve({ role: 'assistant', content: 'ok' })
     return new Promise((resolve) => {
       window.__stopChat = () => resolve({ role: 'assistant', content: 'Bonjour, voici le début', stopped: true })
@@ -585,9 +595,9 @@ test('étape 426 (« fais comme ChatGPT ») : accueil d’une seule phrase avec 
       window.__copied = []
       Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: (text) => (window.__copied.push(text), Promise.resolve()) } })
     })
-    const last = page.locator('.chat-panel__reply-actions--last .chat-panel__reply-action')
+    const last = page.locator('.chat-panel__reply-actions--last')
     assert.equal(await last.count(), 1)
-    assert.equal(await last.evaluate((el) => getComputedStyle(el.parentElement).opacity), '1', 'visible sous la dernière réponse')
+    assert.equal(await last.evaluate((el) => getComputedStyle(el).opacity), '1', 'visible sous la dernière réponse')
     await page.getByRole('button', { name: 'Copier la réponse' }).last().click()
     await page.getByRole('button', { name: 'Copié' }).waitFor()
     assert.deepEqual(await page.evaluate(() => window.__copied), ['Voilà ton image.'])
@@ -603,6 +613,88 @@ test('étape 426 (« fais comme ChatGPT ») : accueil d’une seule phrase avec 
     assert.equal(await page.textContent('.empty-state__title'), 'Que puis-je faire pour toi, Léo ?')
     assert.equal(await page.locator('.empty-state__logo, .empty-state__description, .empty-state__suggestion').count(), 0)
     assert.equal(await page.locator('.chat-panel__disclaimer').count(), 0, 'pas de mise en garde sur une conversation vide (comme ChatGPT)')
+  })
+})
+
+// Étape 548 (Léo : « un petit bouton sous les textes comme sur Claude et ChatGPT pour écouter à voix haute »).
+test('étape 548 : « Lire à voix haute » sous une réponse — préparation, lecture, arrêt ; la vraie raison d’un échec', options, async () => {
+  await withPage(async (page) => {
+    await page.waitForSelector('.chat-panel__message')
+    // La lecture elle-même est simulée (pas de haut-parleur ici) : play() noté, « ended » envoyé par le test.
+    await page.evaluate(() => {
+      window.__played = 0
+      HTMLMediaElement.prototype.play = function () {
+        window.__played += 1
+        window.__player = this
+        return Promise.resolve()
+      }
+      HTMLMediaElement.prototype.pause = function () {
+        window.__paused = (window.__paused ?? 0) + 1
+      }
+    })
+    const read = page.getByRole('button', { name: 'Lire à voix haute' }).last()
+    await read.waitFor()
+    await read.click()
+    // Pendant la préparation de la voix : le bouton est marqué et « respire ».
+    await page.waitForSelector('.chat-panel__reply-action--loading')
+    assert.deepEqual(await page.evaluate(() => window.__readAloud), ['Voilà ton image.'])
+    await page.evaluate(() => window.__finishReadAloud())
+    const stop = page.getByRole('button', { name: 'Arrêter la lecture' })
+    await stop.waitFor()
+    assert.equal(await page.evaluate(() => window.__played), 1)
+    assert.equal(await stop.getAttribute('aria-pressed'), 'true')
+    // Un clic l'arrête.
+    await stop.click()
+    await page.getByRole('button', { name: 'Lire à voix haute' }).last().waitFor()
+    assert.ok(await page.evaluate(() => window.__paused >= 1))
+    // Fin de la lecture : le bouton revient tout seul.
+    await page.getByRole('button', { name: 'Lire à voix haute' }).last().click()
+    await page.evaluate(() => window.__finishReadAloud())
+    await stop.waitFor()
+    await page.evaluate(() => window.__player.onended())
+    await page.getByRole('button', { name: 'Lire à voix haute' }).last().waitFor()
+    // Échec de la synthèse : la vraie raison, sous la réponse.
+    await page.evaluate(() => (window.__readAloudError = 'La voix de Jaris ne répond pas.'))
+    await page.getByRole('button', { name: 'Lire à voix haute' }).last().click()
+    await page.waitForSelector('.chat-panel__reply-error')
+    assert.equal(await page.textContent('.chat-panel__reply-error'), 'La voix de Jaris ne répond pas.')
+  })
+})
+
+// Étape 548 (Léo : « PDF / Word dans le Chat »).
+test('étape 548 : « Joindre un document » — son nom dans le champ, envoyé seul ou avec une question, la vraie raison d’un refus', options, async () => {
+  await withPage(async (page) => {
+    await page.click('.workspace__new')
+    await page.waitForSelector('.empty-state--minimal')
+    // Un refus du main (PDF scanné…) : sa vraie raison, rien de joint.
+    await page.evaluate(() => (window.__documentError = 'Ce PDF ne contient pas de texte lisible : c’est sans doute une image scannée.'))
+    await page.getByRole('button', { name: 'Ajouter' }).click()
+    await page.getByRole('menuitem', { name: /Joindre un document/ }).click()
+    await page.waitForSelector('.chat-panel__error, [role="alert"]')
+    assert.match(await page.textContent('.chat-panel'), /image scannée/)
+    assert.equal(await page.locator('.composer__attachment--document').count(), 0)
+    // Un document lu : son nom dans le champ ; « Envoyer » actif même sans texte.
+    await page.evaluate(() => {
+      window.__documentError = null
+      window.__document = { id: 'doc-1', name: 'facture.pdf', truncated: false }
+    })
+    await page.getByRole('button', { name: 'Ajouter' }).click()
+    await page.getByRole('menuitem', { name: /Joindre un document/ }).click()
+    await page.waitForSelector('.composer__attachment--document')
+    assert.equal(await page.textContent('.composer__attachment--document .composer__attachment-name'), 'facture.pdf')
+    assert.equal(await page.locator('.composer__send').isDisabled(), false)
+    await page.fill('.composer__input', 'Quel est le montant ?')
+    await page.keyboard.press('Enter')
+    await page.waitForFunction(() => (window.__sentDocuments ?? []).length === 1)
+    assert.deepEqual(await page.evaluate(() => window.__sentDocuments), [['Quel est le montant ?', 'doc-1']])
+    // Le fil montre le nom du document puis la question ; le champ est vidé.
+    assert.match(await page.textContent('.chat-panel__message--user'), /📄 facture\.pdf\s*Quel est le montant \?/)
+    assert.equal(await page.locator('.composer__attachment--document').count(), 0)
+    // La croix retire un document choisi.
+    await page.getByRole('button', { name: 'Ajouter' }).click()
+    await page.getByRole('menuitem', { name: /Joindre un document/ }).click()
+    await page.getByRole('button', { name: 'Retirer le document' }).click()
+    assert.equal(await page.locator('.composer__attachment--document').count(), 0)
   })
 })
 
@@ -638,7 +730,7 @@ test('étape 428 : menu « + » façon ChatGPT — au-dessus du champ, à la tai
     const menu = page.getByRole('menu', { name: 'Ajouter' })
     await menu.waitFor()
     const labels = await page.$$eval('.composer__menu-label', (els) => els.map((el) => el.textContent))
-    assert.deepEqual(labels, ['Joindre une image', 'Créer une image', 'Recherche sur le web', 'Regarder mon écran', 'Rappel', 'Canva'], 'Notion (à connecter) n’y est pas')
+    assert.deepEqual(labels, ['Joindre une image', 'Joindre un document (PDF, Word)', 'Créer une image', 'Recherche sur le web', 'Regarder mon écran', 'Rappel', 'Canva'], 'Notion (à connecter) n’y est pas')
     const geometry = await page.evaluate(() => {
       const m = document.querySelector('.composer__menu').getBoundingClientRect()
       const c = document.querySelector('.composer').getBoundingClientRect()

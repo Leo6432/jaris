@@ -287,7 +287,14 @@ test(
       assert.equal(await page.evaluate("document.getElementById('x').textContent"), 'ok')
       assert.ok(alive() > 0, 'le navigateur qui a pris la suite tourne')
       await close()
-      for (let i = 0; i < 30 && alive() > 0; i++) await new Promise((r) => setTimeout(r, 100))
+      // Chromium ferme ses processus un par un : sur une machine chargée, plus de 3 s (vu le 01/12/2026, aussi sur la
+      // version d'avant). On attend tant que ce nombre DIMINUE (inactivité, jamais une durée totale fixe), 15 s au plus.
+      for (let i = 0, last = alive(), still = 0; last > 0 && still < 30 && i < 150; i++) {
+        await new Promise((r) => setTimeout(r, 100))
+        const now = alive()
+        still = now < last ? 0 : still + 1
+        last = now
+      }
       assert.equal(alive(), 0, 'fermé par son port de contrôle')
       assert.deepEqual(readdirSync(root), [], 'profil effacé')
     } finally {

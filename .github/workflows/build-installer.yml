@@ -83,6 +83,14 @@ jobs:
           }
           Write-Host "Module téléphone présent."
 
+      # Étape 548 : « PDF / Word dans le Chat » — pdf.js est dans l'installeur et lit un vrai PDF tel qu'il est empaqueté.
+      - name: Vérifie que la lecture des PDF est empaquetée
+        run: |
+          npx --no-install asar extract release\win-unpacked\resources\app.asar asar-check
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node scripts/check-packaged-pdf.mjs asar-check
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
       # Étape 221 : le bouton « Tester les modèles sans score » lance ces deux fichiers depuis l'appli installée.
       - name: Vérifie que le test des modèles est empaqueté
         shell: pwsh

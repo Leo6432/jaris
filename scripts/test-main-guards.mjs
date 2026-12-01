@@ -111,3 +111,14 @@ test('étape 547 : clic sur la notification d’une tâche = vrai changement de 
   const unblocked = main.indexOf('setEnginesBlocked(false)')
   assert.match(main.slice(unblocked, unblocked + 100), /pauseScheduledTasks\(false\)/)
 })
+
+// Étape 548 : « Lire à voix haute » — le texte venu de l'écran est revérifié ; ni code, ni mise en forme lus à voix haute.
+test('étape 548 : la lecture à voix haute revérifie le texte, retire le code et la mise en forme, plafonne la longueur', () => {
+  const at = main.indexOf('IPC_CHANNELS.readAloud,')
+  assert.ok(at > -1)
+  const handler = main.slice(at, at + 700)
+  assert.match(handler, /typeof text !== 'string' \|\| !text\.trim\(\)\) throw new Error\(t\('chat\.readAloud\.empty'\)\)/)
+  assert.match(handler, /stripMarkdownForVoice\(text\.replace\(\/```/)
+  assert.match(handler, /\.slice\(0, READ_ALOUD_MAX_CHARS\)/)
+  assert.match(handler, /synthesizeSpeech\(spoken\)/)
+})

@@ -17,6 +17,13 @@ directories:
 files:
   - out/**
   - package.json
+  # Étape 548 : pdf.js sert seulement à LIRE le texte d'un PDF dans le main (documentText.ts, build « legacy » pour Node).
+  # Ni la visionneuse, ni les autres builds, ni les cartes de sources, ni le moteur de rendu (@napi-rs/canvas, binaire
+  # natif optionnel de pdf.js, inutile pour du texte) n'entrent dans l'installeur.
+  - '!node_modules/pdfjs-dist/{web,build,image_decoders,types,wasm,iccs}/**'
+  - '!node_modules/pdfjs-dist/legacy/{web,image_decoders}/**'
+  - '!node_modules/pdfjs-dist/**/*.map'
+  - '!node_modules/@napi-rs/**'
 
 # Les sidecars Python sont lancés comme de vrais process externes (`python voice_server.py`) : ils doivent
 # rester de VRAIS fichiers sur le disque, à côté de l'application, et surtout pas être empaquetés dans
