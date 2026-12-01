@@ -13813,3 +13813,69 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
 - Les faux ponts des tests qui compilent l'App acceptent maintenant les images `.webp` (`loader`).
 - Tests : `test-show-to-jaris` (double pression, ancienne fenêtre qui ne ferme pas la suivante), `test-voice-pipeline-346`
   (échec de lecture, réponse sans mise en forme, erreur d'écoute), `test-window-chrome-ui` (Nouveautés). Tous mordent.
+
+## Étape 547 — Les bugs de l'audit corrigés (0.91.0)
+
+- Léo : « tout corriger » (audit de l'étape 546), puis « publie tout direct » : chaque lot est publié sans attendre.
+- Tâches planifiées :
+  - le clic sur la notification fait un vrai changement de conversation (`forgetConversationContext`, une seule
+    fonction pour la liste et la notification) ;
+  - le résultat écrit dans la conversation affichée est relu (`chatSession.reloadIfShowing`) ;
+  - chaque tâche est relue juste avant de partir : supprimée, désactivée ou modifiée pendant qu'une autre tournait,
+    elle ne part plus avec son ancienne consigne ;
+  - une heure déjà tentée n'est pas retentée toutes les 30 s si son écriture échoue (disque plein) ;
+  - « une fois » à un moment passé est refusée (`onceInPast`, à la création ou quand son moment change) ;
+  - la vraie raison d'un refus, champ par champ (`taskDraftProblem`), pour la page ET l'outil ; l'outil comprend un
+    jour en toutes lettres et 7 = dimanche (`toolWeekday`) ;
+  - le planificateur est en pause pendant « Déplacer » (`pauseScheduledTasks`).
+- Compréhension :
+  - `asksForRecurringTask` ne regarde que la consigne : ni texte cité, ni « que je… » (ce que dit la personne ; « que
+    tu… » reste, c'est la consigne donnée à Jaris), ni « pas tous les jours » ; « tache planifiee » sans accents
+    compte ; « le Daily Show » ne compte pas ;
+  - le rappel refusé (renvoi vers la tâche) et un « Outil inconnu » ne sont plus comptés comme des actions faites ;
+  - `directAppRequest` laisse au modèle « ouvre le fichier X », « la photo… », « mes documents », « rapport.pdf » (un
+    article + fichier/dossier/photo…, ou une extension) ; « ouvre Photos » et « l'application Photos » restent des
+    applications ;
+  - `\b` ne connaît pas les lettres accentuées : négations (« évite ») et mots interrogatifs (« où ») en bornes
+    `\p{L}` ;
+  - une demande d'écriture (« Traduis : … ? », « écris-moi un poème ? ») n'est plus une question à vérifier sur internet ;
+  - un nom d'outil sans « _ » (« files », « scroll ») ne compte que sous sa forme de code, et jamais dans un bloc de
+    code (un script demandé était écrit deux fois) ;
+  - les raccourcis qui agissent (Bloc-notes, recherche dans le navigateur, pilotage direct, ouverture d'application)
+    écrivent la même ligne « Outil appelé : … » que la boucle du modèle : la voix sait qu'une action a eu lieu ;
+  - pendant la réflexion, l'orbe revient à « réfléchit » (sans rejouer son son) après le mot d'activation ou un rappel
+    (`backToCurrentState`, une seule règle) ;
+  - `recallNote` refuse un titre vide (il rendait la première note) ;
+  - clavier AZERTY : la LETTRE de la touche (`navigator.keyboard.getLayoutMap`, `src/lib/keyboardLayout.ts`), plus sa
+    position QWERTY ; les chiffres gardent leur position (c'est ce que Windows réserve).
+- Écrans (mesurés en clair et en sombre) :
+  - texte d'aide du champ sur une ligne avec « … » ;
+  - liens du Cerveau visibles (`linkOpacity(1)` ; la bibliothèque multipliait par 0,2) ;
+  - air égal en haut et en bas des cartes d'Options ;
+  - turquoise plus foncé en clair (heure des tâches, enregistreur de raccourci) ;
+  - formulaire de tâche aligné (38 px, 14 px) ;
+  - police de Jaris dans le champ du widget Chat ;
+  - Markdown : citations, liens (web seulement cliquables, ouverts dans le navigateur), barré, cases de liste ;
+  - titre des Tâches plus en double ;
+  - icône « Nouvelle conversation » de 20 px ;
+  - plus de trait sous « En tout » du Classement ;
+  - barres et flèches du choix de voix plus faciles à viser ;
+  - code en Geist Mono.
+  - Non corrigé : un nom de rubrique trop long en grec se termine par « … » dans la colonne (sans gêne).
+- « Nouveautés » : entrée 0.91.0, image sans texte (l'orbe avec une coche).
+- Tests : tous mordent (correctif retiré → échec) :
+  - `test-scheduled-tasks` ;
+  - `test-main-guards` ;
+  - `test-chat-session-restore` ;
+  - `test-assistant-history` ;
+  - `test-benchmark-scenarios` (copies du simulateur mises à jour) ;
+  - `test-false-completion` ;
+  - `test-browser-search` ;
+  - `test-voice-pipeline-346` ;
+  - `test-data-files` ;
+  - `test-show-to-jaris` ;
+  - `test-format-reply` ;
+  - `test-window-chrome-ui` ;
+  - `test-options-reorganization-ui` ;
+  - `test-chat-widget-ui` ;
+  - `test-code-panel-ui`.

@@ -517,7 +517,9 @@ test('étape 546 : « Nouveautés » en bas de la colonne — pastille tant que 
     await page.waitForSelector('.rail__news--unseen')
     await button.click()
     await page.waitForSelector('.changelog-entry')
-    assert.equal(await page.locator('.changelog-entry').count(), 1, 'pour l’instant, seulement la mise à jour publiée')
+    // Une carte par version publiée depuis l'étape 546 (0.90.0), la plus récente en premier ; seule elle est « Nouveau ».
+    assert.ok((await page.locator('.changelog-entry').count()) >= 2)
+    assert.equal(await page.locator('.changelog-entry__latest').count(), 1)
     const entry = await page.$eval('.changelog-entry', (el) => ({
       version: el.querySelector('.changelog-entry__version').textContent,
       latest: el.querySelector('.changelog-entry__latest')?.textContent,
@@ -527,7 +529,7 @@ test('étape 546 : « Nouveautés » en bas de la colonne — pastille tant que 
     }))
     assert.equal(entry.version, `Version ${pkg.version}`, 'la page présente la version publiée')
     assert.equal(entry.latest, 'Nouveau')
-    assert.match(entry.title, /Thème clair ou sombre/)
+    assert.ok(entry.title.length > 10)
     assert.ok(entry.items >= 3, `${entry.items} points`)
     assert.deepEqual(entry.image, { loaded: true, ratio: 2 })
     assert.equal(await page.textContent('.app-header__title'), '', 'titre du haut fourni par data-label')
@@ -548,6 +550,59 @@ test('étape 546 : « Nouveautés » en bas de la colonne — pastille tant que 
     assert.equal(await page.locator('.rail__news--unseen').count(), 0)
   }, { flags: { changelogSeen: pkg.version } })
 })
+
+// Étape 547 (audit, mesures en clair et en sombre) : titre des Tâches en double, champs du formulaire de tailles
+// différentes, heure trop pâle en clair, icône « Nouvelle conversation » décalée de 2 px.
+for (const scheme of ['light', 'dark']) {
+  test(`étape 547 (${scheme}) : Tâches planifiées — un seul titre, champs alignés, heure lisible ; colonne alignée`, options, async () => {
+    const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL || undefined })
+    try {
+      const page = await browser.newPage({ viewport: { width: 1280, height: 860 }, colorScheme: scheme })
+      await page.setContent(buildPage().replace('<div id="root"></div>', '<div id="root"></div><script>window.__flags = {}</script>'))
+      await page.waitForSelector('.rail__item')
+      // « Nouvelle conversation » : icône et texte alignés sur les autres lignes de la colonne.
+      const rail = await page.evaluate(() => {
+        const x = (sel) => Math.round(document.querySelector(sel).getBoundingClientRect().left)
+        return { newIcon: Math.round(document.querySelector('.workspace__new svg').getBoundingClientRect().width), newLabel: x('.workspace__new .workspace__new-label'), modeLabel: x('.app-rail .rail__item[title="Agent vocal"] .rail__label') }
+      })
+      assert.equal(rail.newIcon, 20)
+      assert.ok(Math.abs(rail.newLabel - rail.modeLabel) <= 1, `« Nouvelle conversation » à ${rail.newLabel} px, les modes à ${rail.modeLabel} px`)
+      await page.click('.rail__item:has-text("Tâches planifiées")')
+      await page.waitForSelector('.tasks-page__empty')
+      // La barre du haut dit déjà « Tâches planifiées » : le grand titre n'est plus visible (lecteurs d'écran seulement).
+      assert.equal(await page.$eval('.tasks-page__title', (el) => el.getBoundingClientRect().height <= 1), true)
+      await page.click('.tasks-page__primary:has-text("Nouvelle tâche")')
+      await page.selectOption('.tasks-page__form select >> nth=0', 'weekly')
+      const form = await page.evaluate(() => {
+        const box = (el) => ({ h: Math.round(el.getBoundingClientRect().height), bottom: Math.round(el.getBoundingClientRect().bottom), size: getComputedStyle(el).fontSize })
+        const row = [...document.querySelectorAll('.tasks-page__form select, .tasks-page__form input[type="time"]')].map(box)
+        const buttons = [...document.querySelectorAll('.tasks-page__actions button')].map((el) => getComputedStyle(el).fontSize)
+        return { row, buttons }
+      })
+      assert.equal(new Set(form.row.map((f) => f.h)).size, 1, `hauteurs : ${JSON.stringify(form.row)}`)
+      assert.equal(new Set(form.row.map((f) => f.bottom)).size, 1, `bas des champs : ${JSON.stringify(form.row)}`)
+      assert.equal(new Set(form.row.map((f) => f.size)).size, 1, `polices : ${JSON.stringify(form.row)}`)
+      assert.equal(new Set(form.buttons).size, 1, `boutons : ${form.buttons.join(', ')}`)
+      // L'heure prévue d'une tâche : contraste d'au moins 4,5:1 sur sa carte.
+      await page.fill('.tasks-page__form input >> nth=0', 'Météo')
+      await page.fill('.tasks-page__form textarea', 'La météo.')
+      await page.click('.tasks-page__primary:has-text("Enregistrer")')
+      await page.waitForSelector('.tasks-page__task-when')
+      const ratio = await page.evaluate(() => {
+        const rgb = (c) => c.match(/\d+(\.\d+)?/g).slice(0, 3).map(Number)
+        const lum = ([r, g, b]) => [r, g, b].map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 }).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0)
+        const el = document.querySelector('.tasks-page__task-when')
+        let bgEl = el
+        while (bgEl && getComputedStyle(bgEl).backgroundColor.match(/rgba\(.*, 0\)|transparent/)) bgEl = bgEl.parentElement
+        const [a, b] = [lum(rgb(getComputedStyle(el).color)), lum(rgb(getComputedStyle(bgEl).backgroundColor))]
+        return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
+      })
+      assert.ok(ratio >= 4.5, `contraste de l’heure : ${ratio.toFixed(2)}:1`)
+    } finally {
+      await browser.close()
+    }
+  })
+}
 
 // Étape 474 : avec « Support » en plus, la barre d'icônes tient encore à la hauteur minimale de la fenêtre (600 px).
 test('étape 474 : barre d’icônes entière à la hauteur minimale de la fenêtre', options, async () => {
@@ -646,4 +701,13 @@ test('étape 542 : le raccourci « Parler à Jaris » choisi marche aussi quand 
     await page.keyboard.press('NumpadAdd')
     assert.equal(await wakes(), 2)
   })
+})
+
+// Étape 547 (audit) : three-forcegraph multiplie la transparence d'un lien par `linkOpacity` (0,2 par défaut, lu dans
+// node_modules/three-forcegraph) — les liens du Cerveau restaient presque invisibles (contraste 1,2:1 en clair).
+test('étape 547 : Cerveau — les liens gardent leur couleur entière (linkOpacity 1)', () => {
+  const brain = readFileSync(join(projectRoot, 'src/components/MemoryBrain.tsx'), 'utf8')
+  assert.match(brain, /\.linkColor\(\(\) => colors\.link\)\s*\n(?:\s*\/\/.*\n)*\s*\.linkOpacity\(1\)/)
+  const lib = readFileSync(join(projectRoot, 'node_modules/three-forcegraph/dist/three-forcegraph.mjs'), 'utf8')
+  assert.match(lib, /linkOpacity:\s*\{\s*"?default"?:\s*0\.2/, 'la valeur par défaut de la bibliothèque a changé : revoir ce réglage')
 })

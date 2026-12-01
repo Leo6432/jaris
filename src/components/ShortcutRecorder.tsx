@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { acceleratorFromKeys, shortcutLabel, type ShortcutKind } from '../../shared/shortcuts'
 import { ipcErrorMessage } from '../lib/ipcError'
+import { keyboardLayout, refreshKeyboardLayout } from '../lib/keyboardLayout'
 import { t } from '@/lib/i18n'
 
 /**
@@ -31,6 +32,7 @@ export default function ShortcutRecorder({
   // déclencherait au lieu de l'enregistrer. Toujours rendus en quittant (démontage compris).
   useEffect(() => {
     if (!recording) return undefined
+    refreshKeyboardLayout()
     window.jaris.setShortcutRecording(true)
     return () => window.jaris.setShortcutRecording(false)
   }, [recording])
@@ -53,7 +55,7 @@ export default function ShortcutRecorder({
       setRecording(false)
       return
     }
-    const accelerator = acceleratorFromKeys(event.nativeEvent)
+    const accelerator = acceleratorFromKeys(event.nativeEvent, keyboardLayout)
     if (!accelerator) return
     setRecording(false)
     save(accelerator)

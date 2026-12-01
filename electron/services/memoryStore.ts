@@ -3,6 +3,7 @@ import { join } from 'path'
 import type { MemoryGraph, MemoryGraphLink } from '../../shared/ipc'
 import { readFileWithRetries, writeFileAtomic } from './atomicFile'
 import { getDataRoot } from './dataLocation'
+import { t } from '../../shared/i18n'
 
 const memoryDir = join(getDataRoot(), 'memory')
 
@@ -100,8 +101,10 @@ function listedNotePath(listedTitle: string): string {
 
 /** Relit le contenu d'une note existante, par correspondance exacte ou approximative du titre. */
 export async function recallNote(title: string): Promise<string> {
+  const wanted = String(title ?? '').trim().toLowerCase()
+  // Étape 547 (audit) : `"x".includes("")` vaut vrai — un titre vide rendait la PREMIÈRE note (une adresse, un code…).
+  if (!wanted) throw new Error(t('memory.recallNoTitle'))
   const titles = await listMemoryTitles()
-  const wanted = title.trim().toLowerCase()
   const match = titles.find((t) => t.toLowerCase() === wanted) ?? titles.find((t) => t.toLowerCase().includes(wanted))
   if (!match) return `Aucune note trouvée pour "${title}".`
   return readFile(listedNotePath(match), 'utf-8')

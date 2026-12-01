@@ -133,6 +133,9 @@ export default function MemoryBrain({ graph }: MemoryBrainProps): JSX.Element {
         .nodeThreeObject((node) => makeNodeLabel(node, colors))
         .nodeThreeObjectExtend(true)
         .linkColor(() => colors.link)
+        // Étape 547 (audit) : la bibliothèque multiplie la transparence du lien par `linkOpacity` (0,2 par défaut) — les liens
+        // « plus soutenus » du thème clair restaient presque invisibles (contraste 1,2:1).
+        .linkOpacity(1)
         .linkDirectionalParticles(2)
         .linkDirectionalParticleColor(() => '#37e2ff')
         .onNodeClick((node) => openNote(String(node.id)))

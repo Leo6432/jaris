@@ -1557,3 +1557,34 @@ for (const [state, shown] of [['starting', false], ['login', false], ['error', f
     }, `window.__phoneAccess = { enabled: true, state: '${state}', message: ${state === 'error' ? "'Tailscale ne répond pas'" : 'null'}, address: ${state === 'ready' ? "'https://pc.ts.net'" : 'null'}, devices: [] }`)
   })
 }
+
+// Étape 547 (audit, mesures) : une carte d'un seul réglage avait 19 px d'air au-dessus et 33 px dessous ; les barres de
+// choix de voix (4×14 px) et ses flèches (19×30 px) étaient presque impossibles à viser ; une marche sous « En tout ».
+test('étape 547 : Options — air égal en haut et en bas des cartes, choix de voix faciles à viser, Classement sans marche', options, async () => {
+  await withOptions(async (page) => {
+    await page.click('.options-menu__tab:has-text("Général")')
+    const select = page.locator('select[aria-label="Thème"]')
+    await select.waitFor()
+    const air = await select.evaluate((el) => {
+      const card = el.closest('.options-menu__group-rows').getBoundingClientRect()
+      const label = el.closest('.options-menu__row').querySelector('.options-menu__row-label, .options-menu__label, span, div')
+      const row = el.closest('.options-menu__row').getBoundingClientRect()
+      const box = el.getBoundingClientRect()
+      return { top: Math.round(box.top - card.top), bottom: Math.round(card.bottom - box.bottom), row: Math.round(row.height), label: !!label }
+    })
+    assert.ok(Math.abs(air.top - air.bottom) <= 3, `air au-dessus ${air.top} px, dessous ${air.bottom} px`)
+    await page.click('.options-menu__tab:has-text("Voix")')
+    await page.waitForSelector('.options-menu__dot')
+    const targets = await page.evaluate(() => ({
+      dot: (() => { const r = document.querySelector('.options-menu__dot').getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)] })(),
+      arrow: (() => { const r = document.querySelector('.options-menu__arrow').getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)] })()
+    }))
+    assert.ok(targets.dot[0] >= 14 && targets.dot[1] >= 28, `barre de voix ${targets.dot.join('×')} px`)
+    assert.ok(targets.arrow[0] >= 36 && targets.arrow[1] >= 36, `flèche ${targets.arrow.join('×')} px`)
+    await openRanking(page)
+    const step = await page.evaluate(() =>
+      [...document.querySelectorAll('.options-menu__model-overview tr:last-child th, .options-menu__model-overview tr:last-child td')].map((cell) => getComputedStyle(cell).borderBottomWidth)
+    )
+    assert.ok(step.length > 0 && step.every((width) => width === '0px'), `traits sous la dernière ligne : ${step.join(', ')}`)
+  })
+})

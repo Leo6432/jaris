@@ -13,7 +13,7 @@ import { getSystemStatsText, shutdownPc } from './systemControl'
 import { generateImage, type GeneratedImage } from './imageGenerator'
 import type { WebActivity } from '../../shared/ipc'
 import { t } from '../../shared/i18n'
-import { normalizeTaskTime, parseTaskDraft, scheduleLabel, TASK_TITLE_MAX } from '../../shared/scheduledTasks'
+import { normalizeTaskTime, parseTaskDraft, scheduleLabel, taskDraftProblem, toolWeekday, TASK_TITLE_MAX } from '../../shared/scheduledTasks'
 import { saveScheduledTask } from './scheduledTasks'
 
 export const TOOLS: OllamaTool[] = [
@@ -430,8 +430,8 @@ export type WebActivityHandler = (activity: WebActivity) => void
  * est la confirmation exacte (assistant.ts la donne telle quelle) ; une demande incomplète lève la vraie raison.
  */
 async function createScheduledTaskFromTool(args: Record<string, unknown>): Promise<string> {
-  const weekday = args.weekday === undefined || args.weekday === null || args.weekday === '' ? undefined : Number(args.weekday)
-  const draft = parseTaskDraft({
+  const weekday = args.weekday === undefined || args.weekday === null || args.weekday === '' ? undefined : toolWeekday(args.weekday)
+  const candidate = {
     title: String(args.title ?? '').slice(0, TASK_TITLE_MAX),
     prompt: String(args.instruction ?? ''),
     schedule: {
@@ -441,8 +441,10 @@ async function createScheduledTaskFromTool(args: Record<string, unknown>): Promi
       ...(args.date ? { date: String(args.date).trim() } : {})
     },
     enabled: true
-  })
-  if (!draft) throw new Error(t('scheduled.error.invalid'))
+  }
+  const draft = parseTaskDraft(candidate)
+  // Étape 547 (audit) : la vraie raison du refus (jour, date, rythme…), pas un message générique.
+  if (!draft) throw new Error(t(taskDraftProblem(candidate) ?? 'scheduled.error.invalid'))
   await saveScheduledTask(draft)
   return t('scheduled.created', { title: draft.title, when: scheduleLabel(draft) })
 }

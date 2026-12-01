@@ -659,7 +659,9 @@ test('les copies de assistant.ts dans le test sont identiques à l’original (s
     'Trouve trois boulangeries et envoie-leur un mail', 'Mon nom est Léo ?', 'Retiens que je suis végétarien.', "C'est quoi le Bitcoin ?",
     // Bêta de l'étape 324 : un simple calcul n'est pas une question de connaissance (isPureCalculation).
     'Combien font 12 fois 7 ?', '12*7 ?', 'Combien font dix-sept plus vingt-cinq ?', 'Calcule 12,5 fois 3 ?', '15 pour cent de 80 ?',
-    'La racine carrée de 144 ?', '(12 + 3) × 2 ?', 'Combien coûtent 2 kg de pommes ?', '15 % de TVA sur 80 € en France ?', '1789 et 1815 ?'
+    'La racine carrée de 144 ?', '(12 + 3) × 2 ?', 'Combien coûtent 2 kg de pommes ?', '15 % de TVA sur 80 € en France ?', '1789 et 1815 ?',
+    // Étape 547 (audit) : demandes d'écriture avec un « ? », « où » et « évite » accentués.
+    'Traduis en anglais : Où se trouve la gare ?', "Peux-tu m'écrire un poème ?", 'Où est la tour Eiffel', "Évite d'envoyer un mail à Paul"
   ]
   const scan = realHardwareScan()
   for (const phrase of [...phrases, "Qu'est-ce qu'il y a sur mon écran ?", 'Tu vois quoi là ?', 'Que vois-tu ?', 'Regarde la météo', 'Lis mes écrans']) {
@@ -682,6 +684,12 @@ test('les copies de assistant.ts dans le test sont identiques à l’original (s
   assert.equal(normalizeAssistantText('- a\n  - b  c', 'x'), '- a\n  - b c')
   // hasUnnegatedMailIntent n'est pas exportée par assistant.ts : son effet (la relance « mail ») est comparé par le test croisé.
   assert.equal(hasUnnegatedMailIntent("N'envoie pas de mail"), false)
+  // Étape 547 (audit) : une demande d'écriture n'est pas une question à vérifier sur internet ; « où » sans « ? » en est une.
+  assert.equal(real.looksLikeKnowledgeQuestion('Traduis en anglais : Où se trouve la gare ?'), false)
+  assert.equal(real.looksLikeKnowledgeQuestion("Peux-tu m'écrire un poème ?"), false)
+  assert.equal(real.looksLikeKnowledgeQuestion('Où est la tour Eiffel'), true)
+  // Étape 547 (audit) : « évite » (accentué) est une négation.
+  assert.equal(hasUnnegatedMailIntent("Évite d'envoyer un mail à Paul"), false)
   assert.equal(hasUnnegatedMailIntent('Envoie un mail à Paul'), true)
   // Étape 261 : réécrire un mail n'est pas l'envoyer ; seul un verbe d'envoi DANS LA CONSIGNE compte.
   assert.equal(hasUnnegatedMailIntent("Reformule ce mail pour qu'il soit professionnel : Bonjour, merci de m'envoyer le devis"), false)
@@ -787,6 +795,12 @@ test('aucune phrase de demande n’est prise par un raccourci de Jaris (la répo
   const BYPASSED = new Set(['youtube-guitare'])
   // Le chargement fonctionne vraiment : ces trois phrases sont bien prises par un raccourci.
   assert.equal(directAppRequest('Ouvre Spotify.'), 'Spotify')
+  // Étape 547 (audit) : un fichier, une photo, un dossier ne sont pas des applications (outil files) ; le bloc-notes, si.
+  for (const file of ['Ouvre le fichier rapport.txt', 'Ouvre le fichier budget excel', 'ouvre la photo de vacances', 'Ouvre mes documents', 'ouvre rapport.pdf', 'ouvre le dossier Téléchargements']) {
+    assert.equal(directAppRequest(file), undefined, file)
+  }
+  assert.equal(directAppRequest('ouvre le bloc-notes'), 'le bloc-notes')
+  assert.equal(directAppRequest("Ouvre l'application Photos"), 'Photos')
   assert.ok(directSocialReply('salut'))
   assert.equal(requestedNotepadText('Ouvre le bloc-notes et écris bonjour'), 'bonjour')
   for (const scenario of [...SCENARIOS, FAILING_TASK]) {
@@ -1526,7 +1540,7 @@ test('étape 526 : corriger un rappel en annulant l’ancien est juste ; la réf
 // Étape 543 : les copies du simulateur (rappel refusé pour une demande qui se répète) restent celles de Jaris.
 test('étape 543 : repérage d’une demande qui se répète et refus du rappel — copies identiques à Jaris', () => {
   const real = loadTs('shared/scheduledTasks.ts')
-  for (const phrase of ['tous les jours à 8 h', 'chaque lundi', 'Crée une tâche planifiée', 'du lundi au vendredi', 'rappelle-moi dans 20 minutes', 'tout le monde', 'every morning', 'chaque fois']) {
+  for (const phrase of ['tous les jours à 8 h', 'chaque lundi', 'Crée une tâche planifiée', 'du lundi au vendredi', 'rappelle-moi dans 20 minutes', 'tout le monde', 'every morning', 'chaque fois', 'que je prends tous les jours', 'pas tous les jours', '« je cours tous les matins »', 'le Daily Show', 'tache planifiee', 'remind me daily']) {
     assert.equal(copiedAsksForRecurringTask(phrase), real.asksForRecurringTask(phrase), phrase)
   }
   assert.ok(read('electron/services/assistant.ts').includes(JSON.stringify(RECURRING_REMINDER_REFUSAL)), 'message de refus différent de celui de Jaris')

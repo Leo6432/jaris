@@ -30,6 +30,13 @@ const TOOL_SOUND_CUES: Partial<Record<string, SoundCue>> = {
   computer_use_task: 'scan'
 }
 
+/**
+ * Étape 543 : le rappel refusé pour une demande qui se répète — le modèle est renvoyé vers la tâche planifiée. Étape 547
+ * (audit) : ce n'est PAS une action faite (rien n'a été programmé) ; jamais dit tel quel à Léo si le modèle se tait.
+ */
+const RECURRING_REMINDER_REFUSAL =
+  "Pas de rappel : un rappel ne sonne qu'une fois, et cette demande se répète. Appelle create_scheduled_task (title, instruction, frequency, time)."
+
 /** Commande simple explicite : exécuter l'outil sans dépendre d'une décision du modèle. */
 export function directAppRequest(prompt: string): string | undefined {
   const match = prompt.trim().match(/^ouvre\s+(?:l[’']application\s+)?([\p{L}\p{N}][\p{L}\p{N} .’'_-]{0,79}?)[.!]?$/iu)
@@ -37,8 +44,14 @@ export function directAppRequest(prompt: string): string | undefined {
   // Les demandes composées, négations et explications restent dans la conversation normale. Étape 346 : une seconde
   // phrase aussi (« ouvre le bloc-notes. Écris bonjour ») — sinon tout passait pour un nom d'application.
   if (!name || /\b(?:et|puis|ensuite|mais|sans|pas|jamais|si|pour|avec)\b/i.test(name) || /\.\s/.test(name)) return undefined
+  // Étape 547 (audit) : « ouvre le fichier rapport.txt », « ouvre la photo de vacances », « ouvre mes documents » parlent
+  // d'un FICHIER ou d'un dossier (outil files), pas d'une application — « le fichier budget excel » ouvrait Excel.
+  // Sans article (« ouvre Photos ») ou avec « l'application », c'est bien l'application.
+  if (NOT_AN_APP_NAME.test(name) || /\.[a-z0-9]{2,4}$/i.test(name)) return undefined
   return name
 }
+const NOT_AN_APP_NAME =
+  /^(?:(?:mes|mon|ma)\s|(?:le|la|les|l['’]|un|une|ce|cet|cette|ces)\s*(?:fichiers?|dossiers?|documents?|photos?|images?|vid[ée]os?|pdf|musiques?|chansons?|t[ée]l[ée]chargements?|captures?)(?![\p{L}]))/iu
 
 /**
  * Étape 252 : « clique sur la première vidéo » — une action à l'écran, explicite, qui ne peut aller qu'au pilotage.
@@ -85,7 +98,8 @@ const COMPLEX_SIGNAL_WORDS = ['pourquoi', 'explique', 'explique-moi', 'compare',
 
 // Étape 261 : un VERBE d'envoi, plus le seul mot « mail » — « Reformule ce mail : … » n'est pas une demande d'envoi.
 const SEND_MAIL_VERBS = /\b(envoi|envoie|envoies|envoyer|envoyez|expédie|expédier)\b/i
-const NEGATION_WORDS = /\b(ne|n['e]|pas|jamais|surtout pas|évite|éviter|aucun|sans)\b/i
+// Étape 547 (audit) : `\b` ne connaît pas les lettres accentuées — « évite » n'était jamais vu. Bornes en \p{L}.
+const NEGATION_WORDS = /(?<![\p{L}])(?:n['’]|(?:ne|pas|jamais|surtout pas|évite|éviter|aucun|sans)(?![\p{L}]))/iu
 // Étape 346 : l'envoi doit porter sur un mail ou un message (« envoie-moi un rappel » n'en est pas un), et ni un rappel,
 // ni une note, ni un envoi déjà fait, ni une question sur la façon d'envoyer ne demandent d'envoyer quoi que ce soit.
 const MAIL_OBJECT = /\b(?:mail|mails|e-mail|e-mails|email|emails|courriel|courriels|message|messages)\b/i
@@ -130,8 +144,15 @@ function hasUnnegatedMailIntent(prompt: string): boolean {
 // données car les modèles sont trop vieux" — le prompt système (voir plus bas) le demande déjà explicitement,
 // mais exactement comme pour wantsEmailSent ci-dessous, une simple consigne ne suffit pas toujours à un petit
 // modèle local : une relance corrective mécanique rattrape les cas où il répond quand même de mémoire.
+// Étape 547 (audit) : « où » finit par une lettre accentuée — `\b` derrière ne marchait jamais. Bornes en \p{L}.
 const QUESTION_START_WORDS =
-  /^(qui|que|qu['’]|quoi|quel|quelle|quels|quelles|quand|où|comment|pourquoi|combien|c['’]est quoi|est-ce que|est-ce qu['’])\b/i
+  /^(?:qu['’]|est-ce qu['’]|(?:qui|que|quoi|quel|quelle|quels|quelles|quand|où|comment|pourquoi|combien|c['’]est quoi|est-ce que)(?![\p{L}]))/iu
+/**
+ * Étape 547 (audit) : une demande d'écriture (« Traduis : Où se trouve la gare ? », « Peux-tu m'écrire un poème ? ») n'est
+ * pas une question de connaissance — son « ? » vient du texte à traiter ou de la politesse, pas d'un fait à vérifier.
+ */
+const CREATIVE_WRITING_REQUEST =
+  /(?:ecri(?:s|re|t)|compose|invente|raconte)(?:[- ]moi)?\s+(?:un|une|des)\s+(?:petit(?:e|s)?\s+)?(?:poeme|histoire|chanson|blague|conte|haiku|slogan|devinette|recit)/
 // Une demande d'info peut aussi être une commande à l'impératif plutôt qu'une vraie question — l'exemple
 // même déjà présent dans le prompt système ("trouve trois boulangeries") n'a ni mot interrogatif ni "?".
 const INFO_SEEKING_IMPERATIVE = /^(trouve|trouve[- ]moi|cherche|cherche[- ]moi|recherche|dis[- ]moi|donne[- ]moi)\b/i
@@ -265,7 +286,9 @@ export function looksLikeKnowledgeQuestion(prompt: string): boolean {
     NOT_A_KNOWLEDGE_QUESTION.test(trimmed) ||
     ABOUT_THIS_CONVERSATION.test(trimmed) ||
     SOCIAL_CHECK_IN.test(trimmed) ||
-    isPureCalculation(trimmed)
+    isPureCalculation(trimmed) ||
+    isWritingRequest(trimmed) ||
+    CREATIVE_WRITING_REQUEST.test(trimmed.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase())
   ) return false
   return QUESTION_START_WORDS.test(trimmed) || INFO_SEEKING_IMPERATIVE.test(trimmed) || trimmed.endsWith('?')
 }
@@ -568,7 +591,10 @@ export function findLeakedToolName(
   toolNames: readonly string[] = TOOL_NAMES,
   english: boolean = currentLanguage() === 'en'
 ): string | undefined {
-  return toolNames.find((name) => new RegExp(leakPattern(name, english), 'i').test(text))
+  // Étape 547 (audit) : le code d'une réponse n'est jamais une action décrite (`files = os.listdir()`, `overflow: scroll`) —
+  // sans ça, demander un script relançait le modèle et le code était écrit deux fois.
+  const prose = text.replace(/```[\s\S]*?(?:```|$)/g, ' ')
+  return toolNames.find((name) => new RegExp(leakPattern(name, english), 'i').test(prose))
 }
 
 /**
@@ -578,7 +604,10 @@ export function findLeakedToolName(
  * gardent la règle d'avant (le mot seul suffit) : « remember » n'y est jamais un mot de la phrase.
  */
 function leakPattern(name: string, english: boolean): string {
-  if (!english || name.includes('_')) return `\\b${name}\\b`
+  // Étape 547 (audit) : en français aussi, « files », « scroll » sont des mots courants (« les voitures roulent en longues
+  // files ») — un nom sans « _ » ne compte que sous sa forme de code, dans toutes les langues.
+  void english
+  if (name.includes('_')) return `\\b${name}\\b`
   return `(?:\`${name}\`|"${name}"|\\b${name}\\s*\\()`
 }
 
@@ -792,7 +821,7 @@ async function conversation(
     // consigne de l'outil ne suffisait pas au petit modèle — un rappel pour une demande qui se répète est impossible ici,
     // le modèle est renvoyé vers la vraie tâche planifiée.
     if (name === 'set_reminder' && isToolAllowed('create_scheduled_task') && asksForRecurringTask(prompt)) {
-      return "Pas de rappel : un rappel ne sonne qu'une fois, et cette demande se répète. Appelle create_scheduled_task (title, instruction, frequency, time)."
+      return RECURRING_REMINDER_REFUSAL
     }
     const result = await runToolChecked(name, args)
     // Étape 520 (audit) : une recherche sans résultat REPRENAIT la requête (« Aucun résultat pour « https://pirate… » ») :
@@ -828,11 +857,17 @@ async function conversation(
   if (extra?.tools.length) onLog?.(`Outils MCP proposés : ${[...extraNames].join(', ')}`)
   if (namedServices.length) onLog?.(`Service nommé (${namedServices.join(', ')}) : pilotage de l'écran non proposé.`)
 
+  // Étape 547 (audit) : un raccourci qui AGIT sur le PC s'annonce comme un appel d'outil (même ligne que la boucle du
+  // modèle) — la voix sait alors qu'une action a eu lieu : une phrase dite juste après devient une nouvelle demande, au
+  // lieu de tout relancer (le clic était refait). Un seul format, lu par voicePipeline.ts.
+  const announceDirectAction = (name: string, args: Record<string, unknown>): void => onLog?.(`Outil appelé : ${name}(${JSON.stringify(args)})`)
+
   const note = shortcuts ? notepadRequest(prompt) : null
   // Le Bloc-notes écrit sur le PC : jamais depuis le téléphone (Léo : « pas taper à ta place »).
   if (note && restrictions) return restrictions.refusal
   if (note) {
     onLog?.(t('log.notepad.preparing'))
+    announceDirectAction('open_app', { app_name: 'notepad' })
     try {
       // Étape 346 : « écris un poème sur la mer » — le texte est d'abord rédigé par le modèle, puis ouvert par le même
       // chemin sûr (un nouveau fichier, jamais une frappe dans la fenêtre qui a le focus).
@@ -855,6 +890,7 @@ async function conversation(
         ? t('log.browserSearch.in', { query: browserSearch.query, browser: browserSearch.browser.name })
         : t('log.browserSearch', { query: browserSearch.query })
     )
+    announceDirectAction('open_app', { search: browserSearch.query })
     return openBrowserSearch(browserSearch)
   }
 
@@ -862,6 +898,7 @@ async function conversation(
   if (screenTask && isToolAllowed('computer_use_task')) {
     if (signal?.aborted) return t('reply.taskCancelled')
     onLog?.(`Action à l'écran demandée : pilotage direct, sans réflexion préalable du modèle.`)
+    announceDirectAction('computer_use_task', { goal: screenTask })
     onSoundCue?.('scan')
     try {
       return await executeTool('computer_use_task', { goal: screenTask })
@@ -874,6 +911,7 @@ async function conversation(
   if (requestedApp) {
     if (signal?.aborted) return t('reply.openCancelled')
     onLog?.(t('log.opening', { app: requestedApp }))
+    announceDirectAction('open_app', { app_name: requestedApp })
     try {
       const result = await executeTool('open_app', { app_name: requestedApp })
       // Explorer accuse réception avant que l'application ait nécessairement une fenêtre visible. Étape 346 : le nom
@@ -1267,12 +1305,15 @@ async function conversation(
       // réponse tirée de la mémoire ou de l'état du PC — 91 demandes sur 1 083 (« c'est quand l'anniversaire de
       // ma mère ? », « combien de RAM j'utilise ? »…), toujours plus lentes, et 11 fois une bonne réponse
       // (« le 14 mars ») remplacée par « aucun résultat sur internet ». Consulter une source compte comme vérifier.
+      // Étape 547 (audit) : un rappel refusé (renvoi vers la tâche planifiée) ou un outil inconnu n'ont RIEN fait —
+      // jamais comptés comme une action réussie, ni répétés à Léo à la place d'une réponse.
+      const nothingDone = result === RECURRING_REMINDER_REFUSAL || result.startsWith('Outil inconnu : ')
       if (LOOKUP_TOOLS.has(call.function.name)) searchCalledThisTurn = true
-      else {
+      else if (!nothingDone) {
         actionToolThisTurn = true
         lastActionResult = result
       }
-      if (call.function.name === 'set_reminder' || call.function.name === 'remember' || call.function.name === 'create_scheduled_task') reminderOrNoteThisTurn = true
+      if (!nothingDone && (call.function.name === 'set_reminder' || call.function.name === 'remember' || call.function.name === 'create_scheduled_task')) reminderOrNoteThisTurn = true
       // Étape 543 : la confirmation de la tâche planifiée est exacte (nom, rythme, heure) — donnée telle quelle, jamais
       // reformulée (le petit modèle avait annoncé un rappel « répété chaque jour » qui ne l'était pas).
       if (call.function.name === 'create_scheduled_task') return finalize(result)

@@ -122,7 +122,7 @@ export default function ScheduledTasksPanel({ onOpenResult }: { onOpenResult?: (
       <div className="tasks-page__row">
         <label className="tasks-page__field">
           <span>{t('scheduled.field.frequency')}</span>
-          <select className="options-menu__select" value={draft.schedule.frequency} onChange={(e) => setFrequency(e.target.value as TaskFrequency)}>
+          <select className="options-menu__select tasks-page__input" value={draft.schedule.frequency} onChange={(e) => setFrequency(e.target.value as TaskFrequency)}>
             {TASK_FREQUENCIES.map((frequency) => (
               <option key={frequency} value={frequency}>
                 {t(FREQUENCY_LABEL[frequency])}
@@ -133,7 +133,7 @@ export default function ScheduledTasksPanel({ onOpenResult }: { onOpenResult?: (
         {draft.schedule.frequency === 'weekly' && (
           <label className="tasks-page__field">
             <span>{t('scheduled.field.weekday')}</span>
-            <select className="options-menu__select" value={draft.schedule.weekday ?? 1} onChange={(e) => setSchedule({ weekday: Number(e.target.value) })}>
+            <select className="options-menu__select tasks-page__input" value={draft.schedule.weekday ?? 1} onChange={(e) => setSchedule({ weekday: Number(e.target.value) })}>
               {WEEKDAYS.map((day) => (
                 <option key={day} value={day}>
                   {weekdayName(day)}

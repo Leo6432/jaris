@@ -158,6 +158,18 @@ class ChatSession {
   }
 
   /**
+   * Étape 547 (audit) : une tâche planifiée vient d'écrire dans la conversation AFFICHÉE, sans passer par ici. Le fil
+   * est relu du disque au prochain affichage ; le contexte court terme du modèle, lui, reste (c'est le même fil).
+   */
+  reloadIfShowing(conversationId: string): void {
+    if (this.loadedFor !== conversationId) return
+    this.epoch += 1
+    this.loadedFor = null
+    this.visible = []
+    this.loading = null
+  }
+
+  /**
    * Image jointe (étape 91) : traitée par le modèle de VISION, pas par le modèle de conversation — ce
    * dernier ne sait pas lire une image, et les deux ne tiennent pas ensemble en VRAM sur une carte 8 Go
    * (contrainte déjà documentée dans assistant.ts pour look_at_screen). La réponse du modèle de vision est

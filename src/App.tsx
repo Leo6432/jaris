@@ -5,6 +5,7 @@ import ChatPanel from '@/components/ChatPanel'
 import ChatWidget from '@/components/ChatWidget'
 import VoiceWidget from '@/components/VoiceWidget'
 import { acceleratorFromKeys, effectiveTalkShortcut } from '../shared/shortcuts'
+import { keyboardLayout, refreshKeyboardLayout } from './lib/keyboardLayout'
 import ScheduledTasksPanel from '@/components/ScheduledTasksPanel'
 import MachinePanel from '@/components/MachinePanel'
 import CodePanel from '@/components/CodePanel'
@@ -641,7 +642,7 @@ export default function App(): JSX.Element {
 
       // Étape 542 : le raccourci « Parler à Jaris » choisi dans Options (« + » du pavé numérique par défaut). Le main le
       // rend à Windows tant qu'une fenêtre de Jaris a le focus (étape 328) : c'est donc l'écran qui le reconnaît ici.
-      const pressed = event.repeat ? null : acceleratorFromKeys(event)
+      const pressed = event.repeat ? null : acceleratorFromKeys(event, keyboardLayout)
       if (pressed) {
         // Relit le profil à chaque pression plutôt que de garder un état React à synchroniser (voir
         // playSoundCueIfEnabled, soundDesign.ts, même pattern).
@@ -652,7 +653,13 @@ export default function App(): JSX.Element {
       }
     }
     window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
+    // Étape 547 (audit) : la disposition du clavier (AZERTY…), relue quand la fenêtre revient au premier plan.
+    refreshKeyboardLayout()
+    window.addEventListener('focus', refreshKeyboardLayout)
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown)
+      window.removeEventListener('focus', refreshKeyboardLayout)
+    }
   }, [])
 
   // Coupe la réponse en cours dès que Jaris se remet à écouter (mot d'activation "Jaris", ou + du pavé
@@ -895,7 +902,7 @@ export default function App(): JSX.Element {
             {panelOpen && !optionsShown && (screenShown || !currentMode.panel) && (
               <div className="panel__new">
                 <button className="workspace__new" onClick={() => void window.jaris.createConversation().then(() => selectMode('chat'))} title={t('chat.new')}>
-                  <LineIcon d={ICON_NEW} size={18} />
+                  <LineIcon d={ICON_NEW} size={20} />
                   <span className="workspace__new-label">{t('chat.new')}</span>
                 </button>
               </div>

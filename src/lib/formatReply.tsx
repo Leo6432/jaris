@@ -28,12 +28,35 @@ const CODE = /(`[^`\n]+`)/g
 const ITALIC = /((?<![*\w])\*(?=[^\s*])[^*\n]*?[^\s*]\*(?![*\w])|(?<![*\w])\*[^\s*]\*(?![*\w]))/g
 const HEADING = /^(#{1,6}[ \t]+.*)$/gm
 
+/**
+ * Étape 547 (audit) : les liens « [texte](adresse) » et le barré « ~~texte~~ » restaient affichés avec leurs symboles.
+ * Un lien web s'ouvre dans le navigateur de Windows (setWindowOpenHandler, main.ts) ; toute autre adresse (fichier,
+ * script…) ne garde que son texte — jamais un lien cliquable vers autre chose que le web.
+ */
+const LINK_OR_STRIKE = /(\[[^\]\n]+\]\([^)\s]+\)|~~[^~\n]+~~)/g
+
+function renderPlain(text: string, keyPrefix: string): JSX.Element[] {
+  return text.split(LINK_OR_STRIKE).map((part, index) => {
+    const key = `${keyPrefix}-p${index}`
+    if (index % 2 === 0) return <Fragment key={key}>{part}</Fragment>
+    if (part.startsWith('~~')) return <s key={key}>{part.slice(2, -2)}</s>
+    const [, label, url] = /^\[([^\]]+)\]\(([^)]+)\)$/.exec(part) ?? []
+    return /^https?:\/\//i.test(url ?? '') ? (
+      <a key={key} className="reply-link" href={url} target="_blank" rel="noreferrer" title={url}>
+        {label}
+      </a>
+    ) : (
+      <Fragment key={key}>{label}</Fragment>
+    )
+  })
+}
+
 /** Italique et étoiles orphelines, dans un texte sans code. */
 function renderEmphasis(text: string, keyPrefix: string): JSX.Element[] {
-  return text.split(ITALIC).map((part, index) => {
+  return text.split(ITALIC).flatMap((part, index) => {
     const key = `${keyPrefix}-i${index}`
-    if (index % 2 === 1) return <em key={key}>{part.slice(1, -1)}</em>
-    return <Fragment key={key}>{part.replace(/\*\*/g, '')}</Fragment>
+    if (index % 2 === 1) return [<em key={key}>{renderPlain(part.slice(1, -1), key)}</em>]
+    return renderPlain(part.replace(/\*\*/g, ''), key)
   })
 }
 
@@ -81,6 +104,10 @@ function renderInline(text: string, keyPrefix: string): JSX.Element[] {
  */
 const LIST_ITEM = /^([ \t]*)([-*•+]|\d{1,3}[.)])[ \t]+(.*)$/
 const RULE = /^[ \t]*(?:-{3,}|\*{3,}|_{3,})[ \t]*$/
+/** Étape 547 (audit) : une citation « > … » (comme la page du téléphone, étape 217). */
+const QUOTE = /^[ \t]*>[ \t]?(.*)$/
+/** Étape 547 (audit) : une case de liste « - [ ] à faire » / « - [x] fait ». */
+const TASK_BOX = /^\[([ xX])\][ \t]+/
 
 interface ListItem {
   text: string
@@ -90,7 +117,11 @@ interface ListItem {
   ordered: boolean
   number: number
 }
-type Block = { kind: 'text'; lines: string[] } | { kind: 'rule' } | { kind: 'ul' | 'ol'; start: number; items: ListItem[] }
+type Block =
+  | { kind: 'text'; lines: string[] }
+  | { kind: 'quote'; lines: string[] }
+  | { kind: 'rule' }
+  | { kind: 'ul' | 'ol'; start: number; items: ListItem[] }
 
 function listItemOf(match: RegExpExecArray): ListItem {
   const ordered = /\d/.test(match[2])
@@ -112,8 +143,14 @@ function toBlocks(text: string): Block[] {
       blocks.push({ kind: 'rule' })
       return
     }
-    const match = LIST_ITEM.exec(line)
     const last = blocks[blocks.length - 1]
+    const quoted = QUOTE.exec(line)
+    if (quoted) {
+      if (last && last.kind === 'quote') last.lines.push(quoted[1])
+      else blocks.push({ kind: 'quote', lines: [quoted[1]] })
+      return
+    }
+    const match = LIST_ITEM.exec(line)
     if (match) {
       const item = listItemOf(match)
       const kind = item.ordered ? 'ol' : 'ul'
@@ -159,10 +196,23 @@ function toTree(items: ListItem[]): ListNode[] {
   return roots
 }
 
+/** Le texte d'un élément de liste : une case « [ ] » / « [x] » devient une vraie case (cochée ou non, non modifiable). */
+function renderListText(text: string, keyPrefix: string): JSX.Element[] {
+  const box = TASK_BOX.exec(text)
+  if (!box) return renderInline(text, keyPrefix)
+  const done = box[1] !== ' '
+  return [
+    <span key={`${keyPrefix}-box`} className={`reply-task-box${done ? ' reply-task-box--done' : ''}`} role="img" aria-label={done ? '☑' : '☐'}>
+      {done ? '✓' : ''}
+    </span>,
+    ...renderInline(text.slice(box[0].length), keyPrefix)
+  ]
+}
+
 function renderNodes(nodes: ListNode[], keyPrefix: string): JSX.Element[] {
   return nodes.map((node, index) => (
     <li key={`${keyPrefix}-${index}`}>
-      {renderInline(node.item.text, `${keyPrefix}-${index}`)}
+      {renderListText(node.item.text, `${keyPrefix}-${index}`)}
       {renderChildren(node.children, `${keyPrefix}-${index}`)}
     </li>
   ))
@@ -196,13 +246,14 @@ function renderText(text: string, keyPrefix: string, checkable = false): JSX.Ele
   const blocks = toBlocks(text)
   const balanced = blocks.every((block) => {
     if (block.kind === 'rule') return true
-    const body = block.kind === 'text' ? block.lines.join('\n') : block.items.map((item) => item.text).join('\n')
+    const body = block.kind === 'text' || block.kind === 'quote' ? block.lines.join('\n') : block.items.map((item) => item.text).join('\n')
     return (body.match(/\*\*/g)?.length ?? 0) % 2 === 0
   })
   if (!balanced || blocks.every((block) => block.kind === 'text')) return renderInline(text, keyPrefix)
   return blocks.flatMap((block, index) => {
     const key = `${keyPrefix}-l${index}`
     if (block.kind === 'rule') return [<hr key={key} className="reply-rule" />]
+    if (block.kind === 'quote') return [<blockquote key={key} className="reply-quote">{renderInline(block.lines.join('\n'), key)}</blockquote>]
     if (block.kind === 'text') {
       // Une liste ou un trait est un bloc : les lignes vides qui le touchent feraient un trou en plus de sa propre marge.
       const lines = [...block.lines]

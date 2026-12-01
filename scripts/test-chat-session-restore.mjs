@@ -387,3 +387,22 @@ test("réponse arrivée pendant qu'on est ailleurs : retrouvée en revenant, une
   const back = JSON.parse(JSON.stringify(await chatSession.getVisibleMessages())).map((m) => m.content)
   assert.deepEqual(back, ['Quelle heure ?', 'Midi.'])
 })
+
+// Étape 547 (audit) : une tâche planifiée écrit son résultat sur le disque, sans passer par chatSession. Si sa
+// conversation est celle affichée, le fil est relu ; sinon rien ne change (et jamais le fil d'une autre conversation).
+test('étape 547 : résultat d’une tâche planifiée écrit dans la conversation affichée — relu au prochain affichage', async () => {
+  const store = { active: 'conv-A' }
+  const { chatSession, appended } = setup([], { store })
+  appended.push({ id: '1', timestamp: 't1', transcript: 'avant', reply: 'ok', conversationId: 'conv-A' })
+  assert.equal((await chatSession.getVisibleMessages()).length, 2)
+  // La tâche écrit dans une AUTRE conversation : rien à relire.
+  appended.push({ id: '2', timestamp: 't2', transcript: 'Météo', reply: 'Soleil', conversationId: 'conv-T' })
+  chatSession.reloadIfShowing('conv-T')
+  assert.equal((await chatSession.getVisibleMessages()).length, 2)
+  // Puis dans celle affichée : le résultat apparaît.
+  appended.push({ id: '3', timestamp: 't3', transcript: 'Nouvelles', reply: 'Rien de neuf', conversationId: 'conv-A' })
+  assert.equal((await chatSession.getVisibleMessages()).length, 2, 'sans relecture, le résultat n’apparaissait pas')
+  chatSession.reloadIfShowing('conv-A')
+  const after = await chatSession.getVisibleMessages()
+  assert.equal(JSON.stringify(after.map((m) => m.content)), JSON.stringify(['avant', 'ok', 'Nouvelles', 'Rien de neuf']))
+})

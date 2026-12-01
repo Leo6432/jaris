@@ -52,6 +52,19 @@ function standalone(key: string): boolean {
   return /^F([1-9]|1[0-9]|2[0-4])$/.test(key) || key.startsWith('num')
 }
 
+/**
+ * Étape 547 (audit) : la lettre que porte une touche dans la disposition du clavier (`navigator.keyboard.getLayoutMap`).
+ * `KeyboardEvent.code` donne la POSITION d'une touche sur un clavier QWERTY : sur un clavier AZERTY, appuyer sur A
+ * enregistrait « Q », et M (code `Semicolon`) ne s'enregistrait pas du tout — alors que Windows, lui, réserve la LETTRE.
+ * Absente (lecture impossible) : la position, comme avant.
+ */
+export type LayoutLookup = (code: string) => string | undefined
+
+function layoutLetter(code: string, layout: LayoutLookup | undefined): string | null {
+  const letter = layout?.(code)
+  return letter && /^[a-z]$/i.test(letter) ? letter.toUpperCase() : null
+}
+
 export interface KeyPress {
   code: string
   ctrlKey: boolean
@@ -65,8 +78,8 @@ export interface KeyPress {
  * enfoncé) ou s'il gênerait la frappe (une lettre seule, Maj + lettre). Une lettre seule volée à toutes les
  * applications rendrait le PC inutilisable.
  */
-export function acceleratorFromKeys(press: KeyPress): string | null {
-  const key = keyFromCode(press.code)
+export function acceleratorFromKeys(press: KeyPress, layout?: LayoutLookup): string | null {
+  const key = layoutLetter(press.code, layout) ?? keyFromCode(press.code)
   if (!key) return null
   const modifiers: Modifier[] = []
   if (press.ctrlKey) modifiers.push('Control')

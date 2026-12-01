@@ -347,6 +347,15 @@ test('note de mémoire : des ajouts simultanés à la même note sont tous gard�
   assert.deepEqual(readdirSync(join(dataRoot, 'memory')), ['Léo.md'])
 })
 
+// Étape 547 (audit) : `"x".includes("")` vaut vrai — recall_memory sans titre rendait la première note venue.
+test('étape 547 : relire une note sans titre ne rend jamais une note au hasard', async (t) => {
+  const dataRoot = tempDir(t)
+  const { memory } = loadStores(dataRoot)
+  await memory.rememberNote('Adresse', 'code de la porte : 4521')
+  for (const empty of ['', '   ', undefined]) await assert.rejects(memory.recallNote(empty), /titre/)
+  assert.match(await memory.recallNote('adresse'), /4521/)
+})
+
 test('langue tronquée : rangée de côté, Jaris repart sur la langue de Windows', async (t) => {
   const dataRoot = tempDir(t)
   writeFileSync(join(dataRoot, 'language.json'), '{"setting":"d')

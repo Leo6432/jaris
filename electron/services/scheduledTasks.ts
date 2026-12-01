@@ -3,7 +3,7 @@ import { join } from 'path'
 import { UNREADABLE_DATA_DIR, readJsonDataFile, writeFileAtomic } from './atomicFile'
 import { getDataRoot } from './dataLocation'
 import { t } from '../../shared/i18n'
-import { dueSlot, parseStoredTask, type ScheduledTask, type TaskDraft } from '../../shared/scheduledTasks'
+import { dueSlot, onceInPast, parseStoredTask, type ScheduledTask, type TaskDraft } from '../../shared/scheduledTasks'
 
 /**
  * Étape 541 (Léo : « ajoute tâche planifiée comme ChatGPT et Claude » ; « PC éteint : la lancer au démarrage ») : les
@@ -63,6 +63,10 @@ export function saveScheduledTask(draft: TaskDraft, now: Date = new Date()): Pro
     const tasks = await readTasks()
     const existing = draft.id ? tasks.find((task) => task.id === draft.id) : undefined
     if (draft.id && !existing) throw new Error(t('scheduled.error.notFound'))
+    // Étape 547 (audit) : « une seule fois » à un moment déjà passé ne partirait jamais. Refusé à la création, ou quand
+    // son moment change ; une tâche passée déjà lancée peut encore être renommée.
+    const momentChanged = !existing || JSON.stringify(existing.schedule) !== JSON.stringify(draft.schedule) || (!existing.enabled && draft.enabled)
+    if (draft.enabled && momentChanged && onceInPast(draft.schedule, now)) throw new Error(t('scheduled.error.past'))
     if (existing) {
       const rescheduled = JSON.stringify(existing.schedule) !== JSON.stringify(draft.schedule) || (!existing.enabled && draft.enabled)
       Object.assign(existing, { title: draft.title, prompt: draft.prompt, schedule: draft.schedule, enabled: draft.enabled })
@@ -100,6 +104,17 @@ export interface ScheduledTaskEnvironment {
 let environment: ScheduledTaskEnvironment | null = null
 let running: string | null = null
 let timer: ReturnType<typeof setInterval> | null = null
+/**
+ * Étape 547 (audit) : l'heure déjà tentée de chaque tâche, en mémoire. Si l'écriture de `lastSlot` échoue (disque
+ * plein, fichier tenu par un antivirus), la tâche n'est pas retentée — ni notifiée en erreur — toutes les 30 s.
+ */
+const attemptedSlots = new Map<string, string>()
+/** Étape 547 (audit) : « Déplacer » les données en cours — rien ne se lance (Ollama est arrêté, le dossier change). */
+let paused = false
+
+export function pauseScheduledTasks(pause: boolean): void {
+  paused = pause
+}
 
 /** La tâche en train de tourner (son identifiant), pour l'écran. */
 export function runningScheduledTask(): string | null {
@@ -116,6 +131,7 @@ async function runTask(task: ScheduledTask, slot: Date | null): Promise<void> {
   let conversationId = task.conversationId
   try {
     // L'heure prévue d'abord : jamais relancée en boucle, même si la suite échoue ou si Jaris est fermé pendant.
+    if (slot) attemptedSlots.set(task.id, slot.toISOString())
     if (slot) await updateTask(task.id, (current) => ({ ...current, lastSlot: slot.toISOString() }))
     const reply = await env.runPrompt(task)
     conversationId = await env.writeResult(task, reply)
@@ -137,22 +153,27 @@ async function runTask(task: ScheduledTask, slot: Date | null): Promise<void> {
 
 /** Une vérification : lance la plus ancienne tâche due (une seule à la fois). */
 export async function checkScheduledTasks(): Promise<void> {
-  if (!environment || running) return
+  if (!environment || running || paused) return
   const now = environment.now?.() ?? new Date()
   const due = (await listScheduledTasks())
     .map((task) => ({ task, slot: dueSlot(task, now) }))
     .filter((entry): entry is { task: ScheduledTask; slot: Date } => entry.slot !== null)
     .sort((a, b) => a.slot.getTime() - b.slot.getTime())
-  for (const { task, slot } of due) {
-    if (running) return
-    await runTask(task, slot)
+  for (const { task } of due) {
+    if (running || paused || !environment) return
+    // Étape 547 (audit) : relue juste avant de partir — la tâche précédente a pu durer des minutes, pendant lesquelles
+    // celle-ci a été supprimée, désactivée ou modifiée (sa consigne d'avant ne doit pas partir).
+    const fresh = (await listScheduledTasks()).find((candidate) => candidate.id === task.id)
+    const slot = fresh ? dueSlot(fresh, environment.now?.() ?? new Date()) : null
+    if (!fresh || !slot || attemptedSlots.get(fresh.id) === slot.toISOString()) continue
+    await runTask(fresh, slot)
   }
 }
 
 /** « Lancer maintenant » : sans toucher à l'heure prévue suivante. */
 export async function runScheduledTaskNow(id: string): Promise<void> {
   if (!environment) throw new Error(t('scheduled.error.notReady'))
-  if (running) throw new Error(t('scheduled.error.busy'))
+  if (running || paused) throw new Error(t('scheduled.error.busy'))
   const task = (await listScheduledTasks()).find((candidate) => candidate.id === id)
   if (!task) throw new Error(t('scheduled.error.notFound'))
   void runTask(task, null)

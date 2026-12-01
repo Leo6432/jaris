@@ -171,6 +171,9 @@ test('le widget affiche une barre de saisie (avec le petit orbe, étape 432), ja
     assert.equal(await page.locator('.voice-island').count(), 0, 'la capsule vocale ne doit pas être dessinée dans le widget texte')
     assert.equal(await page.locator('.chat-widget__bar .jaris-orb').count(), 1, 'l’orbe de Jaris à gauche de la barre')
     assert.equal(await page.locator('.chat-widget__answer').count(), 0, 'au repos, rien ne doit être déplié')
+    // Étape 547 (audit) : le champ restait dans la police par défaut du navigateur, pas celle de Jaris.
+    const fonts = await page.evaluate(() => [getComputedStyle(document.querySelector('.chat-widget__input')).fontFamily, getComputedStyle(document.body).fontFamily])
+    assert.match(fonts[0], /Instrument Sans/, `police du champ : ${fonts[0]}`)
   })
 })
 

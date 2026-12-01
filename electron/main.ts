@@ -69,9 +69,10 @@ import {
   runScheduledTaskNow,
   runningScheduledTask,
   saveScheduledTask,
+  pauseScheduledTasks,
   startScheduledTasks
 } from './services/scheduledTasks'
-import { parseTaskDraft, type ScheduledTasksView } from '../shared/scheduledTasks'
+import { parseTaskDraft, taskDraftProblem, type ScheduledTasksView } from '../shared/scheduledTasks'
 import { setMcpBrowserOpener, setMcpSecretBox } from './services/mcpAuth'
 import { resolveSpeed } from '../shared/localSpeed'
 import { StartupProgress } from './services/startupProgress'
@@ -1744,6 +1745,15 @@ async function showToJaris(): Promise<void> {
 }
 
 /**
+ * Chaque changement de conversation remet à zéro le fil affiché ET le contexte court terme envoyé au modèle, côté chat
+ * comme côté voix. Étape 547 : un seul endroit, pour la liste ET le clic sur la notification d'une tâche planifiée.
+ */
+function forgetConversationContext(): void {
+  chatSession.reset()
+  pipeline?.clearHistory()
+}
+
+/**
  * Étape 545 : le thème choisi dans Options → Général, absent = celui de Windows. `themeSource` change
  * `prefers-color-scheme` dans TOUTES les fenêtres (Jaris, widget, écran de démarrage) : le CSS suit sans rien d'autre.
  */
@@ -1911,8 +1921,7 @@ app.whenReady().then(async () => {
   // court terme envoyé au modèle, côté chat comme côté voix : les deux écrivent dans la conversation
   // ACTIVE, donc les deux doivent oublier celle qu'on vient de quitter.
   const switchConversation = async (): Promise<ConversationList> => {
-    chatSession.reset()
-    pipeline?.clearHistory()
+    forgetConversationContext()
     return listConversations()
   }
   ipcMain.handle(IPC_CHANNELS.listConversations, () => listConversations())
@@ -2160,7 +2169,7 @@ app.whenReady().then(async () => {
   ipcMain.handle(IPC_CHANNELS.scheduledTasksList, () => scheduledTasksView())
   ipcMain.handle(IPC_CHANNELS.scheduledTasksSave, async (_event, draft: unknown) => {
     const parsed = parseTaskDraft(draft)
-    if (!parsed) throw new Error(t('scheduled.error.invalid'))
+    if (!parsed) throw new Error(t(taskDraftProblem(draft) ?? 'scheduled.error.invalid'))
     await saveScheduledTask(parsed)
     return scheduledTasksView()
   })
@@ -2378,6 +2387,8 @@ app.whenReady().then(async () => {
     // D'abord, plus rien ne démarre (setEnginesBlocked) ; puis l'existant s'arrête, conversation en cours comprise (son
     // outil de dessin, depuis le Chat ou le téléphone).
     setEnginesBlocked(true)
+    // Étape 547 (audit) : aucune tâche planifiée ne part pendant la copie (Ollama arrêté, dossier des données qui change).
+    pauseScheduledTasks(true)
     codeGenAbort?.abort()
     imageStudioAbort?.abort()
     videoStudioAbort?.abort()
@@ -2446,6 +2457,7 @@ app.whenReady().then(async () => {
       // Déplacement annulé, l'ancien dossier est intact : tout y repart.
       setGithubDataMoving(false)
       setEnginesBlocked(false)
+      pauseScheduledTasks(false)
       try {
         codeStore.releaseWrites()
       } catch (releaseErr) {
@@ -3093,6 +3105,9 @@ app.whenReady().then(async () => {
     writeResult: async (task, reply) => {
       const id = await ensureTaskConversation(task.conversationId, task.title)
       await appendConversationEntry({ id: randomUUID(), timestamp: new Date().toISOString(), transcript: task.prompt, reply }, id)
+      // Étape 547 (audit) : la conversation de la tâche est peut-être celle affichée — sans relecture, le nouveau
+      // résultat n'apparaissait qu'après un changement de fil.
+      chatSession.reloadIfShowing(id)
       broadcast(IPC_CHANNELS.chatHistoryChanged)
       return id
     },
@@ -3103,7 +3118,9 @@ app.whenReady().then(async () => {
       // Un clic ouvre Jaris sur le Chat, dans la conversation de la tâche.
       notification.on('click', () => {
         showFullWindow()
-        void (conversationId ? setActiveConversation(conversationId) : Promise.resolve()).then(() => {
+        // Étape 547 (audit) : un vrai changement de conversation, comme depuis la liste — sinon le fil affiché et le
+        // contexte du modèle restaient ceux de la conversation d'avant (la question suivante rangée au mauvais endroit).
+        void (conversationId ? setActiveConversation(conversationId).then(forgetConversationContext) : Promise.resolve()).then(() => {
           broadcast(IPC_CHANNELS.chatHistoryChanged)
           broadcast(IPC_CHANNELS.openChatConversation)
         })

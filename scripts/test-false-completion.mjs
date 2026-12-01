@@ -99,6 +99,25 @@ test('en anglais, « remember » est un mot ordinaire : seule sa forme de code c
   }
   // Un nom avec « _ » reste trahi par le mot seul, en anglais aussi.
   assert.equal(findLeakedToolName('I typed it with type_text.', REAL_TOOL_NAMES, true), 'type_text')
-  // En français, rien ne change : le mot seul suffit.
-  assert.equal(findLeakedToolName("C'est noté avec remember.", REAL_TOOL_NAMES, false), 'remember')
+  // Étape 547 (audit) : en français aussi, seule la forme de code compte (« files », « scroll » y sont des mots courants).
+  assert.equal(findLeakedToolName("C'est noté avec remember.", REAL_TOOL_NAMES, false), undefined)
+  assert.equal(findLeakedToolName("C'est noté avec `remember`.", REAL_TOOL_NAMES, false), 'remember')
+})
+
+// Étape 547 (audit) : « Écris un script Python qui liste les fichiers » — `files = os.listdir()` relançait le modèle (le
+// code était écrit deux fois) ; « les voitures roulent en longues files » aussi. Un nom sans « _ » ne compte que sous sa
+// forme de code, et le code d'un bloc n'est jamais une action décrite.
+test('étape 547 : jamais un faux positif sur un mot courant ou dans un bloc de code', () => {
+  const names = ['files', 'scroll', 'remember', 'type_text']
+  for (const text of [
+    'Voici le script :\n```python\nimport os\nfiles = os.listdir(".")\nfor f in files:\n    print(f)\n```',
+    'Les voitures roulent en longues files sur l’autoroute.',
+    '```css\n.box { overflow: scroll; }\n```',
+    '```js\nwindow.scroll(0, 0)\n```'
+  ]) {
+    assert.equal(findLeakedToolName(text, names, false), undefined, text)
+  }
+  assert.equal(findLeakedToolName('J’ai utilisé `files` pour lire ton document.', names, false), 'files')
+  assert.equal(findLeakedToolName('Je vais appeler scroll() pour descendre.', names, false), 'scroll')
+  assert.equal(findLeakedToolName('J’ai tapé le texte avec type_text.', names, false), 'type_text')
 })

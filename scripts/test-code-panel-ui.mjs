@@ -251,6 +251,23 @@ test('les applications déjà créées sont listées en colonne, avec des dates 
   })
 })
 
+// Étape 547 (audit, capture en 1280 px) : dans la colonne de conversation, le texte d'aide du champ vide passait à la
+// ligne dans un champ d'une seule ligne — sa seconde moitié était coupée. Une ligne, terminée par « … ».
+test('étape 547 : le texte d’aide du champ tient sur une ligne, sans être coupé en hauteur', options, async () => {
+  await withPage(async (page) => {
+    await page.click('.workspace__item')
+    await page.waitForSelector('.code-panel__preview')
+    const field = await page.$eval('.code-chat .composer__input', (el) => {
+      const placeholder = getComputedStyle(el, '::placeholder')
+      return { wrap: placeholder.whiteSpace, ellipsis: getComputedStyle(el).textOverflow, lines: Math.round(el.clientHeight / parseFloat(getComputedStyle(el).lineHeight)), text: el.placeholder.length }
+    })
+    assert.equal(field.wrap, 'nowrap')
+    assert.equal(field.ellipsis, 'ellipsis')
+    assert.equal(field.lines, 1)
+    assert.ok(field.text > 30, 'le texte d’aide est bien long (cas de la capture)')
+  })
+})
+
 test('conversation à gauche, aperçu à droite, champ de saisie en bas de la conversation (étape 282)', options, async () => {
   // Léo, capture de Claude à l'appui : « pour le code fais chat à gauche et aperçu à droite comme Claude et ChatGPT ».
   await withPage(async (page) => {

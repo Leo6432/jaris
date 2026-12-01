@@ -95,3 +95,19 @@ test('Options n’envoie que les champs changés, jamais une copie entière du p
   assert.doesNotMatch(options, /saveProfile\(/, 'plus aucune réécriture du profil entier depuis Options')
   assert.match(options, /window\.jaris\.patchProfile\(change\)/)
 })
+
+// Étape 547 (audit) : tâches planifiées côté main.
+test('étape 547 : clic sur la notification d’une tâche = vrai changement de conversation ; résultat relu s’il est affiché ; pause pendant « Déplacer »', () => {
+  const forget = main.slice(main.indexOf('function forgetConversationContext('), main.indexOf('function forgetConversationContext(') + 200)
+  assert.match(forget, /chatSession\.reset\(\)\n\s*pipeline\?\.clearHistory\(\)/)
+  const switchAt = main.indexOf('const switchConversation = async')
+  assert.match(main.slice(switchAt, switchAt + 200), /forgetConversationContext\(\)/)
+  const notifyAt = main.indexOf("notification.on('click'")
+  assert.match(main.slice(notifyAt, notifyAt + 700), /setActiveConversation\(conversationId\)\.then\(forgetConversationContext\)/)
+  const writeAt = main.indexOf('writeResult: async (task, reply)')
+  assert.match(main.slice(writeAt, writeAt + 600), /chatSession\.reloadIfShowing\(id\)/)
+  const blocked = main.indexOf('setEnginesBlocked(true)')
+  assert.match(main.slice(blocked, blocked + 300), /pauseScheduledTasks\(true\)/)
+  const unblocked = main.indexOf('setEnginesBlocked(false)')
+  assert.match(main.slice(unblocked, unblocked + 100), /pauseScheduledTasks\(false\)/)
+})

@@ -84,7 +84,7 @@ export function directSocialReply(prompt) {
 
 // Étape 261 : un VERBE d'envoi, plus le seul mot « mail » — « Reformule ce mail : … » n'est pas une demande d'envoi.
 const SEND_MAIL_VERBS = /\b(envoi|envoie|envoies|envoyer|envoyez|expédie|expédier)\b/i
-const NEGATION_WORDS = /\b(ne|n['e]|pas|jamais|surtout pas|évite|éviter|aucun|sans)\b/i
+const NEGATION_WORDS = /(?<![\p{L}])(?:n['’]|(?:ne|pas|jamais|surtout pas|évite|éviter|aucun|sans)(?![\p{L}]))/iu
 // Étape 346 : l'envoi doit porter sur un mail ou un message (« envoie-moi un rappel » n'en est pas un), et ni un rappel,
 // ni une note, ni un envoi déjà fait, ni une question sur la façon d'envoyer ne demandent d'envoyer quoi que ce soit.
 const MAIL_OBJECT = /\b(?:mail|mails|e-mail|e-mails|email|emails|courriel|courriels|message|messages)\b/i
@@ -119,7 +119,9 @@ export function hasUnnegatedMailIntent(prompt) {
 }
 
 const QUESTION_START_WORDS =
-  /^(qui|que|qu['’]|quoi|quel|quelle|quels|quelles|quand|où|comment|pourquoi|combien|c['’]est quoi|est-ce que|est-ce qu['’])\b/i
+  /^(?:qu['’]|est-ce qu['’]|(?:qui|que|quoi|quel|quelle|quels|quelles|quand|où|comment|pourquoi|combien|c['’]est quoi|est-ce que)(?![\p{L}]))/iu
+const CREATIVE_WRITING_REQUEST =
+  /(?:ecri(?:s|re|t)|compose|invente|raconte)(?:[- ]moi)?\s+(?:un|une|des)\s+(?:petit(?:e|s)?\s+)?(?:poeme|histoire|chanson|blague|conte|haiku|slogan|devinette|recit)/
 const INFO_SEEKING_IMPERATIVE = /^(trouve|trouve[- ]moi|cherche|cherche[- ]moi|recherche|dis[- ]moi|donne[- ]moi)\b/i
 const NOT_A_KNOWLEDGE_QUESTION =
   /\b(quel(?:le)?s? heure|quel(?:le)?s? jour|quel(?:le)?s? date|tu t['’]appelles|ton nom|comment tu vas|comment ça va|qui es-tu|je m['’]appelle|mon nom|retiens|retenir|souviens|rappelle-toi|n['’]oublie pas|mémorise)\b/i
@@ -195,7 +197,9 @@ export function looksLikeKnowledgeQuestion(prompt) {
     NOT_A_KNOWLEDGE_QUESTION.test(trimmed) ||
     ABOUT_THIS_CONVERSATION.test(trimmed) ||
     SOCIAL_CHECK_IN.test(trimmed) ||
-    isPureCalculation(trimmed)
+    isPureCalculation(trimmed) ||
+    isWritingRequest(trimmed) ||
+    CREATIVE_WRITING_REQUEST.test(trimmed.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase())
   ) return false
   return QUESTION_START_WORDS.test(trimmed) || INFO_SEEKING_IMPERATIVE.test(trimmed) || trimmed.endsWith('?')
 }
@@ -221,12 +225,14 @@ export function promiseWithoutAction(text) {
 const TOOL_NAME_LIST = TOOLS.map((tool) => tool.function.name)
 
 export function findLeakedToolName(text, toolNames = TOOL_NAME_LIST, english = false) {
-  return toolNames.find((name) => new RegExp(leakPattern(name, english), 'i').test(text))
+  const prose = text.replace(/```[\s\S]*?(?:```|$)/g, ' ')
+  return toolNames.find((name) => new RegExp(leakPattern(name, english), 'i').test(prose))
 }
 
-/** Copie de leakPattern (assistant.ts, étape 328). Le test des modèles se joue en français : `english` reste faux. */
+/** Copie de leakPattern (assistant.ts, étapes 328 et 547 : un nom sans « _ » ne compte que sous sa forme de code). */
 function leakPattern(name, english) {
-  if (!english || name.includes('_')) return `\\b${name}\\b`
+  void english
+  if (name.includes('_')) return `\\b${name}\\b`
   return `(?:\`${name}\`|"${name}"|\\b${name}\\s*\\()`
 }
 
@@ -281,8 +287,14 @@ export const FALLBACK_REPLY = "Désolé, je n'ai pas trouvé quoi répondre, tu 
 /** finalize() de converse(), canal voix, sans avertissement de surcharge (machine de test). */
 /** Copies de l'étape 543 (shared/scheduledTasks.ts, assistant.ts), vérifiées par scripts/test-benchmark-scenarios.mjs. */
 export function asksForRecurringTask(request) {
-  return /\b(t[âa]ches?\s+planifi|tous\s+les\s+(jours|matins|soirs|midis|lundis|mardis|mercredis|jeudis|vendredis|samedis|dimanches|semaines)|toutes\s+les\s+semaines|chaque\s+(jour|matin|soir|midi|semaine|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)|du\s+lundi\s+au\s+vendredi|every\s+(day|morning|evening|week|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|scheduled\s+task|daily|weekdays)\b/i.test(
-    request
+  const instruction = request
+    .replace(/«[^»]*»|"[^"]*"|“[^”]*”/g, ' ')
+    .replace(/\bqu(?:e\s+|['’]\s*)(?:je|j['’]|il|elle|on|nous|ils|elles)(?![\p{L}])[^,.;!?]*/giu, ' ')
+    .replace(/(?<![\p{L}])(?:pas|plus|jamais|sauf|non|not|except)\s+(?:tous|toutes|chaque|every|daily)(?![\p{L}])/giu, ' ')
+  return (
+    /(?<![\p{L}])(t[âa]ches?\s+planifi[ée]e?s?|tous\s+les\s+(jours|matins|soirs|midis|lundis|mardis|mercredis|jeudis|vendredis|samedis|dimanches|semaines)|toutes\s+les\s+semaines|chaque\s+(jour|matin|soir|midi|semaine|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)|du\s+lundi\s+au\s+vendredi|every\s+(day|morning|evening|week|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|scheduled\s+task)(?![\p{L}])/iu.test(
+      instruction
+    ) || /(?<![\p{L}])(daily|weekdays)(?![\p{L}])/u.test(instruction)
   )
 }
 export const RECURRING_REMINDER_REFUSAL =

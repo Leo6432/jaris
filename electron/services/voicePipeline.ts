@@ -252,11 +252,14 @@ export class VoicePipeline extends EventEmitter {
       }
       if (this.busy && isPresenceCheck(addition)) {
         this.emit('log', `Vérification de présence pendant la réflexion, sans relancer : « ${addition} »`)
+        // Étape 547 (audit) : le mot d'activation avait mis « J'écoute » — Jaris réfléchit toujours.
+        this.setEmotion('thinking', false)
         return
       }
       if (this.busy && (this.effectfulToolRan || Date.now() - this.turnStartedAt > MERGE_WINDOW_MS)) {
         this.queuedRequests.push(addition)
         this.emit('log', `Phrase captée pendant la réflexion, gardée pour juste après la réponse : « ${addition} »`)
+        this.setEmotion('thinking', false)
         return
       }
       if (this.busy) {
@@ -701,16 +704,26 @@ export class VoicePipeline extends EventEmitter {
    * cues d'outil (clic/scan) sont différents : ils viennent de converse() (onSoundCue, voir runTranscript
    * plus bas), pas d'ici, puisque cette méthode ne sait rien des outils appelés.
    */
-  private setEmotion(emotion: JarisEmotion): void {
+  private setEmotion(emotion: JarisEmotion, withCue = true): void {
     if (emotion === 'idle') this.setSpeaking(false)
     this.emit('emotion', emotion)
     const cue: Partial<Record<JarisEmotion, SoundCue>> = { listening: 'listening', thinking: 'thinking', happy: 'success', surprised: 'error' }
-    if (cue[emotion]) this.emit('soundCue', cue[emotion])
+    if (withCue && cue[emotion]) this.emit('soundCue', cue[emotion])
+  }
+
+  /**
+   * Étape 547 (audit) : une seule règle pour « l'écoute ou le rappel est fini » — si Jaris réfléchit encore à une
+   * demande, l'orbe REVIENT à « réfléchit » (sans rejouer son son) au lieu de passer au repos : un rappel qui sonnait
+   * pendant la réflexion repliait le widget alors que Jaris travaillait encore.
+   */
+  private backToCurrentState(): void {
+    if (this.busy) this.setEmotion('thinking', false)
+    else this.setEmotion('idle')
   }
 
   private scheduleIdle(delayMs: number): void {
     this.clearIdleTimer()
-    this.idleTimer = setTimeout(() => this.setEmotion('idle'), delayMs)
+    this.idleTimer = setTimeout(() => this.backToCurrentState(), delayMs)
   }
 
   private clearIdleTimer(): void {

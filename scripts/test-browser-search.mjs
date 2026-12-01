@@ -128,8 +128,35 @@ for (const channel of ['voice', 'chat']) {
     assert.equal(asked.length, 1)
     assert.equal(asked[0].query, 'recette de tiramisu')
     assert.ok(logs.some((m) => m.includes('Recherche ouverte directement dans le navigateur')))
+    // Étape 547 (audit) : le raccourci s'annonce comme une action (même ligne que la boucle du modèle) — la voix sait
+    // qu'une phrase dite juste après est une nouvelle demande, pas une raison de tout refaire.
+    assert.ok(logs.some((m) => /^Outil appelé : open_app\(/.test(m)), logs.join(' | '))
   })
 }
+
+// Étape 547 (audit) : même règle pour l'ouverture d'application directe (« Ouvre Spotify »).
+test('étape 547 : « Ouvre Spotify » (raccourci) s’annonce comme une action', async () => {
+  const logs = []
+  const converse = load('electron/services/assistant.ts', {
+    '../config': { config: { ollama: { model: 'granite4.2:8b', visionModel: 'vision', numCtx: 8192 } } },
+    './ollama': { chatWithOllama: async () => assert.fail('modèle'), listInstalledModels: async () => ['granite4.2:8b'], getModelThinking: async () => null },
+    './systemPrompt': systemPromptModule,
+    '../../shared/effort': load('shared/effort.ts'),
+    '../../shared/scheduledTasks': load('shared/scheduledTasks.ts'),
+    './memoryStore': { listMemoryTitles: async () => [] },
+    './profileStore': { getProfile: async () => null },
+    './notepad': { notepadRequest: () => undefined, requestedNotepadText: () => undefined, openNotepadText: async () => '' },
+    './appLauncher': { didAppLaunch: (result) => result.endsWith('a été lancé.'), launchedAppName: (result) => (result.endsWith(' a été lancé.') ? result.slice(0, -' a été lancé.'.length) : undefined) },
+    './hardwareScan': { GPU_TEMP_LIMIT_C: 85, isScreenQuestion: () => false, pickSafeModel: (_f, _i, m) => m },
+    './modelChoice': modelChoiceModule,
+    './resourceMonitor': { checkOverloadWarning: async () => null },
+    './requestJournal': { startJournalEntry: () => ({ line() {}, timed() {}, end: async () => {} }), describeModelCall: () => '' },
+    './browserSearch': { directBrowserSearch, openBrowserSearch: async () => assert.fail('navigateur') },
+    './tools': { TOOLS: [], createToolExecutor: () => async (name) => (name === 'open_app' ? 'Spotify a été lancé.' : assert.fail(name)) }
+  }).converse
+  await converse('Ouvre Spotify', null, () => {}, (m) => logs.push(m), [], undefined, undefined, 'voice')
+  assert.ok(logs.some((m) => m === 'Outil appelé : open_app({"app_name":"Spotify"})'), logs.join(' | '))
+})
 
 test('depuis le téléphone sans droit d’ouvrir une application : refus, rien n’est ouvert', async () => {
   const converse = converseWith({ chat: async () => assert.fail('modèle'), openSearch: async () => assert.fail('navigateur ouvert') })

@@ -13467,3 +13467,132 @@ input.reply-ui__field-input {
     color: #087565;
   }
 }
+
+/* Étape 547 (audit, bugs visibles mesurés en clair et en sombre, 760 et 1280 px) ---------------------------------- */
+
+/* Mode Code, colonne étroite : le texte d'aide du champ vide passait à la ligne dans un champ d'une ligne — la seconde
+   moitié était coupée. Une ligne, terminée par « … ». */
+.composer__input:placeholder-shown {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.composer__input::placeholder {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Options : une carte d'un seul réglage (Thème, Langue) avait 19 px d'air au-dessus et 33 px dessous. */
+.options-page .options-menu__group-rows > .options-menu__row:last-child {
+  padding-bottom: 0;
+}
+
+/* Thème clair : le turquoise #0b8a78 sur gris clair faisait 3,9:1 (il faut 4,5:1) — un cran plus foncé. */
+@media (prefers-color-scheme: light) {
+  .tasks-page__task-when {
+    color: #087565;
+  }
+  .shortcut-recorder__key--recording {
+    color: #087565;
+    border-color: #087565;
+    box-shadow: 0 0 0 1px #087565, 0 0 14px rgba(8, 117, 101, 0.3);
+  }
+}
+
+/* Formulaire « Nouvelle tâche » : les menus Quand/Jour (31 px, 12 px) à côté des champs Heure/Date (39 px, 14 px). */
+.tasks-page .tasks-page__input.options-menu__select {
+  min-height: 38px;
+  padding: 8px 10px;
+  font-size: 14px;
+}
+.tasks-page__form select.tasks-page__input,
+.tasks-page__form input.tasks-page__input {
+  height: 38px;
+}
+.tasks-page__actions .options-menu__action {
+  font-size: 14px;
+}
+
+/* Widget Chat : le champ restait dans la police par défaut du navigateur (exclu de la règle générale des champs). */
+.chat-widget__input {
+  font-family: var(--hud-font-body);
+}
+
+/* Tâches planifiées : la barre du haut dit déjà « Tâches planifiées » — le grand titre reste pour les lecteurs d'écran
+   (même règle que Duel, Machine et Classement, étape 443). */
+.tasks-page__title.tasks-page__title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.tasks-page__head {
+  justify-content: flex-end;
+}
+
+/* Classement : la ligne « En tout » gardait un trait sous sa première cellule (un en-tête, oublié par la règle). */
+.options-menu__model-overview tr:last-child th {
+  border-bottom: none;
+}
+
+/* Options → Voix : barres de choix de voix (4×14 px) et flèches (19×30 px) presque impossibles à viser. La zone
+   cliquable grandit, le dessin ne change pas. */
+.options-menu__dot {
+  box-sizing: content-box;
+  padding: 8px 5px;
+  background-clip: content-box;
+}
+.options-menu__arrow {
+  min-width: 36px;
+  min-height: 36px;
+}
+
+/* Chat : le code dans la police à chasse fixe de Jaris (JetBrains Mono n'est pas embarquée). */
+.reply-code-block,
+.reply-code-inline {
+  font-family: var(--hud-font-mono);
+}
+
+/* Étape 547 (audit) : citations, liens et cases du Markdown des réponses (formatReply.tsx). */
+.reply-quote {
+  margin: 8px 0;
+  padding: 2px 0 2px 12px;
+  border-left: 3px solid var(--hud-line);
+  color: var(--hud-text-dim);
+}
+.reply-link {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.reply-task-box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  margin-right: 8px;
+  vertical-align: -2px;
+  border: 1.5px solid var(--hud-text-dim);
+  border-radius: 4px;
+  font-size: 11px;
+  line-height: 1;
+}
+.reply-task-box--done {
+  color: var(--hud-bg);
+  background: var(--hud-text);
+  border-color: var(--hud-text);
+}
+
+/* Étape 547 (audit) : l'icône « Nouvelle conversation » (18 px) décalait son texte de 2 px par rapport aux autres
+   lignes de la colonne (icônes de 20 px). */
+.app-rail .panel__new .workspace__new svg {
+  width: 20px;
+  height: 20px;
+}

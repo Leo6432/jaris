@@ -448,3 +448,33 @@ test('étape 542 : après « Montrer à Jaris », l’écoute est patiente ; la 
   pipeline.triggerWake(true)
   assert.deepEqual(voice.patient, [false, true])
 })
+
+// Étape 547 (audit) : « Jaris, tu m'entends ? » pendant une longue réflexion laissait « J'écoute » affiché jusqu'à la
+// réponse ; un rappel qui sonnait pendant la réflexion repliait le widget au repos alors que Jaris travaillait encore.
+test('étape 547 : pendant la réflexion, l’orbe revient à « réfléchit » après le mot d’activation ou un rappel', async () => {
+  let release
+  harness.converse = async () => {
+    await new Promise((done) => (release = done))
+    return 'Voilà.'
+  }
+  const { pipeline, voice, emotions } = await started()
+  // try/finally : une assertion ratée ne doit pas laisser la réflexion en attente (node --test ne finirait jamais).
+  try {
+    voice.emit('transcript', 'Quel temps fait-il ?')
+    await wait(10)
+    voice.emit('wake')
+    assert.equal(emotions.at(-1), 'listening')
+    voice.emit('transcript', "Tu m'entends ?")
+    await wait(10)
+    assert.equal(emotions.at(-1), 'thinking', 'Jaris réfléchit toujours')
+    await pipeline.announceReminder('Sortir le linge')
+    // La lecture du rappel est finie (l'écran prévient) : retour à l'état réel.
+    pipeline.notifyAudioEnded()
+    await wait(500)
+    assert.equal(emotions.at(-1), 'thinking', 'le rappel dit, Jaris réfléchit toujours')
+  } finally {
+    release?.()
+    await wait(30)
+    pipeline.stop()
+  }
+})

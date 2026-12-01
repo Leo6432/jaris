@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { loadTsModule } from './load-ts-module.mjs'
@@ -26,6 +27,28 @@ test('raccourci enregistré : Ctrl/Alt/Win + une touche, ou une touche F / du pa
   assert.equal(shortcuts.acceleratorFromKeys(press('KeyA', { shiftKey: true })), null, 'Maj + lettre = une majuscule')
   assert.equal(shortcuts.acceleratorFromKeys(press('Space')), null)
   assert.equal(shortcuts.acceleratorFromKeys(press('Backquote', { ctrlKey: true })), null, 'touche dont le nom change avec le clavier')
+})
+
+// Étape 547 (audit) : sur un clavier AZERTY, la touche A (position Q du QWERTY) s'enregistrait « Q », et M (position
+// `Semicolon`) pas du tout ; Windows, lui, réserve la LETTRE. La disposition du clavier donne la lettre ; sans elle,
+// la position, comme avant.
+test('étape 547 : clavier AZERTY — la lettre de la touche, pas sa position QWERTY', () => {
+  const azerty = { KeyQ: 'a', KeyA: 'q', KeyW: 'z', KeyZ: 'w', Semicolon: 'm', KeyM: ',', Digit1: '&' }
+  const layout = (code) => azerty[code]
+  assert.equal(shortcuts.acceleratorFromKeys(press('KeyQ', { ctrlKey: true, altKey: true }), layout), 'Control+Alt+A')
+  assert.equal(shortcuts.acceleratorFromKeys(press('KeyW', { ctrlKey: true, altKey: true }), layout), 'Control+Alt+Z')
+  assert.equal(shortcuts.acceleratorFromKeys(press('Semicolon', { ctrlKey: true, altKey: true }), layout), 'Control+Alt+M')
+  // Les chiffres restent ceux de la rangée du haut (la touche « & / 1 » est bien le 1 pour Windows).
+  assert.equal(shortcuts.acceleratorFromKeys(press('Digit1', { metaKey: true }), layout), 'Super+1')
+  // Une lettre seule reste refusée, quelle que soit la disposition.
+  assert.equal(shortcuts.acceleratorFromKeys(press('KeyQ'), layout), null)
+  // Sans disposition connue : la position, comme avant.
+  assert.equal(shortcuts.acceleratorFromKeys(press('KeyQ', { ctrlKey: true, altKey: true })), 'Control+Alt+Q')
+  // Le raccourci enregistré se relit sans changer.
+  assert.equal(shortcuts.parseAccelerator('Control+Alt+M'), 'Control+Alt+M')  // L'enregistreur d'Options ET l'écran de Jaris (raccourci au premier plan) passent la disposition du clavier.
+  const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
+  assert.match(read('src/components/ShortcutRecorder.tsx'), /acceleratorFromKeys\(event\.nativeEvent, keyboardLayout\)/)
+  assert.match(read('src/App.tsx'), /acceleratorFromKeys\(event, keyboardLayout\)/)
 })
 
 test('raccourci relu ou reçu de l’écran : remis en forme, ou refusé', () => {

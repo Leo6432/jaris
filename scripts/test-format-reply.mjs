@@ -304,3 +304,21 @@ test('bloc écrit en ```json : dessiné s’il est un vrai bloc, du code sinon',
   const plain = html('```json\n{"nom":"Léo"}\n```')
   assert.match(plain, /<pre class="reply-code-block">/)
 })
+
+// Étape 547 (audit, capture du Chat) : citations « > », liens « [texte](adresse) », barré « ~~ » et cases « - [ ] »
+// restaient affichés avec leurs symboles. Jamais de lien cliquable vers autre chose que le web.
+test('étape 547 : citations, liens web, barré et cases de liste rendus ; aucun lien vers un fichier', () => {
+  const quote = html('Il a dit :\n> Le savoir est une arme.\n> Bonne nuit.\nFin.')
+  assert.match(quote, /<blockquote class="reply-quote">Le savoir est une arme\.\nBonne nuit\.<\/blockquote>/)
+  assert.doesNotMatch(quote, /&gt;/)
+  const link = html('Voir [la doc](https://exemple.fr/doc) et [ce fichier](file:///C:/secret.txt).')
+  assert.match(link, /<a class="reply-link" href="https:\/\/exemple\.fr\/doc" target="_blank" rel="noreferrer" title="https:\/\/exemple\.fr\/doc">la doc<\/a>/)
+  assert.match(link, /et ce fichier\./, 'une adresse qui n’est pas du web garde seulement son texte')
+  assert.doesNotMatch(link, /file:|\]\(/)
+  assert.match(html('C’est ~~faux~~ vrai.'), /<s>faux<\/s> vrai/)
+  const tasks = html('À faire :\n- [ ] Pain\n- [x] Lait')
+  assert.match(tasks, /<li><span class="reply-task-box" role="img" aria-label="☐"><\/span>Pain<\/li>/)
+  assert.match(tasks, /<li><span class="reply-task-box reply-task-box--done" role="img" aria-label="☑">✓<\/span>Lait<\/li>/)
+  // Un « > » au milieu d'une phrase (une comparaison) n'est pas une citation.
+  assert.doesNotMatch(html('Si x > 3 alors oui.'), /blockquote/)
+})

@@ -7,7 +7,7 @@
  * son rythme (choix de Léo : « la lancer au démarrage »).
  */
 
-import { currentLocale, t } from './i18n'
+import { currentLocale, t, type MessageKey } from './i18n'
 
 export type TaskFrequency = 'daily' | 'weekdays' | 'weekly' | 'once'
 export const TASK_FREQUENCIES: readonly TaskFrequency[] = ['daily', 'weekdays', 'weekly', 'once']
@@ -166,6 +166,58 @@ export function parseSchedule(value: unknown): TaskSchedule | null {
   return schedule
 }
 
+/**
+ * Étape 547 (audit) : un petit modèle écrit parfois le jour en toutes lettres (« lundi », « monday ») ou 7 pour dimanche.
+ * Ramené à 0 (dimanche) … 6 (samedi) ; sinon laissé tel quel, et le refus dira qu'il manque le jour.
+ */
+const WEEKDAY_NAMES = [
+  ['dimanche', 'sunday'],
+  ['lundi', 'monday'],
+  ['mardi', 'tuesday'],
+  ['mercredi', 'wednesday'],
+  ['jeudi', 'thursday'],
+  ['vendredi', 'friday'],
+  ['samedi', 'saturday']
+]
+export function toolWeekday(value: unknown): unknown {
+  const number = Number(value)
+  if (Number.isInteger(number)) return number === 7 ? 0 : number
+  const name = String(value).trim().toLowerCase()
+  const index = WEEKDAY_NAMES.findIndex((names) => names.includes(name))
+  return index >= 0 ? index : value
+}
+
+/**
+ * Étape 547 (audit) : POURQUOI une tâche est refusée, champ par champ — jamais « il faut un nom, une consigne et une
+ * heure » quand les trois sont là (un jour de semaine manquant, une date mal écrite, un rythme inconnu…). `null` : rien
+ * à redire. Même ordre de vérification que parseTaskDraft, qui reste la seule source de ce qui est accepté.
+ */
+export function taskDraftProblem(value: unknown): MessageKey | null {
+  if (parseTaskDraft(value)) return null
+  const v = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>
+  if (!text(v.title, TASK_TITLE_MAX)) return 'scheduled.error.title'
+  if (!text(v.prompt, TASK_PROMPT_MAX)) return 'scheduled.error.prompt'
+  const schedule = (v.schedule && typeof v.schedule === 'object' ? v.schedule : {}) as Record<string, unknown>
+  if (!TASK_FREQUENCIES.includes(schedule.frequency as TaskFrequency)) return 'scheduled.error.frequency'
+  if (typeof schedule.time !== 'string' || !TIME.test(schedule.time)) return 'scheduled.error.time'
+  if (schedule.frequency === 'weekly' && !(Number.isInteger(schedule.weekday) && (schedule.weekday as number) >= 0 && (schedule.weekday as number) <= 6)) return 'scheduled.error.weekday'
+  if (schedule.frequency === 'once' && !(typeof schedule.date === 'string' && dateFrom(schedule.date))) return 'scheduled.error.date'
+  return 'scheduled.error.invalid'
+}
+
+/**
+ * Étape 547 (audit) : une tâche « une seule fois » dont le moment est déjà passé serait acceptée, confirmée… et ne
+ * partirait jamais (dueSlot ne regarde que l'après-création). Vrai = à refuser.
+ */
+export function onceInPast(schedule: TaskSchedule, now: Date): boolean {
+  if (schedule.frequency !== 'once' || !schedule.date) return false
+  const day = dateFrom(schedule.date)
+  const time = TIME.exec(schedule.time)
+  if (!day || !time) return false
+  day.setHours(Number(time[1]), Number(time[2]), 0, 0)
+  return day.getTime() <= now.getTime()
+}
+
 export function parseTaskDraft(value: unknown): TaskDraft | null {
   if (!value || typeof value !== 'object') return null
   const v = value as Record<string, unknown>
@@ -232,9 +284,20 @@ export function normalizeTaskTime(value: unknown): string | null {
  * Étape 543 (Léo : « crée-moi une tâche planifiée tous les jours… » → Jaris a programmé un rappel UNIQUE en disant
  * qu'il se répéterait) : la demande parle de quelque chose qui se répète, ou nomme une tâche planifiée. Un PATRON
  * (« tous les… », « chaque… », « du lundi au vendredi »), pas une phrase précise.
+ *
+ * Étape 547 (audit) : cherché dans la CONSIGNE seulement — jamais dans un texte cité (« … », "…"), ni dans ce que la
+ * personne dit d'elle-même (« le médicament que je prends tous les jours » ; « que tu… » reste : c'est la consigne
+ * donnée à Jaris), ni après une négation (« pas tous les
+ * jours », « sauf le lundi ») ; « tache planifiee » sans accents compte ; « le Daily Show » ne compte pas.
  */
 export function asksForRecurringTask(request: string): boolean {
-  return /\b(t[âa]ches?\s+planifi|tous\s+les\s+(jours|matins|soirs|midis|lundis|mardis|mercredis|jeudis|vendredis|samedis|dimanches|semaines)|toutes\s+les\s+semaines|chaque\s+(jour|matin|soir|midi|semaine|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)|du\s+lundi\s+au\s+vendredi|every\s+(day|morning|evening|week|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|scheduled\s+task|daily|weekdays)\b/i.test(
-    request
+  const instruction = request
+    .replace(/«[^»]*»|"[^"]*"|“[^”]*”/g, ' ')
+    .replace(/\bqu(?:e\s+|['’]\s*)(?:je|j['’]|il|elle|on|nous|ils|elles)(?![\p{L}])[^,.;!?]*/giu, ' ')
+    .replace(/(?<![\p{L}])(?:pas|plus|jamais|sauf|non|not|except)\s+(?:tous|toutes|chaque|every|daily)(?![\p{L}])/giu, ' ')
+  return (
+    /(?<![\p{L}])(t[âa]ches?\s+planifi[ée]e?s?|tous\s+les\s+(jours|matins|soirs|midis|lundis|mardis|mercredis|jeudis|vendredis|samedis|dimanches|semaines)|toutes\s+les\s+semaines|chaque\s+(jour|matin|soir|midi|semaine|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)|du\s+lundi\s+au\s+vendredi|every\s+(day|morning|evening|week|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|scheduled\s+task)(?![\p{L}])/iu.test(
+      instruction
+    ) || /(?<![\p{L}])(daily|weekdays)(?![\p{L}])/u.test(instruction)
   )
 }

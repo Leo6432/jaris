@@ -1154,6 +1154,26 @@ test('étape 543 : « tous les jours » → jamais un rappel unique, une vraie t
   assert.equal(calls, 2)
 })
 
+// Étape 547 (audit) : le refus du rappel n'a rien programmé — si le modèle se tait ensuite, Léo n'entend jamais la
+// consigne interne (« Appelle create_scheduled_task… ») comme si c'était le résultat d'une action.
+test('étape 547 : rappel refusé puis réponse vide — la consigne interne n’est jamais dite à Léo', async () => {
+  let calls = 0
+  const converse = setup(
+    async () => {
+      calls++
+      if (calls === 1) return { role: 'assistant', content: '', tool_calls: [{ function: { name: 'set_reminder', arguments: { message: 'Météo', delay_minutes: 60 } } }] }
+      // Ce que fait ollama.ts quand le modèle ne rend rien (EmptyReplyError).
+      throw Object.assign(new Error('réponse vide'), { name: 'EmptyReplyError' })
+    },
+    async () => assert.fail('aucun outil ne doit tourner'),
+    undefined,
+    { tools: TASK_TOOLS }
+  )
+  // Sans action faite, la réponse vide reste une vraie erreur (dite comme telle par le Chat ou la voix).
+  const reply = await converse('Tous les matins, rappelle-moi la météo', null, () => {}).catch((err) => err.message)
+  assert.doesNotMatch(reply, /create_scheduled_task|Pas de rappel/)
+})
+
 test('étape 543 : un rappel unique (« dans 20 minutes ») reste un rappel', async () => {
   const ran = []
   let calls = 0
