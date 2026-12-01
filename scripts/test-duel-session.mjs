@@ -2398,3 +2398,54 @@ test('étape 535 : une session ordinaire compte les duels déjà votés — la p
     await env.session.endDuel(true)
   }
 })
+
+// Étape 549 (Léo, série de duels Code : « pourquoi ça part dans d'autres duels, pourquoi il fait pas duel par duel ? Là
+// je veux arrêter mais je dois attendre la fin, sinon ce serait gâché ») : le modèle B du duel n°1 attendait son
+// téléchargement, et le duel n°2 démarrait à sa place — puis B attendait la fin du duel n°2 (une heure). Un duel commencé
+// finit avant qu'un nouveau commence : à tout moment, arrêter ne perd qu'un duel en cours.
+test('étape 549 : série sur une petite carte — duel par duel, jamais un nouveau duel tant qu’un commencé n’a pas ses deux côtés', async () => {
+  const env = setup({ category: 'code', vramGb: 8, profile: { name: 'Léo' } })
+  env.session.setDuelSeriesDelays({ idleCheckMs: 20 })
+  // Les téléchargements arrivent en retard et dans le désordre : le cas où un côté attend son modèle.
+  const releases = new Map(MODELS.map((model) => [model, env.gatePull(model)]))
+  const order = []
+  const gen = env.calls.generate
+  const pushGen = gen.push.bind(gen)
+  gen.push = (entry) => {
+    order.push(entry.prompt)
+    return pushGen(entry)
+  }
+  await env.session.startDuel('code', 4, 3)
+  for (const model of [...MODELS].reverse()) {
+    await new Promise((resolve) => setTimeout(resolve, 60))
+    releases.get(model)()
+  }
+  await waitFor(() => seriesDone(env), 'la série a fini de tourner')
+  // Chaque nouvelle demande ne commence qu'une fois les deux côtés de toutes les demandes d'avant lancés.
+  const seen = new Map()
+  for (const prompt of order) {
+    if (!seen.has(prompt)) {
+      for (const [earlier, count] of seen) assert.equal(count, 2, `« ${prompt} » a commencé avant la fin de « ${earlier} » (ordre : ${order.join(' → ')})`)
+    }
+    seen.set(prompt, (seen.get(prompt) ?? 0) + 1)
+  }
+  assert.equal(env.session.getDuelView().batch.filter((r) => r.a === 'error' || r.b === 'error').length, 0)
+})
+
+// Étape 549 : un côté de la file qui attend dit pourquoi (la mémoire est prise par un autre duel).
+test('étape 549 : dans une file, le côté qui attend la mémoire dit quel duel il attend', async () => {
+  let release
+  const gate = { promise: new Promise((resolve) => (release = resolve)) }
+  const env = setup({ installed: MODELS, vramGb: 8, generateGate: gate })
+  await readyCode(env)
+  env.session.startDuelBatch(['Un compteur', 'Une horloge'])
+  const [first, second] = env.session.getDuelView().batch
+  const one = env.session.openBatchRound(first.number)
+  assert.equal(one.round.a.status, 'running')
+  assert.equal(one.round.b.waitingFor, undefined, 'B attend son propre A : rien d’autre à dire')
+  env.session.closeBatchRound()
+  const two = env.session.openBatchRound(second.number)
+  assert.deepEqual(two.round.a.waitingFor, { kind: 'memory', rounds: [first.number] }, 'le duel suivant attend que le premier libère la mémoire')
+  release()
+  await waitFor(() => env.session.getDuelView().batch.every((r) => r.a === 'done' && r.b === 'done'), 'tout fini')
+})

@@ -2,6 +2,7 @@ import type { MessageKey } from '../../shared/i18n'
 import release0900 from '@/assets/changelog/0.90.0.webp'
 import release0910 from '@/assets/changelog/0.91.0.webp'
 import release0920 from '@/assets/changelog/0.92.0.webp'
+import release0921 from '@/assets/changelog/0.92.1.webp'
 
 /**
  * Étape 546 (Léo : « en bas à gauche, ajoute un changelog avec toutes les mises à jour, avec une image, pour présenter, et
@@ -22,6 +23,13 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '0.92.1',
+    date: '2026-12-01',
+    image: release0921,
+    title: 'changelog.v0921.title',
+    items: ['changelog.v0921.oneByOne', 'changelog.v0921.why']
+  },
   {
     version: '0.92.0',
     date: '2026-12-01',

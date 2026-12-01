@@ -13935,3 +13935,30 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
   - correctif dans `benchmark-browser.mjs` : notre processus sorti de lui-même en code 0 = fermeture par le port de
     contrôle ;
   - le test attend la fermeture par inactivité (le nombre de processus qui baisse), plus 3 s fixes.
+
+## Étape 549 — Duels de code : un duel à la fois, et « En attente » dit pourquoi (0.92.1)
+
+- Léo, capture d'une file de duels Code : le Modèle A avait fini (en 1 h 02), le Modèle B était « En attente » depuis
+  30 min, et un autre duel de la liste tournait. Puis : « pourquoi ça part dans d'autres duels, pourquoi il fait pas duel
+  par duel ? Là je veux arrêter mais je dois attendre la fin, sinon ce serait gâché ».
+- Cause : dans une série, un côté dont le modèle n'était pas encore téléchargé était SAUTÉ (étape 382) ; le duel suivant
+  démarrait à sa place, puis B attendait la fin de ce duel (la carte ne tient qu'un modèle à la fois).
+- Correctif (`pumpBatch`) : un duel COMMENCÉ passe avant un duel nouveau.
+  - Ses côtés en attente sont en tête de la file ; s'ils ne tiennent pas encore en mémoire, rien de nouveau ne part.
+  - S'ils attendent le téléchargement de leur modèle, aucun duel nouveau ne part non plus. Le gardien de la série
+    télécharge ce modèle EN PREMIER, sans la règle de préchargement (`blocking`).
+  - Exception, disque plein : il faut que d'autres duels finissent pour libérer la place. Ils ne sont alors pas
+    bloqués, et le gardien relance la file en attendant (`pumpBatch` dans les deux branches « disk »).
+  - Une version intermédiaire sans ces deux réglages du gardien bloquait la série (test resté figé 10 min) :
+    préchargement ET disque doivent connaître la règle.
+  - Une grosse carte fait toujours tourner plusieurs duels à la fois, chacun avec ses deux côtés.
+- « En attente » dit pourquoi (`waitingFor`, `batchWaitReason`) :
+  - la mémoire est prise par le duel n° X, et il passe juste après ;
+  - ou son modèle se télécharge.
+- Tests :
+  - `test-duel-session` : une série sur une petite carte, téléchargements en retard et dans le désordre ; jamais un
+    nouveau duel tant qu'un commencé n'a pas ses deux côtés. Il échoue avec l'ancien ordre (« tennis » commençait
+    avant la fin de « course ») ;
+  - `test-duel-session` : la raison donnée par la vue ;
+  - `test-duel-panel-ui` : le texte affiché pour la mémoire et pour le téléchargement.
+- « Nouveautés » : entrée 0.92.1, image sans texte (trois orbes en file, le premier fini).

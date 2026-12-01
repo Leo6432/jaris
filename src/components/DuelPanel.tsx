@@ -2792,8 +2792,15 @@ export default function DuelPanel(): JSX.Element {
         {finished(round.a) && round.a.trouble ? (
           <p className="duel-side__muted">{t('duel.trouble.waitB')}</p>
         ) : view.batch ? (
-          // Étape 381 : dans une file, Jaris lance B tout seul quand la carte a de la place.
-          <p className="duel-side__muted">{t('duel.batch.status.waiting')}</p>
+          // Étape 381 : dans une file, Jaris lance B tout seul quand la carte a de la place. Étape 549 : et il dit
+          // pourquoi B attend (un autre duel occupe la mémoire, ou son modèle se télécharge).
+          <p className="duel-side__muted">
+            {round.b.waitingFor?.kind === 'memory'
+              ? t('duel.batch.waitMemory', { rounds: round.b.waitingFor.rounds.map((n) => `n° ${n}`).join(', ') })
+              : round.b.waitingFor?.kind === 'download'
+                ? t('duel.batch.waitDownload')
+                : t('duel.batch.status.waiting')}
+          </p>
         ) : finished(round.a) ? (
           <div className="duel-side__turn">
             <p>{t('duel.waitB')}</p>

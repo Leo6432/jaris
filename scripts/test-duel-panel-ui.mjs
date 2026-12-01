@@ -953,6 +953,23 @@ test('étape 381 : dans une file, B attend son tour sans bouton « Au tour du mo
   )
 })
 
+// Étape 549 (capture de Léo : « Modèle B en attente depuis 30 min ») : B dit POURQUOI il attend — le duel qui occupe la
+// mémoire, ou le téléchargement de son modèle.
+for (const [reason, expected] of [
+  ["{ kind: 'memory', rounds: [2] }", /la mémoire ne peut pas faire tourner ce modèle en même temps que le duel n° 2\. Il passe juste après\./],
+  ["{ kind: 'download' }", /son modèle se télécharge/]
+]) {
+  test(`étape 549 : dans une file, B dit pourquoi il attend (${reason})`, options, async () => {
+    await withPage(
+      async (page) => {
+        await page.waitForSelector('.duel-side--idle')
+        assert.match(await page.textContent('.duel-side--idle'), expected)
+      },
+      `var s = { status: 'done', text: 'Fini', activity: null, startedAt: null, durationMs: 3000, actions: [], previewUrl: null, audio: false, audioError: null, error: null, trouble: null }; var i = Object.assign({}, s, { status: 'idle', text: '', waitingFor: ${reason} }); window.__category = 'code'; window.__view = { id: 'session-1', category: 'code', phase: 'ready', modelCount: 5, preparing: null, dropped: 0, votes: 0, error: null, batch: [{ number: 1, prompt: 'Un compteur', a: 'done', b: 'idle', revealed: null }, { number: 2, prompt: 'Un dé', a: 'running', b: 'idle', revealed: null }], round: { number: 1, prompt: 'Un compteur', a: s, b: i, revealed: null, together: false } }`
+    )
+  })
+}
+
 test('étape 382 : en Code, « Série » — nombre de duels par modèle réglable, total annoncé, PC à laisser allumé', options, async () => {
   await withPage(async (page) => {
     await page.waitForSelector('.duel-category')

@@ -1170,6 +1170,11 @@ export interface DuelSideView {
    * seulement APRÈS le vote de Léo (`null` avant, ou hors Agentique).
    */
   check?: boolean | null
+  /**
+   * Étape 549 (capture de Léo : « Modèle B en attente depuis 30 min ») : dans une file, POURQUOI ce côté attend — la
+   * mémoire de la carte ne tient pas son modèle avec ceux des duels en cours (`rounds`), ou son modèle se télécharge.
+   */
+  waitingFor?: { kind: 'memory'; rounds: number[] } | { kind: 'download' }
 }
 
 export interface DuelRoundView {

@@ -407,10 +407,24 @@ function revivePreviews(round: RoundState | null): void {
   }
 }
 
-function sideView(side: SideState, revealed = false): DuelSideView {
+function sideView(side: SideState, revealed = false, waitingFor?: DuelSideView['waitingFor']): DuelSideView {
   const { audioData: _audio, html: _html, retries: _retries, toolLog: _log, baseHtml: _base, writeNow: _hurry, agentOk, ...view } = side
   // Étape 504 : le jugement automatique de l'Agentique n'est montré qu'après le vote (pour ne pas influencer Léo).
-  return { ...view, check: revealed ? agentOk : null }
+  return { ...view, check: revealed ? agentOk : null, ...(waitingFor ? { waitingFor } : {}) }
+}
+
+/**
+ * Étape 549 (capture de Léo : « Modèle B en attente depuis 30 min », un autre duel de la file tournait) : un côté de la
+ * file qui attend dit pourquoi — pumpBatch ne le lance que quand son modèle tient en mémoire avec ceux qui tournent.
+ */
+export function batchWaitReason(current: Session, round: RoundState, sideName: DuelSide): DuelSideView['waitingFor'] {
+  if (!current.batch?.includes(round) || round.sides[sideName].status !== 'idle') return undefined
+  const model = round.pair[sideName === 'a' ? 0 : 1]
+  if (current.series && !current.series.present.has(model)) return { kind: 'download' }
+  const rounds = current.batch
+    .filter((other) => other !== round && (other.sides.a.status === 'running' || other.sides.b.status === 'running'))
+    .map((other) => other.number)
+  return rounds.length ? { kind: 'memory', rounds } : undefined
 }
 
 export function getDuelView(): DuelSessionView | null {
@@ -437,8 +451,8 @@ export function getDuelView(): DuelSessionView | null {
           number: round.number,
           prompt: round.prompt,
           followUps: round.followUps,
-          a: sideView(round.sides.a, Boolean(round.revealed)),
-          b: sideView(round.sides.b, Boolean(round.revealed)),
+          a: sideView(round.sides.a, Boolean(round.revealed), batchWaitReason(session, round, 'a')),
+          b: sideView(round.sides.b, Boolean(round.revealed), batchWaitReason(session, round, 'b')),
           revealed: round.revealed,
           together: round.together,
           canSwap: swapCandidates(session, round).length > 0 && swapAllowed(session, round),
@@ -1125,9 +1139,19 @@ function pumpBatch(current: Session): void {
   // Étape 382 : Ollama ne répond plus — rien ne part tant que le gardien de la série ne l'a pas revu.
   if (current.series?.waiting === 'ollama') return
   const running: { model: string; sizeGb: number }[] = []
-  const waiting: { key: string; model: string; sizeGb: number }[] = []
+  /**
+   * Étape 549 (Léo : « pourquoi ça part dans d'autres duels, pourquoi il fait pas duel par duel ? Là je veux arrêter mais
+   * je dois attendre la fin, sinon ce serait gâché ») : un duel COMMENCÉ passe avant un duel nouveau. Son côté qui attend
+   * est en tête de la file ; s'il ne tient pas encore en mémoire, rien de nouveau ne part (batchSlotsToStart s'arrête au
+   * premier qui ne tient pas) ; s'il attend le téléchargement de son modèle, aucun duel nouveau ne part non plus. Une carte
+   * assez grande fait toujours tourner plusieurs duels à la fois : chacun avec ses deux côtés.
+   */
+  const startedWaiting: { key: string; model: string; sizeGb: number }[] = []
+  const newWaiting: { key: string; model: string; sizeGb: number }[] = []
+  let startedBlocked = false
   const where = new Map<string, { round: RoundState; side: DuelSide }>()
   for (const round of batch) {
+    const started = round.sides.a.status !== 'idle' || round.sides.b.status !== 'idle'
     for (const side of ['a', 'b'] as const) {
       const model = round.pair[side === 'a' ? 0 : 1]
       const sizeGb = current.sizes.get(model) ?? Number.NaN
@@ -1135,13 +1159,19 @@ function pumpBatch(current: Session): void {
       if (status === 'running') running.push({ model, sizeGb })
       else if (status === 'idle') {
         // Étape 382 : dans une série, un côté attend que son modèle soit sur le disque.
-        if (current.series && !current.series.present.has(model)) continue
+        if (current.series && !current.series.present.has(model)) {
+          // Le gardien télécharge ce modèle en premier (seriesKeeper). Disque plein : il faut que d'autres duels
+          // finissent (et leurs modèles soient supprimés) pour lui faire de la place — eux ne sont alors pas bloqués.
+          if (started && current.series.waiting !== 'disk') startedBlocked = true
+          continue
+        }
         const key = `${round.number}:${side}`
-        waiting.push({ key, model, sizeGb })
+        ;(started ? startedWaiting : newWaiting).push({ key, model, sizeGb })
         where.set(key, { round, side })
       }
     }
   }
+  const waiting = startedBlocked ? startedWaiting : [...startedWaiting, ...newWaiting]
   const series = current.series
   const placement = series?.placement ?? null
   const runningModels = new Set(running.map((r) => r.model))
@@ -1567,7 +1597,11 @@ async function seriesKeeper(current: Session, series: SeriesState): Promise<void
     if (!sides.length) break
     const ready = sides.filter((s) => !s.running && series.present.has(s.model)).length
     const running = sides.filter((s) => s.running).length
-    const next = sides.find((s) => !s.running && !series.present.has(s.model))
+    // Étape 549 : un duel COMMENCÉ dont l'autre côté attend son modèle passe avant tout (pumpBatch ne lance aucun duel
+    // nouveau en attendant) — ce modèle se télécharge tout de suite, sans attendre la règle de préchargement.
+    const startedRound = (round: RoundState): boolean => round.sides.a.status !== 'idle' || round.sides.b.status !== 'idle'
+    const blocking = sides.find((s) => !s.running && !series.present.has(s.model) && startedRound(s.round))
+    const next = blocking ?? sides.find((s) => !s.running && !series.present.has(s.model))
     // Étape 385 : sur une grosse carte, d'autres modèles tournent EN MÊME TEMPS — on télécharge le suivant tant qu'il
     // tient sur la carte avec ceux déjà là (chacun avec tous ses duels à la fois).
     const active = [...new Set(sides.filter((s) => series.present.has(s.model)).map((s) => s.model))]
@@ -1579,13 +1613,15 @@ async function seriesKeeper(current: Session, series: SeriesState): Promise<void
         current.sizes.get(next.model) ?? Number.NaN,
         current.vramGb
       )
-    if (!next || (ready >= SERIES_PREFETCH_READY && !room)) {
+    if (!next || (!blocking && ready >= SERIES_PREFETCH_READY && !room)) {
       await waitSeries(series, seriesPause(series))
       continue
     }
     // Le disque était plein au dernier téléchargement : on attend qu'un modèle fini soit supprimé avant de réessayer.
     if (series.diskFullAt !== null && series.deleted === series.diskFullAt && (running > 0 || ready > 0)) {
       series.waiting = 'disk'
+      // Étape 549 : en attendant de la place sur le disque, les autres duels tournent (et libéreront la place).
+      pumpBatch(current)
       emitNow()
       await waitSeries(series, seriesPause(series))
       continue
@@ -1597,6 +1633,7 @@ async function seriesKeeper(current: Session, series: SeriesState): Promise<void
       if (free !== null && size > free - DISK_SAFETY_MARGIN_GB) {
         if (running > 0 || ready > 0) {
           series.waiting = 'disk'
+          pumpBatch(current)
           emitNow()
           await waitSeries(series, seriesPause(series))
           continue

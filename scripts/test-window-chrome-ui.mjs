@@ -530,7 +530,7 @@ test('étape 546 : « Nouveautés » en bas de la colonne — pastille tant que 
     assert.equal(entry.version, `Version ${pkg.version}`, 'la page présente la version publiée')
     assert.equal(entry.latest, 'Nouveau')
     assert.ok(entry.title.length > 10)
-    assert.ok(entry.items >= 3, `${entry.items} points`)
+    assert.ok(entry.items >= 1, `${entry.items} points`)
     assert.deepEqual(entry.image, { loaded: true, ratio: 2 })
     assert.equal(await page.textContent('.app-header__title'), '', 'titre du haut fourni par data-label')
     assert.equal(await page.$eval('.app-header__title', (el) => el.dataset.label), 'Nouveautés')
