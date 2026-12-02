@@ -346,7 +346,7 @@ export default function ChatPanel(): JSX.Element {
     const prompt = (text ?? input).trim()
     const image = text === undefined ? attachment : null
     const doc = text === undefined ? chatDocument : null
-    if ((!prompt && !image && !doc) || sending) return
+    if ((!prompt && !image && !doc) || sending || externalBusy) return
 
     setError(null)
     if (text === undefined) {
@@ -537,9 +537,12 @@ export default function ChatPanel(): JSX.Element {
           placeholder={t('chat.placeholder')}
           submitLabel={t('common.send')}
           busyLabel={t('chat.sending')}
-          busy={sending}
+          /* Étape 551 (Léo, capture « Jaris réfléchit… · 1 min 49 » sans carré : « pourquoi je peux pas couper cette
+             demande ? ») : une réponse en cours pour une question posée AILLEURS (widget, téléphone) ou avant que ce
+             panneau ne soit rouvert s'arrête aussi — même « Jaris réfléchit », même carré. */
+          busy={sending || externalBusy}
           onStop={() => window.jaris.cancelChat()}
-          extraActions={<ModelEffortPicker mode="chat" disabled={sending} />}
+          extraActions={<ModelEffortPicker mode="chat" disabled={sending || externalBusy} />}
           attachment={attachment}
           onAttachmentChange={(next) => {
             setAttachment(next)

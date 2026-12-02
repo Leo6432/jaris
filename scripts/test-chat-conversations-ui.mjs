@@ -550,6 +550,12 @@ test('question posée depuis le widget : le Chat montre « réfléchit », puis 
     })
     await page.waitForSelector('.chat-panel__message--pending .chat-panel__thinking')
     assert.ok((await page.textContent('.chat-panel__thread')).includes('question du widget'))
+    // Étape 551 (Léo : « pourquoi je peux pas couper cette demande ? le carré comme ChatGPT ») : la réponse en cours
+    // s'arrête aussi d'ici, et rien d'autre ne part pendant ce temps.
+    await page.waitForSelector('.composer__send--stop')
+    assert.equal(await page.locator('.composer__input').isDisabled(), true, 'une seconde question partirait pendant la réponse')
+    await page.click('.composer__send--stop')
+    assert.ok((await page.evaluate(() => window.__calls)).some((c) => Array.isArray(c) && c[0] === 'cancel'), 'cancelChat jamais appelé')
     await page.evaluate(() => {
       window.__threads.a.push({ role: 'assistant', content: 'réponse arrivée' })
       window.__busy(false)

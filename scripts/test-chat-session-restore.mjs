@@ -245,6 +245,18 @@ test('« Arrêter » (étape 272) : la réponse s’interrompt, le début déjà
   assert.equal(appended[0].reply, 'Bonjour, voici le début')
 })
 
+// Étape 551 : le Chat montre « Jaris réfléchit… » et le carré « Arrêter » pour une question venue du téléphone —
+// le bouton doit donc l'arrêter aussi (avant, seules les questions du Chat et du widget s'arrêtaient).
+test('étape 551 : « Arrêter » arrête aussi une question venue du téléphone', { timeout: 5000 }, async () => {
+  const { chatSession } = setup([])
+  const phone = { allowedTools: new Set(), note: '', refusal: '' }
+  const pending = chatSession.send('longue histoire', () => {}, () => {}, undefined, undefined, undefined, phone)
+  await new Promise((r) => setTimeout(r, 20))
+  chatSession.cancel()
+  const reply = await pending
+  assert.equal(reply.stopped, true, 'la question du téléphone continue malgré « Arrêter »')
+})
+
 test('« Arrêter » avant tout texte : « Réponse arrêtée. », et rien d’enregistré', { timeout: 5000 }, async () => {
   const { chatSession, appended, calls } = setup([])
   const pending = chatSession.send('cherche le prix du pain', () => {}, () => {})

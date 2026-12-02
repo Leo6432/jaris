@@ -13988,3 +13988,22 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
   - `test-image-attachment-ui` : l'image passe par le sélecteur unique ;
   - `test-chat-widget-ui` : PDF glissé sur le widget, envoyé avec son identifiant ; fichier inconnu.
 - « Nouveautés » : entrée 0.93.0, image sans texte (un document et une image qui tombent dans la barre).
+
+- **Étape 551 (v0.93.1), « Arrêter » visible à chaque réflexion (Léo, capture « Jaris réfléchit… · 1 min 49 » sans carré :
+  « pourquoi je peux pas couper cette demande ? le carré comme ChatGPT »).**
+  - **Cause** : le carré « Arrêter » (étape 272) ne s'affichait que pour une question envoyée par CE panneau Chat
+    (`sending`). Pour une réponse en cours venue d'ailleurs — widget, téléphone, ou question posée avant que le panneau ne
+    soit remonté (changement de mode, repli en widget) —, le Chat montrait bien « Jaris réfléchit… » (`externalBusy`,
+    étape 346) mais gardait la flèche d'envoi grisée : aucun moyen d'arrêter, et une seconde question pouvait partir.
+  - **Correctif** : `busy={sending || externalBusy}` sur le champ du Chat (carré, champ bloqué, sélecteur de modèle
+    bloqué) et même garde dans `send()`. Le widget Chat a aussi son bouton « Arrêter » pendant la réflexion.
+  - **Téléphone** : ses questions n'étaient volontairement pas arrêtables (`if (!restrictions)`, « elles ont leur
+    propre écran »). Or le Chat les montre avec « réfléchit » et donc maintenant avec le carré : un bouton affiché qui
+    n'arrêterait rien serait pire. Toutes les réponses en cours sont désormais dans `running` ; le téléphone reçoit
+    « Réponse arrêtée. » (ou le début déjà écrit). Effet de bord voulu : « Déplacer » arrête aussi une question du
+    téléphone avant d'arrêter Ollama.
+  - **Tests (mordent tous, vérifié en retirant le correctif)** : `test-chat-conversations-ui` (question venue du
+    widget : carré visible, champ bloqué, clic → `cancelChat`) ; `test-chat-widget-ui` (bouton « Arrêter » du widget,
+    habillé en pilule, arrête puis disparaît ; le test de style attend la réponse pour ne compter qu'un bouton) ;
+    `test-chat-session-restore` (une question du téléphone s'arrête).
+  - « Nouveautés » : entrée 0.93.1, image sans texte (barre du Chat, carré turquoise sous la souris).

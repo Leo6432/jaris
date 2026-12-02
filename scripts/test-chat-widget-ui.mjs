@@ -46,8 +46,17 @@ window.__emitLog = (message) => window.__logListeners.forEach((listener) => list
 const overrides = {
   sendChatMessage: async (prompt, image, documentId) => {
     ;(window.__sent = window.__sent || []).push(documentId ? [prompt, image ?? null, documentId] : [prompt, image ?? null])
-    await new Promise((resolve) => setTimeout(resolve, window.__sendDelay))
+    // Étape 551 : « Arrêter » (cancelChat) termine la réponse en cours, comme chatSession.ts (texte « arrêtée »).
+    const stopped = await new Promise((resolve) => {
+      window.__stopSend = () => resolve(true)
+      setTimeout(() => resolve(false), window.__sendDelay)
+    })
+    if (stopped) return { role: 'assistant', content: 'Réponse arrêtée.', stopped: true }
     return { role: 'assistant', content: "Il fait 18 degrés à Paris, ciel **couvert**." }
+  },
+  cancelChat: () => {
+    window.__cancelled = (window.__cancelled ?? 0) + 1
+    window.__stopSend?.()
   },
   onLog: (listener) => {
     window.__logListeners.push(listener)
@@ -455,12 +464,35 @@ test('le widget garde seulement "Ouvrir le Chat", qui rouvre l’application', o
   })
 })
 
+// Étape 551 (Léo : « pourquoi je peux pas couper cette demande ? le carré comme ChatGPT ») : une réponse en cours
+// s'arrête depuis le widget, avec un bouton de la même famille que « Ouvrir le Chat », qui disparaît ensuite.
+test('étape 551 : « Arrêter » pendant la réflexion du widget — arrête la réponse, puis disparaît', options, async () => {
+  await withWidget(async (page) => {
+    await page.setViewportSize({ width: 460, height: 400 })
+    await page.evaluate(() => { window.__sendDelay = 30_000 })
+    await page.fill('.chat-widget__input', 'raconte-moi une longue histoire')
+    await page.click('.chat-widget__send')
+    const stop = page.locator('.chat-widget__action--stop')
+    await stop.waitFor()
+    assert.equal(await stop.textContent(), 'Arrêter')
+    const style = await stop.evaluate((el) => {
+      const computed = getComputedStyle(el)
+      return { radius: computed.borderTopLeftRadius, border: computed.borderTopStyle }
+    })
+    assert.deepEqual(style, { radius: '9999px', border: 'solid' }, 'bouton laissé au style du navigateur')
+    await stop.click()
+    assert.equal(await page.evaluate(() => window.__cancelled), 1, 'cancelChat jamais appelé')
+    await page.waitForFunction(() => document.querySelector('.chat-widget__reply')?.textContent?.includes('Réponse arrêtée'))
+    assert.equal(await stop.count(), 0, '« Arrêter » reste après l’arrêt')
+  })
+})
+
 test('les boutons du widget sont habillés par le CSS de Jaris, pas laissés au style du navigateur', options, async () => {
   await withWidget(async (page) => {
     await page.setViewportSize({ width: 460, height: 400 })
     await page.fill('.chat-widget__input', 'bonjour')
     await page.click('.chat-widget__send')
-    await page.waitForSelector('.chat-widget__actions')
+    await page.waitForFunction(() => document.querySelector('.chat-widget__reply')?.textContent?.includes('18 degrés'))
     // Sélection par la BALISE et vérification une par une : un sélecteur bâti sur la classe qu'on veut
     // justement vérifier ne peut pas voir cette classe manquer (piège attrapé en vérifiant qu'un test mord).
     const styles = await page.$$eval('.chat-widget__actions button', (els) =>

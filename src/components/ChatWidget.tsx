@@ -425,6 +425,12 @@ export default function ChatWidget({ inactive = false }: { inactive?: boolean })
             </div>
           )}
           <div className="chat-widget__actions">
+            {/* Étape 551 : comme dans le Chat, une réponse en cours s'arrête d'ici, sans ouvrir la grande fenêtre. */}
+            {sending && (
+              <button className="chat-widget__action chat-widget__action--stop" onClick={() => window.jaris.cancelChat()}>
+                {t('common.stop')}
+              </button>
+            )}
             <button className="chat-widget__action" onClick={() => window.jaris.openSettings()}>
               {t('widget.chat.open')}
             </button>

@@ -47,7 +47,8 @@ class ChatSession {
   private epoch = 0
   /**
    * Étape 272 (Léo : « pouvoir interrompre l'IA comme sur ChatGPT ») : les réponses du Chat en cours, que le
-   * bouton « Arrêter » interrompt. Pas celles venues du téléphone (`restrictions`), qui ont leur propre écran.
+   * bouton « Arrêter » interrompt. Étape 551 : y compris celles venues du téléphone — le Chat les montre avec
+   * « Jaris réfléchit… », et un « Arrêter » affiché qui n'arrêterait rien serait pire que pas de bouton.
    */
   private running = new Set<AbortController>()
 
@@ -298,7 +299,7 @@ class ChatSession {
 
     // Étape 346 : « Arrêter » marche dès l'envoi — y compris pendant le relevé de la carte graphique qui suit.
     const controller = new AbortController()
-    if (!restrictions) this.running.add(controller)
+    this.running.add(controller)
 
     // Même sécurité thermique qu'à la voix : inutile de lancer une inférence sur un GPU déjà trop chaud.
     // Le relevé est réutilisé par converse() plus bas au lieu d'en relancer un second.
