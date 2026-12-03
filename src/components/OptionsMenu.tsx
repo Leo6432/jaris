@@ -739,11 +739,18 @@ export default function OptionsMenu({ embedded = false, navSlot = null }: Option
     setWakeHeard([])
     setVoiceTestIssue(null)
     setWakeTesting(true)
-    void window.jaris.testWakeWord().then(({ started, reason }) => {
-      if (started) return
-      setWakeTesting(false)
-      setVoiceTestIssue({ test: 'wake', text: reason ?? t('options.test.couldNotStart') })
-    })
+    // Étape 553 (test singe) : un test refusé par le main (voix pas démarrée…) disait rien, bouton bloqué sur « Arrêter ».
+    void window.jaris.testWakeWord().then(
+      ({ started, reason }) => {
+        if (started) return
+        setWakeTesting(false)
+        setVoiceTestIssue({ test: 'wake', text: reason ?? t('options.test.couldNotStart') })
+      },
+      (err: unknown) => {
+        setWakeTesting(false)
+        setVoiceTestIssue({ test: 'wake', text: ipcErrorMessage(err) })
+      }
+    )
   }
 
   const toggleMicTest = (): void => {
@@ -758,11 +765,17 @@ export default function OptionsMenu({ embedded = false, navSlot = null }: Option
     setMicLevels(Array(MIC_TEST_BAR_COUNT).fill(0))
     setVoiceTestIssue(null)
     setMicTesting(true)
-    void window.jaris.testMicrophone().then(({ started, reason }) => {
-      if (started) return
-      setMicTesting(false)
-      setVoiceTestIssue({ test: 'mic', text: reason ?? t('options.test.couldNotStart') })
-    })
+    void window.jaris.testMicrophone().then(
+      ({ started, reason }) => {
+        if (started) return
+        setMicTesting(false)
+        setVoiceTestIssue({ test: 'mic', text: reason ?? t('options.test.couldNotStart') })
+      },
+      (err: unknown) => {
+        setMicTesting(false)
+        setVoiceTestIssue({ test: 'mic', text: ipcErrorMessage(err) })
+      }
+    )
   }
 
   if (!open) {

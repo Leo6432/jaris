@@ -14036,3 +14036,37 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
     `test-assistant-history` (le modèle reçoit « je n'ai plus de connection » après la date, l'historique n'est pas
     réécrit).
   - « Nouveautés » : entrée 0.93.2, image sans texte (wifi barré, réponse de Jaris avec une box qui redémarre).
+
+- **Étape 553 (v0.93.3), outils qui cherchent les bugs tout seuls (Léo : « un logiciel qui analyse l'app… ajoute CodeQL
+  + Dependabot et le test singe » ; « nous c'est une catastrophe »).**
+  - **CodeQL** : `.github/workflows/codeql.yml` (JS/TS, Python, Go compilé, fichiers de CI ; règles
+    `security-and-quality`), à chaque push sur la branche de travail et chaque lundi. Alertes dans l'onglet Security.
+    Ajouté par un fichier : l'activation par l'API (`code-scanning/default-setup`, `vulnerability-alerts`) est refusée
+    (403) à l'outil de Claude. **Dependabot** : un clic de Léo (Settings → Code security → Dependabot alerts) ;
+    seulement les alertes, sans demandes de fusion automatiques (une fusion sur la branche de travail lancerait la CI).
+  - **Dépendances vérifiées ici** (`npm audit`, `pip-audit`) : corrigées dans l'appli livrée — `cross-spawn` 7.0.6 →
+    7.1.2 (CRITIQUE : injection de commande sous Windows en lançant un .bat/.cmd — c'est par lui que le SDK MCP lance
+    les serveurs MCP), `undici` 7.29.0 → 7.30.3 (17 failles « high » : contournement TLS, déni de service…),
+    `@sentry/electron` 8.4.0 → 8.5.0 (tire `brace-expansion`/`glob`/`minimatch` corrigés). Relu dans
+    `@sentry/core` 11.16 : le même `hint` va de `beforeSend` à `sendEvent`, la suppression des pièces jointes
+    (minidump) agit toujours. Restent 7 failles (1 high : `tar`) dans electron-builder, outil de construction sur la
+    CI seulement : leur correctif proposé est un retour à electron-builder 24 (majeur), écarté. Python : aucune.
+  - **Test singe** (`scripts/monkey-test.mjs`, `npm run test:monkey -- --minutes 5 --seed 1`, rapport dans
+    `monkey-results/`, ignoré par git ; PAS dans `npm test` : aléatoire et long) : App.tsx entier en React de
+    développement + CSS compilé, clics/saisies/touches/largeurs au hasard à graine (mulberry32). Note : exception,
+    ErrorBoundary, page blanche, promesse rejetée non gérée (« après une action » ou « à l'ouverture d'un écran »),
+    écran figé (> 5 s), débordement à droite, avertissements React (avec le nom du composant), navigation hors de Jaris.
+    - **Faux pont tiré des types** (`src/global.d.ts`, lu par le compilateur TypeScript) : une fonction qui peut rendre
+      `null` le rend ; une qui doit rendre une valeur a une fausse valeur réaliste, ou ÉCHOUE (comme le vrai main
+      quand Ollama est arrêté), et même les simulées échouent 15 % du temps (sauf lectures du démarrage).
+    - **Piège rencontré** : une fausse valeur mal formée invente un défaut (micros sans `index` → « clé manquante »
+      dans OptionsMenu, faux). Les fausses valeurs sont donc vérifiées par TypeScript contre les vrais types à chaque
+      lancement (le robot refuse de démarrer sinon) — 13 étaient fausses, dont des copies de tests existants
+      (`getLanguageState` sans `code`, `getRuntimeSetupStatus` sans `pythonReady`…).
+  - **Trouvé et corrigé** (3 vrais défauts « ça ne fait rien ») : tester le micro / le mot « Jaris » rejetés par le
+    main → aucun message et bouton bloqué sur « Arrêter » (OptionsMenu : la vraie raison, bouton rendu) ; « Nouvelle
+    conversation » rejetée → rien (App : même encadré que le Cerveau, `brainError` renommé `actionError`).
+  - Après correction : 20 min de robot sans défaut. `CLAUDE.md`/`AGENTS.md` : écran touché → `test:monkey` 5 min.
+  - **Tests (mordent)** : `test-options-reorganization-ui` (micro et mot « Jaris » en erreur), `test-window-chrome-ui`
+    (« Nouvelle conversation » en erreur).
+  - « Nouveautés » : entrée 0.93.3, image sans texte (robot qui clique sur une fenêtre, un bouton réparé).

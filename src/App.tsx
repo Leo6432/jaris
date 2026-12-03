@@ -296,8 +296,9 @@ export default function App(): JSX.Element {
   const [nameInput, setNameInput] = useState('')
   const [onboardingLanguage, setOnboardingLanguage] = useState<LanguageSetting>(() => window.jaris.getLanguageState?.()?.setting ?? 'auto')
   const [memoryGraph, setMemoryGraph] = useState<MemoryGraph | null>(null)
-  // Le Cerveau n'a pas pu être lu (bouton du rail) : le vrai message, au lieu d'un clic sans effet.
-  const [brainError, setBrainError] = useState<string | null>(null)
+  // Le Cerveau n'a pas pu être lu (bouton du rail) : le vrai message, au lieu d'un clic sans effet. Étape 553 (test
+  // singe) : même encadré pour « Nouvelle conversation » refusée par le main — avant, le clic ne faisait rien.
+  const [actionError, setActionError] = useState<string | null>(null)
   // Premier écran : prénom ou langue non enregistrés — dit sous le formulaire, au lieu d'un bouton muet.
   const [onboardingError, setOnboardingError] = useState<string | null>(null)
   // Étape 527 : rapports d'erreurs anonymes — une case sur l'écran de bienvenue, décochée (l'accord se donne, il ne se
@@ -464,7 +465,7 @@ export default function App(): JSX.Element {
   }, [])
 
   const openMemoryBrain = (): void => {
-    setBrainError(null)
+    setActionError(null)
     window.jaris
       .getMemoryGraph()
       .then((graph) => {
@@ -475,7 +476,7 @@ export default function App(): JSX.Element {
         setMemoryGraph(graph)
         closeSidebarIfNarrow()
       })
-      .catch((err: unknown) => setBrainError(ipcErrorMessage(err)))
+      .catch((err: unknown) => setActionError(ipcErrorMessage(err)))
   }
 
   // Fenêtre étroite : la barre ouverte passe par-dessus le contenu (index.css) ; choisir un écran la referme,
@@ -901,7 +902,14 @@ export default function App(): JSX.Element {
             )}
             {panelOpen && !optionsShown && (screenShown || !currentMode.panel) && (
               <div className="panel__new">
-                <button className="workspace__new" onClick={() => void window.jaris.createConversation().then(() => selectMode('chat'))} title={t('chat.new')}>
+                <button
+                  className="workspace__new"
+                  onClick={() => {
+                    setActionError(null)
+                    void window.jaris.createConversation().then(() => selectMode('chat'), (err: unknown) => setActionError(ipcErrorMessage(err)))
+                  }}
+                  title={t('chat.new')}
+                >
                   <LineIcon d={ICON_NEW} size={20} />
                   <span className="workspace__new-label">{t('chat.new')}</span>
                 </button>
@@ -1042,10 +1050,10 @@ export default function App(): JSX.Element {
               </div>
             )}
 
-            {brainError && (
+            {actionError && (
               <div className="app__new-models" role="alert">
-                <p>{brainError}</p>
-                <button onClick={() => setBrainError(null)}>{t('common.close')}</button>
+                <p>{actionError}</p>
+                <button onClick={() => setActionError(null)}>{t('common.close')}</button>
               </div>
             )}
 

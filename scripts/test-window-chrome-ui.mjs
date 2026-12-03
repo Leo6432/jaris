@@ -46,6 +46,11 @@ const known = {
   getWindowChrome: async () => ({ titleBar: true }),
   setShownEmotion: (emotion) => { (window.__shownEmotions ||= []).push(emotion) },
   getWidgetMode: async () => 'voice',
+  // Étape 553 (test singe) : « Nouvelle conversation » refusée par le main.
+  createConversation: async () => {
+    if (flags.createFails) throw new Error('Impossible d’écrire la nouvelle conversation : disque plein.')
+    return { conversations: [], activeId: null }
+  },
   getNewModels: async () => [],
   getAppVersion: async () => '0.0.0',
   listConversations: async () => ({ conversations: conv, activeId: 'b' }),
@@ -710,4 +715,15 @@ test('étape 547 : Cerveau — les liens gardent leur couleur entière (linkOpac
   assert.match(brain, /\.linkColor\(\(\) => colors\.link\)\s*\r?\n(?:\s*\/\/.*\r?\n)*\s*\.linkOpacity\(1\)/)
   const lib = readFileSync(join(projectRoot, 'node_modules/three-forcegraph/dist/three-forcegraph.mjs'), 'utf8')
   assert.match(lib, /linkOpacity:\s*\{\s*"?default"?:\s*0\.2/, 'la valeur par défaut de la bibliothèque a changé : revoir ce réglage')
+})
+
+// Étape 553 (test singe) : « Nouvelle conversation » refusée par le main ne faisait rien du tout ; la vraie raison s'affiche.
+test('étape 553 : « Nouvelle conversation » en échec — la vraie raison s’affiche, et se ferme', options, async () => {
+  await withPage(async (page) => {
+    await page.click('.rail__item:has-text("Tâches planifiées")')
+    await page.click('.app-rail .panel__new .workspace__new')
+    await page.waitForSelector('[role="alert"]:has-text("disque plein")')
+    await page.click('[role="alert"]:has-text("disque plein") button')
+    assert.equal(await page.locator('[role="alert"]:has-text("disque plein")').count(), 0)
+  }, { flags: { createFails: true } })
 })

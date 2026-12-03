@@ -128,12 +128,14 @@ const overrides = {
   getConversationHistory: async () => window.__history ?? [],
   // Étape 180 : le test du mot « Jaris » — le test diffuse lui-même ce que le sidecar aurait compris.
   testWakeWord: async () => {
+    if (window.__listeningThrows) throw new Error(window.__listeningThrows)
     if (window.__listeningIssue) return { started: false, reason: window.__listeningIssue }
     window.__wakeTest = 'on'
     return { started: true, reason: null }
   },
   // Étape 188 : le test micro répond s'il a pu démarrer ; sa fin est diffusée par le test lui-même.
   testMicrophone: async () => {
+    if (window.__listeningThrows) throw new Error(window.__listeningThrows)
     if (window.__listeningIssue) return { started: false, reason: window.__listeningIssue }
     window.__micTest = 'on'
     return { started: true, reason: null }
@@ -1226,6 +1228,26 @@ test('Voix : le test micro dit POURQUOI il ne démarre pas quand l’écoute cha
     await page.waitForFunction(() => document.querySelectorAll('.options-menu__voice-test-issue').length === 1)
     assert.equal(await wakeRow.locator('button').textContent(), 'Tester')
     assert.equal(await page.evaluate(() => window.__wakeTest), undefined)
+  })
+})
+
+// Étape 553 (test singe) : un test refusé par le main avec une ERREUR (pas un « started: false ») laissait le bouton bloqué
+// sur « Arrêter » sans un mot — une promesse rejetée que personne ne lisait.
+test('étape 553 : test micro et mot « Jaris » en erreur — la vraie raison s’affiche, le bouton revient à « Tester »', options, async () => {
+  await withOptions(async (page) => {
+    await page.evaluate(() => { window.__listeningThrows = 'Le programme d’écoute ne répond pas.' })
+    await page.click('.options-menu__tab:has-text("Voix")')
+    const row = page.locator('.options-menu__row', { hasText: 'Tester le micro' })
+    await row.locator('button').click()
+    await page.waitForSelector('.options-menu__voice-test-issue')
+    assert.match(await page.textContent('.options-menu__voice-test-issue'), /ne répond pas/)
+    assert.equal(await row.locator('button').textContent(), 'Tester', 'le bouton reste bloqué sur « Arrêter »')
+
+    await page.click('.options-menu__tab:has-text("Déclencher l")')
+    const wakeRow = page.locator('.options-menu__row', { hasText: 'Tester le mot « Jaris »' })
+    await wakeRow.locator('button').click()
+    await page.waitForFunction(() => document.querySelector('.options-menu__voice-test-issue')?.textContent.includes('ne répond pas'))
+    assert.equal(await wakeRow.locator('button').textContent(), 'Tester')
   })
 })
 

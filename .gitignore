@@ -22,3 +22,6 @@ python/__pycache__/
 # Résultat du benchmark de modèles (scripts/benchmark-models.mjs) : personnel à la machine de test
 /scripts/benchmark-results.md
 
+
+# Rapports du test singe (scripts/monkey-test.mjs), refaits à chaque lancement
+/monkey-results/

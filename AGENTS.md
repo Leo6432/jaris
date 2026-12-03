@@ -44,7 +44,8 @@ dépôt GitHub), Image (Z-Image-Turbo, niveaux Q2 à Q8 selon la carte), Vidéo 
 1. `npm run typecheck` — sans erreur (node ET web).
 2. `npm run build` — sans erreur. Les tests navigateur lisent le CSS COMPILÉ (`out/`) : rebuild avant eux.
 3. `npm test` — et lire le nombre de tests IGNORÉS : la CI Windows ignore les tests Playwright, donc les
-   lancer ici avant de pousser.
+   lancer ici avant de pousser. Écran touché : aussi `npm run test:monkey -- --minutes 5` (robot qui clique
+   partout, étape 553) — 0 défaut attendu ; un défaut trouvé = le corriger avec un test qui mord.
 4. Fichier supprimé/renommé : grep de tout le dépôt (imports, canaux IPC, préférences, textes affichés).
 5. Bump de version dans `package.json` (patch pour un correctif, minor pour un gros changement), puis
    `npm install --package-lock-only`.
@@ -66,6 +67,7 @@ Toujours distinguer « vérifié par le build/les tests » et « vérifié en us
 ```
 npm run typecheck   # tsc, node + web
 npm test            # tests de régression (scripts/test-*.mjs), aussi lancés par la CI
+npm run test:monkey -- --minutes 5 --seed 1   # robot qui utilise l'écran n'importe comment (monkey-results/)
 npm run build       # electron-vite build
 npm run dist        # installeur .exe (normalement laissé à la CI)
 python scripts/test-wake-confirmation.py   # mot d'activation

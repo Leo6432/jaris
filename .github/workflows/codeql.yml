@@ -1,0 +1,63 @@
+# Étape 553 (Léo : « un logiciel qui analyse l'app » → « ajoute CodeQL + Dependabot et le test singe ») : CodeQL, l'outil
+# d'analyse de code de GitHub, lit TOUT le code de Jaris sans le lancer et signale les failles et les erreurs classiques
+# (texte de l'utilisateur qui finit dans une commande, chemin de fichier jamais revérifié, expression qui peut geler…).
+# Les alertes vont dans l'onglet « Security » du dépôt ; rien n'est publié, rien ne part chez les utilisateurs.
+# Ajouté par un fichier plutôt que par le réglage de GitHub : l'activation par l'API est refusée à l'outil de Claude.
+name: Analyse du code (CodeQL)
+
+on:
+  push:
+    branches:
+      - claude/jaris-local-ai-assistant-a2drk4
+  schedule:
+    # Une fois par semaine aussi : de nouvelles règles de détection sortent sans que le code change.
+    - cron: '23 4 * * 1'
+  workflow_dispatch:
+
+jobs:
+  analyze:
+    name: CodeQL (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    permissions:
+      security-events: write
+      contents: read
+      actions: read
+      packages: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # L'appli (Electron, React, scripts) : lue telle quelle, sans construction.
+          - language: javascript-typescript
+            build-mode: none
+          # Voix (python/), lue telle quelle.
+          - language: python
+            build-mode: none
+          # Le programme du téléphone (tunnel/, en Go) : CodeQL a besoin de le compiler pour le lire.
+          - language: go
+            build-mode: manual
+          # Les fichiers de la CI eux-mêmes (.github/workflows).
+          - language: actions
+            build-mode: none
+    steps:
+      - uses: actions/checkout@v5
+
+      - if: matrix.language == 'go'
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: tunnel/go.mod
+
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.build-mode }}
+          # Plus de règles que le jeu par défaut : Jaris a beaucoup de bugs, on veut les voir.
+          queries: security-and-quality
+
+      - if: matrix.language == 'go'
+        working-directory: tunnel
+        run: go build ./...
+
+      - uses: github/codeql-action/analyze@v4
+        with:
+          category: /language:${{ matrix.language }}
