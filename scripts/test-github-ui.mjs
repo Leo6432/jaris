@@ -443,10 +443,10 @@ test('un dépôt ouvert change le champ, puis les changements s’affichent lign
     await page.waitForSelector('.code-chat__live')
     assert.equal(await page.locator('.code-panel__live').count(), 0, 'le bandeau « Étape » est revenu')
     await page.evaluate(() => window.__emitLive({ kind: 'edit', path: 'README.md', lines: 3 }))
-    assert.equal(
-      await page.evaluate(() => [...document.querySelectorAll('.code-chat__live > span:not(.code-chat__live-dot)')].map((part) => part.textContent).join(' ')),
-      'Modifie README.md +3 lignes'
-    )
+    // Étape 552 : attendre le rendu de React — lu aussitôt, le test échouait sous charge (« Prépare sa réponse… »).
+    const liveText = () => [...document.querySelectorAll('.code-chat__live > span:not(.code-chat__live-dot)')].map((part) => part.textContent).join(' ')
+    await page.waitForFunction(() => document.querySelector('.code-chat__live')?.textContent.includes('README.md'), null, { timeout: 5000 }).catch(() => {})
+    assert.equal(await page.evaluate(liveText), 'Modifie README.md +3 lignes')
 
     await page.evaluate(() => window.__finishAgent())
     await page.waitForSelector('.changes-card')
