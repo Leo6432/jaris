@@ -204,6 +204,8 @@
   "changelog.title": "Nieuw",
   "changelog.version": "Versie {version}",
   "changelog.latest": "Nieuw",
+  "changelog.v0932.title": "Jaris begrijpt Frans ‘j'ai plus de…’",
+  "changelog.v0932.negation": "In het Frans betekent ‘j'ai plus de connexion’ (zonder ‘ne’) ‘ik heb geen verbinding meer’: Jaris begrijpt dat nu, in plaats van ‘meer verbinding’ te lezen.",
   "changelog.v0931.title": "‘Stoppen’ werkt elke keer",
   "changelog.v0931.anywhere": "Het vierkantje ‘Stoppen’ verschijnt zodra Jaris nadenkt, ook bij een vraag vanuit de widget, de telefoon of voordat je van scherm wisselde.",
   "changelog.v0931.widget": "Ook de widget heeft een eigen knop ‘Stoppen’ terwijl Jaris nadenkt.",

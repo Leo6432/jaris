@@ -204,6 +204,8 @@
   "changelog.title": "Újdonságok",
   "changelog.version": "{version}. verzió",
   "changelog.latest": "Új",
+  "changelog.v0932.title": "Jaris érti a francia „j'ai plus de…” fordulatot",
+  "changelog.v0932.negation": "Franciául a „j'ai plus de connexion” („ne” nélkül) azt jelenti: „már nincs kapcsolatom”. Jaris most már érti, és nem „több kapcsolatnak” olvassa.",
   "changelog.v0931.title": "A „Leállítás” mindig működik",
   "changelog.v0931.anywhere": "A „Leállítás” négyzet megjelenik, amint Jaris gondolkodik, akkor is, ha a kérdés a widgetből, a telefonról vagy képernyőváltás előtt érkezett.",
   "changelog.v0931.widget": "A widgetnek is van saját „Leállítás” gombja, amíg Jaris gondolkodik.",

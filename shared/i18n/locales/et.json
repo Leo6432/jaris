@@ -204,6 +204,8 @@
   "changelog.title": "Uudised",
   "changelog.version": "Versioon {version}",
   "changelog.latest": "Uus",
+  "changelog.v0932.title": "Jaris mõistab prantsuse „j'ai plus de…“",
+  "changelog.v0932.negation": "Prantsuse keeles tähendab „j'ai plus de connexion“ (ilma „ne“-ta) „mul pole enam ühendust“: Jaris saab sellest nüüd aru, selle asemel et lugeda „rohkem ühendust“.",
   "changelog.v0931.title": "„Peata“ töötab alati",
   "changelog.v0931.anywhere": "Ruut „Peata“ ilmub kohe, kui Jaris mõtleb, ka vidinast, telefonist või enne ekraani vahetamist esitatud küsimuse puhul.",
   "changelog.v0931.widget": "Vidinal on ka oma nupp „Peata“, kuni Jaris mõtleb.",

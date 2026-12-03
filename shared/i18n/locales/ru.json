@@ -206,6 +206,8 @@
   "changelog.title": "Что нового",
   "changelog.version": "Версия {version}",
   "changelog.latest": "Новое",
+  "changelog.v0932.title": "Jaris понимает французское «j'ai plus de…»",
+  "changelog.v0932.negation": "По-французски «j'ai plus de connexion» (без «ne») значит «у меня больше нет связи»: теперь Jaris это понимает, а не читает как «больше связи».",
   "changelog.v0931.title": "«Остановить» работает всегда",
   "changelog.v0931.anywhere": "Квадрат «Остановить» появляется, как только Jaris думает, даже для вопроса из виджета, с телефона или заданного до смены экрана.",
   "changelog.v0931.widget": "У виджета тоже есть своя кнопка «Остановить», пока Jaris думает.",

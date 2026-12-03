@@ -205,6 +205,8 @@
   "changelog.title": "Naujienos",
   "changelog.version": "Versija {version}",
   "changelog.latest": "Nauja",
+  "changelog.v0932.title": "Jaris supranta prancūzišką „j'ai plus de…“",
+  "changelog.v0932.negation": "Prancūziškai „j'ai plus de connexion“ (be „ne“) reiškia „nebeturiu ryšio“: dabar Jaris tai supranta, o ne skaito „daugiau ryšio“.",
   "changelog.v0931.title": "„Sustabdyti“ veikia kiekvieną kartą",
   "changelog.v0931.anywhere": "Kvadratas „Sustabdyti“ atsiranda vos Jaris ima galvoti, net jei klausimas užduotas iš valdiklio, telefono ar prieš perjungiant ekraną.",
   "changelog.v0931.widget": "Valdiklis taip pat turi savo mygtuką „Sustabdyti“, kol Jaris galvoja.",

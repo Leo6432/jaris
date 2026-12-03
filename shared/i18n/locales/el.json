@@ -204,6 +204,8 @@
   "changelog.title": "Τι νέο υπάρχει",
   "changelog.version": "Έκδοση {version}",
   "changelog.latest": "Νέο",
+  "changelog.v0932.title": "Ο Jaris καταλαβαίνει το γαλλικό «j'ai plus de…»",
+  "changelog.v0932.negation": "Στα γαλλικά, το «j'ai plus de connexion» (χωρίς «ne») σημαίνει «δεν έχω πια σύνδεση»: ο Jaris πλέον το καταλαβαίνει, αντί να διαβάζει «περισσότερη σύνδεση».",
   "changelog.v0931.title": "Το «Διακοπή» λειτουργεί κάθε φορά",
   "changelog.v0931.anywhere": "Το τετράγωνο «Διακοπή» εμφανίζεται μόλις ο Jaris σκέφτεται, ακόμη και για ερώτηση από το widget, το τηλέφωνο ή πριν αλλάξεις οθόνη.",
   "changelog.v0931.widget": "Και το widget έχει το δικό του κουμπί «Διακοπή» όσο ο Jaris σκέφτεται.",

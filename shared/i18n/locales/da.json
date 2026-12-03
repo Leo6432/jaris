@@ -204,6 +204,8 @@
   "changelog.title": "Nyheder",
   "changelog.version": "Version {version}",
   "changelog.latest": "Ny",
+  "changelog.v0932.title": "Jaris forstår fransk “j'ai plus de…”",
+  "changelog.v0932.negation": "På fransk betyder “j'ai plus de connexion” (uden “ne”) “jeg har ikke mere forbindelse”: Jaris forstår det nu i stedet for at læse “mere forbindelse”.",
   "changelog.v0931.title": "“Stop” virker hver gang",
   "changelog.v0931.anywhere": "Firkanten “Stop” vises, så snart Jaris tænker, også for et spørgsmål stillet fra widgetten, telefonen eller før du skiftede skærm.",
   "changelog.v0931.widget": "Widgetten har også sin egen “Stop”-knap, mens Jaris tænker.",

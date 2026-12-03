@@ -272,6 +272,49 @@ export function raceAbort<T>(work: Promise<T>, signal?: AbortSignal): Promise<T>
 }
 
 /**
+ * Étape 552 (Léo, widget, sans internet : « j'ai plus de connection, je fait quoi ? » → « Qu'est-ce que tu veux faire
+ * avec cette meilleure connexion ? ») : à l'oral et à l'écrit rapide, le « ne » tombe — « j'ai plus de » veut dire « je
+ * n'ai plus de », mais un petit modèle y lit « davantage de ». Rejoué ici avec le vrai Ollama et les consignes de Jaris
+ * (3 essais chacun) : qwen3:1.7b et qwen3.5:4b, 0 sur 3 compris tel quel, compris une fois le « ne » remis. Le « ne »
+ * est donc remis dans ce que lit le MODÈLE (jamais dans ce qui est affiché ou enregistré), et seulement :
+ * - après « avoir » sans « ne » (« j'ai », « t'as », « y a », « il y en a »…) suivi de « plus de », « plus d' »,
+ *   « plus rien », « plus personne », « plus aucun » ;
+ * - jamais pour une comparaison : « que »/« qu' » plus loin dans la même proposition (« plus de temps que toi »), ou
+ *   un nombre (« plus de 10 », « plus d'un ») ;
+ * - dans la CONSIGNE seulement (avant « : », un guillemet ou un retour à la ligne) : un texte collé à traduire ou à
+ *   corriger reste tel quel.
+ */
+const SPOKEN_AVOIR_NEGATED: Record<string, string> = {
+  "j'ai": "je n'ai", "j'en ai": "je n'en ai", "t'as": "tu n'as", "t'en as": "tu n'en as", 'tu as': "tu n'as",
+  'tu en as': "tu n'en as", 'il a': "il n'a", 'elle a': "elle n'a", 'on a': "on n'a", 'il en a': "il n'en a",
+  'elle en a': "elle n'en a", 'on en a': "on n'en a", 'nous avons': "nous n'avons", 'vous avez': "vous n'avez",
+  'ils ont': "ils n'ont", 'elles ont': "elles n'ont", 'y a': "il n'y a", 'il y a': "il n'y a", 'y en a': "il n'y en a",
+  'il y en a': "il n'y en a"
+}
+const SPOKEN_PLUS_NEGATION = new RegExp(
+  `(^|[^\\p{L}'’])(${Object.keys(SPOKEN_AVOIR_NEGATED)
+    .sort((a, b) => b.length - a.length)
+    .map((form) => form.replace(/'/g, "['’]"))
+    .join('|')}) plus (?=(?:de |d['’]|du |des |rien\\b|personne\\b|aucune?\\b))`,
+  'giu'
+)
+const SPOKEN_COMPARISON =
+  /^[^.,;!?\n]*\b(?:que|qu['’])|^(?:de |d['’])\s*(?:\d|un\b|une\b|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|onze|douze|quinze|vingt|trente|quarante|cinquante|soixante|cent|mille|million|milliard)/iu
+
+export function restoreSpokenNegation(prompt: string): string {
+  const end = prompt.search(/[:«"“\n]/)
+  const instruction = end === -1 ? prompt : prompt.slice(0, end)
+  const restored = instruction.replace(SPOKEN_PLUS_NEGATION, (match: string, before: string, form: string, offset: number) => {
+    const rest = instruction.slice(offset + match.length)
+    if (SPOKEN_COMPARISON.test(rest)) return match
+    const negated = SPOKEN_AVOIR_NEGATED[form.toLowerCase().replace('’', "'")]
+    const cased = form[0] === form[0].toUpperCase() ? negated[0].toUpperCase() + negated.slice(1) : negated
+    return `${before}${cased} plus `
+  })
+  return end === -1 ? restored : restored + prompt.slice(end)
+}
+
+/**
  * true si la phrase RESSEMBLE à une demande d'information (question de connaissance générale — fait,
  * personne, entreprise, définition, événement... — ou demande à l'impératif du même genre) plutôt qu'une
  * commande d'action ou une question sur Jaris/l'utilisateur lui-même — sert uniquement à décider s'il faut
@@ -1119,7 +1162,8 @@ async function conversation(
     })),
     // La date ici et non dans les consignes : elles restent identiques d'une demande à l'autre, et Ollama n'a pas
     // à les relire (voir dateTimeNote). L'historique garde la question seule, sans la date.
-    { role: 'user', content: `${dateTimeNote(new Date(), currentLocale())} ${prompt}` }
+    // Étape 552 : le « ne » oublié (« j'ai plus de connexion ») remis pour le modèle seulement, en français.
+    { role: 'user', content: `${dateTimeNote(new Date(), currentLocale())} ${currentLanguage() === 'fr' ? restoreSpokenNegation(prompt) : prompt}` }
   ]
 
   // Un petit modèle local abandonne parfois en cours de route sur une tâche à plusieurs étapes : il

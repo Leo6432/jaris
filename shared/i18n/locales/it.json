@@ -204,6 +204,8 @@
   "changelog.title": "Novità",
   "changelog.version": "Versione {version}",
   "changelog.latest": "Nuovo",
+  "changelog.v0932.title": "Jaris capisce il francese «j'ai plus de…»",
+  "changelog.v0932.negation": "In francese «j'ai plus de connexion» (senza «ne») significa «non ho più connessione»: ora Jaris lo capisce, invece di leggere «più connessione».",
   "changelog.v0931.title": "«Interrompi» funziona sempre",
   "changelog.v0931.anywhere": "Il quadrato «Interrompi» appare appena Jaris sta pensando, anche per una domanda fatta dal widget, dal telefono o prima di cambiare schermata.",
   "changelog.v0931.widget": "Anche il widget ha il suo pulsante «Interrompi» mentre Jaris pensa.",

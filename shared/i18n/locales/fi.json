@@ -204,6 +204,8 @@
   "changelog.title": "Uutta",
   "changelog.version": "Versio {version}",
   "changelog.latest": "Uusi",
+  "changelog.v0932.title": "Jaris ymmärtää ranskan ”j'ai plus de…”",
+  "changelog.v0932.negation": "Ranskaksi ”j'ai plus de connexion” (ilman ”ne”-sanaa) tarkoittaa ”minulla ei ole enää yhteyttä”: Jaris ymmärtää sen nyt eikä lue sitä ”enemmän yhteyttä”.",
   "changelog.v0931.title": "”Pysäytä” toimii joka kerta",
   "changelog.v0931.anywhere": "”Pysäytä”-neliö näkyy heti, kun Jaris miettii, myös pienoisohjelmasta, puhelimesta tai ennen näkymän vaihtoa kysytyssä kysymyksessä.",
   "changelog.v0931.widget": "Myös pienoisohjelmassa on oma ”Pysäytä”-painike, kun Jaris miettii.",

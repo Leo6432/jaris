@@ -214,6 +214,8 @@ export const fr = {
   "changelog.title": "Nouveautés",
   "changelog.version": "Version {version}",
   "changelog.latest": "Nouveau",
+  "changelog.v0932.title": "Jaris comprend « j'ai plus de… »",
+  "changelog.v0932.negation": "« J'ai plus de connexion », sans le « ne », veut dire « je n'ai plus de connexion » : Jaris le comprend maintenant, au lieu d'y lire « davantage de connexion ».",
   "changelog.v0931.title": "« Arrêter » marche à chaque fois",
   "changelog.v0931.anywhere": "Le carré « Arrêter » apparaît dès que Jaris réfléchit, même pour une question posée depuis le widget, le téléphone, ou avant d'avoir changé d'écran.",
   "changelog.v0931.widget": "Le widget a aussi son bouton « Arrêter » pendant que Jaris réfléchit.",

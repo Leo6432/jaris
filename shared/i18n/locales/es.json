@@ -204,6 +204,8 @@
   "changelog.title": "Novedades",
   "changelog.version": "Versión {version}",
   "changelog.latest": "Nuevo",
+  "changelog.v0932.title": "Jaris entiende el francés «j'ai plus de…»",
+  "changelog.v0932.negation": "En francés, «j'ai plus de connexion» (sin «ne») significa «ya no tengo conexión»: Jaris ahora lo entiende, en lugar de leer «más conexión».",
   "changelog.v0931.title": "«Detener» funciona siempre",
   "changelog.v0931.anywhere": "El cuadrado «Detener» aparece en cuanto Jaris está pensando, incluso para una pregunta hecha desde el widget, el teléfono o antes de cambiar de pantalla.",
   "changelog.v0931.widget": "El widget también tiene su propio botón «Detener» mientras Jaris piensa.",

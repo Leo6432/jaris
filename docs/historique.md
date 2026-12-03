@@ -14007,3 +14007,32 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
     habillé en pilule, arrête puis disparaît ; le test de style attend la réponse pour ne compter qu'un bouton) ;
     `test-chat-session-restore` (une question du téléphone s'arrête).
   - « Nouveautés » : entrée 0.93.1, image sans texte (barre du Chat, carré turquoise sous la souris).
+
+- **Étape 552 (v0.93.2), le « ne » oublié (Léo, capture du widget, vraiment sans internet : « j'ai plus de connection,
+  je fait quoi ? » → « Je n'ai pas pu vérifier sur internet. De mémoire : Bonjour Léo ! D'après toi, tu as plus de
+  connexion aujourd'hui (jeudi 3 décembre 2026 à 12:47). Qu'est-ce que tu veux faire avec cette meilleure
+  connexion ? »).**
+  - **Chemin réel** : 7 mots → palier Faible ; « ? » → question de connaissance → brouillon, relance vers search_web,
+    recherche en échec (pas d'internet) → brouillon rendu avec « De mémoire : » (étape 346). Le défaut est dans le
+    brouillon : le modèle a lu « davantage de connexion ».
+  - **Reproduit avec le vrai Ollama 0.40.19 ici** (port 11436, consignes de Jaris de `benchmark-cases.mjs`, date
+    devant, outils), modèles choisis pour une carte de 8 Go / 32 Go en Équilibré (qwen3:1.7b Faible, qwen3.5:4b
+    Moyen), 3 essais chacun :
+    - tel quel : qwen3:1.7b 3/3 « regarde l'écran » sans rapport ; qwen3.5:4b 1/3 « que veux-tu faire avec cette
+      connexion : surfer, musique… » (le défaut de Léo), 2/3 « regardons l'écran » sans parler de connexion ;
+    - avec « je n'ai plus de connection » : qwen3:1.7b « vérifie ta connexion ou redémarre ton appareil » / recherche
+      « je n'ai plus de connection » ; qwen3.5:4b « regardons s'il y a un message d'erreur lié à la connexion » /
+      recherche « problème connexion internet ». Compris dans tous les essais avec réponse.
+  - **Correctif** (`restoreSpokenNegation`, assistant.ts) : pour le MODÈLE seulement (affichage, historique et
+    journal gardent la phrase de Léo), en français, le « ne » est remis après « avoir » sans « ne » (« j'ai », « t'as »,
+    « y a », « il y en a »…) suivi de « plus de / plus d' / plus rien / plus personne / plus aucun ». Jamais pour une
+    comparaison (« que »/« qu' » dans la même proposition, ou un nombre : « plus de 10 », « plus d'un »), ni après
+    « : », un guillemet ou un retour à la ligne (texte collé à traduire ou corriger, même règle que l'étape 262).
+  - Pas traité ici (à surveiller) : le petit modèle qui recopie la date de la note (« jeudi 3 décembre 2026 à
+    12:47 ») et dit « Bonjour Léo ! » en pleine conversation ; « ça marche plus » (autres verbes que « avoir ») non
+    touché, faute de mesure.
+  - **Tests (mordent)** : `test-knowledge-question` (7 phrases corrigées ; 11 laissées telles quelles — comparaisons,
+    « ne » déjà là, texte collé ; vérifié en retirant la garde des comparaisons et celle de la consigne) ;
+    `test-assistant-history` (le modèle reçoit « je n'ai plus de connection » après la date, l'historique n'est pas
+    réécrit).
+  - « Nouveautés » : entrée 0.93.2, image sans texte (wifi barré, réponse de Jaris avec une box qui redémarre).

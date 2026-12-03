@@ -205,6 +205,8 @@
   "changelog.title": "Novosti",
   "changelog.version": "Verzija {version}",
   "changelog.latest": "Novo",
+  "changelog.v0932.title": "Jaris razumije francuski „j'ai plus de…“",
+  "changelog.v0932.negation": "Na francuskom „j'ai plus de connexion“ (bez „ne“) znači „više nemam vezu“: Jaris to sada razumije, umjesto da čita „više veze“.",
   "changelog.v0931.title": "„Zaustavi“ radi svaki put",
   "changelog.v0931.anywhere": "Kvadratić „Zaustavi“ pojavljuje se čim Jaris razmišlja, čak i za pitanje postavljeno iz widgeta, s telefona ili prije promjene zaslona.",
   "changelog.v0931.widget": "I widget ima vlastiti gumb „Zaustavi“ dok Jaris razmišlja.",

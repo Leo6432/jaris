@@ -206,6 +206,8 @@
   "changelog.title": "Nowości",
   "changelog.version": "Wersja {version}",
   "changelog.latest": "Nowe",
+  "changelog.v0932.title": "Jaris rozumie francuskie „j'ai plus de…”",
+  "changelog.v0932.negation": "Po francusku „j'ai plus de connexion” (bez „ne”) znaczy „nie mam już połączenia”: Jaris teraz to rozumie, zamiast czytać „więcej połączenia”.",
   "changelog.v0931.title": "„Zatrzymaj” działa za każdym razem",
   "changelog.v0931.anywhere": "Kwadrat „Zatrzymaj” pojawia się, gdy tylko Jaris myśli, także przy pytaniu zadanym z widżetu, z telefonu lub przed zmianą ekranu.",
   "changelog.v0931.widget": "Widżet też ma własny przycisk „Zatrzymaj”, gdy Jaris myśli.",

@@ -205,6 +205,8 @@
   "changelog.title": "Noutăți",
   "changelog.version": "Versiunea {version}",
   "changelog.latest": "Nou",
+  "changelog.v0932.title": "Jaris înțelege franceza „j'ai plus de…”",
+  "changelog.v0932.negation": "În franceză, „j'ai plus de connexion” (fără „ne”) înseamnă „nu mai am conexiune”: Jaris înțelege acum asta, în loc să citească „mai multă conexiune”.",
   "changelog.v0931.title": "„Oprește” funcționează de fiecare dată",
   "changelog.v0931.anywhere": "Pătratul „Oprește” apare imediat ce Jaris se gândește, chiar și pentru o întrebare pusă din widget, de pe telefon sau înainte de a schimba ecranul.",
   "changelog.v0931.widget": "Și widgetul are propriul buton „Oprește” cât timp Jaris se gândește.",

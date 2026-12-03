@@ -205,6 +205,8 @@
   "changelog.title": "Novinky",
   "changelog.version": "Verze {version}",
   "changelog.latest": "Nové",
+  "changelog.v0932.title": "Jaris rozumí francouzskému „j'ai plus de…“",
+  "changelog.v0932.negation": "Ve francouzštině „j'ai plus de connexion“ (bez „ne“) znamená „už nemám připojení“: Jaris tomu teď rozumí, místo aby četl „víc připojení“.",
   "changelog.v0931.title": "„Zastavit“ funguje pokaždé",
   "changelog.v0931.anywhere": "Čtvereček „Zastavit“ se objeví, jakmile Jaris přemýšlí, i u otázky položené z widgetu, z telefonu nebo před přepnutím obrazovky.",
   "changelog.v0931.widget": "Widget má také vlastní tlačítko „Zastavit“, zatímco Jaris přemýšlí.",

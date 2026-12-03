@@ -204,6 +204,8 @@
   "changelog.title": "What's new",
   "changelog.version": "Version {version}",
   "changelog.latest": "New",
+  "changelog.v0932.title": "Jaris understands French “j'ai plus de…”",
+  "changelog.v0932.negation": "In French, “j'ai plus de connexion” (without “ne”) means “I have no connection left”: Jaris now understands it, instead of reading “more connection”.",
   "changelog.v0931.title": "“Stop” works every time",
   "changelog.v0931.anywhere": "The “Stop” square appears as soon as Jaris is thinking, even for a question asked from the widget, the phone, or before you switched screens.",
   "changelog.v0931.widget": "The widget also has its own “Stop” button while Jaris is thinking.",

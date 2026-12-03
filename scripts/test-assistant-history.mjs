@@ -1193,3 +1193,17 @@ test('étape 543 : un rappel unique (« dans 20 minutes ») reste un rappel', as
   await converse("Rappelle-moi d'appeler le dentiste dans 20 minutes", null, () => {})
   assert.deepEqual(ran, ['set_reminder'])
 })
+
+// Étape 552 : le modèle lit la phrase avec son « ne » (qwen3:1.7b et qwen3.5:4b, vrai Ollama : sans lui, « j'ai plus de
+// connection » devenait « davantage de connexion ») ; la date reste devant, et seule CETTE demande est touchée.
+test('étape 552 : « j’ai plus de connection » arrive au modèle comme « je n’ai plus de connection »', async () => {
+  const seen = []
+  const converse = setup(async (messages) => {
+    seen.push(messages.map((m) => m.content))
+    return { role: 'assistant', content: 'Redémarre ta box.' }
+  }, async () => ({ ok: true }))
+  const past = [{ role: 'user', content: "j'ai plus de batterie" }, { role: 'assistant', content: 'Branche ton chargeur.' }]
+  await converse("j'ai plus de connection, je fait quoi ?", null, () => {}, undefined, past)
+  assert.match(seen[0].at(-1), /^\(Nous sommes le .+\.\) je n'ai plus de connection, je fait quoi \?$/)
+  assert.ok(seen[0].includes("j'ai plus de batterie"), 'un ancien message de l’historique a été réécrit')
+})

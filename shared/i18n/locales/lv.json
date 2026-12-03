@@ -205,6 +205,8 @@
   "changelog.title": "Jaunumi",
   "changelog.version": "Versija {version}",
   "changelog.latest": "Jauns",
+  "changelog.v0932.title": "Jaris saprot franču “j'ai plus de…”",
+  "changelog.v0932.negation": "Franču valodā “j'ai plus de connexion” (bez “ne”) nozīmē “man vairs nav savienojuma”: Jaris to tagad saprot, nevis lasa “vairāk savienojuma”.",
   "changelog.v0931.title": "“Apturēt” darbojas katru reizi",
   "changelog.v0931.anywhere": "Kvadrāts “Apturēt” parādās, tiklīdz Jaris domā, arī jautājumam, kas uzdots no logrīka, tālruņa vai pirms ekrāna maiņas.",
   "changelog.v0931.widget": "Arī logrīkam ir sava poga “Apturēt”, kamēr Jaris domā.",

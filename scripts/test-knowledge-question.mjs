@@ -177,3 +177,36 @@ for (const prompt of ['Combien de mémoire vive faut-il pour un jeu ?', 'Qui est
     assert.ok(looksLikeKnowledgeQuestion(prompt))
   })
 }
+
+// Étape 552 (Léo, sans internet : « j'ai plus de connection, je fait quoi ? » → « Qu'est-ce que tu veux faire avec cette
+// meilleure connexion ? ») : le « ne » oublié est remis pour le modèle — jamais pour une comparaison, ni dans un texte collé.
+test('étape 552 : « j’ai plus de … » sans « ne » devient « je n’ai plus de … » pour le modèle', () => {
+  const { restoreSpokenNegation } = exports
+  const cases = [
+    ["j'ai plus de connection, je fait quoi ?", "je n'ai plus de connection, je fait quoi ?"],
+    ['J’ai plus de batterie', "Je n'ai plus de batterie"],
+    ["y a plus de réseau depuis ce matin", "il n'y a plus de réseau depuis ce matin"],
+    ["Il y a plus rien qui marche", "Il n'y a plus rien qui marche"],
+    ["t'as plus d'idées ?", "tu n'as plus d'idées ?"],
+    ["on a plus aucun son", "on n'a plus aucun son"],
+    ["j'en ai plus de forfait, et toi ?", "je n'en ai plus de forfait, et toi ?"]
+  ]
+  for (const [said, meant] of cases) assert.equal(restoreSpokenNegation(said), meant, said)
+})
+
+test('étape 552 : contre-épreuve — comparaisons, « ne » déjà là, texte collé : rien ne change', () => {
+  const { restoreSpokenNegation } = exports
+  for (const phrase of [
+    "j'ai plus de temps que toi",
+    "il y a plus de monde qu'hier, c'est normal ?",
+    "y a plus de 10 personnes",
+    "il y a plus d'un problème",
+    "j'ai plus de deux heures de retard",
+    "je n'ai plus de connexion",
+    "il n'y a plus de réseau",
+    "j'ai plus faim",
+    "Traduis en anglais : j'ai plus de batterie",
+    "Corrige « j'ai plus de batterie »",
+    "Qu'il a plus de chance !"
+  ]) assert.equal(restoreSpokenNegation(phrase), phrase, phrase)
+})

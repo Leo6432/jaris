@@ -204,6 +204,8 @@
   "changelog.title": "Neuigkeiten",
   "changelog.version": "Version {version}",
   "changelog.latest": "Neu",
+  "changelog.v0932.title": "Jaris versteht französisches „j'ai plus de…“",
+  "changelog.v0932.negation": "Im Französischen heißt „j'ai plus de connexion“ (ohne „ne“) „ich habe keine Verbindung mehr“: Jaris versteht das jetzt, statt „mehr Verbindung“ zu lesen.",
   "changelog.v0931.title": "„Stoppen“ funktioniert jedes Mal",
   "changelog.v0931.anywhere": "Das Quadrat „Stoppen“ erscheint, sobald Jaris nachdenkt – auch bei einer Frage aus dem Widget, vom Telefon oder vor einem Bildschirmwechsel.",
   "changelog.v0931.widget": "Auch das Widget hat seinen eigenen „Stoppen“-Knopf, während Jaris nachdenkt.",

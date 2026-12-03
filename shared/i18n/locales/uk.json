@@ -206,6 +206,8 @@
   "changelog.title": "Що нового",
   "changelog.version": "Версія {version}",
   "changelog.latest": "Нове",
+  "changelog.v0932.title": "Jaris розуміє французьке «j'ai plus de…»",
+  "changelog.v0932.negation": "Французькою «j'ai plus de connexion» (без «ne») означає «у мене більше немає зв’язку»: тепер Jaris це розуміє, а не читає як «більше зв’язку».",
   "changelog.v0931.title": "«Зупинити» працює щоразу",
   "changelog.v0931.anywhere": "Квадрат «Зупинити» з’являється, щойно Jaris думає, навіть для питання з віджета, з телефона або поставленого до зміни екрана.",
   "changelog.v0931.widget": "Віджет теж має власну кнопку «Зупинити», поки Jaris думає.",
