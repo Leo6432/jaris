@@ -14184,3 +14184,9 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
     capture d'Artificial Analysis pour leur note. Elle ne modifie rien.
   - Vitesses à mesurer par Léo (test de vitesse du Classement) : les 5 modèles ajoutés à l'étape 555
     (`SPEEDS_TO_MEASURE`).
+  - **Date du tableau, précisée par Léo** (« ou un score vitesse ajouté », « tu la mets si on touche au tableau ») :
+    `TABLE_UPDATED.on` (shared/modelScores.ts) ne change QUE quand le tableau change — une note (MODEL_SCORES) ou une
+    vitesse publiée (PUBLISHED_SPEEDS) ajoutée, retirée ou modifiée ; jamais à une simple mise à jour de Jaris. Deux
+    empreintes (notes, vitesses) vérifiées par `test-model-scores-date.mjs`, qui donne la nouvelle et dit quoi changer.
+    « Notes : …, relevées le … » garde sa propre date (`SCORES_SOURCE.readOn`, notes seulement). Pas de nouvelle version
+    pour ça (rien ne change à l'écran aujourd'hui) : part avec la prochaine, celle des vitesses mesurées par Léo.

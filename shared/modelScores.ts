@@ -18,20 +18,20 @@ export const SCORES_SOURCE = {
   /** Nom affiché à l'écran (nom propre, jamais traduit). */
   name: 'Artificial Analysis Intelligence Index v5.0.2',
   url: 'https://artificialanalysis.ai',
-  /**
-   * Étape 556 (Léo : « mets dernière actualisation du tableau le … et on change chaque fois qu'on ajoute ou change des
-   * scores ») : affichée en haut du Classement. À changer à CHAQUE note ajoutée, retirée ou modifiée — imposé par
-   * SCORES_TABLE_CHECK ci-dessous.
-   */
+  /** Date du relevé des notes (« Notes : …, relevées le … » sous les tableaux). */
   readOn: '2026-12-04'
 } as const
 
 /**
- * Étape 556 : empreinte de MODEL_SCORES (modèles et notes), vérifiée par scripts/test-model-scores-date.mjs. Quand une
- * note change, ce test échoue : mettre à jour `readOn` (la date affichée), puis cette empreinte (le test donne la
- * nouvelle). Sans ça, la date « Dernière mise à jour du tableau » mentirait.
+ * Étape 556 (Léo : « mets dernière actualisation du tableau le … et on change chaque fois qu'on ajoute ou change des
+ * scores », puis « ou un score vitesse ajouté », et « tu la mets si on touche au tableau ») : la date affichée en haut du
+ * Classement. Elle ne change QUE quand le tableau change : une note (MODEL_SCORES) ou une vitesse publiée
+ * (PUBLISHED_SPEEDS, shared/publishedSpeeds.ts) ajoutée, retirée ou modifiée — jamais à une simple mise à jour de Jaris.
+ * Imposé par scripts/test-model-scores-date.mjs : les empreintes ci-dessous doivent correspondre aux deux tables ; quand
+ * le test échoue, mettre `on` à la date du jour (et SCORES_SOURCE.readOn si ce sont les notes), puis les empreintes
+ * qu'il donne.
  */
-export const SCORES_TABLE_CHECK = { fingerprint: '4173b26a751f', readOn: '2026-12-04' } as const
+export const TABLE_UPDATED = { on: '2026-12-04', scores: '4173b26a751f', speeds: 'e6c8e3a8c093' } as const
 
 export interface ModelScore {
   /** Nom du modèle chez Artificial Analysis (pour relire la note). */

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { ModelCategory, ModelOverviewEntry, ModelOverviewResult } from '../../shared/ipc'
 import { formatModelName } from '../lib/formatModelName'
-import { ScoresSource, scoresDate } from './ScoresSource'
+import { ScoresSource, tableUpdatedDate } from './ScoresSource'
 import SpeedTest from './SpeedTest'
 import { filterModels } from '../lib/filterModels'
 import { formatDecimal, t } from '@/lib/i18n'
@@ -301,7 +301,7 @@ export default function ModelsRanking({ active = true }: { active?: boolean }): 
                   )}
 
                   {/* Étape 556 (Léo : « mets dernière actualisation du tableau le … ») : la date des notes, en haut. */}
-                  {overview && <p className="options-menu__table-updated">{t('models.updatedOn', { date: scoresDate() })}</p>}
+                  {overview && <p className="options-menu__table-updated">{t('models.updatedOn', { date: tableUpdatedDate() })}</p>}
                   {/* Étape 533 : plus de « Modèles à tester » — nos tests ne choisissent plus les modèles (étape 555 : notes
                       d'Artificial Analysis). */}
                   {overview && <SpeedTest reloadKey={listsKey} onTested={() => setRefresh((n) => n + 1)} />}
