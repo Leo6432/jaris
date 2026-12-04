@@ -434,7 +434,7 @@ function describeChatFailure(err: unknown): unknown {
   const code = cause?.code ?? (err as { code?: string } | null)?.code
   if (code === 'UND_ERR_HEADERS_TIMEOUT' || code === 'UND_ERR_BODY_TIMEOUT') return new OllamaTooSlowError()
   if (!code || code === 'ECONNREFUSED' || code === 'ENOTFOUND' || code === 'EADDRNOTAVAIL') {
-    return new Error(t(config.ollama.remote ? 'duel.remote.unreachable' : 'ollama.unreachable', { host: config.ollama.host }))
+    return new Error(t(config.ollama.remote ? 'machine.remote.unreachable' : 'ollama.unreachable', { host: config.ollama.host }))
   }
   return new Error(t('ollama.connectionLost', { detail: code }))
 }
@@ -587,7 +587,7 @@ export async function preloadModel(model: string, numCtx?: number, timeoutMs = 1
 export function explainOllamaUnreachable(err: unknown): unknown {
   if (!(err instanceof TypeError && err.message === 'fetch failed')) return err
   // Étape 377 : l'Ollama d'une autre machine (duel) — « redémarre ton PC » n'y changerait rien.
-  return new Error(t(config.ollama.remote ? 'duel.remote.unreachable' : 'ollama.unreachable', { host: config.ollama.host }))
+  return new Error(t(config.ollama.remote ? 'machine.remote.unreachable' : 'ollama.unreachable', { host: config.ollama.host }))
 }
 
 /**
@@ -597,14 +597,14 @@ export function explainOllamaUnreachable(err: unknown): unknown {
 export async function fetchOllamaVersion(timeoutMs = 10_000): Promise<string> {
   const response = await fetch(`${config.ollama.host}/api/version`, { signal: AbortSignal.timeout(timeoutMs) }).catch((err: unknown) => {
     if (err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError')) {
-      throw new Error(t('duel.remote.timeout', { host: config.ollama.host }))
+      throw new Error(t('machine.remote.timeout', { host: config.ollama.host }))
     }
-    if (err instanceof TypeError && err.message === 'fetch failed') throw new Error(t('duel.remote.unreachable', { host: config.ollama.host }))
+    if (err instanceof TypeError && err.message === 'fetch failed') throw new Error(t('machine.remote.unreachable', { host: config.ollama.host }))
     throw err
   })
-  if (!response.ok) throw new Error(t('duel.remote.http', { status: response.status }))
+  if (!response.ok) throw new Error(t('machine.remote.http', { status: response.status }))
   const data = (await response.json().catch(() => null)) as { version?: unknown } | null
-  if (!data || typeof data.version !== 'string' || !data.version.trim()) throw new Error(t('duel.remote.notOllama'))
+  if (!data || typeof data.version !== 'string' || !data.version.trim()) throw new Error(t('machine.remote.notOllama'))
   return data.version.trim()
 }
 

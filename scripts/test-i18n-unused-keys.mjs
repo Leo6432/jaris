@@ -21,8 +21,7 @@ const { fr } = loadTsModule('shared/i18n/fr.ts')
 const BUILT_FAMILIES = [
   { prefix: 'mcp.catalog.', builtBy: 'mcp.catalog.${' },
   { prefix: 'mcp.category.', builtBy: 'mcp.category.${' },
-  { prefix: 'github.lost.', builtBy: 'github.lost.${' },
-  { prefix: 'duel.suggest.', builtBy: 'duel.suggest.' }
+  { prefix: 'github.lost.', builtBy: 'github.lost.${' }
 ]
 
 function sourceFiles(dir) {

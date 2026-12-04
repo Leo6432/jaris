@@ -64,6 +64,8 @@ const known = {
   getImageStudioStatus: async () => ({ supported: true, capable: true, reason: null, installed: false, qualities: [{ id: 'q4', label: 'Q4', installed: false, downloadLabel: '6,6 Go' }] }),
   getVideoStudioStatus: async () => ({ supported: true, capable: true, reason: null, qualities: [{ id: 'light', label: 'Légère', installed: false, downloadLabel: '12 Go' }] }),
   getConversationHistory: async () => [],
+  // Étape 555 : le Classement, un bouton direct de la barre — une ligne au format réel (ModelOverviewEntry).
+  getModelOverview: async () => ({ vramGb: 8, codeModel: 'qwen2.5-coder:7b', entries: [{ model: 'qwen3:1.7b', vramGb: 2, category: 'Rapide', usedIn: [], intelligence: 6, localSpeed: 160, localSpeedKind: 'measured' }] }),
   // Étape 392 : une réponse du Chat qui reste en cours tant que le test ne la libère pas.
   sendChatMessage: () => new Promise((resolve) => { window.__finishChat = () => resolve({ role: 'assistant', content: 'Voilà.' }) }),
   getMemoryGraph: async () => ({ nodes: [{ id: 'Léo', isCenter: true }, { id: 'Travail' }], links: [{ source: 'Léo', target: 'Travail' }] }),
@@ -277,7 +279,7 @@ test('style ChatGPT : aucune couleur vive dans la fenêtre (plus de violet ni de
 })
 
 // Étape 540 (Léo, capture de ChatGPT : « les modes en haut, en bas les conversations, et pas 2 colonnes ») : UNE
-// colonne — remplace la disposition façon Codex de l'étape 269. Les écrans sans liste (Vocal, Duel, Classement, Cerveau)
+// colonne — remplace la disposition façon Codex de l'étape 269. Les écrans sans liste (Vocal, Classement, Cerveau)
 // gardent la colonne, sans liste ; repliée, elle redevient la barre d'icônes.
 test('façon ChatGPT : une seule colonne — modes en haut, liste au milieu, outils en bas ; pas de liste en Vocal ni dans le Cerveau', options, async () => {
   await withPage(async (page) => {
@@ -286,8 +288,13 @@ test('façon ChatGPT : une seule colonne — modes en haut, liste au milieu, out
     assert.ok(rail0.width >= 250 && rail0.width <= 270, `colonne de ${rail0.width}px`)
     // Étape 273 : pas de bouton Widget. Étape 355 puis Léo : Duel et Classement derrière « Plus ». Étape 437 : Machine ;
     // étape 474 : « Support » (le Discord de Jaris), en bas. Étape 541 : « Tâches planifiées », sous les modes.
-    // Étape 546 : « Nouveautés », en tête du groupe du bas.
-    assert.equal(await page.locator('.app-rail .rail__item').count(), 12, 'les 5 modes, « Plus », « Tâches planifiées » et les 5 outils')
+    // Étape 546 : « Nouveautés », en tête du groupe du bas. Étape 555 : Duel retiré, plus de « Plus » — le Classement est
+    // un mode de la barre comme les autres.
+    assert.equal(await page.locator('.app-rail .rail__item').count(), 12, 'les 6 modes (Classement compris), « Tâches planifiées » et les 5 outils')
+    assert.deepEqual(
+      await page.locator('.app-rail .app-rail__group:not(.app-rail__group--tasks):not(.app-rail__group--end) .rail__label').allTextContents(),
+      ['Vocal', 'Chat', 'Code', 'Image', 'Vidéo', 'Classement']
+    )
     assert.equal(await page.locator('.app-rail .app-rail__group--tasks .rail__item').count(), 1, 'entrée « Tâches planifiées »')
     assert.deepEqual(await page.locator('.app-rail__group--end .rail__label').allTextContents(), ['Nouveautés', 'Machine', 'Cerveau', 'Support', 'Options'])
     const support = page.locator('.app-rail__group--end a.rail__item:has-text("Support")')
@@ -319,12 +326,10 @@ test('façon ChatGPT : une seule colonne — modes en haut, liste au milieu, out
     assert.equal(await bg('.app-rail .rail__item--active'), 'rgba(0, 0, 0, 0)', 'le mode en cours a un fond')
     assert.equal(await bg('.app-rail .panel__new .workspace__new'), 'rgba(0, 0, 0, 0)', '« Nouvelle conversation » a un fond')
     assert.equal(await page.$eval('.app-rail .rail__item--active', (el) => getComputedStyle(el).fontWeight), '650', 'mode en cours en gras')
-    for (const [label, listed] of [['Vocal', false], ['Chat', true], ['Code', true], ['Image', true], ['Duel', false], ['Classement', false], ['Options', true], ['Cerveau', false], ['Vocal', false], ['Chat', true]]) {
+    // Étape 555 : plus d'écran Duel ; le Classement s'ouvre d'un clic, comme les autres modes.
+    for (const [label, listed] of [['Vocal', false], ['Chat', true], ['Code', true], ['Image', true], ['Classement', false], ['Options', true], ['Cerveau', false], ['Vocal', false], ['Chat', true]]) {
       if (await page.isVisible('.rail__item:has-text("Retour à Jaris")')) await page.click('.rail__item:has-text("Retour à Jaris")')
-      if (label === 'Duel' || label === 'Classement') {
-        await page.click('.rail__more .rail__item')
-        await page.click(`.rail__menu-item:has-text("${label}")`)
-      } else await page.click(`.rail__item:has-text("${label}")`)
+      await page.click(`.rail__item:has-text("${label}")`)
       await page.waitForTimeout(250)
       assert.deepEqual(await page.locator('.app-rail').boundingBox(), rail0, `colonne changée sur l’écran ${label}`)
       assert.equal(await page.isVisible('.app-sidebar'), listed, `liste ${listed ? 'absente' : 'affichée'} sur l’écran ${label}`)
@@ -410,28 +415,27 @@ test("étape 392 : l'orbe de la barre de titre est animée et prend la couleur d
   })
 })
 
-// Léo : « à la place de Duel, mets "…" pour ouvrir et pouvoir cliquer sur Duel ou Classement ».
-test('« … » ouvre un menu Duel / Classement ; le Classement montre le tableau de tous les modèles', options, async () => {
+// Léo : « à la place de Duel, mets "…" pour ouvrir et pouvoir cliquer sur Duel ou Classement ». Étape 555 (Léo : « on
+// enlève les scores duel et les duels ») : le Duel est retiré, et le menu « … » avec lui — le Classement devient un bouton
+// direct de la barre, à la suite des modes, et montre toujours le tableau de tous les modèles.
+test('Classement : un bouton direct de la barre (plus de « … » ni de Duel) ; il montre le tableau de tous les modèles', options, async () => {
   await withPage(async (page) => {
     await page.waitForSelector('.rail__item')
-    assert.equal(await page.locator('.app-rail .rail__item:has-text("Duel")').count(), 0, 'Duel ne doit plus être directement dans la barre')
-    assert.equal(await page.$('.rail__menu'), null, 'menu fermé au départ')
-    await page.click('.rail__more .rail__item')
-    const items = await page.$$eval('.rail__menu-item', (els) => els.map((el) => el.textContent?.trim()))
-    assert.deepEqual(items, ['Duel', 'Classement'])
-    // Le menu sort de la barre (qui coupe ce qui la dépasse) : il doit être entièrement visible, à droite d'elle.
-    const rail = await page.locator('.app-rail').boundingBox()
-    const menu = await page.locator('.rail__menu').boundingBox()
-    assert.ok(menu.x >= rail.x + rail.width - 1 && menu.width > 100, JSON.stringify({ rail, menu }))
-    // Échap ferme sans rien choisir.
-    await page.keyboard.press('Escape')
-    assert.equal(await page.$('.rail__menu'), null)
-    await page.click('.rail__more .rail__item')
-    await page.click('.rail__menu-item:has-text("Classement")')
-    await page.waitForSelector('.options-page--models')
-    assert.equal(await page.$('.rail__menu'), null, 'le menu se ferme après le choix')
-    assert.equal(await page.getAttribute('.rail__more .rail__item', 'aria-expanded'), 'false')
-    assert.ok(await page.$('.rail__more .rail__item--active'), '« … » marqué actif sur le Classement')
+    assert.equal(await page.locator('.app-rail .rail__item:has-text("Duel")').count(), 0, 'le Duel est revenu dans la barre')
+    assert.equal(await page.locator('.rail__more, .rail__menu, .app-rail [aria-haspopup="menu"]').count(), 0, 'le menu « … » est revenu')
+    const ranking = page.locator('.app-rail .rail__item:has-text("Classement")')
+    assert.equal(await ranking.count(), 1)
+    assert.equal(await ranking.getAttribute('title'), 'Classement des modèles')
+    // Trouvable : visible, à la suite de Vidéo, de la même taille que les autres modes.
+    assert.ok(await ranking.isVisible(), 'bouton Classement caché')
+    const [video, box] = [await page.locator('.app-rail .rail__item:has-text("Vidéo")').boundingBox(), await ranking.boundingBox()]
+    assert.ok(box.y > video.y, 'le Classement suit les autres modes')
+    assert.deepEqual([box.width, box.height], [video.width, video.height], 'même taille que les autres modes')
+    await ranking.click()
+    await page.waitForSelector('.options-page--models .options-menu__model-overview')
+    assert.equal(await page.locator('.options-page--models tbody tr').count(), 1, 'le tableau de tous les modèles')
+    assert.equal(await ranking.getAttribute('aria-current'), 'page', 'Classement marqué comme l’écran affiché')
+    assert.equal(await page.$eval('.app-header__title', (el) => el.textContent || el.dataset.label), 'Classement des modèles')
   })
 })
 

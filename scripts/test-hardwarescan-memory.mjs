@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { ugiTable } from './verified-scores-for-tests.mjs'
+import { scoresModule } from './verified-scores-for-tests.mjs'
 import { createRequire } from 'node:module'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
@@ -11,23 +11,29 @@ import { withI18n } from './i18n-test-module.mjs'
 /**
  * Étape 534 (Léo : « choisir la RAM à ajouter, ou juste 100 % VRAM pour être plus rapide, ou plus lent mais plus de
  * modèles », réponses : « 3 choix simples », « tous les rôles ») : Le plus rapide (carte seule), Équilibré (comme avant),
- * Le plus de modèles (carte + RAM pour tous les rôles et tous les modèles). Notes UGI fictives, carte de 8 Go, 32 Go de RAM.
+ * Le plus de modèles (carte + RAM pour tous les rôles et tous les modèles). Notes fictives (étape 555 : table au format
+ * de shared/modelScores.ts au lieu d'UGI, sur des modèles encore au catalogue), carte de 10 Go, 32 Go de RAM.
  */
 const nodeRequire = createRequire(import.meta.url)
 const source = ts.transpileModule(readFileSync(new URL('../electron/services/hardwareScan.ts', import.meta.url), 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
 }).outputText
 
-// qwen3.5:4b tient sur la carte ; qwen3.5:9b (7,7 Go chargé) non ; gpt-oss:20b est fait pour déborder sur la RAM ;
-// gemma4:31b ne déborde qu'en « Le plus de modèles ».
-// qwen3.5:0.8b : le plus léger noté, pour que le repli des toutes petites cartes (étape 332) ne décide pas à la place.
-const UGI = ugiTable({ 'qwen3.5:0.8b': 6, 'qwen3.5:4b': 20, 'qwen3.5:9b': 25, 'gpt-oss:20b': 27, 'gemma4:31b': 39 })
+// Mémoire chargée (contexte 16 384, MODEL_MEMORY_16K_GB) : gemma4:e4b (7,4 Go, lit les images) tient sur une carte de
+// 10 Go ; K2 Horizon 3.7B (5,8 Go) tient aussi sur la carte de 8 Go de Léo ; north-mini-code-1.0 (19,7 Go, texte seul) est
+// fait pour déborder sur la RAM ; gemma4:31b (24,0 Go) ne déborde qu'en « Le plus de modèles ».
+// K2 Horizon 0.9B : le plus léger noté, pour que le repli des toutes petites cartes (étape 332) ne décide pas à la place.
+const K2_TINY = 'hf.co/IFM/K2-Horizon-0.9B-GGUF:Q4_K_M'
+const K2_SMALL = 'hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M'
+const E4B = 'gemma4:e4b'
+const NORTH = 'north-mini-code-1.0'
+const SCORES = scoresModule({ [K2_TINY]: 6, [K2_SMALL]: 15, [E4B]: 20, [NORTH]: 27, 'gemma4:31b': 39 })
 
 const REAL_MARGIN_GB = Number(
   /export const RESOURCE_SAFETY_MARGIN_GB = (\d+)/.exec(readFileSync(new URL('../electron/services/systemResources.ts', import.meta.url), 'utf8'))[1]
 )
 
-function setup({ vramMib = 8 * 1024, ramGb = 32 } = {}) {
+function setup({ vramMib = 10 * 1024, ramGb = 32 } = {}) {
   const exec = (_cmd, opts, cb) => (typeof opts === 'function' ? opts : cb)(null, '', '')
   exec[promisify.custom] = (cmd) =>
     // nvidia-smi : la carte (nom, taille), ou sa mémoire libre et sa température (3 Go libres, 60 °C).
@@ -35,11 +41,11 @@ function setup({ vramMib = 8 * 1024, ramGb = 32 } = {}) {
   const modules = {
     child_process: { exec },
     fs: {
-      readFileSync: (path) => {
-        if (String(path).includes('ugi-scores.md')) return UGI
+      readFileSync: () => {
         throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' })
       }
     },
+    '../../shared/modelScores': SCORES,
     '../paths': { resourcesRoot: () => '/fake/resources' },
     './dataLocation': { getDataRoot: () => '/fake/data' },
     // Étape 536 : la VRAIE marge (16 Go, relue dans systemResources.ts) — une fausse marge de 4 Go cachait qu'un PC de
@@ -61,11 +67,11 @@ const picks = async (memoryMode, machine) => {
 test('étape 534 : Équilibré = comme avant (sans réglage), Moyen sur la carte, Élevé et Code débordent sur la RAM', async () => {
   const before = await picks(undefined)
   assert.deepEqual(await picks('balanced'), before, 'sans réglage = Équilibré')
-  assert.deepEqual(before, { medium: 'qwen3.5:4b', large: 'gpt-oss:20b', vision: 'qwen3.5:4b', code: 'gpt-oss:20b' })
+  assert.deepEqual(before, { medium: E4B, large: NORTH, vision: E4B, code: NORTH })
 })
 
 test('étape 534 : Le plus rapide = tous les rôles sur la carte graphique', async () => {
-  assert.deepEqual(await picks('fast'), { medium: 'qwen3.5:4b', large: 'qwen3.5:4b', vision: 'qwen3.5:4b', code: 'qwen3.5:4b' })
+  assert.deepEqual(await picks('fast'), { medium: E4B, large: E4B, vision: E4B, code: E4B })
 })
 
 test('étape 534 : Le plus de modèles = la RAM pour tous les rôles et tous les modèles', async () => {
@@ -77,17 +83,7 @@ test('étape 534 : sans carte graphique, « Le plus rapide » ne bloque pas tout
   assert.deepEqual(await picks('fast', cardless), await picks('balanced', cardless))
 })
 
-test('étape 534 : les duels suivent le réglage — Le plus rapide ne propose que ce qui tient sur la carte', async () => {
-  const m = setup()
-  const fits = async (memoryMode) =>
-    (await m.getDuelModelList('conversation', { name: 'Léo', memoryMode })).filter((o) => o.reason === null).map((o) => o.model)
-  const fast = await fits('fast')
-  const balanced = await fits('balanced')
-  const models = await fits('models')
-  assert.ok(!fast.includes('gpt-oss:20b') && balanced.includes('gpt-oss:20b'), 'gpt-oss:20b déborde : seulement hors « Le plus rapide »')
-  assert.ok(!balanced.includes('gemma4:31b') && models.includes('gemma4:31b'), 'gemma4:31b : seulement « Le plus de modèles »')
-  assert.ok(fast.length < balanced.length && balanced.length < models.length)
-})
+// Étape 555 : le test « les duels suivent le réglage » est retiré avec les duels (getDuelModelList n'existe plus).
 
 test('étape 536 : la marge de RAM du test est la vraie (16 Go)', () => {
   assert.equal(REAL_MARGIN_GB, 16)
@@ -100,9 +96,11 @@ test('étape 536 : PC de 16 Go (carte de 8 Go) — « Le plus de modèles » gar
   assert.deepEqual(await picks('balanced', léo), fast)
   const models = await picks('models', léo)
   assert.notDeepEqual(models, fast, 'les trois choix donnaient les mêmes modèles')
-  // Carte : 7 Go utilisables ; RAM : 15,9 − 6 = 9,9 Go. gpt-oss:20b (≈ 14 Go chargé) tient, gemma4:31b non.
-  assert.equal(models.large, 'gpt-oss:20b', 'un modèle qui déborde sur la RAM permise')
-  assert.ok(!Object.values(models).includes('gemma4:31b'), 'gemma4:31b dépasse la carte + 9,9 Go')
+  // Carte : 7 Go utilisables ; RAM : 15,9 − 6 = 9,9 Go. gemma4:e4b (7,4 Go chargé) ne tient qu'en débordant ;
+  // north-mini-code-1.0 (19,7 Go) et gemma4:31b (24,0 Go) dépassent la carte + 9,9 Go.
+  assert.equal(fast.large, K2_SMALL, 'sur la carte seule : K2 Horizon 3.7B')
+  assert.equal(models.large, E4B, 'un modèle qui déborde sur la RAM permise')
+  assert.ok(!Object.values(models).includes(NORTH) && !Object.values(models).includes('gemma4:31b'), 'au-delà de la carte + 9,9 Go')
 })
 
 test('étape 536 : en « Le plus de modèles », la mémoire libre de la carte ne remplace plus le modèle choisi', async () => {

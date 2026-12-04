@@ -53,7 +53,9 @@ function bridgeShape() {
   const visit = (node) => {
     if (ts.isPropertySignature(node) && ts.isTypeLiteralNode(node.parent) && ts.isPropertySignature(node.parent.parent) && node.parent.parent.name.getText() === 'jaris') {
       const name = node.name.getText()
-      const signature = checker.getTypeAtLocation(node).getCallSignatures()[0]
+      // Étape 555 : un membre facultatif (`getLanguageState?:`) est « fonction | undefined » : sans getNonNullableType, il
+      // n'avait pas de signature, passait pour asynchrone, et l'écran tournait en anglais (« 1.7 Go », « December 4 »).
+      const signature = checker.getNonNullableType(checker.getTypeAtLocation(node)).getCallSignatures()[0]
       if (!signature) return
       if (name.startsWith('on')) return void shape.events.push(name)
       let returned = signature.getReturnType()
@@ -87,7 +89,7 @@ const list = () => ({ conversations: conversations.map((c) => ({ ...c })), activ
 const replies = ['D’accord.', 'Voici une liste :\n\n1. un\n2. deux', '| a | b |\n|---|---|\n| 1 | 2 |', 'Un très long mot ' + 'x'.repeat(400), '# Titre\n\nTexte **gras** et [lien](https://example.com).']
 let sending = 0
 export const FAKES: Fakes = {
-  getProfile: { startup: true, value: () => ({ name: 'Léo', capacityScanDone: true, models: { flash: 'qwen3:1.7b', medium: 'qwen3.5:4b', large: 'muse-glimmer:30b' }, theme: 'system', changelogSeen: '0.0.0' }) },
+  getProfile: { startup: true, value: () => ({ name: 'Léo', capacityScanDone: true, models: { flash: 'lfm3:1.7b', medium: 'hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M', large: 'hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M' }, theme: 'system', changelogSeen: '0.0.0' }) },
   getRuntimeSetupStatus: { startup: true, value: () => ({ ready: true, pythonReady: true, ollamaReady: true }) },
   getSetupStatus: { startup: true, value: () => ({ ready: true, missing: [] }) },
   getStartupState: { startup: true, value: () => ({ ready: true, timedOut: false, steps: [] }) },
@@ -120,9 +122,22 @@ export const FAKES: Fakes = {
   getVideoStudioStatus: { startup: true, value: () => ({ supported: true, capable: true, reason: null, qualities: [{ id: 'q6', label: 'Q6', installed: true, downloadLabel: '9 Go' }] }) },
   getMemoryGraph: { startup: true, value: () => ({ nodes: [{ id: 'Léo', isCenter: true }, { id: 'Travail' }], links: [{ source: 'Léo', target: 'Travail' }] }) },
   machineGet: { startup: true, value: () => ({ saved: null, connected: false, connecting: false, version: null, error: null, freeDiskGb: null, busy: null }) },
-  getModelOverview: { startup: true, value: () => ({ vramGb: 8, codeModel: 'qwen2.5-coder:7b', entries: [
-    { model: 'qwen3:1.7b', vramGb: 2, category: 'Rapide', readsImages: false, usedIn: ['Rapide'], ugi: 12, localSpeed: 40, localSpeedKind: 'measured', duels: {} },
-    { model: 'qwen3.5:4b', vramGb: 4, category: 'Rapide', readsImages: true, usedIn: ['Médium'], ugi: 20, localSpeed: null, localSpeedKind: null, duels: { conversation: { points: 12, duels: 3 } } }
+  // Étape 555 : le vrai catalogue (14 modèles notés par Artificial Analysis), leurs vitesses publiées (RTX 3070).
+  getModelOverview: { startup: true, value: () => ({ vramGb: 8, codeModel: 'hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M', entries: [
+    { model: "lfm3:1.7b", vramGb: 1.7, category: "Rapide", readsImages: false, usedIn: ["Faible"], intelligence: 6, localSpeed: 150, localSpeedKind: 'published', quantization: "Q4_K_M" },
+    { model: "hf.co/IFM/K2-Horizon-0.9B-GGUF:Q4_K_M", vramGb: 1.7, category: "Rapide", readsImages: false, usedIn: [], intelligence: 3, localSpeed: 227.8, localSpeedKind: 'published', quantization: "Q4_K_M" },
+    { model: "hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M", vramGb: 5.8, category: "Moyen", readsImages: false, usedIn: ["Moyen","Élevé","Code"], intelligence: 8, localSpeed: 69.4, localSpeedKind: 'published', quantization: "Q4_K_M" },
+    { model: "gemma4:e4b", vramGb: 7.4, category: "Moyen", readsImages: true, usedIn: [], intelligence: 5, localSpeed: 89.5, localSpeedKind: 'published', quantization: "Q4_K_M" },
+    { model: "hf.co/IFM/K2-Horizon-7B-GGUF:Q4_K_M", vramGb: 8.3, category: "Moyen", readsImages: false, usedIn: [], intelligence: 11, localSpeed: 29, localSpeedKind: 'published', quantization: "Q4_K_M" },
+    { model: "muse-glimmer:30b", vramGb: 19.2, category: "Puissant", readsImages: true, usedIn: [], intelligence: 6, localSpeed: 4, localSpeedKind: 'published', quantization: "Q4_K_M" },
+    { model: "qwen3.8:27b", vramGb: 19.6, category: "Puissant", readsImages: true, usedIn: [], intelligence: 18, localSpeed: 4.7, localSpeedKind: 'published', quantization: "Q4_K_M" },
+    { model: "north-mini-code-1.0", vramGb: 19.7, category: "Puissant", readsImages: false, usedIn: [], intelligence: 3, localSpeed: 32.2, localSpeedKind: 'published', quantization: "Q4_K_M" },
+    { model: "gemma4:26b", vramGb: 19.9, category: "Puissant", readsImages: true, usedIn: ["Vision"], intelligence: 4, localSpeed: 37.1, localSpeedKind: 'published', quantization: "Q4_K_M" },
+    { model: "inkling-2-mini:26b-a5b-iq4_NL", vramGb: 23.1, category: "Puissant", readsImages: true, usedIn: [], intelligence: 20, localSpeed: 9.6, localSpeedKind: 'published', quantization: "IQ4_NL" },
+    { model: "gemma4:31b", vramGb: 24, category: "Puissant", readsImages: true, usedIn: [], intelligence: 4, localSpeed: 5, localSpeedKind: 'published', quantization: "Q4_K_M" },
+    { model: "nemotron-3.5-lightning:30b", vramGb: 24.7, category: "Puissant", readsImages: false, usedIn: [], intelligence: 6, localSpeed: 33.4, localSpeedKind: 'published', quantization: "Q4_K_M" },
+    { model: "hf.co/bartowski/Nanbeige_Nanbeige4.3-33B-GGUF:Q4_K_M", vramGb: 25.3, category: "Puissant", readsImages: false, usedIn: [], intelligence: 20, localSpeed: 3.3, localSpeedKind: 'published', quantization: "Q4_K_M" },
+    { model: "hf.co/IFM/K2-Horizon-32B-GGUF:Q4_K_M", vramGb: 25.8, category: "Puissant", readsImages: false, usedIn: [], intelligence: 14, localSpeed: 3.2, localSpeedKind: 'published', quantization: "Q4_K_M" }
   ] }) },
   getErrorReports: { startup: true, value: () => ({ asked: true, enabled: false }) },
   scheduledTasksList: { startup: true, value: () => ({ tasks: [], running: null }) },
@@ -130,22 +145,20 @@ export const FAKES: Fakes = {
   listAudioInputDevices: { startup: true, value: () => [{ index: 0, name: 'Micro' }, { index: 3, name: 'Casque USB' }] },
   getConversationHistory: { startup: true, value: () => [] },
   getLaunchAtStartup: { startup: true, value: () => ({ supported: true, enabled: false, blockedByWindows: false }) },
-  duelHistory: { startup: true, value: () => [] },
-  duelRankings: { startup: true, value: () => [] },
-  duelReviews: { startup: true, value: () => [] },
-  claudeKeyStatus: { startup: true, value: () => ({ saved: false, last4: null }) },
-  getModelChoice: { startup: true, value: () => ({ selected: null, installed: ['qwen3:1.7b', 'qwen3.5:4b'], autoModel: null, thinking: null, roles: [
-    { value: 'role:flash', label: 'Faible', model: 'qwen3:1.7b', installed: true },
-    { value: 'role:medium', label: 'Moyen', model: 'qwen3.5:4b', installed: true }
+  getModelChoice: { startup: true, value: () => ({ selected: null, installed: ['lfm3:1.7b', 'hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M'], autoModel: null, thinking: null, roles: [
+    { value: 'role:flash', label: 'Faible', model: 'lfm3:1.7b', installed: true },
+    { value: 'role:medium', label: 'Moyen', model: 'hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M', installed: true }
   ] }) },
   getPhoneAccess: { startup: true, value: () => ({ state: 'off', devices: [] }) },
   getModelsLocationStatus: { startup: true, value: () => ({ root: 'D:\\Jaris', items: [{ label: 'Modèles', path: 'D:\\Jaris\\models' }] }) },
   getMyModelPicks: { startup: true, value: () => {
-    const entry = (model: string, vramGb: number) => ({ model, vramGb, category: 'Rapide' as const, readsImages: false, usedIn: [], ugi: 15, localSpeed: null, localSpeedKind: null, duels: {} })
-    return { gpuName: 'NVIDIA GeForce RTX 4060', vramGb: 8, ramGb: 32, flash: entry('qwen3:1.7b', 2), medium: entry('qwen3.5:4b', 4), large: entry('muse-glimmer:30b', 20), vision: entry('qwen3.5:4b', 4), code: entry('qwen2.5-coder:7b', 6), upgrades: {}, installCheck: { notInstalled: [], otherInstalled: [] } }
+    // Étape 555 : les vrais choix de Jaris (Équilibré) pour une carte de 8 Go et 32 Go de RAM, notes et vitesses publiées.
+    const entry = (model: string, vramGb: number, intelligence: number, localSpeed: number, readsImages = false) => ({ model, vramGb, category: 'Rapide' as const, readsImages, usedIn: [], intelligence, localSpeed, localSpeedKind: 'published' as const })
+    const k2 = entry('hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M', 5.8, 8, 69.4)
+    return { gpuName: 'NVIDIA GeForce RTX 3070', vramGb: 8, ramGb: 32, flash: entry('lfm3:1.7b', 1.7, 6, 150), medium: k2, large: k2, vision: entry('gemma4:26b', 19.9, 4, 37.1, true), code: k2, upgrades: {}, installCheck: { notInstalled: [], otherInstalled: ['qwen3.5:9b'] } }
   } },
   checkForUpdate: { value: () => ({ status: null, error: null }) },
-  getSpeedTestModels: { startup: true, value: () => [{ model: 'qwen3:1.7b', sizeGb: 1.4, installed: true, speed: 40, testedAt: null, published: true }] }
+  getSpeedTestModels: { startup: true, value: () => [{ model: 'lfm3:1.7b', sizeGb: 1.1, installed: true, speed: 150, testedAt: null, published: true }] }
 }
 `
 

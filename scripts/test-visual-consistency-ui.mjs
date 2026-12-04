@@ -15,8 +15,9 @@ import test from 'node:test'
  *  - la roue d'attente gris foncé fixe était invisible sur le micro en sombre et sur l'envoi en clair ;
  *  - l'envoi occupé paraissait désactivé (opacité 0,3 : sa règle était écrasée plus bas) ;
  *  - Code à 760 px : le texte d'aide passait à la ligne dans un champ d'une ligne (coupé à mi-hauteur) ;
- *  - Classement à 760 px : deux colonnes cachées (tableau de 716 px dans 627) ;
- *  - « … » de la barre d'icônes plus pâle que ses voisines, sans état visible quand son menu est ouvert.
+ *  - Classement à 760 px : deux colonnes cachées (tableau de 716 px dans 627).
+ * Étape 555 : le menu « … » de la barre d'icônes (Duel, Classement) n'existe plus — le Duel est retiré, le Classement est
+ * un bouton de la barre comme les autres modes ; son test (« … » aussi intense que ses voisines) est retiré avec lui.
  */
 let chromium = null
 try {
@@ -57,11 +58,12 @@ const known = {
   getVideoStudioStatus: async () => ({ supported: true, capable: true, reason: null, qualities: [{ id: 'q', label: 'Q', installed: true, downloadLabel: '0 o' }] }),
   getMemoryGraph: async () => ({ nodes: [{ id: 'Léo', isCenter: true }, { id: 'Travail' }], links: [{ source: 'Léo', target: 'Travail' }] }),
   machineGet: async () => ({ saved: null, connected: false, connecting: false, version: null, error: null, freeDiskGb: null, busy: null }),
-  // Le Classement : les dix colonnes, avec des points de duel (et leur nombre de duels) dans les trois catégories.
+  // Le Classement. Étape 555 : au format réel (ModelOverviewEntry) — les notes d'Artificial Analysis à la place de la note
+  // UGI et des points de duel, et des vitesses publiées (« GeForce RTX 3070 » écrit dessous) ou mesurées (« ce PC »).
   getModelOverview: async () => ({ vramGb: 8, codeModel: 'qwen2.5-coder:7b', entries: [
-    { model: 'ministral-3:3b', vramGb: 3, category: 'Rapide', readsImages: true, usedIn: ['Rapide', 'Médium'], ugi: 13.5, omniscience: -64, duels: { code: { points: 120.4, duels: 3 }, conversation: { points: 0, duels: 2 } } },
-    { model: 'qwen3:1.7b', vramGb: 2, category: 'Rapide', readsImages: false, usedIn: [], ugi: null, omniscience: -77.5, duels: { agent: { points: -10, duels: 10 } } },
-    { model: 'gemma4:31b', vramGb: 20, category: 'Puissant', readsImages: true, usedIn: ['Vision'], ugi: 38.91, omniscience: -47.9, duels: { agent: { points: 64, duels: 25 } } }
+    { model: 'ministral-3:3b', vramGb: 3, category: 'Rapide', readsImages: true, usedIn: ['Rapide', 'Médium'], intelligence: 13.5, localSpeed: 88.2, localSpeedKind: 'published' },
+    { model: 'qwen3:1.7b', vramGb: 2, category: 'Rapide', readsImages: false, usedIn: [], intelligence: null, localSpeed: 160, localSpeedKind: 'measured' },
+    { model: 'gemma4:31b', vramGb: 20, category: 'Puissant', readsImages: true, usedIn: ['Vision'], intelligence: 38.91, localSpeed: 21.4, localSpeedKind: 'published' }
   ] })
 }
 window.jaris = new Proxy(known, {
@@ -145,9 +147,9 @@ async function withPage(colorScheme, width, run) {
 }
 
 const openMode = (page, label) => page.click(`.app-rail .rail__item:has-text("${label}")`)
+// Étape 555 : « Classement » est un bouton direct de la barre (plus de menu « … »).
 const openRanking = async (page) => {
-  await page.click('.app-rail .rail__item[aria-haspopup="menu"]')
-  await page.click('.rail__menu-item:has-text("Classement")')
+  await openMode(page, 'Classement')
   await page.waitForSelector('.options-menu__model-overview tbody tr')
 }
 
@@ -248,7 +250,9 @@ for (const scheme of ['dark', 'light']) {
   })
 
   // Étape 475 : avec « Duels Vision ». Étape 533 : huit colonnes (la note UGI remplace nos quatre colonnes de scores).
-  test(`${scheme} : à 760 px, les huit colonnes du Classement sont visibles, « Duels : 3 » d'un seul tenant`, options, async () => {
+  // Étape 555 : quatre colonnes (Modèle, VRAM, note d'Artificial Analysis, Vitesse) ; la machine de mesure écrite sous la
+  // vitesse (« GeForce RTX 3070 », « ce PC ») tient sur une ligne, comme « Duels : 3 » avant elle, et dans sa case.
+  test(`${scheme} : à 760 px, les colonnes du Classement sont visibles, « GeForce RTX 3070 » d'un seul tenant`, options, async () => {
     await withPage(scheme, 760, async (page) => {
       await openRanking(page)
       const table = await page.evaluate(() => {
@@ -258,55 +262,21 @@ for (const scheme of ['dark', 'light']) {
         return {
           columns: t.querySelectorAll('thead th').length,
           hidden: [...t.querySelectorAll('thead th')].filter((th) => th.getBoundingClientRect().right > box.right + 1).map((th) => th.textContent.trim()),
-          counts: [...document.querySelectorAll('.options-menu__duel-count')].map(lines)
+          sources: [...document.querySelectorAll('.options-menu__speed-source')].map((el) => {
+            const cell = el.closest('td, th').getBoundingClientRect()
+            const r = el.getBoundingClientRect()
+            return { text: el.textContent, lines: lines(el), inside: r.left >= cell.left - 0.5 && r.right <= cell.right + 0.5 }
+          })
         }
       })
-      assert.equal(table.columns, 8)
+      assert.equal(table.columns, 4)
       assert.deepEqual(table.hidden, [], `colonnes cachées : ${table.hidden.join(', ')}`)
-      assert.ok(table.counts.length >= 4 && table.counts.every((n) => n === 1), `« Duels : n » sur ${table.counts.join(', ')} lignes`)
-    })
-  })
-
-  test(`${scheme} : « … » a l'intensité des autres icônes, et un état visible quand son menu est ouvert`, options, async () => {
-    await withPage(scheme, 1200, async (page) => {
-      // Encre réellement dessinée par chaque icône (somme de l'opacité de ses pixels), sur un canvas : des points de
-      // 1,3 px paraissaient plus pâles que les traits des autres icônes, à la même couleur.
-      const ink = await page.evaluate(async () => {
-        const measure = async (svg) => {
-          const clone = svg.cloneNode(true)
-          clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg')
-          clone.setAttribute('stroke', '#000')
-          const image = new Image()
-          image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(clone.outerHTML)}`
-          await image.decode()
-          const canvas = document.createElement('canvas')
-          canvas.width = 20
-          canvas.height = 20
-          const context = canvas.getContext('2d')
-          context.drawImage(image, 0, 0, 20, 20)
-          const data = context.getImageData(0, 0, 20, 20).data
-          let sum = 0
-          for (let i = 3; i < data.length; i += 4) sum += data[i] / 255
-          return sum
-        }
-        const items = [...document.querySelectorAll('.app-rail .rail__item')]
-        const more = items.find((el) => el.getAttribute('aria-haspopup'))
-        const others = items.filter((el) => el !== more).slice(0, 5)
-        const values = await Promise.all(others.map((el) => measure(el.querySelector('svg'))))
-        return { more: await measure(more.querySelector('svg')), others: values }
-      })
-      const average = ink.others.reduce((s, v) => s + v, 0) / ink.others.length
-      assert.ok(ink.more >= average * 0.25, `« … » : ${ink.more.toFixed(1)} px d'encre, contre ${average.toFixed(1)} en moyenne pour les autres icônes`)
-
-      const background = (selector) => page.$eval(selector, (el) => getComputedStyle(el).backgroundColor)
-      assert.equal(await background('.app-rail .rail__item[aria-haspopup="menu"]'), 'rgba(0, 0, 0, 0)', 'fermé : pas d’état actif')
-      await page.click('.app-rail .rail__item[aria-haspopup="menu"]')
-      await page.waitForSelector('.rail__menu')
-      await page.mouse.move(600, 400)
-      assert.equal(await page.getAttribute('.app-rail .rail__item[aria-haspopup="menu"]', 'aria-expanded'), 'true')
-      // Étape 540 : colonne ouverte, le mode actif n'a plus de fond (seule la conversation ouverte en a un) ; le menu
-      // ouvert, lui, garde un fond visible.
-      assert.notEqual(await background('.app-rail .rail__item[aria-haspopup="menu"]'), 'rgba(0, 0, 0, 0)', 'menu ouvert : un état visible')
+      // Étape 555 (Léo) : « GeForce RTX 3070 » une fois, sous le titre ; « ce PC » sous la vitesse mesurée ici.
+      assert.deepEqual(table.sources.map((s) => s.text), ['GeForce RTX 3070', 'ce PC'])
+      for (const source of table.sources) {
+        assert.equal(source.lines, 1, `« ${source.text} » sur ${source.lines} lignes`)
+        assert.ok(source.inside, `« ${source.text} » dépasse de sa case`)
+      }
     })
   })
 }

@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import { loadTsModule } from './load-ts-module.mjs'
 
 /**
  * Étape 531 : le vrai fichier de scores liste les 54 modèles « à remesurer » (test refait exactement comme Jaris). Les
@@ -13,10 +14,14 @@ export const REAL_SCORES_FILE = readFileSync(new URL('./verified-tool-scores.md'
 export const SCORES_WITHOUT_REMEASURE = withoutRemeasure(REAL_SCORES_FILE)
 
 /**
- * Étape 533 : les notes UGI du dépôt (scripts/ugi-scores.md), et un petit fichier de notes fait à la main pour un test
- * de mécanique : `ugiTable({ 'qwen3.5:4b': 20 })`.
+ * Étape 555 (notes d'Artificial Analysis à la place d'UGI) : le VRAI module des notes (shared/modelScores.ts), et une
+ * petite table faite à la main pour un test de mécanique : `scoresModule({ 'gemma4:e4b': 20 })` — une seule note pour tous
+ * les rôles, Code compris. À fournir sous '../../shared/modelScores' au hardwareScan.ts chargé par le test.
  */
-export const REAL_UGI_FILE = readFileSync(new URL('./ugi-scores.md', import.meta.url), 'utf8')
-export function ugiTable(scores) {
-  return ['## UGI — NatInt', '', '| Modèle | NatInt |', '|---|---|', ...Object.entries(scores).map(([model, value]) => `| ${model} | ${value} |`)].join('\n')
+export const REAL_SCORES_MODULE = loadTsModule('shared/modelScores.ts')
+export function scoreTable(notes) {
+  return Object.fromEntries(Object.entries(notes).map(([model, value]) => [model, { sourceName: model, intelligence: value }]))
+}
+export function scoresModule(notes) {
+  return { ...REAL_SCORES_MODULE, MODEL_SCORES: scoreTable(notes) }
 }

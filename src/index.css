@@ -1577,8 +1577,8 @@ p.capacity-scan__tier-missing {
 
 /* Étape 533 : d'où viennent les notes de départ (UGI, licence Apache 2.0 : la source est citée), sous « Mes modèles » et
    sous le Classement — discret, comme la légende, mais toujours visible. */
-.ugi-source,
-.app__onboarding .ugi-source {
+.scores-source,
+.app__onboarding .scores-source {
   margin: 6px 2px 0;
   font-size: 12px;
   line-height: 1.45;
@@ -1586,7 +1586,7 @@ p.capacity-scan__tier-missing {
   color: var(--hud-text-faint);
 }
 
-.ugi-source a {
+.scores-source a {
   color: inherit;
   text-decoration: underline;
 }
@@ -13647,4 +13647,13 @@ input.reply-ui__field-input {
   justify-content: center;
   color: var(--hud-text-dim);
   border: 1px solid var(--hud-line);
+}
+
+/* Étape 555 (Léo : « dans vitesse ajoute GeForce RTX 3070 ») : la machine de mesure, sous le chiffre de vitesse. */
+.options-menu__speed-source {
+  display: block;
+  font-size: 12px;
+  line-height: 1.2;
+  color: var(--hud-text-faint);
+  white-space: nowrap;
 }

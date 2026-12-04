@@ -134,7 +134,8 @@ test('étape 534 : le choix des modèles lit le réglage du profil, partout où 
   const scan = readFileSync(new URL('../electron/services/hardwareScan.ts', import.meta.url), 'utf8')
   // Étape 537 : le 6e calcul compare les trois réglages (« mêmes modèles ») — il reçoit chaque réglage, pas le profil.
   const calls = (scan.match(/computeModelPicks\(vramGb[^\r\n]*/g) ?? []).filter((call) => !/, mode\)$/.test(call))
-  assert.equal(calls.length, 5)
+  // Étape 555 : 4 calculs (le 5e, celui des modèles du Duel, est retiré avec lui).
+  assert.equal(calls.length, 4)
   for (const call of calls) assert.match(call, /profile\?\.memoryMode\)$/, call)
   assert.match(readFileSync(new URL('../electron/services/codeGenerator.ts', import.meta.url), 'utf8'), /pickBestCodeModel\(profile\)/)
 })

@@ -20,10 +20,10 @@ function loadConfig() {
   })
 }
 
-const duel = loadTsModule('shared/duel.ts')
-const machine = loadTsModule('shared/machine.ts', { './duel': duel })
+// Étape 555 : le Duel retiré, machine.ts porte lui-même ses bornes et la lecture de l'adresse (ex-shared/duel.ts).
+const machine = loadTsModule('shared/machine.ts')
 
-test('l’adresse des modèles : ce PC, sauf dans une portée explicite (Duel, Analyse)', async () => {
+test('l’adresse des modèles : ce PC, sauf dans une portée explicite (Analyse)', async () => {
   const config = loadConfig()
   const local = config.config.ollama.host
   assert.equal(config.config.ollama.remote, false)
@@ -76,7 +76,6 @@ function loadService({ reachable = true, onVersion = null } = {}) {
   const service = loadTsModule('electron/services/remoteMachine.ts', {
     '../config': config,
     '../../shared/machine': machine,
-    '../../shared/duel': duel,
     './ollama': ollama,
     './profileStore': { getProfile: async () => profile, patchProfile: async (change) => calls.patched.push(change) }
   })
@@ -204,4 +203,42 @@ test('une connexion ratée vers une 2e machine laisse la 1re connectée, et ne r
 
 test('une machine sans carte graphique (0 Go) est acceptée', () => {
   assert.equal(machine.parseRemoteMachine({ host: '1.2.3.4', vramGb: 0, ramGb: 64, diskGb: 100 }).vramGb, 0)
+})
+
+// Étape 555 : repris de test-duel-remote.mjs (Duel retiré) — la portée et l'adresse servent toujours à l'Analyse.
+test('l’adresse propre à un travail suit les await et les minuteurs, et ne déborde jamais sur le reste de Jaris', async () => {
+  const config = loadConfig()
+  const LOCAL = config.config.ollama.host
+  const POD = 'https://pod123-11434.proxy.runpod.net'
+  const tick = () => new Promise((resolve) => setImmediate(resolve))
+  const seen = await config.runWithOllamaHost(POD, async () => {
+    const first = config.config.ollama.host
+    await new Promise((resolve) => setTimeout(resolve, 5))
+    const later = config.config.ollama.host
+    const inner = await config.runWithLocalOllama(async () => {
+      await tick()
+      return { host: config.config.ollama.host, remote: config.config.ollama.remote }
+    })
+    return { first, later, inner, remote: config.config.ollama.remote, back: config.config.ollama.host }
+  })
+  assert.deepEqual(seen, { first: POD, later: POD, inner: { host: LOCAL, remote: false }, remote: true, back: POD })
+  assert.equal(config.config.ollama.host, LOCAL)
+})
+
+test('l’adresse d’une machine louée : origine seule, https par défaut pour un nom, http pour une IP, refus du reste', () => {
+  const POD = 'https://pod123-11434.proxy.runpod.net'
+  const n = machine.normalizeRemoteOllamaHost
+  assert.equal(n(' https://pod123-11434.proxy.runpod.net/ '), POD)
+  assert.equal(n('pod123-11434.proxy.runpod.net'), POD, 'collée sans « https:// »')
+  assert.equal(n('https://pod123-11434.proxy.runpod.net/api/tags'), POD, 'un chemin collé en trop est retiré')
+  assert.equal(n('203.0.113.7:11434'), 'http://203.0.113.7:11434')
+  // Étape 525 (Léo, OVH : « 135.125.95.208 » seul ne répondait pas) : l'IP seule reçoit le port d'Ollama.
+  assert.equal(n('135.125.95.208'), 'http://135.125.95.208:11434')
+  assert.equal(n('localhost'), 'http://localhost:11434')
+  assert.equal(n('http://135.125.95.208'), 'http://135.125.95.208')
+  assert.equal(n('135.125.95.208:8080'), 'http://135.125.95.208:8080')
+  assert.equal(n('http://localhost:11500'), 'http://localhost:11500')
+  for (const bad of ['', 'pas une adresse', 'ftp://exemple.com', 'https://moi:secret@exemple.com', 'http://0.0.0.0:11434', 'file:///C:/x']) {
+    assert.equal(n(bad), null, bad)
+  }
 })

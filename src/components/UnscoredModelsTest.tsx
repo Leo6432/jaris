@@ -243,10 +243,10 @@ export default function UnscoredModelsTest({ reloadKey = 0 }: { reloadKey?: numb
         <>
           <div className="duel-picks__tools">
             <button type="button" className="duel-btn" onClick={() => setPicked(models.map((m) => m.model))} disabled={picked.length === models.length}>
-              {t('duel.pick.all')}
+              {t('common.pick.all')}
             </button>
             <button type="button" className="duel-btn" onClick={() => setPicked([])} disabled={picked.length === 0}>
-              {t('duel.pick.none')}
+              {t('common.pick.none')}
             </button>
           </div>
           <ul className="duel-picks options-menu__unscored-picks">

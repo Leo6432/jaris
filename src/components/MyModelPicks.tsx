@@ -6,7 +6,7 @@ import { formatDecimal, t } from '@/lib/i18n'
 import type { MessageKey } from '../../shared/i18n'
 import { shownSpeed, speedSourceLabel } from '../lib/shownSpeed'
 import { imageDownloadGb } from '../../shared/imageModel'
-import { UgiSource } from './UgiSource'
+import { ScoresSource } from './ScoresSource'
 
 interface MyModelPicksProps {
   picks: MyModelPicksData
@@ -39,43 +39,13 @@ function formatSpeed(entry: ModelOverviewEntry): string {
   return speed.value === null ? '—' : `${formatDecimal(speed.value)} tok/s`
 }
 
-/** Points de duel façon Arena (étape 358) : « 0 », « +120 », « -45 ». */
-function formatDuelPoints(points: number): string {
-  const rounded = Math.round(points)
-  return `${rounded > 0 ? '+' : ''}${formatDecimal(rounded === 0 ? 0 : rounded)}`
-}
-
 /**
- * La mesure qui décide pour ce rôle : les points de duel (étape 355). Étape 498 : plus aucune note d'Artificial Analysis
- * (Intelligence, Terminal-Bench, Omniscience) — « — » quand le calcul de la note n'est pas fourni (écran d'installation).
+ * Étape 555 (Léo : « on utilise Artificial Analysis ») : la note qui choisit le modèle — l'Intelligence Index v5.0.2,
+ * la même pour tous les rôles, Code compris. « — » quand Artificial Analysis ne note pas le modèle.
  */
-function formatMeasure(entry: ModelOverviewEntry): { text: string; empty: boolean; title: string } {
-  const base = entry.note?.base
-  if (!base) return { text: '—', empty: true, title: '' }
-  return { text: t('picks.duel', { value: formatDuelPoints(base.points ?? 0) }), empty: false, title: t('picks.duel.title', { count: base.duels ?? 0 }) }
-}
-
-/** Étape 533 : la note UGI du modèle (point de départ du choix), « — » quand UGI ne le note pas. */
-export function formatUgi(ugi: number | null): string {
-  return ugi === null ? '—' : t('picks.ugi', { value: formatDecimal(ugi, 1) })
-}
-
-/**
- * Étape 329, Léo : « ça utilise combien de pourcentage… ». La note du modèle pour ce rôle, facteur par facteur. Étape
- * 533 : force aux duels × note UGI. Les chiffres viennent du calcul qui a choisi le modèle (noteBreakdown,
- * hardwareScan.ts), jamais refaits ici.
- */
-export function formatNoteCalc(entry: ModelOverviewEntry): string | null {
-  const note = entry.note
-  if (!note) return null
-  if (note.ugi === null) return t('picks.calc.noUgi')
-  if (note.total === null || note.base === null) return null
-  const base = note.base
-  const parts = [
-    t('picks.calc.ugi', { value: formatDecimal(note.ugi, 1) }),
-    t('picks.calc.duel', { points: formatDuelPoints(base.points ?? 0), value: formatDecimal(base.value, 2), count: base.duels ?? 0 })
-  ]
-  return t('picks.calc.line', { note: formatDecimal(note.total, 1), parts: parts.join(' × ') })
+export function formatRoleNote(entry: ModelOverviewEntry): string {
+  const value = entry.intelligence
+  return value === null || value === undefined ? '—' : t('picks.note', { value: formatDecimal(value) })
 }
 
 /** "RTX 3070 · 8 Go de VRAM · 32 Go de RAM" — seulement ce qui a vraiment été détecté, jamais inventé. */
@@ -100,7 +70,6 @@ export default function MyModelPicks({ picks, title = t('picks.title'), onDelete
   const [confirming, setConfirming] = useState<string | null>(null)
   const [deleting, setDeleting] = useState<string | null>(null)
   const [deleteError, setDeleteError] = useState<string | null>(null)
-  const [showCalc, setShowCalc] = useState(false)
   const check = beforeInstall ? undefined : picks.installCheck
   // Étape 504 : plus de lignes propres à la voix — elle utilise les modèles du Chat (Vocal fusionné dans la Discussion).
   const rows: { id: string; key: (typeof ROLES)[number]['key']; label: string; entry: ModelOverviewEntry; voice: boolean }[] = ROLES.map(({ key, label }) => ({
@@ -135,8 +104,7 @@ export default function MyModelPicks({ picks, title = t('picks.title'), onDelete
             {rows.map(({ id, key, label, entry, voice }) => {
               const upgrade = voice ? undefined : picks.upgrades[key]
               const missing = voice ? false : check?.notInstalled.includes(key) ?? false
-              const measure = formatMeasure(entry)
-              const calc = showCalc ? formatNoteCalc(entry) : null
+              const note = formatRoleNote(entry)
               return (
                 <Fragment key={id}>
                   <tr>
@@ -152,33 +120,23 @@ export default function MyModelPicks({ picks, title = t('picks.title'), onDelete
                     >
                       {formatSpeed(entry)}
                     </td>
-                    <td className={`capacity-scan__tier-intelligence${measure.empty ? EMPTY : ''}`} title={measure.title}>
-                      {measure.text}
-                    </td>
-                    {/* Étape 533 : la note UGI (point de départ), à la place de nos scores (appel d'outils, demandes). */}
-                    <td className={`capacity-scan__tier-scores${entry.ugi === null ? EMPTY : ''}`} title={t('picks.ugi.title')}>
-                      {formatUgi(entry.ugi)}
+                    <td className={`capacity-scan__tier-intelligence${note === '—' ? EMPTY : ''}`} title={t('picks.note.title')}>
+                      {note}
                     </td>
                   </tr>
-                  {calc && (
-                    <tr className="capacity-scan__tier-upgrade capacity-scan__tier-calc">
-                      <td />
-                      <td colSpan={4}>{calc}</td>
-                    </tr>
-                  )}
                   {/* Étape 138 : la ligne ci-dessus est le modèle RÉELLEMENT utilisé. Quand le meilleur choix
                       est un autre, on le dit ici avec la raison — plus jamais un modèle affiché mais pas utilisé. */}
                   {/* Étape 140 : vérifié auprès d'Ollama — un modèle affiché mais absent du disque est signalé. */}
                   {missing && (
                     <tr className="capacity-scan__tier-upgrade capacity-scan__tier-missing">
                       <td />
-                      <td colSpan={4}>{t('picks.notInstalled')}</td>
+                      <td colSpan={3}>{t('picks.notInstalled')}</td>
                     </tr>
                   )}
                   {upgrade && (
                     <tr className="capacity-scan__tier-upgrade">
                       <td />
-                      <td colSpan={4}>
+                      <td colSpan={3}>
                         {upgrade.blockedReason
                           ? t('picks.upgrade.blocked', { model: formatModelName(upgrade.model), reason: upgrade.blockedReason })
                           : t('picks.upgrade.available', { model: formatModelName(upgrade.model) })}
@@ -198,18 +156,17 @@ export default function MyModelPicks({ picks, title = t('picks.title'), onDelete
                   <td className="capacity-scan__tier-model">{picks.image.model ?? t('picks.noModel')}</td>
                   <td className={`capacity-scan__tier-speed${EMPTY}`}>—</td>
                   <td className={`capacity-scan__tier-intelligence${EMPTY}`}>—</td>
-                  <td className={EMPTY.trim()} />
                 </tr>
                 {!picks.image.model ? (
                   <tr className="capacity-scan__tier-upgrade capacity-scan__tier-missing">
                     <td />
-                    <td colSpan={4}>{t('picks.image.notCapable', { reason: picks.image.reason ?? '' })}</td>
+                    <td colSpan={3}>{t('picks.image.notCapable', { reason: picks.image.reason ?? '' })}</td>
                   </tr>
                 ) : (
                   !beforeInstall && picks.image.installed === false && (
                     <tr className="capacity-scan__tier-upgrade capacity-scan__tier-missing">
                       <td />
-                      <td colSpan={4}>{t('picks.notInstalled.size', { gb: picks.image.quality ? imageDownloadGb(picks.image.quality) : 5 })}</td>
+                      <td colSpan={3}>{t('picks.notInstalled.size', { gb: picks.image.quality ? imageDownloadGb(picks.image.quality) : 5 })}</td>
                     </tr>
                   )
                 )}
@@ -225,18 +182,17 @@ export default function MyModelPicks({ picks, title = t('picks.title'), onDelete
                   </td>
                   <td className={`capacity-scan__tier-speed${EMPTY}`}>—</td>
                   <td className={`capacity-scan__tier-intelligence${EMPTY}`}>—</td>
-                  <td className={EMPTY.trim()} />
                 </tr>
                 {!picks.video.model ? (
                   <tr className="capacity-scan__tier-upgrade capacity-scan__tier-missing">
                     <td />
-                    <td colSpan={4}>{t('picks.video.notCapable', { reason: picks.video.reason ?? '' })}</td>
+                    <td colSpan={3}>{t('picks.video.notCapable', { reason: picks.video.reason ?? '' })}</td>
                   </tr>
                 ) : (
                   !beforeInstall && picks.video.installed === false && (
                     <tr className="capacity-scan__tier-upgrade capacity-scan__tier-missing">
                       <td />
-                      <td colSpan={4}>{t('picks.video.notInstalled')}</td>
+                      <td colSpan={3}>{t('picks.video.notInstalled')}</td>
                     </tr>
                   )
                 )}
@@ -251,18 +207,17 @@ export default function MyModelPicks({ picks, title = t('picks.title'), onDelete
                   <td className="capacity-scan__tier-model">{picks.pilot.model ? PILOT_MODEL_LABEL : t('picks.noModel')}</td>
                   <td className={`capacity-scan__tier-speed${EMPTY}`}>—</td>
                   <td className={`capacity-scan__tier-intelligence${EMPTY}`}>—</td>
-                  <td className={EMPTY.trim()} />
                 </tr>
                 {!picks.pilot.model ? (
                   <tr className="capacity-scan__tier-upgrade capacity-scan__tier-missing">
                     <td />
-                    <td colSpan={4}>{t('picks.pilot.notCapable', { reason: picks.pilot.reason ?? '' })}</td>
+                    <td colSpan={3}>{t('picks.pilot.notCapable', { reason: picks.pilot.reason ?? '' })}</td>
                   </tr>
                 ) : (
                   !beforeInstall && picks.pilot.installed === false && (
                     <tr className="capacity-scan__tier-upgrade capacity-scan__tier-missing">
                       <td />
-                      <td colSpan={4}>{t('picks.notInstalled.size', { gb: 6 })}</td>
+                      <td colSpan={3}>{t('picks.notInstalled.size', { gb: 6 })}</td>
                     </tr>
                   )
                 )}
@@ -270,11 +225,6 @@ export default function MyModelPicks({ picks, title = t('picks.title'), onDelete
             )}
           </tbody>
         </table>
-        {/* Étape 329 : le calcul n'est montré qu'à la demande — cinq lignes de chiffres de plus, toujours affichées,
-            noieraient la carte. Le bouton est visible (leçon de l'étape 129 : ce qui ne se voit pas n'existe pas). */}
-        <button type="button" className="options-menu__action capacity-scan__calc-toggle" aria-expanded={showCalc} onClick={() => setShowCalc((open) => !open)}>
-          {showCalc ? t('picks.calc.hide') : t('picks.calc.show')}
-        </button>
       </div>
       {/* Étape 140, Léo : "je veut etre sur que les model visbile sont réel et pas un autre model". */}
       {beforeInstall ? null : !check ? (
@@ -314,7 +264,7 @@ export default function MyModelPicks({ picks, title = t('picks.title'), onDelete
           )}
         </div>
       )}
-      <UgiSource />
+      <ScoresSource />
     </div>
   )
 }

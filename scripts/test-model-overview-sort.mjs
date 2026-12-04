@@ -1,3 +1,4 @@
+import { REAL_SCORES_MODULE } from './verified-scores-for-tests.mjs'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { readFileSync } from 'node:fs'
@@ -43,6 +44,8 @@ function setup({ verifiedToolScoresMd = '', vramMib = 30 * 1024, ramGb = 32 } = 
     },
     '../paths': { resourcesRoot: () => '/fake/resources' },
     './systemResources': { RESOURCE_SAFETY_MARGIN_GB: 4, detectRamGb: () => ramGb },
+    // Étape 555 : les notes d'Artificial Analysis (shared/modelScores.ts), importées par hardwareScan.ts.
+    '../../shared/modelScores': REAL_SCORES_MODULE,
     './ollama': { getModelInfo: async () => null, getInstalledModelSizeBytes: async () => null }
   }
   const exports = {}
@@ -57,18 +60,17 @@ function setup({ verifiedToolScoresMd = '', vramMib = 30 * 1024, ramGb = 32 } = 
 test('"Tous les modèles" : une seule liste, triée par VRAM croissante, le moins gourmand en premier', async () => {
   const { getModelOverview } = setup()
   const overview = await getModelOverview()
-  assert.ok(overview.entries.length > 30, 'tous les modèles du catalogue attendus')
+  // Étape 555 : le catalogue ne garde que les modèles notés par Artificial Analysis (14 au 04/12/2026).
+  assert.ok(overview.entries.length >= 10, 'tous les modèles du catalogue attendus')
   for (let i = 1; i < overview.entries.length; i++) {
     assert.ok(overview.entries[i - 1].vramGb <= overview.entries[i].vramGb, `pas trié : ${overview.entries[i].model}`)
   }
-  // Étape 312 : K2 Horizon 0.9B (0,7 Go) passe devant qwen3.5:0.8b (1 Go).
-  // Étape 471 : la colonne montre la mémoire réelle chargée (contexte 16 384) : K2 Horizon 0.9B (1,7 Go) reste devant
-  // qwen3.5:0.8b (2,0 Go avec son lecteur d'images et son modèle brouillon).
-  // Étape 497 : LFM3 1.7B (1,71 Go mesurés) est à égalité avec elle, en tête.
+  // Étape 471 : la colonne montre la mémoire réelle chargée (contexte 16 384). Étape 497 : LFM3 1.7B (1,71 Go mesurés)
+  // est à égalité avec K2 Horizon 0.9B, en tête.
   const lightest = overview.entries.filter((e) => e.vramGb === overview.entries[0].vramGb).map((e) => e.model).sort()
   assert.equal(lightest.join(' + '), 'hf.co/IFM/K2-Horizon-0.9B-GGUF:Q4_K_M + lfm3:1.7b')
   assert.equal(overview.entries[0].vramGb, 1.7)
-  assert.equal(overview.entries.find((e) => e.model === 'granite4.2:8b').vramGb, 8.3, 'mémoire chargée, pas la taille du fichier (5,3 Go)')
+  assert.equal(overview.entries.find((e) => e.model === 'hf.co/IFM/K2-Horizon-7B-GGUF:Q4_K_M').vramGb, 8.3, 'mémoire chargée, pas la taille du fichier (5,6 Go)')
 })
 
 test('chaque modèle n\'apparaît qu\'une fois, avec son étiquette Rapide/Moyen/Puissant (repère affiché)', async () => {
@@ -77,8 +79,8 @@ test('chaque modèle n\'apparaît qu\'une fois, avec son étiquette Rapide/Moyen
   const models = overview.entries.map((e) => e.model)
   assert.equal(new Set(models).size, models.length, 'un modèle en double dans la liste unique')
   const category = (m) => overview.entries.find((e) => e.model === m).category
-  assert.equal(category('qwen3.5:0.8b'), 'Rapide')
-  assert.equal(category('qwen3.5:9b'), 'Moyen')
+  assert.equal(category('lfm3:1.7b'), 'Rapide')
+  assert.equal(category('gemma4:e4b'), 'Moyen')
   assert.equal(category('qwen3.8:27b'), 'Puissant')
 })
 

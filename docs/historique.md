@@ -14115,3 +14115,55 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
     en dossier privé), `test-document-text` (lecture bornée), `test-request-journal` (la coupe aurait attrapé le piège
     `a+`), `test-benchmark-scenarios` (clé réunie).
   - « Nouveautés » : entrée 0.93.4, image sans texte (bouclier coché entre des lignes de code).
+- **Étape 555 (v0.94.0), notes d'Artificial Analysis à la place des duels et d'UGI (Léo : « c'est galère les duels…
+  on garde les vitesses bien sûr, on enlève les scores duel, les duels et le score UGI, on utilise Artificial Analysis,
+  et ceux qui n'ont pas de score on les supprime »).**
+  - **Licence, prévenu AVANT** : conditions d'utilisation d'Artificial Analysis (révisées le 15/09/2026, §2.1 usage
+    personnel non commercial, §3.3(b)(vi) pas de robot) et conditions de la plateforme de données (v1.1, 19/08/2026,
+    §2.4(c) pas de données brutes dans un produit destiné aux clients). Décision de Léo : « on utilise quand même, ce ne
+    sont que des chiffres ». Donc : notes recopiées À LA MAIN depuis ses captures (jamais lues par un robot ou un agent
+    sur leur site), source citée sous chaque tableau (nom de l'index, date, lien).
+  - **Une seule note** : l'Intelligence Index v5.0.2, pour TOUS les rôles, Code compris (Léo : « il met que c'est un
+    benchmark aussi de code » ; j'avais d'abord prévu une note de code à part — colonne Code, champ `coding` — retirée).
+    `shared/modelScores.ts`, 14 modèles. Le graphique de Léo est la liste complète (« je t'ai donné tous les modèles ») :
+    les 40 modèles de Jaris absents du graphique sont RETIRÉS du catalogue (`hardwareScan.ts`, et du script de mesure
+    `benchmark-models.mjs`, gardé synchro par test) : Qwen3.5/3.6, Qwen3-VL, Qwen2.5-Coder, Qwen3-Coder, Ministral 3,
+    Mistral Small 3.2, Devstral Small 2, Granite 4.1/4.2, gpt-oss 20B, GLM-4.7-Flash, Ornith 1.5, Phi-4-mini, Gemma 4
+    12B, Nemotron 3.5 Bolt, Spark-X2.6, Ling-3.0-tiny, MiniCPM5-2B, LFM2.5, Nanbeige4.1-3B, G9v3-3B. Leur historique de
+    recherche reste ici et dans git. North Mini Code (3) était dans le graphique mais oublié dans mon premier relevé
+    (je l'avais classé « pas dans Jaris ») : ajouté.
+  - **Mode Duel retiré en entier** : écran, juge Claude (`@anthropic-ai/sdk` désinstallé), votes, séries, environ 560
+    textes en 24 langues (les 150 phrases d'exemple gardées en fixture de test). Les votes de Léo restent sur son disque ;
+    la clé du juge (`claude-key.bin`) est effacée au démarrage (`legacyCleanup.ts`). Politique de confidentialité, README
+    et guide du Store mis à jour — **Léo doit mettre à jour le texte de la fiche Partner Center** (plus de duels).
+  - **Écran** : Classement = bouton direct de la barre de gauche (plus de menu « … ») ; 4 colonnes (Modèle, VRAM,
+    Intelligence, Vitesse) ; sous chaque vitesse, où elle a été mesurée (« GeForce RTX 3070 » ou « ce PC », Léo) ;
+    « lit les images » revient sous le nom (la colonne Duels Vision qui le disait est partie) ; une note entière s'écrit
+    sans « ,0 ». « Modèles utilisés sur ta machine » : la note de chaque rôle, la source en bas. Étiquette de vitesse en
+    12 px (11 px était sous le minimum Windows 11).
+  - **Modèles ajoutés** (Léo : « ajoute tous les modèles de l'image à moins de 40B ») : vérifiés dans les registres
+    (Ollama, Hugging Face — jamais sur le site d'Artificial Analysis) ; tous les autres modèles du graphique font 116 Md
+    ou plus. Qwen4 35B A3B (25 ; 56,8 Md stockés dont 20 Md d'« embeddings n-gram », 37 Go, images, « requires
+    0.40.21 »), K2 Horizon MoVA 36B A4B (14, 22,4 Go, chargé dès 0.40.19), MiniCPM5-15B-A2.5B (11, 9,1 Go, planté par le
+    llama.cpp de 0.40.19, chargé par 0.40.21), Nemotron 3 Nano 4B (2, 2,8 Go ; `nemotron-3-nano:latest` est le 30B, jamais
+    lui), et LFM3-VL 2B (2, 1,5 Go, Léo : « oui, ajoute-le ») : sans lui, aucun modèle noté ne lisait les images sur un
+    petit PC. Mémoire chargée mesurée (measure-model-memory.py, llama.cpp d'Ollama 0.40.21). Sans vitesse publiée :
+    `SPEEDS_TO_MEASURE` (publishedSpeeds.ts) les liste, « — » à l'écran jusqu'au prochain test de vitesse de Léo. Imports
+    hf.co : le modèle de dialogue généré par Hugging Face n'annonce peut-être ni outils ni réflexion (lu, pas essayé).
+  - **Version d'Ollama inconnue** : tous les petits modèles notés exigent une version (K2 0.40.4, LFM3 0.40.13) — les
+    écarter faisait prendre gemma4:e4b (7,4 Go) à TOUS les rôles d'un petit PC tant qu'Ollama n'était pas interrogé.
+    Le CHOIX n'écarte plus rien quand la version est inconnue (`modelsTooNewForChoice`) ; tout téléchargement passe par
+    runQuickSetup, qui relit la version avant de choisir (étape 346). La liste des modèles à TESTER reste prudente.
+  - **« GeForce RTX 3070 »** (Léo : « en dessous de Vitesse, pas en dessous de tout ») : une fois, sous le titre de la
+    colonne ; seule une vitesse mesurée sur ce PC dit « ce PC » sous son chiffre.
+  - **Choix obtenus (grille, vitesses publiées RTX 3070, Ollama 0.40.21)** : sans carte ou jusqu'à 6 Go → LFM3 1.7B
+    partout, Vision LFM3-VL 2B ; 8 Go + 16 Go → Moyen/Élevé/Code K2 Horizon 3.7B ; 8 Go + 32 Go → Élevé/Code MiniCPM5-15B,
+    Vision Gemma 4 26B ; 8 Go + 63 Go (PC de Léo) → Faible LFM3, Moyen K2 3.7B, Élevé/Vision/Code Qwen4 35B (vitesse
+    pas encore mesurée, donc pas « lent ») ; 24-32 Go → Qwen4 35B. Qwen3.8 27B (18) et Inkling 2 Mini (20) sont écartés en
+    Équilibré sur une carte de 8 Go (sous 10 mots/s, étape 539). Captures montrées à Léo avant publication.
+  - **Test singe** : un membre facultatif du pont (`getLanguageState?:`) passait pour asynchrone → le robot tournait en
+    anglais (« 1.7 Go »). `getNonNullableType` ; ses fausses données suivent le vrai catalogue.
+  - **Piège de session** : un lien `node_modules` créé dans un `git worktree`, puis `git add -A` (`.gitignore` dit
+    `node_modules/`, qui ne couvre pas un LIEN) → lien commité, et la fusion a REMPLACÉ le vrai dossier `node_modules`
+    du dépôt principal (git traite un dossier ignoré comme jetable). Réinstallé (`npm ci`), lien retiré. Règle : dans un
+    worktree, jamais `git add -A` ; ajouter les fichiers un par un.

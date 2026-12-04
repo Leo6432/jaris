@@ -32,25 +32,23 @@ import { setLanguage } from './shared/i18n'
 // Langue de l'écran (français par défaut) : les libellés des rôles n'ont pas la même longueur partout.
 if (window.__lang) setLanguage(window.__lang.code, window.__lang.messages)
 
-// Étape 498 : plus aucune note d'Artificial Analysis ; la vitesse est celle mesurée sur ce PC (« — » sans mesure).
-// Étape 533 : la note de départ est la note UGI (« — » quand UGI ne note pas le modèle).
-const e = (model, ugi, speed) => ({
-  model, vramGb: 8, usedIn: [], ugi, localSpeed: speed, localSpeedKind: speed === null ? null : 'measured'
+// Étape 498 : la vitesse est celle mesurée sur ce PC (« — » sans mesure).
+// Étape 555 (Léo : « on utilise Artificial Analysis ») : plus de note UGI ni de points de duel. Chaque rôle a la note
+// d'Artificial Analysis de son modèle (ModelOverviewEntry : intelligence — la même note pour tous les rôles, Code
+// compris), « — » sans note.
+const e = (model, intelligence, speed) => ({
+  model, vramGb: 8, usedIn: [], intelligence, localSpeed: speed, localSpeedKind: speed === null ? null : 'measured'
 })
-// La note d'un rôle (noteBreakdown, hardwareScan.ts) : la force des duels × la note UGI.
-const note = (points, duels, ugi) => {
-  const value = Math.pow(10, points / 400)
-  return { base: { kind: 'duel', value, duels, points }, ugi, total: ugi === null ? null : value * ugi }
-}
 
 const picks = {
   gpuName: 'NVIDIA GeForce RTX 3070', vramGb: window.__vramGb ?? 8, ramGb: 32,
-  flash: { ...e('qwen3:1.7b', 12.04, null), note: note(0, 0, 12.04) },
-  medium: { ...e('qwen3.5:4b', 23.88, 17.7), note: note(120, 14, 23.88) },
-  large: { ...e('qwen3.8:27b', 26.57, 46), note: note(85, 9, 26.57) },
-  vision: { ...e('qwen3-vl:4b', 15.11, 109), note: note(-40, 5, 15.11) },
-  // Ni vitesse mesurée, ni note UGI, ni calcul de note : « — », jamais un chiffre inventé.
-  code: e('qwen2.5-coder:14b', null, null),
+  flash: e('qwen3:1.7b', 6, null),
+  medium: e('qwen3.5:4b', 13, 17.7),
+  large: e('qwen3.8:27b', 18, 46),
+  vision: e('qwen3-vl:4b', 9.5, 109),
+  // Pas de vitesse mesurée : « — », jamais un chiffre inventé. Sa note est l'Intelligence Index, comme les autres rôles
+  // (Léo, étape 555 : l'Intelligence Index v5.0.2 « est un benchmark aussi de code »).
+  code: e('qwen2.5-coder:14b', 14, null),
   // Étape 138 : Médium a un meilleur choix pas encore installé (il suffit de retester), Vision un meilleur
   // choix BLOQUÉ au téléchargement.
   upgrades: {
@@ -59,16 +57,6 @@ const picks = {
   },
   installCheck: '__installCheck' in window ? window.__installCheck : { notInstalled: [], otherInstalled: [] },
   pilot: window.__pilot
-}
-// Étape 329, Léo : « ça utilise combien de pourcentage ». Chaque rôle avec le calcul de sa note, facteur par facteur.
-if (window.__scenario === 'calc') {
-  // Pas de note UGI : jamais un zéro, la carte dit pourquoi.
-  picks.flash = { ...e('granite4.2:8b', null, 62), note: note(0, 0, null) }
-  picks.medium = { ...e('qwen3.5:9b', 30.98, null), note: note(120, 14, 30.98) }
-  picks.large = { ...e('qwen3.8:27b', 26.57, 46), note: note(400, 30, 26.57) }
-  picks.vision = { ...e('qwen3-vl:4b', 15.11, 109), note: note(0, 0, 15.11) }
-  picks.code = { ...e('qwen3.8:27b', 26.57, 46), note: note(-100, 6, 26.57) }
-  picks.upgrades = {}
 }
 window.__deleted = []
 
@@ -107,7 +95,7 @@ async function withPreview(run, width = 760, installCheck = undefined, pilot = u
       (pilot === undefined ? '' : `<script>window.__pilot = ${JSON.stringify(pilot)}</script>`) +
       (lang === 'fr' ? '' : `<script>window.__lang = ${JSON.stringify({ code: lang, messages }).replace(/</g, '\\u003c')}</script>`) +
       (vramGb === undefined ? '' : `<script>window.__vramGb = ${JSON.stringify(vramGb)}</script>`) +
-      (scenario === undefined ? '' : `<script>window.__scenario = 'calc'</script>`)
+      (scenario === undefined ? '' : `<script>window.__scenario = ${JSON.stringify(scenario)}</script>`)
     await page.setContent(html.replace('<div id="root"></div>', `${injected}<div id="root"></div>`))
     await page.waitForSelector('.capacity-scan__tier-table')
     await run(page)
@@ -117,6 +105,9 @@ async function withPreview(run, width = 760, installCheck = undefined, pilot = u
 }
 
 const options = { skip: chromium ? false : 'Playwright indisponible dans cet environnement' }
+
+/** Espaces insécables (« Notes : », « 4 décembre ») ramenées à des espaces simples, pour comparer le texte affiché. */
+const spaces = (text) => text.replace(/[\u00a0\u202f]/g, ' ')
 
 test("une seule carte pour la machine détectée, sans aucun \"Palier N\"", options, async () => {
   await withPreview(async (page) => {
@@ -129,22 +120,25 @@ test("une seule carte pour la machine détectée, sans aucun \"Palier N\"", opti
   })
 })
 
-test('chaque rôle affiche son modèle, sa vitesse mesurée et ses points de duel ("—" sans mesure)', options, async () => {
+// Étape 555 : rôle | modèle | vitesse | note d'Artificial Analysis — plus de colonne de points de duel ni de note UGI.
+test('chaque rôle affiche son modèle, sa vitesse mesurée et sa note Artificial Analysis ("—" sans mesure ni note)', options, async () => {
   await withPreview(async (page) => {
     const rows = await page.$$eval('.capacity-scan__tier-table tr:not(.capacity-scan__tier-upgrade)', (trs) =>
-      trs.map((tr) => [...tr.querySelectorAll('td')].slice(0, 4).map((td) => td.textContent?.trim()))
+      trs.map((tr) => [...tr.querySelectorAll('td')].map((td) => td.textContent?.trim()))
     )
+    // Étape 555 : quatre cases par ligne, pas une de plus (la colonne des duels et celle d'UGI ont disparu).
     assert.deepEqual(JSON.parse(JSON.stringify(rows)), [
-      ['Faible', 'qwen3:1.7b', '—', 'Duels 0'],
-      ['Moyen', 'qwen3.5:4b', '17,7 tok/s', 'Duels +120'],
-      ['Élevé', 'qwen3.8:27b', '46 tok/s', 'Duels +85'],
-      ['Vision', 'qwen3-vl:4b', '109 tok/s', 'Duels -40'],
-      ['Code', 'qwen2.5-coder:14b', '—', '—']
+      ['Faible', 'qwen3:1.7b', '—', 'Note 6'],
+      ['Moyen', 'qwen3.5:4b', '17,7 tok/s', 'Note 13'],
+      ['Élevé', 'qwen3.8:27b', '46 tok/s', 'Note 18'],
+      ['Vision', 'qwen3-vl:4b', '109 tok/s', 'Note 9,5'],
+      // Code : son Intelligence Index, comme les autres rôles (plus de note de code à part, étape 555).
+      ['Code', 'qwen2.5-coder:14b', '—', 'Note 14']
     ])
-    // Étape 498 : plus aucune note d'Artificial Analysis (Intelligence, Omniscience, Terminal-Bench), ni sa colonne.
-    const text = await page.$eval('.capacity-scan__tiers', (el) => el.textContent ?? '')
-    assert.doesNotMatch(text, /Intelligence|Omniscience|Terminal-Bench|Artificial Analysis|≈/)
-    assert.equal(await page.$$eval('.capacity-scan__tier-omniscience', (els) => els.length), 0)
+    // Étape 498 : plus d'Omniscience ni de Terminal-Bench ; étape 555 : plus de duels ni d'UGI dans le tableau.
+    const text = await page.$eval('.capacity-scan__tier-table', (el) => el.textContent ?? '')
+    assert.doesNotMatch(text, /Omniscience|Terminal-Bench|≈|UGI|Duels/)
+    assert.equal(await page.$$eval('.capacity-scan__tier-omniscience, .capacity-scan__tier-scores', (els) => els.length), 0)
   })
 })
 
@@ -158,6 +152,11 @@ test('les nombres suivent la langue : « 17.7 » et « 7.8 GB » en anglais, « 
     async (page) => {
       assert.deepEqual(JSON.parse(JSON.stringify(await speeds(page))), ['—', '17.7 tok/s', '46 tok/s', '109 tok/s', '—'])
       assert.equal(await hardware(page), 'NVIDIA GeForce RTX 3070 · 7.8 GB of VRAM · 32 GB of RAM')
+      // Étape 555 (remplace le test « le calcul suit la langue », retiré avec « Voir le calcul ») : la note et la ligne
+      // de la source suivent aussi la langue.
+      const notes = await page.$$eval('.capacity-scan__tier-intelligence', (tds) => tds.map((td) => td.textContent?.trim()))
+      assert.deepEqual(JSON.parse(JSON.stringify(notes)), ['Score 6', 'Score 13', 'Score 18', 'Score 9.5', 'Score 14'])
+      assert.equal(spaces(await page.textContent('.scores-source')), 'Scores: Artificial Analysis Intelligence Index v5.0.2, taken on December 4, 2026 — artificialanalysis.ai')
     },
     760,
     undefined,
@@ -184,7 +183,12 @@ test('la légende dit d’où vient la vitesse : le test de vitesse, mêmes ques
   await withPreview(async (page) => {
     // Étape 534 (Léo : « plein de petits textes ») : plus de légende ; la vitesse dit sa source en infobulle.
     assert.equal(await page.locator('.capacity-scan__tier-legend').count(), 0)
-    assert.doesNotMatch(await page.textContent('.capacity-scan__tiers'), /≈|Artificial Analysis/)
+    // Étape 555 : Artificial Analysis est cité une seule fois, SOUS la carte (ligne de la source) — jamais dans le
+    // tableau, où il se lirait comme la source des vitesses.
+    assert.doesNotMatch(await page.textContent('.capacity-scan__tier-table'), /≈|Artificial Analysis/)
+    const titles = await page.$$eval('.capacity-scan__tier-speed', (tds) => tds.map((td) => td.title))
+    assert.equal(titles[1], 'Vitesse de génération (tokens/s) — Mesurée sur ton PC (test de vitesse)', 'la vitesse mesurée dit sa source')
+    assert.equal(titles[0], 'Vitesse de génération (tokens/s)', 'pas de source inventée pour une vitesse absente')
   })
 })
 
@@ -275,24 +279,45 @@ test("pilotage d'écran : carte trop petite = aucun modèle, et le modèle Visio
   }, 760, undefined, pilot)
 })
 
-// Étape 533 : chaque rôle montre sa note UGI (point de départ du choix), « — » quand UGI ne note pas le modèle — plus
-// nos scores (Questions, Demandes, Images, Code).
-test('chaque rôle montre sa note UGI, « — » sans note ; plus aucun de nos scores', options, async () => {
+// Étape 533 : chaque rôle montrait sa note UGI. Étape 555 (Léo : « on enlève les scores duel et les duels et le score UGI
+// et on utilise Artificial Analysis ») : chaque rôle montre la note d'Artificial Analysis qui l'a choisi — l'Intelligence
+// Index v5.0.2, Code compris —, « — » sans note. Une note entière s'écrit sans décimale (« Note 18 », pas « 18,0 »).
+// Plus de note UGI, de points de duel, de « Voir le calcul » (ses deux tests sont retirés avec lui), ni de nos scores ;
+// la source est citée sous la carte, avec son lien.
+test('chaque rôle montre sa note Artificial Analysis (Code compris), « — » sans note ; la source est citée', options, async () => {
   await withPreview(async (page) => {
-    const scores = await page.$$eval('.capacity-scan__tier-scores', (tds) => tds.map((td) => td.textContent?.trim()))
-    assert.deepEqual(JSON.parse(JSON.stringify(scores.slice(0, 5).map(spaces))), ['UGI 12,0', 'UGI 23,9', 'UGI 26,6', 'UGI 15,1', '—'])
-    assert.equal(await page.$$eval('.options-menu__badge', (els) => els.length), 0, 'plus de badges « Questions 77/78 »')
+    const notes = await page.$$eval('.capacity-scan__tier-intelligence', (tds) => tds.map((td) => ({ text: td.textContent?.trim(), title: td.title })))
+    assert.deepEqual(JSON.parse(JSON.stringify(notes.map((n) => n.text))), ['Note 6', 'Note 13', 'Note 18', 'Note 9,5', 'Note 14'])
+    assert.equal(notes[0].title, "Note d'Artificial Analysis pour ce rôle", 'la note dit ce qu’elle est, en infobulle')
+    assert.equal(
+      await page.locator('.capacity-scan__tier-scores, .capacity-scan__calc-toggle, .capacity-scan__tier-calc, .options-menu__badge, .ugi-source').count(),
+      0,
+      'plus de colonne UGI, de calcul de note ni de badges « Questions 77/78 »'
+    )
     const text = await page.$eval('.capacity-scan__tiers', (el) => el.textContent ?? '')
-    assert.doesNotMatch(text, /Questions|Demandes|\d+\/78|\d+\/48/)
-    // La source est citée, avec un lien vers le classement UGI.
-    assert.match(spaces(await page.$eval('.ugi-source', (el) => el.textContent ?? '')), /classement UGI \(licence Apache 2\.0\), version du 28 novembre 2026\. Voir le classement UGI/)
-    assert.equal(await page.$eval('.ugi-source a', (a) => a.getAttribute('href')), 'https://huggingface.co/spaces/DontPlanToEnd/UGI-Leaderboard')
+    assert.doesNotMatch(text, /UGI|Duels|calcul|Questions|Demandes|\d+\/78|\d+\/48/)
+    // La source est citée, avec un lien vers Artificial Analysis — visible, pas seulement en infobulle.
+    assert.equal(spaces(await page.textContent('.scores-source')), 'Notes : Artificial Analysis Intelligence Index v5.0.2, relevées le 4 décembre 2026 — artificialanalysis.ai')
+    assert.deepEqual(
+      await page.$eval('.scores-source a', (a) => [a.getAttribute('href'), a.getAttribute('target'), a.getAttribute('rel')]),
+      ['https://artificialanalysis.ai', '_blank', 'noreferrer']
+    )
+    assert.ok(await page.isVisible('.scores-source'), 'la source se voit')
   })
-  // Fenêtre la plus étroite permise par Jaris (480 px, main.ts) : les scores passent l'un sous l'autre, rien n'est coupé.
+  // Fenêtre la plus étroite permise par Jaris (480 px, main.ts) : la note passe sous le nom, rien n'est coupé — ni le
+  // tableau, ni la ligne de la source.
   for (const width of [420, 480]) {
     await withPreview(async (page) => {
-      const [card, table] = await page.evaluate(() => [document.querySelector('.capacity-scan__tier').clientWidth, document.querySelector('.capacity-scan__tier-table').scrollWidth])
+      const [card, table, sourceRight, tiersRight, sideways] = await page.evaluate(() => [
+        document.querySelector('.capacity-scan__tier').clientWidth,
+        document.querySelector('.capacity-scan__tier-table').scrollWidth,
+        document.querySelector('.scores-source').getBoundingClientRect().right,
+        document.querySelector('.capacity-scan__tiers').getBoundingClientRect().right,
+        document.documentElement.scrollWidth > document.documentElement.clientWidth
+      ])
       assert.ok(table <= card, `à ${width} px, le tableau (${table} px) dépasse de la carte (${card} px)`)
+      assert.ok(sourceRight <= tiersRight + 0.5, `à ${width} px, la ligne de la source dépasse (${sourceRight} > ${tiersRight})`)
+      assert.equal(sideways, false, `à ${width} px, la page défile de côté`)
     }, width)
   }
 })
@@ -345,73 +370,17 @@ test('carte sur deux lignes par rôle : aucun « — » orphelin, les vraies val
         tds.filter((td) => td.getClientRects().length > 0).map((td) => td.textContent.trim())
       )
       assert.ok(!visible.includes('—'), `à ${width} px, un « — » seul reste visible : ${JSON.stringify(visible)}`)
-      for (const value of ['Duels 0', '17,7 tok/s', 'Duels +120', '109 tok/s', 'Duels -40']) {
+      // Étape 555 : les notes d'Artificial Analysis à la place des points de duel.
+      for (const value of ['Note 6', '17,7 tok/s', 'Note 13', '109 tok/s', 'Note 9,5']) {
         assert.ok(visible.includes(value), `à ${width} px, « ${value} » a disparu`)
       }
-      // Code : ni vitesse mesurée ni note UGI — aucun « — » orphelin.
+      // Code : pas de vitesse mesurée — aucun « — » orphelin ; sa note (Intelligence Index, étape 555) reste.
       const code = await page.$$eval('.capacity-scan__tier-table tr', (trs) =>
         trs
           .filter((tr) => tr.querySelector('.capacity-scan__tier-slot')?.textContent === 'Code')
           .map((tr) => [...tr.querySelectorAll('td')].filter((td) => td.getClientRects().length > 0).map((td) => td.textContent.trim()))
       )
-      assert.deepEqual(JSON.parse(JSON.stringify(code)), [['Code', 'qwen2.5-coder:14b']])
+      assert.deepEqual(JSON.parse(JSON.stringify(code)), [['Code', 'qwen2.5-coder:14b', 'Note 14']])
     }, width)
-  }
-})
-
-// Étape 329, Léo : « ça utilise combien de pourcentage, appel d'outils… » : « Voir le calcul » détaille la note de
-// chaque rôle facteur par facteur. Étape 498 : la mesure de départ est toujours la force des duels (plus d'Intelligence,
-// d'Omniscience ni de Terminal-Bench d'Artificial Analysis).
-const spaces = (text) => text.replace(/[\u00a0\u202f]/g, ' ')
-const calcLines = (page) => page.$$eval('.capacity-scan__tier-calc', (trs) => trs.map((tr) => tr.textContent?.trim() ?? ''))
-const calcButton = (page) => page.$eval('.capacity-scan__calc-toggle', (el) => ({ text: el.textContent?.trim(), expanded: el.getAttribute('aria-expanded'), cursor: getComputedStyle(el).cursor }))
-
-test('« Voir le calcul » : caché par défaut, puis la note de chaque rôle facteur par facteur, en pourcentages', options, async () => {
-  await withPreview(
-    async (page) => {
-      assert.equal((await calcLines(page)).length, 0, 'le calcul ne doit pas encombrer la carte par défaut')
-      assert.deepEqual(await calcButton(page), { text: 'Voir le calcul des notes', expanded: 'false', cursor: 'pointer' })
-      await page.click('.capacity-scan__calc-toggle')
-      assert.deepEqual((await calcLines(page)).map(spaces), [
-        "Pas de note UGI : Jaris prend ce modèle seulement quand ses duels prouvent qu'il est meilleur.",
-        'Note 61,8 = UGI 31,0 × Duels +120 pts = ×2,00 (votes : 14)',
-        'Note 265,7 = UGI 26,6 × Duels +400 pts = ×10,00 (votes : 30)',
-        'Note 15,1 = UGI 15,1 × Duels 0 pts = ×1,00 (votes : 0)',
-        'Note 14,9 = UGI 26,6 × Duels -100 pts = ×0,56 (votes : 6)'
-      ])
-      // Chaque calcul est juste sous la ligne de SON rôle.
-      const under = await page.$$eval('.capacity-scan__tier-calc', (trs) => trs.map((tr) => tr.previousElementSibling?.querySelector('.capacity-scan__tier-slot')?.textContent))
-      assert.deepEqual(JSON.parse(JSON.stringify(under)), ['Faible', 'Moyen', 'Élevé', 'Vision', 'Code'])
-      assert.equal(await page.locator('.capacity-scan__calc-hint').count(), 0, 'étape 534 : plus de petits textes')
-      assert.deepEqual(await calcButton(page), { text: 'Masquer le calcul', expanded: 'true', cursor: 'pointer' })
-      await page.click('.capacity-scan__calc-toggle')
-      assert.equal((await calcLines(page)).length, 0, 'un second clic referme le calcul')
-    },
-    760, undefined, undefined, 'fr', undefined, 'calc'
-  )
-})
-
-test('le calcul suit la langue (« 45% », « Score ») et ne déborde jamais, même à 420 px', options, async () => {
-  await withPreview(
-    async (page) => {
-      await page.click('.capacity-scan__calc-toggle')
-      assert.equal((await calcLines(page))[2], 'Score 265.7 = UGI 26.6 × Duels +400 pts = ×10.00 (votes: 30)')
-    },
-    760, undefined, undefined, 'en', undefined, 'calc'
-  )
-  for (const width of [560, 420]) {
-    await withPreview(
-      async (page) => {
-        await page.click('.capacity-scan__calc-toggle')
-        const [card, table, page_] = await page.evaluate(() => [
-          document.querySelector('.capacity-scan__tier').clientWidth,
-          document.querySelector('.capacity-scan__tier-table').scrollWidth,
-          document.documentElement.scrollWidth > document.documentElement.clientWidth
-        ])
-        assert.ok(table <= card, `à ${width} px, le tableau avec le calcul (${table} px) dépasse de la carte (${card} px)`)
-        assert.equal(page_, false, `à ${width} px, la page défile de côté`)
-      },
-      width, undefined, undefined, 'fr', undefined, 'calc'
-    )
   }
 })

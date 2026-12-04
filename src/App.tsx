@@ -12,7 +12,6 @@ import CodePanel from '@/components/CodePanel'
 import ErrorBoundary from '@/components/ErrorBoundary'
 import ImagePanel from '@/components/ImagePanel'
 import VideoPanel from '@/components/VideoPanel'
-import DuelPanel from '@/components/DuelPanel'
 import ModelsRanking from '@/components/AllModelsOverview'
 import KeepAlive from '@/components/KeepAlive'
 import RuntimeSetup from '@/components/RuntimeSetup'
@@ -44,8 +43,8 @@ const STATUS_LABEL: Record<JarisEmotion, MessageKey> = {
   surprised: 'app.status.surprised'
 }
 
-/** Les modes de la barre latérale permanente (étape 30 ; Image à la place du Montage depuis l'étape 200 ; Duel, étape 355). */
-type AppMode = 'voice' | 'chat' | 'code' | 'image' | 'video' | 'duel' | 'ranking'
+/** Les modes de la barre latérale permanente (étape 30 ; Image à la place du Montage depuis l'étape 200 ; Duel retiré, étape 555). */
+type AppMode = 'voice' | 'chat' | 'code' | 'image' | 'video' | 'ranking'
 
 /**
  * Design v2 (maquette « Jaris v2.dc.html », style Windows 11) : un rail d'icônes à gauche, libellé court sous
@@ -58,9 +57,8 @@ const MODES: Array<{ id: AppMode; label: MessageKey; title: MessageKey; panel?: 
   { id: 'code', label: 'app.mode.code', title: 'app.mode.code', panel: 'app.mode.code.panel', icon: 'M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16' },
   { id: 'image', label: 'app.mode.image', title: 'app.mode.image', panel: 'app.mode.image.panel', icon: 'M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15.5 9.5h.01' },
   { id: 'video', label: 'app.mode.video', title: 'app.mode.video', panel: 'app.mode.video.panel', icon: 'M3 6h13v12H3zM16 10l5-3v10l-5-3' },
-  // Étape 355 (Léo : « pas dans option, directement à gauche, duel ») : deux épées croisées. Pas de liste à côté.
-  { id: 'duel', label: 'app.mode.duel', title: 'app.mode.duel.title', icon: 'M4 4l12 12M13.5 18.5l5-5M16 16l3.5 3.5M20 4L8 16M5.5 13.5l5 5M8 16l-3.5 3.5' },
-  // Léo : « Tous les modèles » quitte les Options et devient cet écran, rangé avec le Duel derrière « … ».
+  // Léo : « Tous les modèles » quitte les Options et devient cet écran. Étape 555 : le Duel retiré, il n'y a plus de
+  // menu « … » — le Classement est un bouton de la barre comme les autres.
   { id: 'ranking', label: 'app.mode.ranking', title: 'app.mode.ranking.title', icon: 'M5 20V11M12 20V5M19 20v-6M3 20h18' }
 ]
 
@@ -71,11 +69,6 @@ const MODES: Array<{ id: AppMode; label: MessageKey; title: MessageKey; panel?: 
  */
 const NARROW_WINDOW = '(max-width: 900px)'
 
-/** Léo : Duel et Classement derrière un seul bouton « … » de la barre d'icônes, qui ouvre un petit menu. */
-const MORE_MODES: AppMode[] = ['duel', 'ranking']
-/** Trois points pleins (petits cercles), du même poids que le trait des autres icônes : en simples points de 1,6 px,
- *  « … » paraissait plus pâle que ses voisines. */
-const ICON_MORE = 'M4 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0M11 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0M18 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0'
 /** Étape 437 : un serveur (deux baies), pour la machine louée. */
 /** Étape 541 : un calendrier coché, pour les tâches planifiées. */
 /** Le crayon « nouveau » (le même que Workspace.tsx). */
@@ -179,65 +172,6 @@ function PanelToggleIcon(): JSX.Element {
 }
 
 /** Une entrée de navigation : icône et libellé, avec un état actif discret. */
-/** « … » : un petit menu à côté du bouton, fermé par un clic ailleurs ou Échap. */
-function RailMoreMenu({ active, current, onSelect }: { active: boolean; current: AppMode; onSelect: (id: AppMode) => void }): JSX.Element {
-  const [open, setOpen] = useState(false)
-  // La barre d'icônes coupe ce qui la dépasse (elle défile) : le menu est posé en position fixe, à côté du bouton.
-  const [place, setPlace] = useState<{ top: number; left: number } | null>(null)
-  const rootRef = useRef<HTMLDivElement | null>(null)
-  useEffect(() => {
-    if (!open) return
-    const onPointer = (event: PointerEvent): void => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false)
-    }
-    const onKey = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') setOpen(false)
-    }
-    document.addEventListener('pointerdown', onPointer)
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('pointerdown', onPointer)
-      document.removeEventListener('keydown', onKey)
-    }
-  }, [open])
-  return (
-    <div className="rail__more" ref={rootRef}>
-      <button
-        className={`rail__item${active ? ' rail__item--active' : ''}`}
-        onClick={(event) => {
-          const rect = event.currentTarget.getBoundingClientRect()
-          setPlace({ top: rect.top, left: rect.right + 8 })
-          setOpen((value) => !value)
-        }}
-        title={t('app.mode.more')}
-        aria-haspopup="menu"
-        aria-expanded={open}
-      >
-        <LineIcon d={ICON_MORE} size={20} />
-        <span className="rail__label">{t('app.mode.more')}</span>
-      </button>
-      {open && (
-        <div className="rail__menu" role="menu" style={place ?? undefined}>
-          {MODES.filter((mode) => MORE_MODES.includes(mode.id)).map((mode) => (
-            <button
-              key={mode.id}
-              role="menuitem"
-              className={`rail__menu-item${active && current === mode.id ? ' rail__menu-item--active' : ''}`}
-              onClick={() => {
-                setOpen(false)
-                onSelect(mode.id)
-              }}
-            >
-              <LineIcon d={mode.icon} size={16} />
-              <span>{t(mode.label)}</span>
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  )
-}
-
 function RailButton({ label, icon, active, onClick, title }: {
   label: string
   icon: string
@@ -923,7 +857,7 @@ export default function App(): JSX.Element {
             )}
             {!optionsShown && (
             <div className="app-rail__group">
-              {MODES.filter(({ id }) => !MORE_MODES.includes(id)).map(({ id, label, title, icon }) => (
+              {MODES.map(({ id, label, title, icon }) => (
                 <RailButton
                   key={id}
                   label={t(label)}
@@ -933,7 +867,6 @@ export default function App(): JSX.Element {
                   onClick={() => selectMode(id)}
                 />
               ))}
-              <RailMoreMenu active={!screenShown && MORE_MODES.includes(appMode)} current={appMode} onSelect={selectMode} />
             </div>
             )}
             {/* La liste de l'écran (conversations, projets, images, vidéos, sections d'Options). */}
@@ -1166,12 +1099,6 @@ export default function App(): JSX.Element {
             <KeepAlive active={!screenShown && appMode === 'video'}>
               <ErrorBoundary label={t('app.boundary.video')}>
                 <VideoPanel />
-              </ErrorBoundary>
-            </KeepAlive>
-            {/* Gardé monté comme les autres : une réponse de modèle continue pendant qu'on regarde un autre écran. */}
-            <KeepAlive active={!screenShown && appMode === 'duel'}>
-              <ErrorBoundary label={t('app.boundary.duel')}>
-                <DuelPanel />
               </ErrorBoundary>
             </KeepAlive>
             <KeepAlive active={!screenShown && appMode === 'ranking'}>

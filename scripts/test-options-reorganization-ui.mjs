@@ -150,7 +150,12 @@ const overrides = {
     window.__emitWakeHeard = cb
     return () => {}
   },
-  getMyModelPicks: async () => ({ gpuName: 'RTX 3070', vramGb: 8, ramGb: window.__ramGb ?? 32, flash: { model: "qwen3.5:4b", vramGb: 3.4, usedIn: [], toolCalling: "6/6", intelligence: null, artificialAnalysisIndex: 13, artificialAnalysisSpeed: 19 }, medium: { model: "qwen3.5:4b", vramGb: 3.4, usedIn: [], toolCalling: "6/6", intelligence: null, artificialAnalysisIndex: 13, artificialAnalysisSpeed: 19 }, large: { model: "qwen3.5:4b", vramGb: 3.4, usedIn: [], toolCalling: "6/6", intelligence: null, artificialAnalysisIndex: 13, artificialAnalysisSpeed: 19 }, vision: { model: "qwen3.5:4b", vramGb: 3.4, usedIn: [], toolCalling: "6/6", intelligence: null, artificialAnalysisIndex: 13, artificialAnalysisSpeed: 19 }, code: { model: "qwen3.5:4b", vramGb: 3.4, usedIn: [], toolCalling: "6/6", intelligence: null, artificialAnalysisIndex: 13, artificialAnalysisSpeed: 19 } , upgrades: {}, installCheck: { notInstalled: [], otherInstalled: [] }, image: window.__imagePick ?? { model: 'Z-Image-Turbo Q6', quality: 'q6', reason: null, installed: false }, video: window.__videoPick ?? { model: 'FastWan 2.2 TI2V 5B', qualityLabel: 'Moyen', quality: 'q6', reason: null, installed: false } }),
+  // Étape 555 : des entrées au format réel (ModelOverviewEntry : intelligence, vitesse), plus de toolCalling ni
+  // d'artificialAnalysisIndex d'avant l'étape 498.
+  getMyModelPicks: async () => {
+    const entry = { model: 'qwen3.5:4b', vramGb: 3.4, usedIn: [], intelligence: 13, localSpeed: 19, localSpeedKind: 'published' }
+    return { gpuName: 'RTX 3070', vramGb: 8, ramGb: window.__ramGb ?? 32, flash: entry, medium: entry, large: entry, vision: entry, code: entry, upgrades: {}, installCheck: { notInstalled: [], otherInstalled: [] }, image: window.__imagePick ?? { model: 'Z-Image-Turbo Q6', quality: 'q6', reason: null, installed: false }, video: window.__videoPick ?? { model: 'FastWan 2.2 TI2V 5B', qualityLabel: 'Moyen', quality: 'q6', reason: null, installed: false } }
+  },
   // Étape 168 : test des seuls modèles sans score — le test pilote lui-même les lignes du script et sa fin.
   getUnscoredModels: async () => window.__unscored ?? [{ model: 'qwen2.5-coder:14b', needs: [{ test: 'tools', reason: 'missing' }, { test: 'vision', reason: 'missing' }], estimatedMs: 95 * 60_000 }, { model: 'nemotron-3.5-lightning:30b', needs: [{ test: 'tools', reason: 'redo' }], estimatedMs: 7 * 60_000 }],
   onModelBenchmarkLine: (cb) => {
@@ -190,13 +195,13 @@ const overrides = {
   getModelOverview: async () => ({
     vramGb: 8,
     codeModel: 'qwen2.5-coder:7b',
-    // Étape 486 : le nombre de duels votés, sous le tableau.
-    duelTotals: { conversation: 8, agent: 5, code: 64, vision: 12 },
     // Étape 160 : une seule liste de modèles, chacun avec son étiquette (repère affiché seulement).
+    // Étape 555 : la note d'Artificial Analysis (ModelOverviewEntry : intelligence) à la place de la note UGI et
+    // des points de duel ; plus de total des duels. Un 0 de code est une vraie note (jamais confondue avec « pas de note »).
     entries: window.__overviewEntries ?? [
-      { model: 'ministral-3:3b', vramGb: 3.0, category: 'Rapide', readsImages: true, usedIn: ['Rapide', 'Médium'], ugi: 13.5, intelligence: null, artificialAnalysisIndex: 4.8, omniscience: -64, terminalBench: 0, duels: { code: { points: 120.4, duels: 3 }, conversation: { points: 0, duels: 2 } } },
-      { model: 'qwen3:1.7b', vramGb: 2, category: 'Rapide', readsImages: false, usedIn: [], ugi: null, intelligence: null, artificialAnalysisIndex: null, omniscience: -77.5, duels: { agent: { points: -10, duels: 10 } } },
-      { model: 'gemma4:31b', vramGb: 20, category: 'Puissant', readsImages: true, usedIn: ['Vision'], ugi: 38.91, intelligence: null, artificialAnalysisIndex: null, omniscience: -47.9, terminalBench: 43.4, duels: { agent: { points: 64, duels: 25 } } }
+      { model: 'ministral-3:3b', vramGb: 3.0, category: 'Rapide', readsImages: true, usedIn: ['Rapide', 'Médium'], intelligence: 13.5, localSpeed: null, localSpeedKind: null },
+      { model: 'qwen3:1.7b', vramGb: 2, category: 'Rapide', readsImages: false, usedIn: [], intelligence: null, localSpeed: null, localSpeedKind: null },
+      { model: 'gemma4:31b', vramGb: 20, category: 'Puissant', readsImages: true, usedIn: ['Vision'], intelligence: 38.91, localSpeed: null, localSpeedKind: null }
     ]
   })
 }
@@ -509,58 +514,34 @@ test('« Tous les modèles » a quitté les Options : c’est l’écran « Clas
     assert.equal(rows.length, 3, `3 modèles attendus : ${rows.length}`)
     // La catégorie reste visible comme repère (Léo : « pour que les utilisateurs voient quel modèle est rapide ») ;
     // étape 446 : avec les rôles tenus par Jaris, en petit sous le nom (plus des colonnes, pour faire place à Vision
-    // et Code). « lit les images » n'y est plus répété : la colonne Vision le dit.
+    // et Code). Étape 555 : « lit les images » y revient (la colonne Duels Vision qui le disait est partie).
     const metas = await page.$$eval('.options-page--models tbody tr:not(.options-menu__model-row--future) .options-menu__model-meta', (els) =>
       els.map((el) => el.textContent.replace(/\u00a0/g, ' ').trim())
     )
-    assert.equal(metas[0], 'Faible · Utilisé par Jaris : Rapide, Médium', `catégorie et rôles du premier modèle : ${metas[0]}`)
-    assert.equal(metas[1], 'Faible', `modèle non utilisé : la catégorie seule (${metas[1]})`)
-    assert.equal(metas[2], 'Élevé · Utilisé par Jaris : Vision', `catégorie et rôles : ${metas[2]}`)
+    assert.equal(metas[0], 'Faible · lit les images · Utilisé par Jaris : Rapide, Médium', `catégorie et rôles du premier modèle : ${metas[0]}`)
+    assert.equal(metas[1], 'Faible', `modèle non utilisé, qui ne lit pas les images : la catégorie seule (${metas[1]})`)
+    assert.equal(metas[2], 'Élevé · lit les images · Utilisé par Jaris : Vision', `catégorie et rôles : ${metas[2]}`)
     assert.ok(rows[0][1].includes('3'), `VRAM du premier modèle : ${rows[0][1]}`)
-    // Étape 533 : la note UGI à la place de nos quatre colonnes de scores (appel d'outils, demandes, vision, code) ;
-    // « — » quand UGI ne note pas le modèle.
-    assert.deepEqual([rows[0][2], rows[1][2], rows[2][2]], ['13,5', '—', '38,9'])
-    assert.equal(
-      await page.$eval('.options-page--models tbody tr:nth-child(2) .options-menu__no-vision', (el) => el.getAttribute('aria-label')),
-      'Ne lit pas les images : ne peut pas servir de modèle Vision'.replace(' :', '\u00a0:'),
-      'la croix se lit aussi au lecteur d’écran'
-    )
-    // Étape 370 (Léo : « tout enlever ») : plus aucune colonne d'Artificial Analysis — les points de duel par
-    // catégorie (étape 504 : Discussion, Agentique, Code, Vision), « — » pour un modèle jamais passé en duel.
+    // Étape 555 (Léo : « on enlève les scores duel et les duels et le score UGI et on utilise Artificial Analysis ») :
+    // quatre colonnes — Modèle, VRAM, Intelligence, Vitesse. Plus de note UGI ni de quatre colonnes de points de duel
+    // (leur nombre de duels, leur teinte rouge → vert et la croix de Duels Vision sont partis avec elles), ni de note de
+    // code à part (Léo : l'Intelligence Index v5.0.2 « est un benchmark aussi de code »).
     const headers = await page.$$eval('.options-page--models thead th', (els) => els.map((el) => el.textContent?.trim() ?? ''))
-    assert.ok(!headers.some((h) => /Intelligence|Omniscience|Terminal|Artificial/.test(h)), `colonnes d'Artificial Analysis encore là : ${headers}`)
-    assert.ok(headers[2].startsWith('Note UGI'), `colonne UGI : ${headers}`)
-    assert.ok(!headers.some((h) => /Appel d'outils|Demandes|^Vision|^Code/.test(h)), `colonnes de nos scores encore là : ${headers}`)
-    assert.ok(headers[3].startsWith('Duels Discussion') && headers[4].startsWith('Duels Agentique') && headers[5].startsWith('Duels Code') && headers[6].startsWith('Duels Vision'), `colonnes de duels : ${headers}`)
-    // Étape 371 : le nombre de duels s'affiche sous les points (plus seulement en infobulle).
-    assert.equal(rows[0][3], '0Duels : 2', `points de duel Discussion : ${rows[0][3]}`)
-    assert.equal(rows[0][5], '+120Duels : 3', `points de duel Code : ${rows[0][5]}`)
-    assert.equal(rows[0][4], '—', `jamais en duel Agentique : ${rows[0][4]}`)
-    assert.equal(rows[1][5], '—', `jamais en duel : ${rows[1][5]}`)
-    assert.equal(await page.$eval('.options-page--models tbody tr td:nth-child(6) .options-menu__duel-count', (el) => getComputedStyle(el).display), 'block', 'nombre de duels sur sa propre ligne')
-    // Étape 378 (Léo : « en rouge quand il y a très peu de duels, plus c'est vert plus c'est bon ») : la teinte de la
-    // note suit le nombre de duels — rouge à 2, vert franc à partir de 20, entre les deux à 10. Mesurée, pas relue.
-    const hueOf = (selector) =>
-      page.$eval(selector, (el) => {
-        const [r, g, b] = getComputedStyle(el).color.match(/\d+(\.\d+)?/g).slice(0, 3).map(Number).map((v) => v / 255)
-        const max = Math.max(r, g, b)
-        const min = Math.min(r, g, b)
-        if (max === min) return null
-        const d = max - min
-        const h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4
-        return (h * 60 + 360) % 360
-      })
-    const few = await hueOf('.options-page--models tbody tr:nth-child(1) td:nth-child(4) .options-menu__duel-points')
-    const many = await hueOf('.options-page--models tbody tr:nth-child(3) td:nth-child(5) .options-menu__duel-points')
-    const half = await hueOf('.options-page--models tbody tr:nth-child(2) td:nth-child(5) .options-menu__duel-points')
-    assert.ok(few !== null && few < 25, `2 duels : rouge attendu, teinte ${few}`)
-    assert.ok(many !== null && many > 120 && many < 160, `25 duels : vert attendu, teinte ${many}`)
-    assert.ok(half !== null && half > few + 30 && half < many - 30, `10 duels : entre les deux, teinte ${half}`)
-    assert.match(await page.$eval('.options-page--models tbody tr:nth-child(1) td:nth-child(4)', (el) => el.title), /à partir de 20 duels/)
+    assert.equal(headers.length, 4, `colonnes : ${headers}`)
+    assert.ok(headers[0] === 'Modèle' && headers[1].startsWith('VRAM') && headers[2].startsWith('Intelligence') && headers[3].startsWith('Vitesse'), `colonnes : ${headers}`)
+    assert.ok(!headers.some((h) => /UGI|Duels|Omniscience|Terminal|Appel d'outils|Demandes|Code/.test(h)), `anciennes colonnes encore là : ${headers}`)
+    // La note dit d'où elle vient, en infobulle sur son titre.
+    assert.equal(
+      await page.$eval('.options-page--models thead th:nth-child(3)', (el) => el.title),
+      "Intelligence Index v5.0.2 d'Artificial Analysis : la note qui choisit les modèles de tous les rôles, Code compris"
+    )
+    // Une décimale au plus, sans zéro inutile ; « — » quand Artificial Analysis ne note pas le modèle.
+    assert.deepEqual([rows[0][2], rows[1][2], rows[2][2]], ['13,5', '—', '38,9'])
+    assert.equal(await page.locator('.options-page--models .options-menu__no-vision, .options-page--models .options-menu__duel-points, .options-page--models .options-menu__duel-count').count(), 0, 'plus de croix ni de points de duel')
     // Vitesse : « — » sans mesure.
-    assert.equal(rows[0][7], '—', `Vitesse doit rester "—" sans mesure publiée : ${rows[0][7]}`)
+    assert.equal(rows[0][3], '—', `Vitesse doit rester "—" sans mesure publiée : ${rows[0][3]}`)
+    assert.equal(rows[0].length, 4, `quatre cases par ligne : ${rows[0]}`)
     // Un modèle non retenu : sa ligne sous le nom ne donne que la catégorie (vérifié plus haut, metas[1]).
-
   })
 })
 
@@ -568,8 +549,9 @@ test('« Tous les modèles » a quitté les Options : c’est l’écran « Clas
 // restait bloquée à 880 px même sur un grand écran, ce qui obligeait à faire défiler le tableau de côté ; et
 // pendant ce défilement, le fond arrondi de la carte s'arrêtait au milieu des colonnes, parce que c'était
 // le conteneur, et non la carte, qui défilait. Mesuré avec 26 vrais noms de modèles, pas trois lignes courtes —
-// dont les deux plus longs (nemotron-3.5-lightning:30b, K2 Horizon 0.9B), et des valeurs d'Omniscience et de
-// Terminal-Bench aussi larges que les vraies (étape 329 : deux colonnes de plus doivent tenir à 1000 px).
+// dont les deux plus longs (nemotron-3.5-lightning:30b, K2 Horizon 0.9B).
+// Étape 555 : des notes d'Artificial Analysis aussi larges que les vraies, et des vitesses publiées
+// (« GeForce RTX 3070 » écrit sous le chiffre : le texte le plus large de sa colonne) ou mesurées (« ce PC »).
 const LONG_OVERVIEW = [
   'qwen3.5:0.8b', 'MiniCPM5-2B (Q4_K_M)', 'LFM2.5-2.6B (Q4_K_M)', 'G9v3-3B', 'qwen3:1.7b', 'granite4.1:3b',
   'granite4.2:3b', 'Nanbeige4.1-3B (Q4_K_M)', 'qwen3.5:2b', 'ministral-3:3b', 'qwen3-vl:2b', 'qwen3.5:4b',
@@ -579,10 +561,9 @@ const LONG_OVERVIEW = [
 ].map((model, i) => ({
   model, vramGb: Math.round((1 + i * 0.4) * 10) / 10, category: i < 11 ? 'Rapide' : 'Moyen',
   readsImages: /vl|gemma|ministral|GLM/.test(model), usedIn: model === 'granite4.2:8b' ? ['Faible', 'Moyen'] : [],
-  ugi: i % 3 === 0 ? null : Math.round((5 + i * 1.37) * 100) / 100, intelligence: null,
-  artificialAnalysisIndex: i % 5 === 0 ? null : 5 + i / 3, artificialAnalysisSpeed: i % 2 ? 100 + i : null,
-  omniscience: i % 7 === 0 ? null : -77.5 + i * 2.3, terminalBench: i % 6 === 0 ? null : 10 + i * 2.9,
-  duels: i % 4 === 0 ? {} : { conversation: { points: -345 + i * 31, duels: i }, code: { points: 1234 - i * 97, duels: i }, agent: { points: -9 * i, duels: i } },
+  intelligence: i % 5 === 4 ? null : Math.round((3 + i * 1.37) * 100) / 100,
+  localSpeed: i % 4 === 3 ? null : Math.round((212.4 - i * 7.3) * 10) / 10,
+  localSpeedKind: i % 4 === 3 ? null : i % 2 === 0 ? 'published' : 'measured',
   quantization: i % 9 === 4 ? 'Q8_0' : 'Q4_K_M'
 }))
 
@@ -639,8 +620,8 @@ test('étape 331 : la version compressée s’affiche en entier sous chaque nom,
 test('dans une fenêtre étroite, le tableau défile DANS sa carte : le fond arrondi ne s’arrête plus au milieu', options, async () => {
   await withOptions(async (page) => {
     // Étape 446 : à 760 px toutes les colonnes tiennent désormais. Étape 533 : huit colonnes au lieu de onze, 620 px ne
-    // déborde plus — 520 px force encore le débordement.
-    const m = await measureModelsTable(page, 520, 700)
+    // déborde plus. Étape 555 : quatre colonnes, 520 px ne déborde plus — 400 px force encore le débordement.
+    const m = await measureModelsTable(page, 400, 700)
     assert.ok(m.table.width > m.card.clientWidth, `le cas étroit doit vraiment déborder pour que le test serve : ${m.table.width} <= ${m.card.clientWidth}`)
     assert.equal(m.card.overflowX, 'auto', 'la carte elle-même doit porter le défilement')
     assert.ok(m.wrapper.scrollWidth <= m.wrapper.clientWidth + 1, `rien ne doit déborder de la carte (${m.wrapper.scrollWidth} > ${m.wrapper.clientWidth})`)
@@ -758,49 +739,64 @@ test('« Retester la configuration » : la même barre et la taille que l’écr
 })
 
 // Étape 533 (Léo : « on utilise UGI plus les duels ») : nos tests ne choisissent plus les modèles — plus de bloc
-// « Modèles à tester » dans le Classement ; le test de vitesse, lui, reste.
-test('étape 533 : plus de « Modèles à tester » dans le Classement, le test de vitesse reste, la source UGI est citée', options, async () => {
+// « Modèles à tester » dans le Classement ; le test de vitesse, lui, reste. Étape 555 : la source citée sous le tableau
+// est Artificial Analysis (avec la date du relevé et le lien), plus le classement UGI.
+test('étape 533 : plus de « Modèles à tester » dans le Classement, le test de vitesse reste, la source Artificial Analysis est citée', options, async () => {
   await withOptions(async (page) => {
     await openRanking(page)
     await page.waitForSelector('.options-menu__speed-test')
     assert.equal(await page.locator('.options-menu__unscored:not(.options-menu__speed-test)').count(), 0)
     assert.equal(await page.locator('button:has-text("Tester ces modèles")').count(), 0)
-    assert.match(await page.textContent('.options-page--models .ugi-source'), /classement UGI \(licence Apache 2\.0\)/)
+    assert.equal(await page.locator('.options-page--models .ugi-source').count(), 0, 'plus de source UGI')
+    const source = page.locator('.options-page--models .scores-source')
+    assert.equal(await source.count(), 1)
+    assert.equal((await source.textContent()).replace(/[\u00a0\u202f]/g, ' '), 'Notes : Artificial Analysis Intelligence Index v5.0.2, relevées le 4 décembre 2026 — artificialanalysis.ai')
+    assert.equal(await source.locator('a').getAttribute('href'), 'https://artificialanalysis.ai')
+    // Sous le tableau, pas au-dessus : on lit d'abord les notes, puis d'où elles viennent.
+    const [tableBottom, sourceTop] = await page.evaluate(() => [
+      document.querySelector('.options-page--models .options-menu__model-overview').getBoundingClientRect().bottom,
+      document.querySelector('.options-page--models .scores-source').getBoundingClientRect().top
+    ])
+    assert.ok(sourceTop >= tableBottom, `la source (${sourceTop}) doit être sous le tableau (${tableBottom})`)
   })
 })
 
 // Étape 517 (Léo : « personne ne va faire de test : quand il installe, il voit tous les scores, de vitesse, de tout ») :
 // une vitesse publiée par Jaris dit sur quelle carte elle a été mesurée ; une vitesse du test sur ce PC le dit aussi.
+// Étape 555 (Léo : « dans vitesse ajoute GeForce RTX 3070, pour savoir sur quoi on a mesuré », puis « mets GeForce RTX
+// en dessous de Vitesse, pas en dessous de tout ») : la carte de mesure est écrite UNE fois, sous le titre « Vitesse » ;
+// seule une vitesse mesurée sur ce PC dit « ce PC » sous son chiffre. Vitesse : quatrième colonne.
 test('Classement : la colonne Vitesse dit d’où vient chaque vitesse (publiée sur RTX 3070, ou mesurée sur ce PC)', options, async () => {
   await withOptions(async (page) => {
     await openRanking(page)
     await page.waitForSelector('.options-page--models .options-menu__model-overview')
-    const cell = (model) => page.$eval(`.options-page--models tbody tr:has(.options-menu__model-name[title="${model}"]) td:nth-child(8)`, (td) => ({ text: td.textContent.trim(), title: td.getAttribute('title') }))
-    assert.deepEqual(await cell('ministral-3:3b'), { text: '88,2', title: 'Mesurée par Jaris sur une RTX 3070 (8 Go), avec le test de vitesse' })
-    assert.deepEqual(await cell('qwen3:1.7b'), { text: '160', title: 'Mesurée sur ton PC (test de vitesse)' })
-    const header = await page.$eval('.options-page--models thead th:nth-child(8)', (th) => th.textContent.trim())
-    assert.match(header, /^Vitesse/)
-    assert.equal(await page.getAttribute('.options-page--models thead th:nth-child(8)', 'title'), 'Vitesse de génération (tokens/s)')
-  }, "window.__overviewEntries = [{ model: 'ministral-3:3b', vramGb: 3, category: 'Rapide', usedIn: [], ugi: 13.5, intelligence: null, localSpeed: 88.2, localSpeedKind: 'published' }, { model: 'qwen3:1.7b', vramGb: 2, category: 'Rapide', usedIn: [], ugi: null, intelligence: null, localSpeed: 160, localSpeedKind: 'measured' }]")
-})
-
-// Étape 519 (Léo : « à la place d'avoir — mets des croix dans Duels Vision ») : un modèle qui ne lit pas les images a une
-// croix en Duels Vision (il ne peut jamais y entrer), un modèle qui les lit garde « — » tant qu'il n'a pas de duel.
-test('Classement : croix en Duels Vision pour un modèle sans vision, « — » pour un modèle vision sans duel', options, async () => {
-  await withOptions(async (page) => {
-    await openRanking(page)
-    await page.waitForSelector('.options-page--models .options-menu__model-overview')
-    const duelVision = (model) => page.$eval(`.options-page--models tbody tr:has(.options-menu__model-name[title="${model}"]) td:nth-child(7)`, (td) => ({ text: td.textContent.trim(), title: td.querySelector('[title]')?.getAttribute('title') ?? null }))
-    const header = await page.$eval('.options-page--models thead th:nth-child(7)', (th) => th.textContent.trim())
-    assert.match(header, /^Duels\s*Vision/)
-    const cross = await duelVision('qwen3:1.7b')
-    assert.equal(cross.text, '✕')
-    assert.match(cross.title, /^Ne lit pas les images\s*:\s*ne peut pas servir de modèle Vision$/)
-    assert.deepEqual(await duelVision('ministral-3:3b'), { text: '—', title: null })
-    // Même règle sur les lignes des futurs modèles.
-    assert.equal((await duelVision('exemple-sans-taille')).text, '✕')
-    assert.equal((await duelVision('exemple-futur:8b')).text, '—')
-  })
+    const cell = (model) =>
+      page.$eval(`.options-page--models tbody tr:has(.options-menu__model-name[title="${model}"]) td:nth-child(4)`, (td) => {
+        const source = td.querySelector('.options-menu__speed-source')
+        const value = [...td.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim()
+        const below = source ? (() => {
+          const range = document.createRange()
+          range.selectNodeContents(td.firstChild)
+          return source.getBoundingClientRect().top >= range.getBoundingClientRect().bottom - 1
+        })() : null
+        return { value, source: source?.textContent ?? null, below, title: td.getAttribute('title') }
+      })
+    // Vitesse publiée : le chiffre seul (la carte est sous le titre), le détail en infobulle.
+    assert.deepEqual(await cell('ministral-3:3b'), { value: '88,2', source: null, below: null, title: 'Mesurée par Jaris sur une RTX 3070 (8 Go), avec le test de vitesse' })
+    assert.deepEqual(await cell('qwen3:1.7b'), { value: '160', source: 'ce PC', below: true, title: 'Mesurée sur ton PC (test de vitesse)' })
+    // Sans vitesse : « — » seul, sans machine de mesure inventée.
+    assert.deepEqual(await cell('gemma4:31b'), { value: '—', source: null, below: null, title: null })
+    const header = await page.$eval('.options-page--models thead th:nth-child(4)', (th) => {
+      const source = th.querySelector('.options-menu__speed-source')
+      const button = th.querySelector('button').getBoundingClientRect()
+      return { text: th.textContent.trim(), source: source?.textContent ?? null, below: source ? source.getBoundingClientRect().top >= button.bottom - 1 : null }
+    })
+    assert.match(header.text, /^Vitesse/)
+    assert.equal(header.source, 'GeForce RTX 3070', 'la carte de mesure, une fois, sous le titre')
+    assert.equal(header.below, true, '« GeForce RTX 3070 » sous « Vitesse », pas à côté')
+    assert.equal(await page.locator('.options-page--models tbody .options-menu__speed-source', { hasText: 'GeForce' }).count(), 0, 'plus répété sous chaque vitesse')
+    assert.equal(await page.getAttribute('.options-page--models thead th:nth-child(4)', 'title'), 'Vitesse de génération (tokens/s)')
+  }, "window.__overviewEntries = [{ model: 'ministral-3:3b', vramGb: 3, category: 'Rapide', usedIn: [], intelligence: 13.5, localSpeed: 88.2, localSpeedKind: 'published' }, { model: 'qwen3:1.7b', vramGb: 2, category: 'Rapide', usedIn: [], intelligence: null, localSpeed: 160, localSpeedKind: 'measured' }, { model: 'gemma4:31b', vramGb: 20, category: 'Puissant', usedIn: [], intelligence: 38.91, localSpeed: null, localSpeedKind: null }]")
 })
 
 // Étape 514 (Léo : « un bouton pour tester la vitesse de tous les modèles, choisir ceux que je veux ou tout, les mêmes
@@ -922,13 +918,14 @@ test('test de vitesse : un nouveau modèle sans vitesse → le bloc revient, pou
 // rien ne le SIGNALAIT : un titre cliquable avait exactement la même police, la même couleur et la même
 // taille qu'un titre normal. Ce test vérifie la COMMANDE VISIBLE, pas seulement le mécanisme — c'est
 // précisément la distinction qui manquait pour attraper le problème avant livraison.
-test('une barre "Trier par" VISIBLE propose les 7 critères, sans avoir à deviner que les titres sont cliquables', options, async () => {
+test('une barre "Trier par" VISIBLE propose les 3 critères, sans avoir à deviner que les titres sont cliquables', options, async () => {
   await withOptions(async (page) => {
     await openRanking(page)
     await page.waitForSelector('.options-page--models .options-menu__model-overview')
 
     const chips = await page.$$eval('.options-page--models .options-menu__sort-chip', (els) => els.map((el) => el.textContent?.trim()))
-    assert.deepEqual(chips, ['VRAM', 'Note UGI', 'Duels Discussion', 'Duels Agentique', 'Duels Code', 'Duels Vision', 'Vitesse', 'Par défaut'], `pastilles de tri attendues : ${chips.join(', ')}`)
+    // Étape 555 : VRAM, la note d'Artificial Analysis (Intelligence) et la vitesse — plus de note UGI, de duels ni de Code.
+    assert.deepEqual(chips, ['VRAM', 'Intelligence', 'Vitesse', 'Par défaut'], `pastilles de tri attendues : ${chips.join(', ')}`)
 
     // Réellement habillées par le CSS de Jaris (famille des onglets), pas laissées au style par défaut du
     // navigateur — même piège que le bouton resté gris d'une étape précédente, vérifié par MESURE.
@@ -941,11 +938,14 @@ test('une barre "Trier par" VISIBLE propose les 7 critères, sans avoir à devin
     assert.equal(style.cursor, 'pointer', 'la pastille doit se signaler comme cliquable')
 
     // Cliquer une pastille trie pour de vrai, et la pastille active se distingue des autres.
-    await page.locator('.options-menu__sort-chip', { hasText: 'Duels Code' }).first().click()
+    await page.locator('.options-menu__sort-chip', { hasText: 'Intelligence' }).first().click()
     const pressed = await page.$$eval('.options-page--models .options-menu__sort-chip', (els) =>
       els.filter((el) => el.getAttribute('aria-pressed') === 'true').map((el) => el.textContent?.trim())
     )
-    assert.deepEqual(pressed, ['Duels Code ▼'], `une seule pastille active attendue : ${pressed.join(', ')}`)
+    assert.deepEqual(pressed, ['Intelligence ▼'], `une seule pastille active attendue : ${pressed.join(', ')}`)
+    // Et le tableau suit la pastille : la meilleure note en tête.
+    const first = await page.$eval('.options-page--models tbody tr .options-menu__model-name', (el) => el.title)
+    assert.equal(first, 'gemma4:31b')
   })
 })
 
@@ -970,18 +970,30 @@ test('cliquer une colonne trie "Tous les modèles" ; une seconde fois inverse le
     await page.locator('.options-menu__sort-button', { hasText: 'VRAM nécessaire' }).first().click()
     assert.deepEqual(await models(), ['gemma4:31b', 'ministral-3:3b', 'qwen3:1.7b'], 'un second clic doit inverser le sens du tri')
 
-    // Étape 533 : « Note UGI » décroissante par défaut ; un modèle sans note UGI finit toujours en dernier.
-    await page.locator('.options-menu__sort-button', { hasText: 'Note UGI' }).first().click()
+    // Étape 533 : la note décroissante par défaut ; un modèle sans note finit toujours en dernier. Étape 555 : c'est
+    // l'Intelligence Index d'Artificial Analysis (plus la note UGI).
+    await page.locator('.options-menu__sort-button', { hasText: 'Intelligence' }).first().click()
     assert.deepEqual(await models(), ['gemma4:31b', 'ministral-3:3b', 'qwen3:1.7b'], 'du mieux noté au moins bien noté, sans note en dernier')
+    await page.locator('.options-menu__sort-button', { hasText: 'Intelligence' }).first().click()
+    assert.deepEqual(await models(), ['ministral-3:3b', 'gemma4:31b', 'qwen3:1.7b'], 'sens inversé : un modèle sans note reste en dernier')
 
-    // Étape 370 : les points de duel se trient du meilleur au moins bon ; un modèle jamais en duel finit en dernier,
-    // mais 0 point (déjà en duel, à égalité) reste une vraie valeur.
-    await page.locator('.options-menu__sort-button', { hasText: 'VRAM nécessaire' }).first().click()
-    await page.locator('.options-menu__sort-button', { hasText: 'Duels Code' }).first().click()
-    assert.equal((await models())[0], 'ministral-3:3b', 'Duels Code : le seul modèle voté en tête')
-    await page.locator('.options-menu__sort-button', { hasText: 'Duels Discussion' }).first().click()
-    assert.equal((await models())[0], 'ministral-3:3b', '0 point (voté) passe devant « jamais en duel »')
   })
+})
+
+// Étape 370 (points de duel), étape 555 (Intelligence Index) : une note de 0 reste une vraie valeur — elle passe devant
+// « pas de note », dans les deux sens.
+test('tri par note : 0 est une vraie note, « — » toujours en dernier', options, async () => {
+  await withOptions(async (page) => {
+    await openRanking(page)
+    await page.waitForSelector('.options-page--models .options-menu__model-overview')
+    const models = () =>
+      page.$$eval('.options-page--models tbody tr:not(.options-menu__model-row--future)', (rows) => rows.map((tr) => tr.querySelector('.options-menu__model-name')?.title))
+    assert.equal(await page.$eval('.options-page--models tbody tr:nth-child(3) td:nth-child(3)', (td) => td.textContent.trim()), '0')
+    await page.locator('.options-menu__sort-button', { hasText: 'Intelligence' }).first().click()
+    assert.deepEqual(await models(), ['ministral-3:3b', 'gemma4:31b', 'qwen3:1.7b'], 'la meilleure note en tête, 0 avant « — »')
+    await page.locator('.options-menu__sort-button', { hasText: 'Intelligence' }).first().click()
+    assert.deepEqual(await models(), ['gemma4:31b', 'ministral-3:3b', 'qwen3:1.7b'], 'croissant : 0 en tête, « — » toujours en dernier')
+  }, "window.__overviewEntries = [{ model: 'ministral-3:3b', vramGb: 3, category: 'Rapide', usedIn: [], intelligence: 13.5, localSpeed: null, localSpeedKind: null }, { model: 'qwen3:1.7b', vramGb: 2, category: 'Rapide', usedIn: [], intelligence: null, localSpeed: null, localSpeedKind: null }, { model: 'gemma4:31b', vramGb: 20, category: 'Puissant', usedIn: [], intelligence: 0, localSpeed: null, localSpeedKind: null }]")
 })
 
 // Étape 341 (Léo : « ajoute-le dans futur, en bas de tous les modèles, mets en rayure futur modèle »).
@@ -1110,7 +1122,8 @@ async function imageRow(page, pick) {
 test('Modèles : une ligne « Image » avec le seul modèle d’image quand la machine le fait tourner', options, async () => {
   await withOptions(async (page) => {
     const row = await imageRow(page)
-    assert.deepEqual(row.cells, ['Image', 'Z-Image-Turbo Q6', '—', '—', ''])
+    // Étape 555 : quatre cases (rôle, modèle, vitesse, note) — la colonne des points de duel est partie.
+    assert.deepEqual(row.cells, ['Image', 'Z-Image-Turbo Q6', '—', '—'])
     assert.equal(row.note, "Pas installé sur ce PC pour l'instant — clique « Retester la configuration » (environ 8 Go).", 'pas encore installé : dit, avec le même bouton que les autres modèles')
   })
 })
@@ -1135,7 +1148,7 @@ async function videoRow(page, pick, ramGb) {
 test('Modèles : une ligne « Vidéo » avec le modèle vidéo et sa meilleure qualité, et la RAM arrondie', options, async () => {
   await withOptions(async (page) => {
     const row = await videoRow(page, null, 63.161624908447266)
-    assert.deepEqual(row.cells, ['Vidéo', 'FastWan 2.2 TI2V 5B', '—', '—', ''])
+    assert.deepEqual(row.cells, ['Vidéo', 'FastWan 2.2 TI2V 5B', '—', '—'])
     assert.equal(row.note, "Pas installé sur ce PC pour l'instant — télécharge-le depuis le mode Vidéo.")
     assert.ok(row.afterImage, 'la ligne Vidéo suit la ligne Image')
     assert.match(row.hardware, /63 Go de RAM/)
@@ -1359,7 +1372,8 @@ test('accessibilité : onglet affiché marqué, voix nommées, menus du micro et
 })
 
 // Étape 447 (Léo, capture du Classement : « c'est pas centré ? ») : dans chaque colonne chiffrée, le titre et les
-// valeurs (scores, croix, duels, VRAM) sont centrés l'un sous l'autre, au lieu d'être collés à gauche.
+// valeurs (scores, VRAM, vitesse) sont centrés l'un sous l'autre, au lieu d'être collés à gauche.
+// Étape 555 : le chiffre de vitesse ET la machine de mesure écrite dessous (« GeForce RTX 3070 ») sont centrés aussi.
 test('Classement : titres et valeurs des colonnes chiffrées centrés l’un sous l’autre', options, async () => {
   await withOptions(async (page) => {
     await measureModelsTable(page, 1366, 768)
@@ -1368,59 +1382,40 @@ test('Classement : titres et valeurs des colonnes chiffrées centrés l’un sou
       const row = document.querySelector('.options-page--models tbody tr')
       const cells = [...row.querySelectorAll('td')]
       const center = (el) => { const r = el.getBoundingClientRect(); return r.left + r.width / 2 }
+      // Le texte lui-même (pas sa case) : une valeur collée à droite dans une case large serait vue décalée.
+      const textCenter = (td) => {
+        const node = [...td.childNodes].find((n) => n.nodeType === 3 && n.textContent.trim())
+        if (!node) return center(td)
+        const range = document.createRange()
+        range.selectNodeContents(node)
+        return center(range)
+      }
       return headers
         .map((th, i) => ({ th, td: cells[i] }))
         .filter(({ th }) => th.classList.contains('options-menu__col-num'))
         .map(({ th, td }) => {
           const title = th.querySelector('button') ?? th
-          const value = td.querySelector('.options-menu__badge, .options-menu__no-vision, .options-menu__duel-points') ?? td
-          return { name: th.textContent.trim(), cell: Math.round(center(td)), title: Math.round(center(title)), value: Math.round(center(value)) }
+          // Étape 555 (Léo) : « GeForce RTX 3070 » est écrit une fois, sous le titre « Vitesse ».
+          const source = th.querySelector('.options-menu__speed-source')
+          return {
+            // Étape 555 : le titre « Vitesse » a « GeForce RTX 3070 » écrit dessous ; le nom est celui du bouton.
+            name: title.textContent.trim(),
+            cell: Math.round(center(td)),
+            title: Math.round(center(title)),
+            value: Math.round(textCenter(td)),
+            source: source ? Math.round(textCenter(source)) : null
+          }
         })
     })
-    // Étape 533 : VRAM, Note UGI, quatre colonnes de duels, Vitesse.
-    assert.equal(columns.length, 7, `colonnes chiffrées trouvées : ${columns.length}`)
+    // Étape 555 : VRAM, Intelligence, Vitesse.
+    assert.deepEqual(columns.map((c) => c.name.replace(/\s*↕$/, '')), ['VRAM nécessaire', 'Intelligence', 'Vitesse'])
     for (const c of columns) {
       assert.ok(Math.abs(c.value - c.cell) <= 3, `${c.name} : valeur décalée dans sa colonne (${c.value} pour un centre à ${c.cell})`)
       assert.ok(Math.abs(c.title - c.cell) <= 3, `${c.name} : titre décalé dans sa colonne (${c.title} pour un centre à ${c.cell})`)
     }
-  })
-})
-
-// Étape 486 (Léo : « mets en bas tous les duels de Code, tous les duels de Vision, et tous les duels en tout », puis
-// « améliore le design, et mets-les en dessous des colonnes »).
-test('étape 486 : dernière ligne du tableau — chaque nombre de duels sous SA colonne, le total sous « Modèle »', options, async () => {
-  await withOptions(async (page) => {
-    await openRanking(page)
-    await page.waitForSelector('.options-menu__totals-row')
-    assert.equal((await page.textContent('.options-menu__totals-label')).replace(/ /g, ' '), 'Duels votésEn tout : 89')
-    // Chaque nombre centré sous l'en-tête de sa colonne (mesuré, pas supposé).
-    const columns = await page.evaluate(() => {
-      const heads = [...document.querySelectorAll('.options-page--models thead th')].map((th) => ({ text: th.textContent.trim(), box: th.getBoundingClientRect() }))
-      const cells = [...document.querySelectorAll('.options-menu__totals-count')].map((td) => ({ text: td.textContent.trim(), box: td.getBoundingClientRect() }))
-      return cells.map((cell) => {
-        const center = cell.box.left + cell.box.width / 2
-        const head = heads.find((h) => center >= h.box.left && center <= h.box.right)
-        return [head?.text.replace(/\s+/g, ' '), cell.text]
-      })
-    })
-    assert.deepEqual(columns, [
-      ['Duels Discussion ↕', '8'],
-      ['Duels Agentique ↕', '5'],
-      ['Duels Code ↕', '64'],
-      ['Duels Vision ↕', '12']
-    ])
-    // Dans le tableau, après les modèles (dernière ligne), et une seule fois.
-    assert.equal(await page.locator('.options-page--models tfoot tr').count(), 1)
-    assert.equal(await page.locator('.options-menu__duel-totals').count(), 0, 'plus de phrase à part sous le tableau')
-    await page.locator('.options-menu__totals-row').scrollIntoViewIfNeeded()
-    if (process.env.SHOTS) {
-      await page.screenshot({ path: `${process.env.SHOTS}/totaux-duels.png` })
-      // Le thème de Léo (sombre), et une fenêtre étroite.
-      await page.emulateMedia({ colorScheme: 'dark' })
-      await page.setViewportSize({ width: 760, height: 900 })
-      await page.locator('.options-menu__totals-row').scrollIntoViewIfNeeded()
-      await page.screenshot({ path: `${process.env.SHOTS}/totaux-duels-sombre-760.png` })
-    }
+    const speed = columns.find((c) => c.name.startsWith('Vitesse'))
+    assert.ok(speed.source !== null, 'le titre « Vitesse » dit sur quelle carte les vitesses publiées ont été mesurées')
+    assert.ok(Math.abs(speed.source - speed.cell) <= 3, `« GeForce RTX 3070 » décalé dans sa colonne (${speed.source} pour un centre à ${speed.cell})`)
   })
 })
 

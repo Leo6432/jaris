@@ -1,3 +1,4 @@
+import { REAL_SCORES_MODULE } from './verified-scores-for-tests.mjs'
 import { withI18n } from './i18n-test-module.mjs'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -42,6 +43,8 @@ function scanFor(vramGb, ramGb) {
     '../paths': { resourcesRoot: () => '/fake/resources' },
     './dataLocation': { getDataRoot: () => '/fake/data' },
     './systemResources': { RESOURCE_SAFETY_MARGIN_GB: resources.RESOURCE_SAFETY_MARGIN_GB, detectRamGb: () => ramGb },
+    // Étape 555 : les notes d'Artificial Analysis (shared/modelScores.ts), importées par hardwareScan.ts.
+    '../../shared/modelScores': REAL_SCORES_MODULE,
     './ollama': { getModelInfo: async () => null, getInstalledModelSizeBytes: async () => null, listInstalledModels: async () => [] }
   })
 }

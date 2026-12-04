@@ -106,7 +106,7 @@ export const config = {
     threadsFor(model: string): number | undefined {
       return currentScope()?.threadsFor?.(model)
     },
-    model: readEnv('OLLAMA_MODEL', 'qwen3.5:9b'),
+    model: readEnv('OLLAMA_MODEL', 'gemma4:e4b'),
     /**
      * Fenêtre de contexte : volontairement bien plus basse que le max du modèle (overkill pour de la
      * conversation vocale) pour tenir en entier dans la VRAM, mais 4096 (valeur d'origine) s'est révélé
@@ -122,7 +122,7 @@ export const config = {
      */
     numCtx: Number(readEnv('OLLAMA_NUM_CTX', '8192')),
     /** Modèle de vision (étape 6), séparé du modèle de conversation. */
-    visionModel: readEnv('OLLAMA_VISION_MODEL', 'qwen3-vl:8b')
+    visionModel: readEnv('OLLAMA_VISION_MODEL', 'gemma4:e4b')
   },
   github: {
     /**

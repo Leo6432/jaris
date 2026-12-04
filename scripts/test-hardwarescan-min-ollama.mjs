@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict'
-import { REAL_UGI_FILE, SCORES_WITHOUT_REMEASURE, ugiTable } from './verified-scores-for-tests.mjs'
-import { withCodeForAll } from './scores-with-code.mjs'
+import { REAL_SCORES_MODULE, SCORES_WITHOUT_REMEASURE, scoresModule } from './verified-scores-for-tests.mjs'
 import { createRequire } from 'node:module'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
@@ -29,16 +28,21 @@ const K2 = {
   large: 'hf.co/IFM/K2-Horizon-32B-GGUF:Q4_K_M'
 }
 const ALL_K2 = Object.values(K2)
-// Étape 347 : deux autres modèles exigent une version d'Ollama (vérifiée pour de vrai, voir hardwareScan.ts).
-const SPARK = 'hf.co/XHToken/Spark-X2.6-4B-GGUF:Q4_K_M'
-const BOLT = 'nemotron-3.5-bolt:e4b'
+// Étapes 501 et 521 : deux autres modèles exigent une version d'Ollama (déclarée dans leur configuration du registre).
+// Étape 555 : Spark-X2.6 et Nemotron 3.5 Bolt E4B (0.40.5 et 0.40.10) sont retirés de Jaris (pas de note d'Artificial
+// Analysis) ; LFM3 et Inkling 2 Mini portent désormais la même règle.
+const LFM3 = 'lfm3:1.7b'
 const INKLING = 'inkling-2-mini:26b-a5b-iq4_NL'
+const LFM3_VL = 'lfm3-vl:2b'
+const MOVA = 'hf.co/IFM/K2-Horizon-MoVA-36B-A4B-GGUF:Q4_K_M'
+const MINICPM5 = 'hf.co/openbmb/MiniCPM5-15B-A2.5B-GGUF:Q4_K_M'
+const QWEN4 = 'qwen4:35b-a3b'
 const NANBEIGE = 'hf.co/bartowski/Nanbeige_Nanbeige4.3-33B-GGUF:Q4_K_M'
 const onlyK2 = (models) => [...models].filter((m) => ALL_K2.includes(m)).sort()
 
-// Étape 533 : le choix des modèles part des notes UGI (`ugi`) ; nos scores (`scores`) ne servent plus qu'à la liste des
-// modèles à tester.
-function setup({ scores, ugi = REAL_UGI_FILE, vramMib, ramGb = 32, ollamaVersion }) {
+// Étape 533 : nos scores (`scores`) ne servent plus qu'à la liste des modèles à tester. Étape 555 : le choix des modèles
+// part des notes d'Artificial Analysis (`notes`, module shared/modelScores.ts) au lieu des notes UGI.
+function setup({ scores, notes = REAL_SCORES_MODULE, vramMib, ramGb = 32, ollamaVersion }) {
   // Même marque que les autres tests de ce module : sans elle, promisify(exec) résout vers un tableau et la VRAM
   // simulée est ignorée en silence.
   const exec = (_cmd, opts, cb) => (typeof opts === 'function' ? opts : cb)(null, `Fake GPU, ${vramMib}\n`, '')
@@ -48,10 +52,10 @@ function setup({ scores, ugi = REAL_UGI_FILE, vramMib, ramGb = 32, ollamaVersion
     fs: {
       readFileSync: (path) => {
         if (String(path).includes('verified-tool-scores.md')) return scores
-        if (String(path).includes('ugi-scores.md')) return ugi
         throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' })
       }
     },
+    '../../shared/modelScores': notes,
     '../paths': { resourcesRoot: () => '/fake/resources' },
     './dataLocation': { getDataRoot: () => '/fake/data' },
     './systemResources': { RESOURCE_SAFETY_MARGIN_GB: 16, detectRamGb: () => ramGb },
@@ -76,21 +80,26 @@ test('les quatre K2 Horizon exigent Ollama 0.40.4 ; la pré-version rc1 suffit',
   assert.deepEqual(onlyK2(modelsNeedingNewerOllama(null)), [...ALL_K2].sort())
 })
 
-test('Spark-X2.6 exige Ollama 0.40.5 et Nemotron 3.5 Bolt E4B 0.40.10 (versions vérifiées pour de vrai)', () => {
+test('versions d’Ollama exigées : LFM3 et LFM3-VL 0.40.13, Inkling 2 Mini 0.40.18, K2 MoVA 0.40.19, MiniCPM5-15B et Qwen4 0.40.21', () => {
   const { modelsNeedingNewerOllama } = setup({ scores: '', vramMib: 8192 })
-  const needs = (version) => [...modelsNeedingNewerOllama(version)]
-  assert.ok(needs('0.40.4').includes(SPARK) && needs('0.40.4').includes(BOLT))
-  assert.ok(!needs('0.40.5').includes(SPARK) && needs('0.40.5').includes(BOLT))
-  assert.ok(needs('0.40.9').includes(BOLT), '0.40.9 < 0.40.10 : la comparaison doit être numérique, pas alphabétique')
+  const needs = (version) => [...modelsNeedingNewerOllama(version)].sort()
+  const recent = [MOVA, MINICPM5, QWEN4]
   // Étape 501 : LFM3 déclare « requires 0.40.13 » (registre d'Ollama) — le test de Léo s'arrêtait sur « code 1 ».
-  // Étape 521 : Inkling 2 Mini (tag GGUF) déclare « requires 0.40.18 ».
-  assert.deepEqual(needs('0.40.10'), ['lfm3:1.7b', INKLING])
-  assert.ok(needs('0.40.12').includes('lfm3:1.7b'))
-  assert.deepEqual(needs('0.40.13'), [INKLING])
-  assert.deepEqual(needs('0.40.17'), [INKLING])
-  assert.deepEqual(needs('0.40.18'), [])
-  // Version inconnue : prudence, les deux restent de côté.
-  assert.ok(needs(null).includes(SPARK) && needs(null).includes(BOLT))
+  // Étape 521 : Inkling 2 Mini (tag GGUF) déclare « requires 0.40.18 ». Étape 555 : LFM3-VL 2B « requires 0.40.13 » ;
+  // qwen4 « requires 0.40.21 » ; MiniCPM5-15B planté par le llama.cpp de 0.40.19, chargé par 0.40.21 ; K2 MoVA chargé
+  // par 0.40.19.
+  assert.deepEqual(needs('0.40.4'), [LFM3, LFM3_VL, INKLING, ...recent].sort(), 'K2 Horizon chargé dès 0.40.4, pas les autres')
+  assert.ok(needs('0.40.9').includes(LFM3), '0.40.9 < 0.40.13 : la comparaison doit être numérique, pas alphabétique')
+  assert.deepEqual(needs('0.40.10'), [LFM3, LFM3_VL, INKLING, ...recent].sort())
+  assert.ok(needs('0.40.12').includes(LFM3))
+  assert.deepEqual(needs('0.40.13'), [INKLING, ...recent].sort())
+  assert.deepEqual(needs('0.40.17'), [INKLING, ...recent].sort())
+  assert.deepEqual(needs('0.40.18'), recent.sort())
+  assert.deepEqual(needs('0.40.19'), [MINICPM5, QWEN4].sort())
+  assert.deepEqual(needs('0.40.20'), [MINICPM5, QWEN4].sort())
+  assert.deepEqual(needs('0.40.21'), [])
+  // Version inconnue : la liste des modèles à TESTER reste prudente (le choix, lui, n'écarte plus rien, étape 555).
+  assert.ok(needs(null).includes(LFM3) && needs(null).includes(INKLING) && needs(null).includes(QWEN4))
 })
 
 test('Ollama 0.40.3 : aucun rôle ne tombe sur K2 Horizon, quelle que soit la carte', async () => {
@@ -102,18 +111,23 @@ test('Ollama 0.40.3 : aucun rôle ne tombe sur K2 Horizon, quelle que soit la ca
 })
 
 test('dès Ollama 0.40.4, K2 Horizon redevient un candidat comme les autres', async () => {
-  // Étape 533 : notes UGI fictives (UGI ne note pas K2 Horizon) — K2 Horizon 3.7B devant qwen2.5-coder:7b.
+  // Étape 533 : notes fictives — K2 Horizon 3.7B devant un modèle sans version exigée. Étape 555 : au format des notes
+  // d'Artificial Analysis ; gemma4:e4b à la place de qwen2.5-coder:7b (retiré, sans note).
   const scores = ''
-  const ugi = ugiTable({ [K2.small]: 30, 'qwen2.5-coder:7b': 14 })
-  const tooOld = setup({ scores, ugi, vramMib: 8192, ollamaVersion: '0.40.3' })
-  assert.equal((await tooOld.pickBestModelsFromBenchmark()).codeModel, 'qwen2.5-coder:7b')
-  assert.equal(await tooOld.pickBestCodeModel(), 'qwen2.5-coder:7b')
-  const recent = setup({ scores, ugi, vramMib: 8192, ollamaVersion: '0.40.4-rc1' })
+  const other = 'gemma4:e4b'
+  const notes = scoresModule({ [K2.small]: 30, [other]: 14 })
+  const tooOld = setup({ scores, notes, vramMib: 8192, ollamaVersion: '0.40.3' })
+  assert.equal((await tooOld.pickBestModelsFromBenchmark()).codeModel, other)
+  assert.equal(await tooOld.pickBestCodeModel(), other)
+  const recent = setup({ scores, notes, vramMib: 8192, ollamaVersion: '0.40.4-rc1' })
   assert.equal((await recent.pickBestModelsFromBenchmark()).codeModel, K2.small)
   assert.equal(await recent.pickBestCodeModel(), K2.small)
-  // Version inconnue : prudence, comme une version trop ancienne.
-  const unknown = setup({ scores, ugi, vramMib: 8192, ollamaVersion: null })
-  assert.equal(await unknown.pickBestCodeModel(), 'qwen2.5-coder:7b')
+  // Étape 555 : version inconnue (Ollama pas encore interrogé, ou pas encore installé : Jaris installera la dernière) —
+  // le CHOIX n'écarte rien (tous les petits modèles notés exigent une version) ; tout téléchargement relit la version
+  // avant de choisir (runQuickSetup, étape 346), et une version connue trop ancienne écarte toujours (ci-dessus).
+  const unknown = setup({ scores, notes, vramMib: 8192, ollamaVersion: null })
+  assert.equal((await unknown.pickBestModelsFromBenchmark()).codeModel, K2.small)
+  assert.equal(await unknown.pickBestCodeModel(), K2.small)
 })
 
 test('le bouton de test ne propose K2 Horizon qu’une fois Ollama capable de le charger', () => {
@@ -161,33 +175,25 @@ test('étape 521 : Inkling 2 Mini et Nanbeige4.3 proposés à l’analyse tant q
   assert.equal(JSON.stringify({ vramGb: entry.vramGb, quantization: entry.quantization }), JSON.stringify({ vramGb: 23.1, quantization: 'IQ4_NL' }), 'mémoire chargée mesurée avec Ollama 0.40.18')
 })
 
-// Étape 347 : avec un Ollama assez récent, le bouton propose les deux nouveaux modèles — et eux seuls — mais aucun rôle
-// ne les choisit tant qu'ils n'ont pas de score (jamais un modèle non testé à la place d'un modèle mesuré).
-test('Ollama 0.40.10 : Bolt E4B proposé au test (Spark-X2.6 tout noté), aucun des deux choisi', async () => {
-  // Étape 445 : Bolt E4B a depuis tous ses scores (vision 20/34, code 5/5) ; ce test porte sur la version d'Ollama, il
-  // repart donc de l'état d'avant (ni vision ni code pour Bolt), comme celui de K2 Horizon plus bas.
-  // Étape 463 : le code est proposé à tous — ce test porte sur la version d'Ollama, chacun reçoit ici un score de code.
-  const boltUnscored = withCodeForAll(REAL_SCORES, '5/5', [BOLT]).split(/\r?\n/)
-    .filter((line) => !/^\| nemotron-3\.5-bolt:e4b \| \d+\/(34|5) \|/.test(line))
-    .join('\n')
-  assert.notEqual(boltUnscored, REAL_SCORES.split(/\r?\n/).join('\n'), 'les lignes vision et code de Bolt existent')
-  const offered = [...setup({ scores: boltUnscored, vramMib: 8192, ollamaVersion: '0.40.10' }).getUnscoredModels()]
-  // Étape 376 : avec eux, les modèles de vision et de code, jamais passés au test d'appel d'outils.
-  // Étape 442 : Spark-X2.6 (code 3/5), qwen3-vl:4b et 8b, qwen2.5-coder:7b et gemma4:31b ont tous leurs scores.
-  // Étape 445 : qwen3-vl:2b et qwen2.5-coder:14b aussi. Étape 448 : qwen2.5-coder:32b, north-mini-code-1.0 et
-  // qwen3.6:35b-a3b aussi. Étape 449 : devstral-small-2:24b aussi. Étape 454 : qwen3-coder:30b aussi.
-  // Étape 462 : GLM-4.6V-Flash retiré de Jaris.
-  // Étape 497 : LFM3 1.7B est « À remesurer » — mais il exige Ollama 0.40.13 (étape 501) : pas proposé avec 0.40.10.
-  // Étape 526 : Nanbeige4.3-33B a ses scores (sauf le code, donné à tous ici).
-  const visionAndCode = []
-  assert.deepEqual(offered.sort(), [BOLT, ...visionAndCode].sort())
-  // Avec les vrais scores, Bolt n'a plus rien à passer : il n'est plus proposé.
-  const now = [...setup({ scores: withCodeForAll(REAL_SCORES), vramMib: 8192, ollamaVersion: '0.40.10' }).getUnscoredModels()]
-  assert.deepEqual(now.sort(), [...visionAndCode].sort())
-  for (const vramMib of [0, 4096, 6144, 8192, 12288, 24576]) {
-    const roles = picked(await setup({ scores: REAL_SCORES, vramMib, ollamaVersion: '0.40.10' }).pickBestModelsFromBenchmark())
-    assert.ok(!roles.includes(SPARK) && !roles.includes(BOLT), `${vramMib} Mio : ${roles.join(', ')}`)
+// Étape 347 (Spark-X2.6 et Bolt E4B, retirés à l'étape 555) : un modèle que l'Ollama installé ne sait pas charger n'est
+// ni proposé au test, ni choisi ; dès la bonne version, il redevient un candidat comme les autres. Même règle, portée
+// aujourd'hui par LFM3 (0.40.13), le plus petit modèle noté avec K2 Horizon 0.9B.
+test('LFM3 : ni proposé au test ni choisi avec Ollama 0.40.12, candidat comme les autres dès 0.40.13', async () => {
+  // Ce test porte sur la version d'Ollama : LFM3 repart sans ses scores d'appel d'outils (comme Bolt à l'étape 445).
+  const lfm3Unscored = REAL_SCORES.split(/\r?\n/).filter((line) => !/^\| lfm3:1\.7b \|/.test(line)).join('\n')
+  assert.notEqual(lfm3Unscored, REAL_SCORES.split(/\r?\n/).join('\n'), 'les lignes de LFM3 existent')
+  const old = [...setup({ scores: lfm3Unscored, vramMib: 8192, ollamaVersion: '0.40.12' }).getUnscoredModels()]
+  assert.ok(!old.includes(LFM3), `pas proposé : cet Ollama ne le charge pas (${old.join(' | ')})`)
+  const recent = [...setup({ scores: lfm3Unscored, vramMib: 8192, ollamaVersion: '0.40.13' }).getUnscoredModels()]
+  assert.ok(recent.includes(LFM3), `proposé dès 0.40.13 (${recent.join(' | ')})`)
+  // Choix des modèles (vraie table d'Artificial Analysis) : jamais LFM3 avec 0.40.12, quelle que soit la carte.
+  for (const vramMib of [0, 2048, 4096, 6144, 8192, 12288, 24576]) {
+    const roles = picked(await setup({ scores: REAL_SCORES, vramMib, ramGb: 16, ollamaVersion: '0.40.12' }).pickBestModelsFromBenchmark())
+    assert.ok(!roles.includes(LFM3), `${vramMib} Mio : ${roles.join(', ')}`)
   }
+  // Dès 0.40.13, LFM3 (note 6) passe devant K2 Horizon 0.9B (note 3) quand rien de plus gros ne tient sur la carte.
+  const fresh = picked(await setup({ scores: REAL_SCORES, vramMib: 2048, ramGb: 16, ollamaVersion: '0.40.13' }).pickBestModelsFromBenchmark())
+  assert.ok(fresh.includes(LFM3), `2 Go de VRAM, Ollama 0.40.13 : ${fresh.join(', ')}`)
 })
 
 // Étape 346 : la version d'Ollama compte dans le choix des modèles — elle est relue AVANT « Retester la configuration »,

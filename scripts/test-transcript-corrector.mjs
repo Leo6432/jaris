@@ -40,8 +40,8 @@ test('un vrai mot qui ne diffère que par sa terminaison n’est pas un nom mal 
 })
 
 test('aucune des vraies demandes du test des modèles et des duels n’est changée (≈ 230 phrases)', () => {
-  const fr = readFileSync(new URL('../shared/i18n/fr.ts', import.meta.url), 'utf8')
-  const ideas = [...fr.matchAll(/"duel\.suggest\.[a-z]+\.\d+": "([^"]+)"/g)].map((m) => m[1])
+  // Étape 555 : les idées de demandes du Duel (retiré), gardées ici comme vraies phrases à ne jamais déformer.
+  const ideas = JSON.parse(readFileSync(new URL('./fixtures/demandes-exemples.json', import.meta.url), 'utf8'))
   const phrases = [...SCENARIOS.flatMap((s) => s.turns), ...DUEL_AGENT_TASKS.flatMap((s) => s.turns), ...ideas]
   assert.ok(phrases.length >= 200, `${phrases.length} phrases`)
   const changed = phrases.map((p) => [p, c.correctTranscript(p, lexicon)]).filter(([, r]) => r.changed)

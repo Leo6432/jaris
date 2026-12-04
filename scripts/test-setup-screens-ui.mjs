@@ -44,14 +44,16 @@ import RuntimeSetup from './src/components/RuntimeSetup'
 import SetupSupport from './src/components/SetupSupport'
 
 const models = ${JSON.stringify(MODELS)}
-const e = (model, tool, ai, speed, demands = null) => ({ model, vramGb: 8, usedIn: [], toolCalling: tool, demands, intelligence: null, artificialAnalysisIndex: ai, artificialAnalysisSpeed: speed })
+// Étape 555 : des entrées au format réel (ModelOverviewEntry) — la note d'Artificial Analysis (intelligence, la même pour
+// tous les rôles) et une vitesse publiée ; plus de toolCalling, de demandes ni d'artificialAnalysisIndex d'avant l'étape 498.
+const e = (model, intelligence, speed) => ({ model, vramGb: 8, usedIn: [], intelligence, localSpeed: speed, localSpeedKind: 'published' })
 const picks = {
   gpuName: 'NVIDIA GeForce RTX 3070', vramGb: 8, ramGb: 31.9,
-  flash: e(models.flash, '76/78', 16, 221, '33/48'),
-  medium: e(models.medium, '78/78', 13, 264, '40/48'),
-  large: e(models.large, '77/78', 18.2, 115, '45/48'),
-  vision: e(models.vision, '30/34', 12, 46),
-  code: e(models.code, '5/5', 33.7, 46),
+  flash: e(models.flash, 8, 221),
+  medium: e(models.medium, 6, 264),
+  large: e(models.large, 18.2, 115),
+  vision: e(models.vision, 12, 46),
+  code: e(models.code, 14, 46),
   upgrades: {}, installCheck: { notInstalled: [], otherInstalled: [] },
   image: { model: 'Z-Image-Turbo Q6', reason: null },
   video: { model: 'FastWan 2.2 TI2V 5B', qualityLabel: 'Moyen', quality: 'q6', reason: null },
@@ -173,14 +175,33 @@ for (const [width, height] of [[1000, 760], [760, 760], [1920, 1080]]) {
         const scrollers = [...document.querySelectorAll('#root *')]
           .filter((el) => /(auto|scroll)/.test(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight + 1)
           .map((el) => ({ cls: el.className, left: el.getBoundingClientRect().left, right: el.getBoundingClientRect().right }))
-        // Les deux scores d'un rôle (« Questions », « Demandes ») tiennent côte à côte : la carte a la place d'un vrai tableau.
-        const badgesSideBySide = [...document.querySelectorAll('.capacity-scan__tier-scores')]
-          .map((td) => [...td.querySelectorAll('.options-menu__badge')].map((b) => Math.round(b.getBoundingClientRect().top)))
-          .filter((tops) => tops.length === 2)
-          .every(([a, b]) => a === b)
-        return { names, outside, sideways, scrollers, badgesSideBySide, docOverflow: document.documentElement.scrollWidth > window.innerWidth, title: document.querySelector('h1').getBoundingClientRect().top }
+        // Étape 555 (remplace les deux badges « Questions », « Demandes », côte à côte) : la vitesse et la note d'Artificial
+        // Analysis d'un rôle tiennent côte à côte, chacune sur une seule ligne — dans le tableau large comme sur deux
+        // lignes par rôle.
+        const lineCount = (el) => {
+          const range = document.createRange()
+          range.selectNodeContents(el)
+          return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size
+        }
+        const pairs = [...document.querySelectorAll('.capacity-scan__tier-table tr')]
+          .map((tr) => [tr.querySelector('.capacity-scan__tier-speed'), tr.querySelector('.capacity-scan__tier-intelligence')])
+          .filter(([speed, note]) => speed && note && speed.getClientRects().length && note.getClientRects().length)
+          .map(([speed, note]) => {
+            const [a, b] = [speed, note].map((el) => el.getBoundingClientRect())
+            // Côte à côte : la note à droite de la vitesse, sur la même ligne (centres verticaux à 2 px près — les cases
+            // sont alignées sur la ligne de base, leurs bords peuvent différer d'un pixel).
+            return { text: `${speed.textContent} | ${note.textContent}`, sameLine: Math.abs((a.top + a.bottom) / 2 - (b.top + b.bottom) / 2) <= 2 && b.left >= a.right - 0.5, lines: [lineCount(speed), lineCount(note)] }
+          })
+        // La ligne de la source (étape 555) reste dans la largeur de la carte.
+        const source = document.querySelector('.scores-source').getBoundingClientRect()
+        return { names, outside, sideways, scrollers, pairs, sourceInside: source.left >= card.left - 0.5 && source.right <= card.right + 0.5, docOverflow: document.documentElement.scrollWidth > window.innerWidth, title: document.querySelector('h1').getBoundingClientRect().top }
       })
-      assert.equal(layout.badgesSideBySide, true, 'les deux scores d’un rôle côte à côte')
+      assert.equal(layout.pairs.length, 5, `vitesse et note des cinq rôles visibles : ${JSON.stringify(layout.pairs)}`)
+      for (const pair of layout.pairs) {
+        assert.ok(pair.sameLine, `« ${pair.text} » : vitesse et note pas côte à côte`)
+        assert.deepEqual(pair.lines, [1, 1], `« ${pair.text} » coupé sur plusieurs lignes`)
+      }
+      assert.ok(layout.sourceInside, 'la ligne de la source dépasse de la carte')
       assert.deepEqual(layout.names.map((n) => n.text), SHOWN)
       for (const name of layout.names) {
         assert.equal(name.clipped, false, `« ${name.text} » coupé (${name.width} px)`)
@@ -202,12 +223,22 @@ for (const [width, height] of [[1000, 760], [760, 760], [1920, 1080]]) {
 test('configuration : le bouton « Continuer » est visible sans faire défiler, même dans une fenêtre basse', options, async () => {
   // Étape 354 (design) : la légende de la carte poussait « Continuer », la seule action qui fait avancer, sous le bas
   // de la fenêtre. Il reste au bas de l'écran ; « Voir le calcul des notes » redevient une action secondaire.
+  // Étape 555 : « Voir le calcul des notes » n'existe plus (plus de duels ni d'UGI) ; à sa place, la ligne de la source
+  // (Artificial Analysis) — du petit texte discret, jamais un bouton plein qui ferait concurrence à « Continuer ».
   await withScreen('capacity', { width: 760, height: 600 }, async (page) => {
     const box = await page.locator('.capacity-scan__footer > button').boundingBox()
     assert.ok(box && box.y >= 0 && box.y + box.height <= 600, `bouton à ${JSON.stringify(box)}`)
-    const calc = await page.$eval('.capacity-scan__calc-toggle', (el) => ({ height: el.getBoundingClientRect().height, background: getComputedStyle(el).backgroundColor }))
-    assert.ok(calc.height < 40, `« Voir le calcul des notes » fait ${calc.height}px de haut`)
-    assert.equal(calc.background, 'rgba(0, 0, 0, 0)', '« Voir le calcul des notes » ne doit pas être un bouton plein')
+    assert.equal(await page.locator('.capacity-scan__calc-toggle').count(), 0, '« Voir le calcul des notes » est revenu')
+    const source = await page.$eval('.scores-source', (el) => ({
+      height: el.getBoundingClientRect().height,
+      background: getComputedStyle(el).backgroundColor,
+      fontSize: parseFloat(getComputedStyle(el).fontSize),
+      align: getComputedStyle(el).textAlign
+    }))
+    assert.ok(source.height < 40, `la ligne de la source fait ${source.height}px de haut`)
+    assert.equal(source.background, 'rgba(0, 0, 0, 0)', 'la ligne de la source ne doit pas être un bloc plein')
+    assert.ok(source.fontSize >= 12 && source.fontSize <= 13, `police de la source : ${source.fontSize}px`)
+    assert.equal(source.align, 'left', 'alignée sur la carte, pas centrée comme les paragraphes de l’accueil')
   })
 })
 

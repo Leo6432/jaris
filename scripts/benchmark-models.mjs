@@ -294,10 +294,13 @@ const MIN_OLLAMA_VERSION = {
   'hf.co/IFM/K2-Horizon-7B-GGUF:Q4_K_M': '0.40.4',
   'hf.co/IFM/K2-Horizon-32B-GGUF:Q4_K_M': '0.40.4',
   // Étape 347 : voir MIN_OLLAMA_VERSION dans hardwareScan.ts.
-  'hf.co/XHToken/Spark-X2.6-4B-GGUF:Q4_K_M': '0.40.5',
-  'nemotron-3.5-bolt:e4b': '0.40.10',
   // Étape 501 : voir MIN_OLLAMA_VERSION dans hardwareScan.ts.
   'lfm3:1.7b': '0.40.13',
+  // Étape 555 : voir MIN_OLLAMA_VERSION dans hardwareScan.ts.
+  'lfm3-vl:2b': '0.40.13',
+  'hf.co/openbmb/MiniCPM5-15B-A2.5B-GGUF:Q4_K_M': '0.40.21',
+  'hf.co/IFM/K2-Horizon-MoVA-36B-A4B-GGUF:Q4_K_M': '0.40.19',
+  'qwen4:35b-a3b': '0.40.21',
   // Étape 521 : voir MIN_OLLAMA_VERSION dans hardwareScan.ts.
   'inkling-2-mini:26b-a5b-iq4_NL': '0.40.18'
 }
@@ -356,151 +359,46 @@ const RAM_SAFETY_MARGIN_GB = Number(process.env.JARIS_RAM_SAFETY_MARGIN_GB) > 0 
  * rapide pour les questions qui demandent explicitement une réflexion poussée.
  */
 const RAM_OFFLOAD_MODELS = new Set([
-  'qwen3.6:35b-a3b',
-  'qwen3-coder:30b',
   'north-mini-code-1.0',
-  'qwen2.5-coder:32b',
-  'devstral-small-2:24b',
-  // devstral-2:123b (étape 225) et qwen3-coder-next (étape 227) retirés : moins bons qu'un modèle de 8 Go.
-  'qwen3.5:35b',
-  'ornith-1.5:35b',
-  'qwen3.6:35b',
-  'qwen3.5:27b',
+  // Étape 555 : voir LARGE_RAM_OFFLOAD_MODELS dans hardwareScan.ts.
+  'qwen4:35b-a3b',
+  'hf.co/IFM/K2-Horizon-MoVA-36B-A4B-GGUF:Q4_K_M',
+  'hf.co/openbmb/MiniCPM5-15B-A2.5B-GGUF:Q4_K_M',
   'qwen3.8:27b',
   'muse-glimmer:30b',
   'inkling-2-mini:26b-a5b-iq4_NL',
   'hf.co/bartowski/Nanbeige_Nanbeige4.3-33B-GGUF:Q4_K_M',
-  'qwen3.6:27b',
-  'granite4.2:30b',
   'gemma4:26b',
-  'gpt-oss:20b',
-  'mistral-small3.2:24b',
-  'glm-4.7-flash:q4_K_M',
   'nemotron-3.5-lightning:30b',
   'hf.co/IFM/K2-Horizon-32B-GGUF:Q4_K_M'
 ])
 
 const MODELS = [
-  'qwen3.5:2b', // par défaut en Q8_0 (2,7 Go) : plus précis mais plus lourd que la variante ci-dessous
-  // Contrairement à qwen3.5:4b/9b (déjà en Q4_K_M par défaut, donc un tag "-q4_K_M" y serait redondant),
-  // qwen3.5:2b par défaut est en Q8_0 : ce tag explicite est un fichier réellement différent (1,95 Go,
-  // plus compressé, potentiellement plus rapide), donc ça vaut le coup de le comparer séparément.
-  'qwen3.5:2b-q4_K_M',
-  'qwen3.5:4b',
-  'qwen3.5:9b',
-  'ornith-1.5:9b',
-  // Étape 316 : de nouveau candidat de Jaris (Rapide, Médium, Code), voir FLASH_CANDIDATES dans hardwareScan.ts.
-  'phi4-mini',
+  // Étape 555 (Léo : « ceux qui n'ont pas de score on les supprime ») : les modèles de Jaris, tous notés par
+  // l'Artificial Analysis Intelligence Index v5.0.2 (shared/modelScores.ts) — voir les listes de hardwareScan.ts pour
+  // l'origine de chacun, dont les quatre ajoutés à l'étape 555 (« tous les modèles de l'image à moins de 40B »).
+  'hf.co/openbmb/MiniCPM5-15B-A2.5B-GGUF:Q4_K_M',
   'gemma4:e4b',
-  // gemma4:12b et granite4.1:8b : voir MEDIUM_CANDIDATES dans hardwareScan.ts pour le détail de la
-  // vérification (tags réels confirmés, "ibm/granite4.1:8b" proposé initialement était un namespace
-  // inexistant) et des deux rejets associés (llama3.2:1b, deepseek-r1).
-  'gemma4:12b',
-  'granite4.1:8b',
-  // granite4.2:8b/3b : voir MEDIUM_CANDIDATES dans hardwareScan.ts pour le détail — ajoutés à côté de
-  // granite4.1 (pas à sa place), celui-ci ayant un vrai score mesuré à préserver.
-  'granite4.2:8b',
-  'granite4.2:3b',
-  // granite4.1:3b (remplace granite4:3b, retiré de MEDIUM_CANDIDATES dans hardwareScan.ts) : post-training
-  // amélioré par IBM, même empreinte VRAM (~2,1 Go). Source : ollama.com/library/granite4.1, blog IBM Research.
-  'granite4.1:3b',
   'nemotron-3-nano:4b',
-  'ministral-3:3b',
-  // Pas de tag officiel dans la bibliothèque Ollama pour ce 1.2B (seule la variante 8B-MoE y est) : import
-  // direct depuis le dépôt Hugging Face officiel de LiquidAI, `ollama pull` fonctionne pareil avec ce préfixe.
-  'hf.co/LiquidAI/LFM2.5-1.2B-Instruct-GGUF',
-  'qwen3:1.7b',
-  'granite4:1b',
-  // Repli ultime de tous les paliers dans hardwareScan.ts (FLASH/MEDIUM/LARGE_CANDIDATES) : manquait ici
-  // par oubli, alors qu'il tient sur n'importe quelle config et est un vrai candidat pour du matériel
-  // très contraint (pas de GPU, ou VRAM minuscule).
-  'qwen3.5:0.8b',
-  // Fait exclusivement pour le tool calling (pas pour la conversation générale) : ses réponses aux 2
-  // questions de raisonnement du test n'ont pas vraiment de sens, mais intéressant sur les 6 tests d'outils.
-  'functiongemma:270m',
-  // Pas de tag officiel dans la bibliothèque Ollama : import direct depuis le dépôt Hugging Face officiel
-  // d'OpenBMB (créateur du modèle) plutôt qu'une requantification tierce. Un seul checkpoint sert à la
-  // fois de réponse rapide ("No-Think") et de réflexion approfondie ("Think") selon le chat template —
-  // pensé explicitement pour assistants locaux / agents de code / appel d'outils, comme Jaris.
-  'hf.co/openbmb/MiniCPM5-1B-GGUF',
-  // Pas de tag officiel non plus : import depuis la requantification GGUF de bartowski (quantifieur
-  // reconnu et fiable dans la communauté Ollama/llama.cpp), à partir du dépôt officiel ai9stars/G9v3-3B.
-  // Promu dans FLASH_CANDIDATES/MEDIUM_CANDIDATES (hardwareScan.ts) à l'étape 132 : 6/6 déjà vérifié
-  // ci-dessus n'avait jamais été suivi de sa promotion — reste dans cette liste comme tout autre candidat
-  // déjà vérifié, sauté au prochain run (voir VERIFIED_MODELS plus bas).
-  'hf.co/bartowski/ai9stars_G9v3-3B-GGUF',
-  // Étape 219 (Léo) : Ling 3.0 Tiny, GGUF OFFICIEL d'inclusionAI (créateur du modèle). Architecture
-  // bailingmoe3, chargée par Ollama depuis la 0.33.3 (llama.cpp #26608, fusionnée le 17/08/2026). Voir
-  // MEDIUM_CANDIDATES dans hardwareScan.ts.
-  'hf.co/inclusionAI/Ling-3.0-tiny-GGUF:Q4_K_M',
-  // Étape 226 (Léo) : MiniCPM5-2B, GGUF OFFICIEL d'OpenBMB, architecture llama. Voir FLASH_CANDIDATES dans
-  // hardwareScan.ts.
-  'hf.co/openbmb/MiniCPM5-2B-GGUF:Q4_K_M',
-  // Étape 229 (Léo) : Nanbeige4.1-3B (requantification mradermacher, pas de GGUF du créateur) et LFM2.5-2.6B
-  // (GGUF officiel de Liquid AI). Voir FLASH_CANDIDATES dans hardwareScan.ts.
-  'hf.co/mradermacher/Nanbeige4.1-3B-GGUF:Q4_K_M',
-  'hf.co/LiquidAI/LFM2.5-2.6B-GGUF:Q4_K_M',
-  // Étape 497 (Léo) : LFM3 1.7B, tag officiel d'Ollama. Voir FLASH_CANDIDATES dans hardwareScan.ts.
   'lfm3:1.7b',
-  // Étape 312 (Léo) : K2 Horizon 0.9B, 3.7B, 7B et 32B, GGUF officiels d'IFM. Exigent Ollama 0.40.4 (voir
-  // MIN_OLLAMA_VERSION ci-dessous) ; voir FLASH_CANDIDATES dans hardwareScan.ts.
+  // Étape 555 : LFM3-VL 2B, Vision des petits PC (voir VISION_CANDIDATES dans hardwareScan.ts).
+  'lfm3-vl:2b',
   'hf.co/IFM/K2-Horizon-0.9B-GGUF:Q4_K_M',
   'hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M',
   'hf.co/IFM/K2-Horizon-7B-GGUF:Q4_K_M',
   'hf.co/IFM/K2-Horizon-32B-GGUF:Q4_K_M',
-  // Étape 347 (Léo) : Spark-X2.6-4B (GGUF officiel de XHToken, Ollama 0.40.5) et Nemotron 3.5 Bolt E4B (tag officiel
-  // d'Ollama, 0.40.10). Voir FLASH_CANDIDATES et MEDIUM_CANDIDATES dans hardwareScan.ts.
-  'hf.co/XHToken/Spark-X2.6-4B-GGUF:Q4_K_M',
-  'nemotron-3.5-bolt:e4b',
-  // Ignorés jusqu'ici car trop gros pour la machine de dev (RTX 3070, 8 Go) : maintenant que le script
-  // détecte la VRAM disponible et saute automatiquement ce qui ne rentre pas (voir detectVramGb ci-dessous),
-  // les garder dans la liste permet aux utilisateurs avec plus de VRAM de vraiment les tester chez eux —
-  // mêmes tailles que LARGE_CANDIDATES dans electron/services/hardwareScan.ts.
-  'qwen3.5:35b',
-  'ornith-1.5:35b',
-  // Variante dense de qwen3.6 (distincte de qwen3.6:35b-a3b, MoE, plus bas dans les candidats Code) — voir
-  // LARGE_CANDIDATES dans hardwareScan.ts pour le détail de la vérification.
-  'qwen3.6:35b',
-  'qwen3.5:27b',
-  // Successeur potentiel de qwen3.5:27b (LARGE_CANDIDATES dans hardwareScan.ts) : même taille de VRAM
-  // (18 Go), vision+tools+thinking natifs. Gain rapporté en code/agentic par des sources tierces
-  // uniquement — ce run donnera une vraie mesure locale plutôt que de deviner. Source taille :
-  // ollama.com/library/qwen3.8 (tag 27b, 18 Go).
   'qwen3.8:27b',
   'muse-glimmer:30b',
-  // Étape 521 : Inkling 2 Mini et Nanbeige4.3-33B — voir LARGE_CANDIDATES dans hardwareScan.ts.
   'inkling-2-mini:26b-a5b-iq4_NL',
   'hf.co/bartowski/Nanbeige_Nanbeige4.3-33B-GGUF:Q4_K_M',
-  // Candidats supplémentaires dans la même tranche (14-19 Go), pour les machines avec plus de VRAM que la
-  // config de développement — voir le commentaire complet dans hardwareScan.ts (LARGE_CANDIDATES).
-  'qwen3.6:27b',
-  'granite4.2:30b',
   'gemma4:26b',
-  'gpt-oss:20b',
-  'mistral-small3.2:24b',
-  'glm-4.7-flash:q4_K_M',
-  // Étape 167 : voir LARGE_CANDIDATES dans hardwareScan.ts.
   'nemotron-3.5-lightning:30b',
-  // ministral-3:8b/14b (MEDIUM_CANDIDATES dans hardwareScan.ts) : ministral-3:3b est déjà ici et déjà
-  // vérifié (6/6, verified-tool-scores.md) — ces deux tailles restent à tester pour de vrai, un score pour
-  // une taille ne valant pas pour une autre.
-  'ministral-3:8b',
-  'ministral-3:14b',
+  'hf.co/IFM/K2-Horizon-MoVA-36B-A4B-GGUF:Q4_K_M',
+  'qwen4:35b-a3b',
   // Étape 376, Léo : « tout le monde appelle outil normal ». Les modèles de vision et de code passent aussi le test
-  // d'appel d'outils : ils entrent en duel Conversation comme les autres, et chaque rôle cherche dans tous les
-  // modèles (étape 160). Avant (étape 230), ils en étaient exclus parce que leur score ne servait à aucun rôle.
+  // d'appel d'outils (chaque rôle cherche dans tous les modèles, étape 160).
   'gemma4:31b',
-  'qwen3-vl:8b',
-  'qwen3-vl:4b',
-  'qwen3-vl:2b',
-  // Étape 462 : GLM-4.6V-Flash retiré (voir VISION_CANDIDATES dans hardwareScan.ts).
-  'qwen3.6:35b-a3b',
-  'qwen3-coder:30b',
-  'north-mini-code-1.0',
-  'qwen2.5-coder:32b',
-  'devstral-small-2:24b',
-  'qwen2.5-coder:14b',
-  'qwen2.5-coder:7b'
+  'north-mini-code-1.0'
 ]
 
 // Candidats du palier Vision (VISION_CANDIDATES dans hardwareScan.ts, dupliqué ici pour la même raison que
@@ -510,6 +408,8 @@ const MODELS = [
 // Même ordre (du plus gros au plus petit) que hardwareScan.ts, pour la même raison (voir son commentaire) —
 // gemma4:e4b (le plus gros) doit rester en tête, pas en queue.
 const VISION_CANDIDATES = [
+  // Étape 555 : qwen4:35b-a3b lit les images (voir VISION_CANDIDATES dans hardwareScan.ts).
+  { model: 'qwen4:35b-a3b', vramGb: 37.0 },
   // gemma4:31b (VISION_CANDIDATES dans hardwareScan.ts) : 20 Go, dense, vision native — voir son commentaire
   // complet là-bas pour pourquoi il n'est QUE en Vision (bugs de tool-calling ouverts sur toute la famille
   // Gemma 4, sans impact sur ce rôle).
@@ -520,50 +420,34 @@ const VISION_CANDIDATES = [
   { model: 'qwen3.8:27b', vramGb: 17.7 },
   { model: 'muse-glimmer:30b', vramGb: 18.2 },
   { model: 'inkling-2-mini:26b-a5b-iq4_NL', vramGb: 18.3 },
-  { model: 'ornith-1.5:35b', vramGb: 22.6 },
-  { model: 'ornith-1.5:9b', vramGb: 6.6 },
   // qwen3.5/gemma4:e4b sont nativement multimodaux (déjà dans MEDIUM_CANDIDATES) : testés ici pour savoir
   // si réutiliser le modèle de conversation déjà chargé tient tête à un modèle vision dédié — voir le
   // commentaire complet dans hardwareScan.ts.
   { model: 'gemma4:e4b', vramGb: 6.6 },
-  { model: 'qwen3-vl:8b', vramGb: 6.1 },
-  { model: 'gemma4:12b', vramGb: 8.0 },
-  // Étape 347 : Nemotron 3.5 Bolt E4B, vision native (voir VISION_CANDIDATES dans hardwareScan.ts).
-  { model: 'nemotron-3.5-bolt:e4b', vramGb: 7.9 },
-  // ministral-3:8b (voir MEDIUM_CANDIDATES/VISION_CANDIDATES dans hardwareScan.ts) : nativement multimodal.
-  { model: 'ministral-3:8b', vramGb: 6.0 },
-  { model: 'qwen3-vl:4b', vramGb: 3.3 },
-  { model: 'qwen3.5:4b', vramGb: 3.3 },
-  { model: 'qwen3-vl:2b', vramGb: 1.9 }
+  // Étape 555 : LFM3-VL 2B (voir VISION_CANDIDATES dans hardwareScan.ts).
+  { model: 'lfm3-vl:2b', vramGb: 1.5 },
 ]
 
 // Candidats du palier Code (CODE_CANDIDATES dans hardwareScan.ts, dupliqué ici pour la même raison que
 // VISION_CANDIDATES/detectVramGb ci-dessus). Testés séparément de MODELS : pas sur l'appel d'outils
 // (codeGenerator.ts n'en utilise jamais, voir CODE_TEST_CASES plus bas) mais sur la génération de code.
 const CODE_CANDIDATES = [
-  { model: 'qwen3.6:35b-a3b', vramGb: 22.6 },
+  // Étape 555 : K2 Horizon MoVA 36B A4B (voir CODE_CANDIDATES dans hardwareScan.ts).
+  { model: 'hf.co/IFM/K2-Horizon-MoVA-36B-A4B-GGUF:Q4_K_M', vramGb: 22.4 },
   // Étape 312 : les quatre K2 Horizon (voir CODE_CANDIDATES dans hardwareScan.ts).
   { model: 'hf.co/IFM/K2-Horizon-32B-GGUF:Q4_K_M', vramGb: 21.1 },
   { model: 'hf.co/IFM/K2-Horizon-7B-GGUF:Q4_K_M', vramGb: 5.6 },
   { model: 'hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M', vramGb: 3.2 },
   // Étape 316 : Phi-4-mini (voir CODE_CANDIDATES dans hardwareScan.ts).
-  { model: 'phi4-mini', vramGb: 2.5 },
   // Étape 347 : Nemotron 3.5 Bolt E4B et Spark-X2.6-4B (voir CODE_CANDIDATES dans hardwareScan.ts).
-  { model: 'nemotron-3.5-bolt:e4b', vramGb: 7.9 },
-  { model: 'hf.co/XHToken/Spark-X2.6-4B-GGUF:Q4_K_M', vramGb: 3.5 },
   { model: 'hf.co/IFM/K2-Horizon-0.9B-GGUF:Q4_K_M', vramGb: 0.7 },
   // Ligne dédiée code d'Alibaba, DISTINCTE de qwen3.6:35b-a3b malgré une taille/architecture proche (30 Md
   // total / 3,3 Md actifs, MoE, 19 Go) — vérifié directement sur Ollama, les deux tags existent séparément.
-  { model: 'qwen3-coder:30b', vramGb: 18.6 },
   { model: 'north-mini-code-1.0', vramGb: 18.6 },
-  { model: 'qwen2.5-coder:32b', vramGb: 19.9 },
   // Mistral, agent de code autonome. DENSE (comme qwen2.5-coder:32b) : voir la même remarque dans
   // hardwareScan.ts. Vérifié sur ollama.com/library/devstral-small-2 (15 Go).
-  { model: 'devstral-small-2:24b', vramGb: 15.2 },
   // Étape 167 : oublié ici alors que Jaris le connaît (CODE_CANDIDATES de hardwareScan.ts) — jamais testé
   // lors de l'analyse de Léo du 25/09/2026. Test permanent désormais : test-benchmark-candidates-sync.mjs.
-  { model: 'qwen2.5-coder:14b', vramGb: 9 },
-  { model: 'qwen2.5-coder:7b', vramGb: 4.7 }
 ]
 
 /**
@@ -577,54 +461,22 @@ const CODE_CANDIDATES = [
  * dépôt Hugging Face (taille du fichier Q4_K_M, la quantification par défaut) avant d'écrire ce tableau.
  */
 const MODEL_SIZE_HINTS = {
-  'qwen3.5:2b': 2.7,
-  'qwen3.5:2b-q4_K_M': 1.95,
-  'qwen3.5:4b': 3.3,
-  'qwen3.5:9b': 6.6,
-  'ornith-1.5:9b': 6.6,
-  'phi4-mini': 2.5,
   'gemma4:e4b': 6.6,
-  'gemma4:12b': 8.0,
-  'granite4.2:8b': 5.3,
-  'granite4.1:8b': 5.3,
-  'granite4.2:3b': 2.2,
-  'granite4.1:3b': 2.1,
   'nemotron-3-nano:4b': 2.8,
-  'ministral-3:3b': 3.0,
-  'ministral-3:8b': 6.0,
-  'ministral-3:14b': 9.1,
-  'hf.co/LiquidAI/LFM2.5-1.2B-Instruct-GGUF': 0.73,
-  'qwen3:1.7b': 1.4,
-  'granite4:1b': 3.3,
-  'qwen3.5:0.8b': 1.3,
-  'functiongemma:270m': 0.3,
-  'hf.co/openbmb/MiniCPM5-1B-GGUF': 0.69,
-  'hf.co/bartowski/ai9stars_G9v3-3B-GGUF': 1.9,
-  'hf.co/inclusionAI/Ling-3.0-tiny-GGUF:Q4_K_M': 4.8,
-  'hf.co/openbmb/MiniCPM5-2B-GGUF:Q4_K_M': 1.6,
-  'hf.co/mradermacher/Nanbeige4.1-3B-GGUF:Q4_K_M': 2.4,
-  'hf.co/LiquidAI/LFM2.5-2.6B-GGUF:Q4_K_M': 1.7,
+  'hf.co/openbmb/MiniCPM5-15B-A2.5B-GGUF:Q4_K_M': 9.1,
+  'hf.co/IFM/K2-Horizon-MoVA-36B-A4B-GGUF:Q4_K_M': 22.4,
+  'qwen4:35b-a3b': 37.0,
   'lfm3:1.7b': 1.1,
+  'lfm3-vl:2b': 1.5,
   'hf.co/IFM/K2-Horizon-0.9B-GGUF:Q4_K_M': 0.7,
   'hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M': 3.2,
   'hf.co/IFM/K2-Horizon-7B-GGUF:Q4_K_M': 5.6,
   'hf.co/IFM/K2-Horizon-32B-GGUF:Q4_K_M': 21.1,
-  'hf.co/XHToken/Spark-X2.6-4B-GGUF:Q4_K_M': 3.5,
-  'nemotron-3.5-bolt:e4b': 7.9,
-  'qwen3.5:35b': 22.1,
-  'ornith-1.5:35b': 22.6,
-  'qwen3.6:35b': 22.6,
-  'qwen3.5:27b': 17.5,
   'qwen3.8:27b': 17.7,
   'muse-glimmer:30b': 18.2,
   'inkling-2-mini:26b-a5b-iq4_NL': 18.3,
   'hf.co/bartowski/Nanbeige_Nanbeige4.3-33B-GGUF:Q4_K_M': 20.8,
-  'qwen3.6:27b': 17.8,
-  'granite4.2:30b': 17.7,
   'gemma4:26b': 18.7,
-  'gpt-oss:20b': 13.8,
-  'mistral-small3.2:24b': 15.2,
-  'glm-4.7-flash:q4_K_M': 19.0,
   'nemotron-3.5-lightning:30b': 25.4
 }
 
@@ -649,68 +501,33 @@ function modelWeightGb(model) {
  * tightDiskMode dans main()) — jamais pour la sélection finale du meilleur modèle de chaque palier, qui reste
  * entièrement décidée par pickBestFrom (hardwareScan.ts) à partir du fichier de résultats.
  */
-const FLASH_TIER_MODELS = new Set(['ministral-3:3b', 'qwen3:1.7b', 'qwen3.5:0.8b'])
+const FLASH_TIER_MODELS = new Set(['hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M', 'lfm3:1.7b', 'hf.co/IFM/K2-Horizon-0.9B-GGUF:Q4_K_M'])
 const MEDIUM_TIER_MODELS = new Set([
+  'hf.co/openbmb/MiniCPM5-15B-A2.5B-GGUF:Q4_K_M',
   'gemma4:e4b',
-  'ministral-3:14b',
-  'gemma4:12b',
-  'ministral-3:8b',
-  'qwen3.5:9b',
-  'ornith-1.5:9b',
-  'granite4.2:8b',
-  'granite4.1:8b',
-  'hf.co/inclusionAI/Ling-3.0-tiny-GGUF:Q4_K_M',
+  'nemotron-3-nano:4b',
   'hf.co/IFM/K2-Horizon-7B-GGUF:Q4_K_M',
   'hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M',
-  'hf.co/IFM/K2-Horizon-0.9B-GGUF:Q4_K_M',
-  'nemotron-3.5-bolt:e4b',
-  'hf.co/XHToken/Spark-X2.6-4B-GGUF:Q4_K_M',
-  'phi4-mini',
-  'qwen3.5:4b',
-  'qwen3.5:2b',
-  'granite4.2:3b',
-  'granite4.1:3b',
-  'qwen3.5:0.8b',
-  // Étape 376 : modèles de vision et de code de moins de 10 Go, testés aussi en conversation.
-  'qwen3-vl:8b',
-  'qwen3-vl:4b',
-  'qwen3-vl:2b',
-  'qwen2.5-coder:14b',
-  'qwen2.5-coder:7b'
+  'lfm3:1.7b',
+  'hf.co/IFM/K2-Horizon-0.9B-GGUF:Q4_K_M'
 ])
 const LARGE_TIER_MODELS = new Set([
-  'qwen3.5:35b',
-  'ornith-1.5:35b',
-  'qwen3.6:35b',
-  'qwen3.5:27b',
+  'qwen4:35b-a3b',
+  'hf.co/IFM/K2-Horizon-MoVA-36B-A4B-GGUF:Q4_K_M',
   'qwen3.8:27b',
   'muse-glimmer:30b',
   'inkling-2-mini:26b-a5b-iq4_NL',
   'hf.co/bartowski/Nanbeige_Nanbeige4.3-33B-GGUF:Q4_K_M',
-  'qwen3.6:27b',
-  'granite4.2:30b',
   'gemma4:26b',
-  'gpt-oss:20b',
-  'mistral-small3.2:24b',
-  'glm-4.7-flash:q4_K_M',
   'nemotron-3.5-lightning:30b',
   'hf.co/IFM/K2-Horizon-32B-GGUF:Q4_K_M',
   // hardwareScan.ts reprend aussi ces 4 dans LARGE_CANDIDATES comme repli si rien de plus gros ne rentre,
   // ce qui les rend multi-paliers (voir isSafeToPruneEarly ci-dessous) : présents ici pour que
   // FLASH/MEDIUM/LARGE_TIER_MODELS reflètent fidèlement hardwareScan.ts, même si en pratique ça les exclut
   // du nettoyage anticipé.
-  'qwen3.5:9b',
-  'ornith-1.5:9b',
-  'qwen3.5:4b',
-  'qwen3.5:2b',
-  'qwen3.5:0.8b',
   // Étape 376 : modèles de vision et de code plus lourds, testés aussi en conversation.
   'gemma4:31b',
-  'qwen3.6:35b-a3b',
-  'qwen3-coder:30b',
-  'north-mini-code-1.0',
-  'qwen2.5-coder:32b',
-  'devstral-small-2:24b'
+  'north-mini-code-1.0'
 ])
 
 /**

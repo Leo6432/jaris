@@ -116,15 +116,16 @@ export const OWNED_ENTRIES = [
   'reminders.json',
   // Étape 541 : les tâches planifiées (scheduledTasks.ts).
   'scheduled-tasks.json',
-  // Étape 355 : les votes des duels, et les applications des duels Code gardées pour l'historique (duelStore.ts).
+  // Étape 355 : les votes des duels, et les applications des duels Code gardées pour l'historique. Étape 555 : le Duel
+  // est retiré, ces fichiers restent (ce sont les votes de Léo) et suivent toujours un « Déplacer ». La clé API Claude
+  // du juge, elle, est effacée (legacyCleanup.ts, removeLeftoverClaudeKey).
   'duel-votes.json',
   // Étape 398 : les identifiants des votes supprimés depuis l'historique.
   'duel-votes-deleted.json',
-  // Étape 399 : les votes proposés par Claude en attente de Léo, et sa clé API chiffrée.
+  // Étape 399 : les votes proposés par Claude en attente de Léo.
   'duel-judge-review.json',
-  'claude-key.bin',
   'duel-apps',
-  // Étape 382 : une série de duels en cours, et ses applications pas encore votées (duelSeriesStore.ts).
+  // Étape 382 : une série de duels en cours, et ses applications pas encore votées.
   'duel-series.json',
   'duel-series',
   // Étape 367 : vitesses des modèles mesurées sur ce PC (speedStore.ts).
@@ -178,8 +179,6 @@ export const LEGACY_ELECTRON_ENTRIES = ['github-token.bin', PHONE_TUNNEL_DIR]
 export const KEPT_AT_DESTINATION_ENTRIES = [
   ...LEGACY_ELECTRON_ENTRIES,
   'github-connection.json',
-  // Étape 399 : chiffrée avec la clé de Chromium de SA racine, comme le jeton GitHub.
-  'claude-key.bin',
   'phone-devices.json',
   ...MODEL_TEST_ENTRIES,
   'conversation-history.json'

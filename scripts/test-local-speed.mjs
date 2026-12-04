@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { REAL_UGI_FILE, SCORES_WITHOUT_REMEASURE } from './verified-scores-for-tests.mjs'
+import { REAL_SCORES_MODULE, SCORES_WITHOUT_REMEASURE } from './verified-scores-for-tests.mjs'
 import { createRequire } from 'node:module'
 import * as fs from 'node:fs'
 import * as fsp from 'node:fs/promises'
@@ -82,7 +82,8 @@ test('étape 514 : plus aucune vitesse enregistrée pendant l’usage (des quest
   assert.doesNotMatch(main, /setSpeedRecorder|recordModelSpeed/)
 })
 
-// Choix des modèles, sur les VRAIES notes UGI du dépôt (étape 533) et la machine de Léo (8 Go, 32 Go).
+// Choix des modèles, sur les VRAIES notes du dépôt (étape 533 : UGI ; étape 555 : Artificial Analysis,
+// shared/modelScores.ts) et la machine de Léo (8 Go, 32 Go).
 const nodeRequire = createRequire(import.meta.url)
 const scanSource = ts.transpileModule(readFileSync(new URL('../electron/services/hardwareScan.ts', import.meta.url), 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
@@ -98,10 +99,10 @@ function scan(measured, vramMib = 8192, published) {
     fs: {
       readFileSync: (p) => {
         if (String(p).includes('verified-tool-scores.md')) return REAL_SCORES
-        if (String(p).includes('ugi-scores.md')) return REAL_UGI_FILE
         throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' })
       }
     },
+    '../../shared/modelScores': REAL_SCORES_MODULE,
     '../paths': { resourcesRoot: () => '/fake/resources' },
     './dataLocation': { getDataRoot: () => '/fake/data' },
     './systemResources': { RESOURCE_SAFETY_MARGIN_GB: 16, detectRamGb: () => 32 },
@@ -123,7 +124,7 @@ test('choix : sans mesure, Faible = le meilleur des plus légers ; une vitesse m
   const overview = await scan(null, 24 * 1024).getModelOverview()
   const memory = new Map(overview.entries.map((e) => [e.model, e.vramGb]))
   assert.notEqual(before.models.flash, before.models.medium, 'Faible n’est pas le modèle de Moyen')
-  assert.ok(memory.get(before.models.flash) <= 2 * Math.min(...overview.entries.filter((e) => e.ugi !== null).map((e) => e.vramGb)), 'un « petit »')
+  assert.ok(memory.get(before.models.flash) <= 2 * Math.min(...overview.entries.filter((e) => e.intelligence !== null).map((e) => e.vramGb)), 'un « petit »')
   // Mesuré sur ce PC : tous les modèles à 60 tok/s, sauf le Faible actuel, 20 fois plus lent.
   const fast = before.models.flash
   const measured = Object.fromEntries(overview.entries.map((e) => [e.model, e.model === fast ? 3 : 60]))
@@ -133,24 +134,16 @@ test('choix : sans mesure, Faible = le meilleur des plus légers ; une vitesse m
 })
 
 test('« Tous les modèles » dit d’où vient chaque vitesse', async () => {
-  const overview = await scan({ 'ministral-3:3b': 60 }).getModelOverview()
+  const overview = await scan({ 'lfm3:1.7b': 60 }).getModelOverview()
   const byModel = new Map(overview.entries.map((e) => [e.model, e]))
-  assert.equal(byModel.get('ministral-3:3b').localSpeedKind, 'measured')
-  assert.equal(byModel.get('ministral-3:3b').localSpeed, 60)
-  assert.equal(byModel.get('granite4.2:8b').localSpeedKind, null, 'jamais lancé ici : pas de vitesse (étape 498)')
-  assert.equal(byModel.get('granite4.2:8b').localSpeed, null)
+  assert.equal(byModel.get('lfm3:1.7b').localSpeedKind, 'measured')
+  assert.equal(byModel.get('lfm3:1.7b').localSpeed, 60)
+  assert.equal(byModel.get('gemma4:e4b').localSpeedKind, null, 'jamais lancé ici : pas de vitesse (étape 498)')
+  assert.equal(byModel.get('gemma4:e4b').localSpeed, null)
 })
 
-test('étape 414 : la liste des modèles du Duel dit la vitesse mesurée sur CE PC, jamais sur une autre machine', async () => {
-  const exports = scan({ 'granite4.2:8b': 81 })
-  const list = await exports.getDuelModelList('conversation', null)
-  const granite = list.find((o) => o.model === 'granite4.2:8b')
-  assert.equal(granite.speed, 81, 'la vitesse mesurée sur ce PC')
-  assert.equal(granite.speedKind, 'measured')
-  assert.ok(list.filter((o) => o.model !== 'granite4.2:8b').every((o) => o.speed === null && o.speedKind === null), 'les autres : pas encore mesurés (étape 498 : plus d’estimation)')
-  const away = await exports.getDuelModelList('conversation', null, { vramGb: 288, ramGb: 188, ollamaVersion: '0.40.10' })
-  assert.ok(away.every((o) => o.speed === null && o.speedKind === null), 'autre machine : la vitesse de ce PC ne dit rien')
-})
+// Étape 555 : le test « étape 414 : la liste des modèles du Duel dit la vitesse mesurée sur CE PC » est retiré avec le
+// Duel (getDuelModelList n'existe plus).
 
 // Étape 517 (Léo : « personne ne va faire de test : quand il installe, il voit tous les scores, de vitesse, de tout ») :
 // les vitesses mesurées par Léo (RTX 3070, 8 Go) sont publiées pour tout le monde.
@@ -176,8 +169,8 @@ test('étape 517 : une vitesse publiée d’un modèle qui DÉBORDAIT de la cart
   assert.equal(JSON.stringify(withAll.models), JSON.stringify(withFitting.models), '3 tokens/s d’un 27B sur une carte de 8 Go ne dit rien d’une carte de 24 Go')
   // Mais la colonne de l’écran les montre toutes.
   const shown = new Map((await scan({}, 24 * 1024, published).getModelOverview()).entries.map((e) => [e.model, e]))
-  assert.equal(shown.get('qwen3.5:27b').localSpeed, 3.3)
-  assert.equal(shown.get('qwen3.5:27b').localSpeedKind, 'published')
+  assert.equal(shown.get('qwen3.8:27b').localSpeed, 4.7)
+  assert.equal(shown.get('qwen3.8:27b').localSpeedKind, 'published')
 })
 
 test('étape 517 : sur une carte comme celle de la mesure, les vitesses publiées choisissent comme des vitesses mesurées ici', async () => {
@@ -210,17 +203,24 @@ test('étape 520 : tester un seul modèle sur un PC 2,5× plus lent ne lui fait 
   assert.equal(resolved.pcFactor.toFixed(3), ratio.toFixed(3))
 })
 
-// Étape 539 (fichier jaris-vitesses-2026-11-29.json de Léo) : les 54 modèles de Jaris ont une vitesse publiée, chaque
-// nom recopié est bien un modèle de Jaris (une faute de frappe = une vitesse jamais utilisée), les 41 premières inchangées.
-test('étape 539 : vitesses publiées des 54 modèles, chaque nom est un modèle de Jaris', () => {
+// Étape 539 (fichier jaris-vitesses-2026-11-29.json de Léo) : chaque modèle de Jaris a une vitesse publiée, chaque nom
+// recopié est bien un modèle de Jaris (une faute de frappe = une vitesse jamais utilisée). Étape 555 : les modèles sans
+// note d'Artificial Analysis sont retirés du catalogue, leurs vitesses aussi ; les autres mesures restent inchangées.
+test('étape 539 : une vitesse publiée par modèle de Jaris, chaque nom est un modèle de Jaris', () => {
   const scanSource = readFileSync(new URL('../electron/services/hardwareScan.ts', import.meta.url), 'utf8')
   const candidates = new Set([...scanSource.matchAll(/\{ model: '([^']+)', vramGb/g)].map((m) => m[1]))
   const names = Object.keys(PUBLISHED.PUBLISHED_SPEEDS)
-  assert.equal(names.length, 54)
   for (const name of names) assert.ok(candidates.has(name), `${name} n'est pas un modèle de Jaris`)
-  assert.equal(PUBLISHED.PUBLISHED_SPEEDS['qwen3.6:35b-a3b'], 49.7)
+  // Étape 555 : un modèle ajouté après la dernière mesure de Léo est listé à part (SPEEDS_TO_MEASURE), jamais oublié.
+  const toMeasure = [...PUBLISHED.SPEEDS_TO_MEASURE]
+  for (const name of toMeasure) {
+    assert.ok(candidates.has(name), `${name} (à mesurer) n'est pas un modèle de Jaris`)
+    assert.ok(!names.includes(name), `${name} a déjà une vitesse publiée : à retirer de SPEEDS_TO_MEASURE`)
+  }
+  assert.deepEqual([...candidates].filter((m) => !names.includes(m) && !toMeasure.includes(m)), [], 'un modèle de Jaris sans vitesse publiée')
+  assert.ok(candidates.size >= 10)
   assert.equal(PUBLISHED.PUBLISHED_SPEEDS['north-mini-code-1.0'], 32.2)
-  assert.equal(PUBLISHED.PUBLISHED_SPEEDS['qwen3.5:4b'], 65.1, 'mesure du 23/11 inchangée')
+  assert.equal(PUBLISHED.PUBLISHED_SPEEDS['lfm3:1.7b'], 150, 'mesure du 23/11 inchangée')
   assert.equal(PUBLISHED.PUBLISHED_SPEED_REFERENCE.measuredAt, '2026-11-29')
 })
 

@@ -49,7 +49,7 @@ Répondre honnêtement ; points propres à Jaris :
 > - Vocal, Chat avec plusieurs conversations, et accès depuis ton téléphone.
 > - Code : crée une application à partir d'une phrase, ou travaille sur un dépôt GitHub.
 > - Image (Z-Image-Turbo) et vidéo (FastWan 2.2), créées sur ton PC.
-> - Duels : compare les modèles à l'aveugle et Jaris choisit les meilleurs pour ta machine.
+> - Jaris choisit les meilleurs modèles pour ta machine, d'après leurs notes publiques et leur vitesse.
 > - 24 langues.
 >
 > Jaris utilise une IA générative en direct : ses réponses, images et vidéos peuvent être fausses ou inappropriées.
@@ -60,7 +60,7 @@ Répondre honnêtement ; points propres à Jaris :
 - Chat, recherche Web et mémoire
 - Pilotage des applications et de l'écran
 - Création d'applications, d'images et de vidéos
-- Duels de modèles d'IA à l'aveugle
+- Choix automatique des meilleurs modèles pour ta machine
 - Accès depuis le téléphone
 
 **Mots-clés** : assistant vocal, IA locale, chatbot, Ollama, génération d'images
@@ -79,7 +79,7 @@ Répondre honnêtement ; points propres à Jaris :
 > - Voice, Chat with multiple conversations, and access from your phone
 > - Code: build an app from one sentence, or work on a GitHub repository
 > - Image and video creation, right on your PC
-> - Duels: compare AI models blind, and Jaris picks the best ones for your machine
+> - Jaris picks the best models for your machine, from their public scores and speed
 > - 24 languages
 >
 > Jaris uses live generative AI: its answers, images and videos may be wrong or inappropriate. To report content or
@@ -90,14 +90,14 @@ Répondre honnêtement ; points propres à Jaris :
 - Chat, Web search and memory
 - App and screen control
 - App, image and video creation
-- Blind AI model duels
+- Automatic choice of the best models for your machine
 - Access from your phone
 
 **Keywords**: voice assistant, local AI, chatbot, Ollama, image generation
 
 ### Captures d'écran
 
-Au moins 1 (jusqu'à 10), 1366×768 ou plus, en PNG : prendre l'écran Vocal (orbe), le Chat, le mode Image et les Duels
+Au moins 1 (jusqu'à 10), 1366×768 ou plus, en PNG : prendre l'écran Vocal (orbe), le Chat, le mode Image et le Classement
 sur le PC de Léo (touche Windows + Maj + S).
 
 ## Notes pour la certification (champ « Notes for certification »)

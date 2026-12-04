@@ -59,6 +59,23 @@ export async function removeLeftoverVideoDuel(duelDir: string): Promise<boolean>
 }
 
 /**
+ * Étape 555 (Duel retiré) : la clé API Claude du juge des duels (`claude-key.bin`, chiffrée par Windows) ne sert plus à
+ * rien — une clé d'accès payante qui traîne sur le disque est un risque sans contrepartie : effacée au démarrage. Les
+ * votes, l'historique et les applications des duels restent : ce sont les données de Léo.
+ */
+export const RETIRED_CLAUDE_KEY_FILE = 'claude-key.bin'
+
+export async function removeLeftoverClaudeKey(dataRoot: string): Promise<boolean> {
+  try {
+    await rm(join(dataRoot, RETIRED_CLAUDE_KEY_FILE))
+    return true
+  } catch {
+    // Absente (jamais enregistrée), ou verrouillée : on réessaiera au prochain démarrage.
+    return false
+  }
+}
+
+/**
  * Étape 337 (Léo : « enlève Docker et mets DuckDuckGo ») : la recherche web ne passe plus par SearXNG. Son conteneur
  * Docker, lui, tournait en permanence chez ceux qui l'avaient (relancé à chaque démarrage de Docker) : il est retiré,
  * avec l'image qu'il utilisait et son dossier `searxng-docker` dans les données de Jaris.

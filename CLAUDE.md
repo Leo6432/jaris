@@ -15,21 +15,21 @@ ici, seulement une nouvelle règle générale si elle est vraiment importante.
 
 **Modes (barre d'icônes à gauche)** : Vocal (orbe, mot « Jaris », touche + du pavé, Ctrl+Alt+J), Chat (plusieurs
 conversations, blocs interactifs `jaris-ui`), Code (application HTML générée avec aperçu isolé, ou travail sur un
-dépôt GitHub), Image (Z-Image-Turbo, niveaux Q2 à Q8 selon la carte), Vidéo (FastWan 2.2), Duel (votes à l'aveugle entre modèles). Plus : Cerveau
+dépôt GitHub), Image (Z-Image-Turbo, niveaux Q2 à Q8 selon la carte), Vidéo (FastWan 2.2), Classement (notes et vitesses des modèles). Plus : Cerveau
 (notes de mémoire), widget flottant (repli de la fenêtre), Options, accès depuis le téléphone.
 **Où c'est dans le code**
 - Main Electron : `electron/main.ts` (fenêtres, widget, IPC, démarrage) ; canaux et types partagés : `shared/ipc.ts`,
   `electron/preload.ts`, `src/global.d.ts` (les trois à garder synchronisés).
-- Conversation (voix, Chat, téléphone, duels) : `assistant.ts` (`converse()`, relances, raccourcis), `tools.ts`
+- Conversation (voix, Chat, téléphone) : `assistant.ts` (`converse()`, relances, raccourcis), `tools.ts`
   (outils), `systemPrompt.ts`, `chatSession.ts`, `conversationStore.ts`, `memoryExtractor.ts`, `requestJournal.ts`.
 - Voix : `voicePipeline.ts` + sidecars Python `python/voice_server.py` (Parakeet v3 en RAM, mot « Jaris » confirmé
   par la transcription, `wake_confirmation.py`) et `tts_server.py` (Supertonic) ; `transcriptCorrector.ts`.
 - Ollama : Jaris a SON Ollama (`ollamaEngine.ts`, port 11435) ; appels dans `ollama.ts`. Choix des modèles par rôle
   (Faible/Moyen/Élevé, Vision, Code, Image, Vidéo, pilotage) : `hardwareScan.ts`, scores dans
-  `scripts/ugi-scores.md` (notes UGI), tests des modèles `scripts/benchmark-*.mjs`, duels `duelSession.ts`/`shared/duel.ts`.
+  `shared/modelScores.ts` (notes d'Artificial Analysis), vitesses `shared/publishedSpeeds.ts`, tests des modèles `scripts/benchmark-*.mjs`.
 - Web : `webSearch.ts` (DuckDuckGo puis Startpage dans une fenêtre cachée, plus de Docker), `webPage.ts`.
 - Outils MCP (serveurs de Léo, Options → Outils MCP) : `mcpHub.ts`, `shared/mcp.ts`, `McpSettings.tsx` ; branchés à
-  `converse()` par `setExtraToolSource` (jamais en duel ni depuis le téléphone).
+  `converse()` par `setExtraToolSource` (jamais depuis le téléphone).
 - Pilotage d'écran : `computerUse.ts`, `uiAutomation.ts`, `backgroundControl.ts`, viseur MAI-UI (`maiUi.ts`).
 - Code : `codeGenerator.ts`, `generatedAppPreview.ts` (protocole `jaris-preview:`), GitHub `github.ts`,
   `githubSession.ts`, `repoAgent.ts`. Image/Vidéo : `imageGenerator.ts`, `videoGenerator.ts` (stable-diffusion.cpp).
@@ -149,10 +149,11 @@ python scripts/test-wake-confirmation.py   # mot d'activation
 - Ne jamais garder un Ollama de mesure sur le port 11434 pendant `npm test`.
 
 **Modèles**
-- Depuis l'étape 533 (choix de Léo, temporaire avant « full duels ») : la note de départ d'un modèle est sa note UGI
-  (`scripts/ugi-scores.md`, seule source, licence Apache 2.0 citée à l'écran) × sa force aux duels ; nos scores
-  (`verified-tool-scores.md`) ne choisissent plus rien. Un modèle sans note UGI n'est choisi que sur preuve des duels.
-  Ne jamais reprendre de notes d'Artificial Analysis (conditions : pas de redistribution sans licence payante).
+- Depuis l'étape 555 (décision de Léo, prévenu que les conditions d'Artificial Analysis réservent la redistribution à
+  une licence) : Duel et UGI retirés ; la note d'un modèle est sa note d'Artificial Analysis (`shared/modelScores.ts`,
+  recopiée À LA MAIN depuis les captures de Léo, jamais lue par un robot sur leur site ; source citée à l'écran) —
+  Intelligence Index v5.0.2 pour TOUS les rôles, Code compris. Un modèle sans note n'est pas au catalogue (retiré).
+  Les vitesses (mesurées sur ce PC, ou publiées : GeForce RTX 3070) gardent leur rôle pour Faible et Moyen.
 - Taille d'un modèle : lue dans le registre, jamais de mémoire. Vérifier licence, architecture supportée par
   Ollama, et digest du tag avant d'ajouter un modèle. Après tout changement, comparer les choix sur une grille
   de machines types.

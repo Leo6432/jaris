@@ -4,14 +4,13 @@ import type { ModelThinkingChoice, StoredThinkChoice } from './effort'
 import type { ImageModelPick, ImageQuality } from './imageModel'
 import type { VideoModelPick } from './videoModel'
 import type { PilotModelPick } from './pilotModel'
-import type { DuelAction, DuelAdviceEffort, DuelAdviceModel, DuelCategory, DuelOutcome, DuelRemoteSettings, DuelToolTrouble, DuelTurn, DuelVoteSide } from './duel'
 import type { RemoteMachineSettings } from './machine'
 
 export type JarisEmotion = 'idle' | 'listening' | 'thinking' | 'happy' | 'surprised'
 
 /** Les trois modes de la fenêtre de réglages (App.tsx), aussi retenus côté main pour choisir la forme du
  * widget au repli (voir WidgetMode juste en dessous et `setActiveMode`). */
-export type AppMode = 'voice' | 'chat' | 'code' | 'image' | 'video' | 'duel' | 'ranking'
+export type AppMode = 'voice' | 'chat' | 'code' | 'image' | 'video' | 'ranking'
 
 /**
  * Ce que devient Jaris quand on quitte sa fenêtre, dérivé du dernier mode actif :
@@ -145,7 +144,7 @@ export interface Profile {
    * Étape 377 : l'ancienne « autre machine » des duels. Étape 437 : remplacée par la page Machine (`remoteMachine`) ; lue
    * une seule fois pour pré-remplir l'adresse (savedRemoteMachine, shared/machine.ts), plus jamais écrite.
    */
-  duelRemote?: DuelRemoteSettings
+  duelRemote?: unknown
   /**
    * Étape 437 : la machine louée de la page Machine (adresse d'Ollama, mémoire, disque). Seulement l'ADRESSE est gardée :
    * Jaris démarre toujours sur ce PC, Léo connecte la machine d'un clic (une machine supprimée depuis ne doit jamais
@@ -527,12 +526,10 @@ export interface ModelOverviewEntry {
   /** Le modèle lit les images (seuls ceux-là peuvent tenir le rôle Vision). */
   readsImages?: boolean
   /**
-   * Étape 533 (Léo : « on utilise UGI plus les duels ») : note de départ du modèle, sa note « NatInt » du classement UGI
-   * (scripts/ugi-scores.md), multipliée par sa force aux duels pour le choisir. `null` : UGI ne le note pas — il entre en
-   * duel, et Jaris le prend seulement quand ses duels prouvent qu'il est meilleur. Nos propres scores (appel d'outils,
-   * demandes complètes, vision, code) ne s'affichent plus et ne choisissent plus rien.
+   * Étape 555 (Léo : « on utilise Artificial Analysis ») : l'Intelligence Index v5.0.2 du modèle (shared/modelScores.ts),
+   * qui choisit TOUS les rôles, Code compris ; `null` : pas de note, le modèle n'est jamais choisi.
    */
-  ugi: number | null
+  intelligence: number | null
   /**
    * Étape 367 : vitesse (tokens/s) de ce modèle sur CE PC — celle qui sert au choix de Faible et Moyen, mesurée par le
    * test de vitesse depuis l'étape 514 (`localSpeedKind` = `measured`). `null` si elle n'a pas encore été mesurée ici. Étape 498 :
@@ -543,30 +540,6 @@ export interface ModelOverviewEntry {
   localSpeedKind: 'measured' | 'published' | null
   /** Étape 331 : version compressée téléchargée (« Q4_K_M », « Q8_0 », « MXFP4 »), voir MODEL_QUANTIZATION. */
   quantization?: string | null
-  /**
-   * Étape 370, Léo (« pourquoi il y a encore les anciens scores de Terminal-Bench et d'Artificial Analysis ») : les
-   * points de duel de ce modèle par catégorie (ce qui décide maintenant), absents tant qu'il n'a jamais été voté.
-   */
-  duels?: Partial<Record<'conversation' | 'agent' | 'code' | 'vision', { points: number; duels: number }>>
-  /**
-   * Étape 329, Léo (« ça utilise combien de pourcentage ») : le calcul de la note de ce modèle pour le rôle où il
-   * est affiché, facteur par facteur. Seulement dans « Modèles utilisés sur ta machine » (une note n'a de sens que
-   * pour UN rôle) ; absent ailleurs.
-   */
-  note?: ModelNoteBreakdown | null
-}
-
-/**
- * Étape 329 : la note d'un modèle pour un rôle = `base` × chaque part (0 à 1), exactement le calcul qui choisit les
- * modèles (noteOf, hardwareScan.ts). Une part est ce qu'une mesure GARDE de la note : 1 = rien perdu.
- */
-export interface ModelNoteBreakdown {
-  /** La force donnée par les votes des duels du rôle (étape 355, avec leur nombre et leurs points) ; 1 sans vote. */
-  base: { kind: 'duel'; value: number; duels?: number; points?: number } | null
-  /** Étape 533 : la note UGI du modèle (point de départ) ; `null` si UGI ne le note pas. */
-  ugi: number | null
-  /** Force × note UGI ; `null` sans note UGI (le modèle n'est alors choisi que sur preuve des duels). */
-  total: number | null
 }
 
 /**
@@ -585,11 +558,6 @@ export interface ModelOverviewResult {
    * hardwareScan.ts) si aucun choix explicite n'est enregistré dans le profil — toujours défini, jamais null.
    */
   codeModel: string
-  /**
-   * Étape 486 (Léo : « mets en bas tous les duels de Code, tous les duels de Vision, et tous les duels en tout ») :
-   * le nombre de duels votés par catégorie (chacun compté une fois, même si deux modèles y ont participé).
-   */
-  duelTotals?: Record<DuelCategory, number>
 }
 
 /**
@@ -743,13 +711,6 @@ export interface SpeedExportResult {
   /** Aucune vitesse mesurée : rien à envoyer. */
   empty?: boolean
   models?: number
-  error?: string
-}
-
-export interface DuelExportResult {
-  saved: boolean
-  /** Nombre de votes écrits dans le fichier. */
-  count?: number
   error?: string
 }
 
@@ -1080,266 +1041,6 @@ export interface RepoCommitResult {
 
 /** Canaux IPC main -> renderer pour piloter le visage et afficher la conversation. */
 /**
- * Étape 355 — le Duel (Léo : « un bouton duel, une session télécharge 4-6 modèles qui tiennent, anonymes, on choisit
- * conversation, code ou vocal, et on vote, à la place d'Artificial Analysis »). L'écran ne reçoit JAMAIS le nom d'un
- * modèle pendant une session : seulement « A » et « B ». Les noms ne sortent qu'à la fin (DuelSummary).
- */
-/** Pourquoi un modèle de Jaris ne peut pas entrer dans un duel sur ce PC (étape 363 : affiché en gris, jamais caché). */
-export type DuelUnavailableReason =
-  | { kind: 'tooBig'; needGb: number; budgetGb: number }
-  | { kind: 'ollama'; version: string }
-  | { kind: 'blocked' }
-
-/** Un modèle de Jaris tel que le Duel le voit sur ce PC : disponible ou non, et pourquoi. */
-export interface DuelModelOption {
-  model: string
-  vramGb: number
-  /** `null` = le modèle peut entrer dans un duel. */
-  reason: DuelUnavailableReason | null
-  /** Déjà téléchargé (rempli par planDuel). */
-  installed?: boolean
-  /** Étape 384 : duels déjà votés dans cette catégorie (rempli par planDuel). */
-  duels?: number
-  /**
-   * Étape 414 : vitesse de génération mesurée sur CE PC en tokens/s (étape 498 : plus rien de publié), `null` si
-   * inconnue ou si les modèles tournent sur une autre machine (la vitesse de ce PC n'y dirait rien).
-   */
-  speed?: number | null
-  speedKind?: 'measured' | 'published' | null
-}
-
-export interface DuelPlan {
-  category: DuelCategory
-  /** Modèles qui tiennent sur ce PC (étape 376 : sans condition de score d'appel d'outils). */
-  available: number
-  /** Chaque taille de session possible : combien de modèles à télécharger, leur poids, et si le disque a la place. */
-  sizes: { count: number; toDownload: number; downloadGb: number; fitsDisk: boolean }[]
-  freeDiskGb: number | null
-  /** Ce que Jaris a détecté sur ce PC : carte graphique (`null` = aucune détectée) et RAM, en Go. */
-  machine: { vramGb: number | null; ramGb: number }
-  /** Étape 363 : tous les modèles de Jaris, pour les choisir à la main (ceux qui ne conviennent pas, grisés). */
-  models: DuelModelOption[]
-  /** Place utilisable pour des téléchargements (place libre moins la marge de sécurité), `null` si inconnue. */
-  downloadBudgetGb: number | null
-  /**
-   * Étape 377 : les modèles tournent sur une autre machine (`machine` est alors la sienne). `version` = Ollama répond,
-   * `error` = il ne répond pas (rien ne peut commencer).
-   */
-  remote: { host: string; version: string | null; error: string | null } | null
-}
-
-/**
- * Étape 365 (duels Code figés jusqu'à 40 min, Léo : « rien ne bougeait ») : où en est la génération d'un côté — des
- * NOMBRES seulement, jamais le texte de la réflexion (il pourrait nommer le modèle et casser l'anonymat du duel).
- */
-export interface DuelCodeProgress {
-  step: number
-  steps: number
-  charsWritten: number
-  thinkingChars: number
-  /** Temps depuis le dernier fragment reçu du modèle : dit « rien reçu depuis… » au lieu de laisser deviner. */
-  idleMs: number
-  elapsedMs: number
-}
-
-/** Ce que fait un modèle pendant son tour, en données (l'écran l'écrit dans sa langue). */
-export type DuelActivity =
-  | { kind: 'loading' | 'reading' | 'thinking' | 'writing'; code?: DuelCodeProgress }
-  | { kind: 'action'; action: DuelAction }
-
-export interface DuelSideView {
-  status: 'idle' | 'running' | 'done' | 'error' | 'stopped'
-  /** Étape 416 : Léo a demandé « Écrire le code maintenant » pendant ce tour (le bouton ne revient pas). */
-  hurried?: boolean
-  /** La réponse, partielle pendant qu'elle s'écrit. */
-  text: string
-  activity: DuelActivity | null
-  startedAt: number | null
-  durationMs: number | null
-  /** Ce que le modèle a fait sur le PC (application ouverte, texte tapé…), à vérifier par Léo. */
-  actions: DuelAction[]
-  /** Mode Code : l'application écrite, dans l'aperçu isolé. */
-  previewUrl: string | null
-  /** Duel Vocal : la réponse lue existe (getDuelAudio). */
-  audio: boolean
-  audioError: string | null
-  error: string | null
-  /** Un outil de Jaris a échoué (recherche, vision…) : pas la faute du modèle, le duel ne peut pas être voté. */
-  trouble: DuelToolTrouble | null
-  /** Étape 401 : les réponses d'avant, quand Léo a répondu aux modèles ; la réponse en cours est `text`/`actions`. */
-  earlier: DuelTurn[]
-  /**
-   * Étape 504 : duel Agentique — le jugement automatique du test des demandes complètes (tâche faite ou non), montré
-   * seulement APRÈS le vote de Léo (`null` avant, ou hors Agentique).
-   */
-  check?: boolean | null
-  /**
-   * Étape 549 (capture de Léo : « Modèle B en attente depuis 30 min ») : dans une file, POURQUOI ce côté attend — la
-   * mémoire de la carte ne tient pas son modèle avec ceux des duels en cours (`rounds`), ou son modèle se télécharge.
-   */
-  waitingFor?: { kind: 'memory'; rounds: number[] } | { kind: 'download' }
-}
-
-export interface DuelRoundView {
-  /** Numéro du duel dans la session, à partir de 1. */
-  number: number
-  prompt: string | null
-  /** Étape 401 : ce que Léo a répondu aux deux modèles depuis la demande, dans l'ordre. */
-  followUps: string[]
-  a: DuelSideView
-  b: DuelSideView
-  /** Étape 358 : après le vote, les noms sont révélés (comme sur Arena) ; `null` avant le vote. */
-  revealed: { a: string; b: string; outcome: DuelOutcome; voteId?: string } | null
-  /** Étape 379 : les deux modèles travaillent en même temps (duel Code, et assez de mémoire pour les deux). */
-  together?: boolean
-  /**
-   * Léo (« si le B bugue on doit tout refaire ») : un côté peut recevoir un autre modèle de la session, même demande,
-   * sans rien refaire de l'autre côté. Faux après le vote, après une réponse de Léo, en série ou avec Claude.
-   */
-  canSwap?: boolean
-  /** Étape 484 : série Vision — le nom de l'image proposée à décrire (l'écran l'affiche depuis duelVisionSamples). */
-  sample?: string
-}
-
-export interface DuelBatchItemView {
-  number: number
-  prompt: string
-  a: DuelSideView['status']
-  b: DuelSideView['status']
-  revealed: { a: string; b: string; outcome: DuelOutcome; voteId?: string } | null
-  /** Étape 484 : série Vision — le nom de l'image proposée. */
-  sample?: string
-}
-
-/** Étape 476 : l'avis de Claude sur les deux descriptions d'un Duel Vision (un conseil, jamais un vote). */
-export interface DuelAdvice {
-  outcome: DuelOutcome
-  reason: string
-}
-
-export interface DuelSessionView {
-  id: string
-  category: DuelCategory
-  /** Étape 504 : Discussion « lue à voix haute » (l'ancien duel Vocal) : les réponses sont lues par la voix de Jaris. */
-  spoken?: boolean
-  /**
-   * Étape 506 (Léo : « ajoute plein de propositions agentique ») : en Agentique, les tâches que Léo peut choisir (le
-   * premier message de chacune) ; `played` : déjà jouée dans cette session.
-   */
-  agentTasks?: { id: string; text: string; played: boolean; level?: 'simple' | 'hard' }[]
-  phase: 'preparing' | 'ready' | 'ended'
-  /** Étape 377 : les modèles de la session tournent sur une autre machine (téléchargés là-bas, pas sur ce PC). */
-  remote?: boolean
-  modelCount: number
-  /** Téléchargement des modèles de la session, sans leur nom. */
-  /** `installed` (étape 365) : modèles choisis déjà sur le PC, que la session ne télécharge pas. */
-  preparing: { done: number; total: number; percent: number | null; installed: number } | null
-  /** Modèles retirés de la session faute d'avoir pu être téléchargés. */
-  dropped: number
-  /** Étape 380 : pourquoi le dernier téléchargement a échoué, sans nom de modèle (`null` = aucun échec). */
-  dropReason?: string | null
-  votes: number
-  round: DuelRoundView | null
-  /**
-   * Étape 381 : la file de duels Code lancés d'un coup (`null` = un duel à la fois). `round` est le duel ouvert, ou
-   * `null` quand Léo regarde la liste. Les noms n'y apparaissent qu'une fois le duel voté (`revealed`).
-   */
-  batch?: DuelBatchItemView[] | null
-  /**
-   * Étape 382 : une série de duels Code qui tourne seule (`null` = pas de série). `download` = le modèle suivant en
-   * cours de téléchargement (sans son nom) ; `waiting` = pourquoi elle attend ; `active` = elle tourne encore.
-   */
-  series?: {
-    perModel: number
-    download: { percent: number | null } | null
-    waiting: 'ollama' | 'disk' | null
-    deleted: number
-    active: boolean
-    /** Étape 457 : sur la machine louée, des duels tournent mais rien n'avance depuis ce nombre de minutes (sinon null). */
-    stalledMinutes?: number | null
-    /** Étape 458 : un modèle tourne sur le processeur alors que les cartes de la machine louée sont presque libres. */
-    cpuFallback?: boolean
-  } | null
-  /**
-   * Étape 399 : Claude écrit les demandes et vote, sans Léo (`null` = pas de juge). `index` = duels déjà passés ;
-   * `step` = ce qui se passe maintenant ; `last` = le dernier vote proposé (côté A/B, sans nom) ; `stopped` = arrêté.
-   */
-  judge?: {
-    total: number
-    index: number
-    judged: number
-    skipped: number
-    step: 'question' | 'a' | 'b' | 'judge' | null
-    last: { outcome: DuelOutcome; reason: string } | null
-    finished: boolean
-    stopped: boolean
-    error: string | null
-  } | null
-  /**
-   * Étape 488 : Claude vote tout seul sur les duels prêts de la file. `current` = le duel chez lui maintenant ; `left` =
-   * duels prêts qu'il n'a pas encore vus (une fois fini : ceux qui restent à voter) ; `skipped` = laissés à Léo.
-   */
-  autoVote?: {
-    model: DuelAdviceModel
-    effort: DuelAdviceEffort
-    current: number | null
-    voted: number
-    skipped: number
-    left: number
-    running: boolean
-    stopping: boolean
-    error: string | null
-  } | null
-  error: string | null
-}
-
-/** Étape 399 : ce que l'écran sait de la clé API Claude (jamais la clé elle-même). */
-export interface ClaudeKeyStatus {
-  saved: boolean
-  last4: string | null
-}
-
-/** Étape 399 : un vote proposé par Claude, montré à Léo pour qu'il le valide ou le refuse (sans les noms). */
-export interface DuelReviewView {
-  id: string
-  at: number
-  prompt: string
-  a: DuelVoteSide
-  b: DuelVoteSide
-  outcome: DuelOutcome
-  reason: string
-}
-
-export interface DuelStandingView {
-  model: string
-  /** Points façon Arena (étape 358) : tous les modèles partent de 0. */
-  score: number
-  /** Marge de l'intervalle de confiance à 95 %, en points (score ± margin). */
-  margin: number
-  /** Multiplicateur de la note de Jaris (1 à 0 point). */
-  strength: number
-  /** Rangs possibles compte tenu de l'incertitude (« Rank Spread » d'Arena). */
-  rankBest: number
-  rankWorst: number
-  wins: number
-  losses: number
-  ties: number
-  duels: number
-}
-
-export interface DuelSummary {
-  category: DuelCategory
-  /** Les duels de la session, noms révélés. */
-  rounds: { prompt: string; modelA: string; modelB: string; outcome: DuelOutcome }[]
-  /** Le classement de la catégorie, TOUS les votes compris (pas seulement cette session). */
-  ranking: DuelStandingView[]
-  /** Ce que les votes changent au choix de Jaris : `applied` = déjà en service (le modèle est installé). */
-  changes: { role: 'flash' | 'medium' | 'large' | 'code' | 'vision'; from: string | null; to: string; applied: boolean }[]
-  /** Modèles téléchargés pour la session ; `inUse` = Jaris s'en sert, jamais proposé à la suppression. */
-  downloaded: { model: string; sizeGb: number; inUse: boolean }[]
-}
-
-/**
  * Un modèle que le bouton « Tester ces modèles » propose, avec ce qui lui manque (étape 431) : `missing` = épreuve
  * jamais mesurée, `redo` = quelques questions à refaire dans la dernière série (délai dépassé, erreur), `remeasure` =
  * score à remesurer. `tools` = appels d'outils (les 78 questions et les demandes complètes).
@@ -1353,31 +1054,6 @@ export interface ModelToTest {
    * dans le fichier brut des tests ; `null` quand rien de comparable n'a encore été mesuré ici.
    */
   estimatedMs: number | null
-}
-
-export interface DuelRankingView {
-  category: DuelCategory
-  votes: number
-  /** Votes de ce PC pas encore envoyés à Léo/livrés avec Jaris : ils ne comptent pas encore (étape 430). */
-  pending: number
-  ranking: DuelStandingView[]
-}
-
-/** Un duel voté, pour l'historique (noms révélés dès le vote, étape 358 ; `null` gardé pour la forme). */
-export interface DuelHistoryEntry {
-  id: string
-  category: DuelCategory
-  at: number
-  prompt: string
-  /** Étape 401 : ce que Léo a répondu aux deux modèles avant de voter. */
-  followUps: string[]
-  outcome: DuelOutcome
-  modelA: string | null
-  modelB: string | null
-  /** Les deux réponses, ou `null` pour un duel voté avec une version qui ne les gardait pas. */
-  sides: { a: DuelVoteSide; b: DuelVoteSide } | null
-  /** Étape 488 : voté par Claude (identifiant du modèle), pas par Léo. Absent = Léo a voté. */
-  judge?: string
 }
 
 export const IPC_CHANNELS = {
@@ -1636,60 +1312,9 @@ export const IPC_CHANNELS = {
    * d'activation, transcription) quand il est en train d'écrire dans un autre mode.
    */
   setActiveMode: 'jaris:set-active-mode',
-  /** Étape 355 — Duel : plan d'une session, lancement, demande, tour de B, arrêt, vote, fin, réponse lue, suppression. */
-  duelPlan: 'jaris:duel-plan',
-  duelStart: 'jaris:duel-start',
-  /** renderer -> main, étape 399 : la clé API Claude du juge, et les votes de Claude à valider ou refuser. */
-  claudeKeyStatus: 'jaris:claude-key-status',
-  claudeKeySave: 'jaris:claude-key-save',
-  claudeKeyClear: 'jaris:claude-key-clear',
-  duelReviews: 'jaris:duel-reviews',
-  duelReviewDecide: 'jaris:duel-review-decide',
-  duelAsk: 'jaris:duel-ask',
-  /** Étape 475 : l'image d'un Duel Vision (base64), que les deux modèles décrivent. */
-  duelAskImage: 'jaris:duel-ask-image',
-  /** Étape 476 : les images proposées du Duel Vision (scripts/duel-vision, lues par le main). */
-  duelVisionSamples: 'jaris:duel-vision-samples',
-  /** Étape 476 : l'avis de Claude (clé API de Léo) avant que Léo vote — étape 480 : pour toutes les catégories. */
-  duelAdvice: 'jaris:duel-advice',
-  duelAutoVote: 'jaris:duel-auto-vote',
   openStartupSettings: 'jaris:open-startup-settings',
   /** Étape 502 : version Store — ouvre la page « Téléchargements » du Microsoft Store (adresse fixe, côté main). */
   openStoreUpdates: 'jaris:open-store-updates',
-  duelAutoVoteStop: 'jaris:duel-auto-vote-stop',
-  duelRunB: 'jaris:duel-run-b',
-  /** Étape 401 : Léo répond aux deux modèles (même message) avant de voter. */
-  duelFollowUp: 'jaris:duel-follow-up',
-  duelStop: 'jaris:duel-stop',
-  duelVote: 'jaris:duel-vote',
-  duelEnd: 'jaris:duel-end',
-  duelSeriesMove: 'jaris:duel-series-move',
-  duelState: 'jaris:duel-state',
-  duelAudio: 'jaris:duel-audio',
-  duelDeleteModels: 'jaris:duel-delete-models',
-  duelRankings: 'jaris:duel-rankings',
-  duelClose: 'jaris:duel-close',
-  /** Historique des duels, application d'un duel Code de l'historique, rejouer ou passer un duel gâché par Jaris. */
-  duelHistory: 'jaris:duel-history',
-  duelHistoryApp: 'jaris:duel-history-app',
-  duelHistoryCode: 'jaris:duel-history-code',
-  duelExport: 'jaris:duel-export',
-  /** renderer -> main, étape 398 : supprimer des duels de l'historique (`'all'` : tous). */
-  duelHistoryDelete: 'jaris:duel-history-delete',
-  duelSideCode: 'jaris:duel-side-code',
-  duelRetry: 'jaris:duel-retry',
-  /** renderer -> main : un autre modèle de la session pour ce côté du duel (même demande). */
-  duelSwapModel: 'jaris:duel-swap-model',
-  duelWriteNow: 'jaris:duel-write-now',
-  duelSkip: 'jaris:duel-skip',
-  /** renderer -> main, étape 358 : après la révélation des noms, le duel suivant. */
-  duelNext: 'jaris:duel-next',
-  /** renderer -> main, étape 381 : plusieurs duels Code d'un coup, ouvrir l'un d'eux, revenir à la liste. */
-  duelBatchStart: 'jaris:duel-batch-start',
-  duelBatchOpen: 'jaris:duel-batch-open',
-  duelBatchClose: 'jaris:duel-batch-close',
-  /** renderer -> main, étape 362 : tout l'historique des duels dans un fichier choisi par Léo. */
-  duelExportVotes: 'jaris:duel-export-votes',
   /** renderer -> main : prépare l'extrait compressé des résultats de tests pas encore envoyés (étape 438). */
   exportTestResults: 'jaris:export-test-results',
   /** renderer -> main, étape 377 : la machine qui fait tourner les modèles des duels (`null` = ce PC). */
@@ -1714,7 +1339,6 @@ export const IPC_CHANNELS = {
   shownImage: 'jaris:shown-image',
   clearShownImage: 'jaris:clear-shown-image',
   /** main -> écran : nouvel état de la session (ou `null` quand il n'y en a plus). */
-  duelChanged: 'jaris:duel-changed',
   /**
    * main -> widget : quelle forme le widget flottant doit prendre, dérivée du dernier mode actif de la
    * fenêtre de réglages (voir `setActiveMode` juste au-dessus). Léo : "quand on se met dans chat, et on part

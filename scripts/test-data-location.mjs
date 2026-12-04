@@ -1262,8 +1262,9 @@ test('chaque fichier que Jaris écrit dans ses données suit « Déplacer », sa
     // getJournalPath(root = getDataRoot()) puis join(root, 'journal-demandes.txt').
     'electron/services/requestJournal.ts': { uses: 1, writes: ['journal-demandes.txt'] },
     // removeLeftoverSearxng(getDataRoot()) et removeLeftoverTerminalBench(getDataRoot()) : effacent les anciens
-    // dossiers `searxng-docker` (étape 337) et `terminal-bench` (étape 353), n'y écrivent rien.
-    'electron/main.ts': { uses: 2, writes: [] },
+    // dossiers `searxng-docker` (étape 337) et `terminal-bench` (étape 353), n'y écrivent rien. Étape 555 :
+    // removeLeftoverClaudeKey(getDataRoot()) efface la clé du juge des duels (Duel retiré), n'y écrit rien non plus.
+    'electron/main.ts': { uses: 3, writes: [] },
     // Étape 508 : l'outil « fichiers » REFUSE de lire ou d'ouvrir les données de Jaris (relecture adverse) : n'y écrit rien.
     'electron/services/fileTools.ts': { uses: 1, writes: [] }
   }

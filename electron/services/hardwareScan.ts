@@ -8,12 +8,9 @@ import { listInstalledModels } from './ollama'
 import type {
   CapacityScanResult,
   ModelCategory,
-  ModelNoteBreakdown,
   ModelOverviewEntry,
   ModelOverviewResult,
   ModelRole,
-  DuelModelOption,
-  DuelUnavailableReason,
   MemoryMode,
   MyModelPicks,
   Profile,
@@ -21,7 +18,7 @@ import type {
   ModelToTestReason
 } from '../../shared/ipc'
 import { t } from '../../shared/i18n'
-import type { DuelCategory, DuelPool } from '../../shared/duel'
+import { MODEL_SCORES, type ModelScore } from '../../shared/modelScores'
 import type { ResolvedSpeed } from '../../shared/localSpeed'
 
 const execAsync = promisify(exec)
@@ -49,456 +46,115 @@ interface ModelCandidate {
   vramGb: number
 }
 
-// Tailles approximatives (poids seuls, quantization par défaut) - source: ollama.com/library/qwen3.5.
-// Triées du plus gros au plus petit : on prend le premier qui tient dans le budget dispo. Important pour
-// pickForBudget (premier candidat qui tient qui gagne) : un candidat plus petit ET plus VRAM-économe qu'un
-// autre plus haut dans la liste rendrait cet autre inatteignable, donc l'ordre doit rester strictement
-// décroissant en VRAM, jamais juste "par préférence".
+// Étape 555 (Léo : « ceux qui n'ont pas de score on les supprime ») : le catalogue ne garde QUE les modèles notés par
+// l'Artificial Analysis Intelligence Index v5.0.2 (shared/modelScores.ts). Les 40 autres (Qwen3.5/3.6, Qwen3-VL,
+// Qwen2.5-Coder, Qwen3-Coder, Ministral 3, Mistral Small 3.2, Devstral Small 2, Granite 4.1/4.2, gpt-oss 20B,
+// GLM-4.7-Flash, Ornith 1.5, Phi-4-mini, Gemma 4 12B, Nemotron 3.5 Bolt, Spark-X2.6, Ling-3.0-tiny, MiniCPM5-2B,
+// LFM2.5, Nanbeige4.1-3B, G9v3-3B) sont retirés ; leur historique de recherche reste dans docs/historique.md et git.
+// Listes rangées du plus gros au plus petit (pickForBudget prend le premier qui tient). Les catégories ne servent plus
+// qu'à l'affichage (étape 160 : chaque rôle cherche dans ALL_MODELS). Poids lus dans les registres (Ollama, Hugging Face).
 //
-// qwen3:1.7b remplace qwen3.5:2b ici (retiré, pas juste ajouté) : au benchmark local
-// (scripts/benchmark-models.mjs) il s'est montré à la fois plus rapide ET plus fiable en tool-calling que
-// qwen3.5:2b tout en demandant moins de VRAM (~2 Go contre 2,7 Go) — qwen3.5:2b devenait donc de toute
-// façon inatteignable dans la liste une fois qwen3:1.7b ajouté avant lui.
+// K2 Horizon (IFM/MBZUAI, Apache 2.0, étape 312) : GGUF officiels Q4_K_M, 0,67 / 3,16 / 5,59 / 21,08 Go ; architecture
+// `k2-horizon`, chargée à partir d'Ollama 0.40.4 (MIN_OLLAMA_VERSION). Outils et réflexion annoncés.
+// LFM3 1.7B (Liquid AI, LFM Open License v1.0, étape 497) : tag officiel `lfm3:1.7b`, 1,10 Go, « requires 0.40.13 ».
+// Étape 555 (Léo : « ajoute tous les modèles de l'image à moins de 40B ») : quatre modèles du graphique, lus dans les
+// registres (les autres font 116 Md de paramètres ou plus) :
+// - nemotron-3-nano:4b (NVIDIA Open Model License) : dense 3,97 Md, Q4_K_M 2,84 Go, outils + réflexion, « requires
+//   0.17.1 » ; manifeste d94b6dfae26d… ATTENTION : `nemotron-3-nano:latest` est le 30B-A3B (24 Go), jamais lui.
+// - MiniCPM5-15B-A2.5B (OpenBMB, Apache 2.0) : MoE 15 Md / 2,5 Md actifs, texte seul, GGUF du créateur, Q4_K_M 9,12 Go
+//   (sha256:658e7b698a9a…). Architecture `minicpm5_moe` : chargée par le llama.cpp d'Ollama 0.40.21, PAS par 0.40.19.
+// - K2 Horizon MoVA 36B A4B (IFM, Apache 2.0) : MoE 37,4 Md / 4 Md actifs, texte seul, GGUF du créateur, Q4_K_M 22,37 Go
+//   (sha256:513dd78590ac…), chargé dès 0.40.19 (plus ancien non vérifié).
+// - qwen4:35b-a3b (Alibaba, Apache 2.0) : MoE 35 Md / 3 Md actifs + 20 Md d'« embeddings n-gram » stockés (56,8 Md en
+//   tout), Q4_K_M 36,08 Go + lecteur d'images 0,90 Go, outils + réflexion + images, « requires 0.40.21 ».
+// Modèles hf.co : le modèle de dialogue généré par Hugging Face n'annonce peut-être ni outils ni réflexion à Ollama
+// (lu, pas essayé) — à vérifier en usage réel, comme les autres imports hf.co.
 const FLASH_CANDIDATES: ModelCandidate[] = [
-  // ministral-3:3b/8b/14b (Mistral AI, Apache 2.0) ajoutés suite à une recherche externe demandée par Léo
-  // ("cherche meilleur model... regarde benchmark arena"), PAS pris à sa parole — tailles/architecture/
-  // support vision+tools revérifiés directement sur ollama.com/library/ministral-3/tags (3b: 3,0 Go dense,
-  // 8b: 6,0 Go, 14b: 9,1 Go, tous "Text, Image" natif) et les bugs cités confirmés réels sur
-  // github.com/ollama/ollama (voir MEDIUM_CANDIDATES plus bas pour le détail complet). Le 3b, lui, a DÉJÀ un
-  // vrai score mesuré sur la machine de Léo (6/6, `scripts/verified-tool-scores.md`) — pas juste informatif
-  // en attente de test, déjà confirmé fiable pour de vrai. Rejoint Rapide.
-  // Étape 196 (28/09/2026) : K2 Horizon vérifié mais PAS ajouté — son architecture `k2-horizon` n'était chargée
-  // par aucune version d'Ollama. Étape 312 (Léo : « ajoute sur tous les modèles test comme d'habitude, 3.7b,
-  // 0.9b, 7b et 32b ») : Ollama 0.40.4 (pré-version rc1, embarque llama.cpp b11521) le charge — vérifié pour de
-  // vrai ici, téléchargé et lancé avec le GGUF officiel d'IFM/MBZUAI (Apache 2.0) : outils et réflexion annoncés.
-  // Les quatre tailles denses sont candidates partout où leur poids les place (Rapide/Médium, Puissant pour la
-  // 32B, Code pour toutes) ; jamais choisies ni testées tant qu'Ollama est plus ancien que 0.40.4 (voir
-  // MIN_OLLAMA_VERSION). Poids = fichiers Q4_K_M publiés : 0,67 / 3,16 / 5,59 / 21,08 Go.
-  // Étape 347, Léo : « on va ajouter les nouveaux modèles XHToken/Spark-X2.6-4B-FP8 et Nemotron 3.5 Bolt E4B ».
-  // Spark-X2.6-4B (XHToken, Apache 2.0, 20/10/2026), 4,45 milliards de paramètres, texte seul, réflexion réglable.
-  // La version FP8 demandée ne se charge pas dans Ollama (safetensors + code Python maison) : Jaris prend le GGUF
-  // OFFICIEL du même créateur, en Q4_K_M (3,54 Go, empreinte figée par Hugging Face). Architecture `spark2_5`,
-  // chargée par llama.cpp : essayé pour de vrai ici avec Ollama 0.40.5 (réponse) et 0.40.10 (outils + réflexion
-  // annoncés, open_app appelé). 0.40.5 est la plus ancienne version vérifiée (voir MIN_OLLAMA_VERSION). Aucune fiche
-  // Artificial Analysis : rien de publié, donc aucune note inventée. Candidat Rapide, Médium et Code.
-  { model: 'hf.co/XHToken/Spark-X2.6-4B-GGUF:Q4_K_M', vramGb: 3.5 },
   { model: 'hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M', vramGb: 3.2 },
-  { model: 'ministral-3:3b', vramGb: 3.0 },
-  // Étape 316, Léo : « ajoute Phi-4-mini-instruct pour le test aussi ». Microsoft (MIT), 3,8 milliards de paramètres,
-  // texte seul. Vérifié sur ollama.com/library/phi4-mini avant de l'ajouter : tag officiel `phi4-mini` (= 3.8b en
-  // Q4_K_M, 2,5 Go), badge « tools », appel d'outils documenté, 128K de contexte, Ollama 0.5.13 minimum (donc aucune
-  // version exigée ici, contrairement à K2 Horizon). Artificial Analysis (« Phi-4 Mini Instruct ») : intelligence 6,
-  // ESTIMÉE par eux, 46 tokens/s. Il avait un score sur l'ancien test de 17 questions, retiré à l'étape 166 : jamais
-  // mesuré sur les tests actuels, il est candidat partout où sa taille le place (Rapide, Médium, Code).
-  { model: 'phi4-mini', vramGb: 2.5 },
-  // granite4.2:3b (déjà candidat Médium, voir MEDIUM_CANDIDATES plus bas) rejoint aussi Rapide — étape 127,
-  // proposé par ChatGPT (relayé par Léo, "vas sur le site .../recommend") après avoir ouvert le
-  // comparateur interactif, inaccessible depuis cet environnement (voir le commentaire au-dessus de
-  // la table d'Artificial Analysis, retirée à l'étape 498). Score Artificial Analysis (9) confirmé plus haut que les 3
-  // candidats déjà présents ici (qwen3.5:0.8b 6, ministral-3:3b/qwen3:1.7b 5), pour une taille intermédiaire
-  // (2,2 Go) entre eux — comme granite4.1:3b/4.2:3b en Médium, rejette `think` (voir le filet "sans think"
-  // dans chatWithOllama, ollama.ts). Sa fiabilité d'appel d'outils reste à mesurer localement
-  // (`npm run benchmark:models`) : ce score externe ne le fait pas gagner tout seul, seulement candidat.
-  // Nanbeige4.1-3B : voir le commentaire de l'étape 229 dans FLASH_CANDIDATES.
-  { model: 'hf.co/mradermacher/Nanbeige4.1-3B-GGUF:Q4_K_M', vramGb: 2.4 },
-  { model: 'granite4.2:3b', vramGb: 2.2 },
-  { model: 'qwen3:1.7b', vramGb: 1.4 },
-  // Étape 132, Léo : "on a bien les meilleur model... regarde bien". Déjà présent dans
-  // scripts/benchmark-models.mjs comme candidat EXPLORATOIRE depuis longtemps (import Hugging Face direct,
-  // quantification GGUF par bartowski — quantifieur reconnu de la communauté Ollama/llama.cpp, PAS le même
-  // risque qu'un réupload communautaire non vérifié sur la bibliothèque Ollama elle-même, voir plus bas) à
-  // partir du dépôt OFFICIEL ai9stars/G9v3-3B, mais jamais promu dans les vraies listes de candidats : un
-  // oubli, pas un choix délibéré. Déjà VÉRIFIÉ 6/6 en appel d'outils sur la machine de Léo
-  // (verified-tool-scores.md, mesuré le 12/09/2026) — meilleur que TOUS les autres candidats de ce palier à
-  // cette taille (granite4.2:3b n'a que 5/6). Score Artificial Analysis Intelligence Index 11, vérifié
-  // directement sur sa fiche (voir la table d'Artificial Analysis, retirée à l'étape 498 plus haut) — le meilleur du palier
-  // Rapide, devant granite4.2:3b (9). Poids réel 1,9 Go (scripts/benchmark-models.mjs), plus léger que
-  // granite4.2:3b (2,2 Go). Repose sur ce que Jaris fait déjà ailleurs pour des modèles sans tag officiel
-  // Ollama (GLM-4.6V-Flash-GGUF, MiniCPM5-1B, LFM2.5-1.2B) : un import `hf.co/<dépôt>` direct depuis
-  // Hugging Face est un mécanisme OFFICIEL d'Ollama, pas un contournement — à ne pas confondre avec un tag
-  // republié par un tiers non vérifié DANS la bibliothèque Ollama elle-même (voir la réserve sur "Hermes 4
-  // 14B" et les namespaces communautaires, plus bas dans ce fichier). Rejoint aussi Médium (voir
-  // MEDIUM_CANDIDATES), même raisonnement que granite4.2:3b.
-  { model: 'hf.co/bartowski/ai9stars_G9v3-3B-GGUF', vramGb: 1.9 },
-  // Étape 226, Léo : « et MiniCPM5-2B ». OpenBMB, sorti le 07/09/2026, 2,52 milliards de paramètres, Apache 2.0,
-  // pensé pour l'appel d'outils sur appareil. Vérifié avant de l'ajouter : GGUF OFFICIEL d'OpenBMB (créateur du
-  // modèle), architecture `llama` déjà connue de llama.cpp ; téléchargé et chargé ici par Ollama 0.35.1, qui
-  // annonce `tools` et `thinking` (`/api/show`, 1,56 Go) et a bien appelé un outil sur un essai. Intelligence
-  // Index Artificial Analysis 12,5 (variante Reasoning). Ne gagne pas tout seul : choisi seulement d'après son
-  // score d'appel d'outils (verified-tool-scores.md), que Léo mesure lui-même.
-  // Étape 229, Léo : « ajoute Nanbeige4.1-3B et LFM2.5-2.6B ». Vérifiés avant de les ajouter :
-  // - LFM2.5-2.6B (Liquid AI) : GGUF OFFICIEL du créateur, architecture `lfm2` (déjà chargée par Ollama pour
-  //   l'ancien LFM2.5-1.2B), 1,67 Go en Q4_K_M ; 8,4 chez Artificial Analysis (variante Reasoning).
-  // - Nanbeige4.1-3B (Nanbeige) : AUCUN GGUF publié par le créateur — requantification de mradermacher,
-  //   quantifieur reconnu de la communauté llama.cpp (même règle que bartowski pour G9v3) ; architecture
-  //   `llama`, 2,44 Go en Q4_K_M ; 8,4 chez Artificial Analysis (variante Reasoning).
-  // Tous deux sous MiniCPM5-2B (12,5) et granite4.2:3b (9,1) en intelligence ; choisis seulement d'après leur
-  // score d'appel d'outils (verified-tool-scores.md), que Léo mesure lui-même.
-  { model: 'hf.co/LiquidAI/LFM2.5-2.6B-GGUF:Q4_K_M', vramGb: 1.7 },
-  { model: 'hf.co/openbmb/MiniCPM5-2B-GGUF:Q4_K_M', vramGb: 1.6 },
-  // Étape 497 (Léo : « LFM3 1.7B vs LFM2.5 2.6B », puis « s'il est plus fort on le remplace ») : LFM3 1.7B, tag
-  // OFFICIEL d'Ollama (`lfm3:1.7b`, architecture `lfm3`, « requires 0.40.13 » — étape 501, capacités tools + thinking,
-  // 1,10 Go en Q4_K_M lus dans le registre), même licence que LFM2.5 (LFM Open License v1.0). Choisi d'après son score
-  // d'appel d'outils (verified-tool-scores.md, mesuré ici) puis les duels, comme les autres.
+  { model: 'nemotron-3-nano:4b', vramGb: 2.8 },
   { model: 'lfm3:1.7b', vramGb: 1.1 },
-  { model: 'qwen3.5:0.8b', vramGb: 1.3 },
-  // K2 Horizon 0.9B : voir la note de l'étape 312 juste au-dessus de ministral-3:3b.
   { model: 'hf.co/IFM/K2-Horizon-0.9B-GGUF:Q4_K_M', vramGb: 0.7 }
 ]
-// gemma4:e4b et granite4:3b (devenu granite4.1:3b, voir plus bas) ajoutés suite au même benchmark local :
-// gemma4:e4b (6/6 en tool-calling, bien plus rapide que qwen3.5:9b) en tête si la VRAM le permet, la famille
-// Granite (6/6 aussi, ~2,1 Go) comme palier intermédiaire léger avant le repli ultime. Cette famille rejette
-// le paramètre `think` (contrairement à qwen3.5/gemma4:e4b, qui le supportent tous les deux) : voir le
-// filet de sécurité "sans think" dans chatWithOllama (electron/services/ollama.ts).
-// granite4:3b -> granite4.1:3b : IBM a sorti Granite 4.1 (post-training amélioré, tool-calling renforcé,
-// même empreinte VRAM) — mise à jour directe, pas de raison de garder l'ancienne version. Vérifié sur
-// ollama.com/library/granite4.1 (tag 3b, 2,1 Go) et le blog IBM Research annonçant la sortie.
-// gemma4:12b et granite4.1:8b ajoutés après vérification directe sur ollama.com/library (proposés par une
-// IA externe via le prompt de recherche du journal des mises à jour, PAS pris à sa parole) :
-// - gemma4:12b (tag réel confirmé, 7,6 Go) : entre gemma4:e4b et qwen3.5:9b en taille, nativement
-//   multimodal comme gemma4:e4b (donc aussi ajouté à VISION_CANDIDATES plus bas).
-// - granite4.1:8b (tag réel confirmé, 5,3 Go, licence Apache 2.0) : PAS "ibm/granite4.1:8b" comme proposé —
-//   ce préfixe n'existe pas dans la bibliothèque officielle Ollama (`granite4.1:8b` tout court), l'utiliser
-//   aurait risqué de tirer une requantification tierce non vérifiée d'un namespace communautaire au lieu du
-//   modèle officiel IBM.
-// Deux autres propositions de la même IA rejetées : llama3.2:1b (présenté à tort comme "récent 2026" —
-// c'est un modèle Meta de septembre 2024, largement dépassé par qwen3:1.7b déjà en place) et
-// deepseek-r1:1.5b/32b (appel d'outils cassé sur Ollama malgré le badge "tools" affiché — bug connu,
-// voir github.com/ollama/ollama/issues/10935 — rédhibitoire puisque Jaris appelle un outil à chaque action).
-// granite4.2:8b/3b (IBM, sorti le 25/08/2026, Apache 2.0, tags réels confirmés sur ollama.com/library —
-// 5,3 Go et 2,2 Go, quasi identiques en taille à granite4.1) : ajoutés à CÔTÉ de granite4.1, PAS à leur
-// place, contrairement au remplacement direct granite4:3b -> granite4.1:3b fait plus haut dans l'historique
-// de ce fichier — cette fois granite4.1:8b/3b ont un vrai score d'appel d'outils mesuré (6/6, voir
-// verified-tool-scores.md, mesuré sur la machine de Léo début septembre 2026), alors que 4.2 n'a encore
-// aucune mesure : les remplacer perdrait une preuve réelle au profit d'un chiffre encore jamais vérifié.
+// gemma4:e4b (Google, Apache 2.0) : tag officiel, 6,6 Go, lit les images (aussi en Vision). La famille Gemma 4 refuse
+// le paramètre `think` sur certains tags : filet « sans think » dans chatWithOllama (ollama.ts).
 const MEDIUM_CANDIDATES: ModelCandidate[] = [
+  { model: 'hf.co/openbmb/MiniCPM5-15B-A2.5B-GGUF:Q4_K_M', vramGb: 9.1 },
   { model: 'gemma4:e4b', vramGb: 6.6 },
-  // ministral-3:14b/8b (voir FLASH_CANDIDATES plus haut pour le contexte de cet ajout) : function calling
-  // natif annoncé par Mistral, mais un bug OUVERT (github.com/ollama/ollama/issues/13750) fait ignorer les
-  // outils quand `response_format`/`format` est envoyé EN MÊME TEMPS que `tools` sur une instance Ollama
-  // auto-hébergée. VÉRIFIÉ dans ollama.ts : Jaris n'envoie JAMAIS `format` en même temps que `tools`, sur
-  // aucun appel — ce bug ne s'applique donc pas à l'usage réel de Jaris, contrairement à une réserve
-  // générique. D'autres bugs Ministral existants (#13328/#13334, "plus de 2 outils" / appels multiples) sont
-  // antérieurs et non reconfirmés sur les tailles ajoutées ici.
-  { model: 'ministral-3:14b', vramGb: 9.1 },
-  { model: 'gemma4:12b', vramGb: 8.0 },
-  // Étape 347 : Nemotron 3.5 Bolt E4B (NVIDIA, licence OpenMDW 1.1 : usage commercial libre ; tag e4b ajouté à
-  // Ollama le 23/10/2026), Gemma 4 E4B réentraîné par NVIDIA pour le code, la réflexion et l'appel d'outils.
-  // Le « 4GB » de son nom est la fiche
-  // Q4_K_M de NVIDIA ; le tag OFFICIEL d'Ollama `nemotron-3.5-bolt:e4b` pèse 7,91 Go réels (manifeste : modèle 6,18
-  // + lecture d'images 0,99 + petit modèle d'accélération 0,74), Q4_K_M. Exige Ollama 0.40.10 (champ `requires`
-  // de sa configuration). Essayé pour de vrai ici avec 0.40.10 : vision + outils + réflexion annoncés,
-  // set_reminder (20 min) et open_app appelés correctement. Pas encore de note chez Artificial Analysis (fiche
-  // mise en ligne le 23/10/2026, intelligence vide) : rien d'inventé. Candidat Médium, Vision et Code.
-  { model: 'nemotron-3.5-bolt:e4b', vramGb: 7.9 },
-  { model: 'qwen3.5:9b', vramGb: 6.6 },
-  // Ornith 1.5 9B (ornith-ai, MIT, étape 333) : Qwen3.5 9B réentraîné par son créateur, tag OFFICIEL
-  // ornith-1.5:9b sur Ollama (6,6 Go réels : modèle 5,63 + projecteur 0,92 ; Q4_K_M). Essayé pour de vrai
-  // avec Ollama 0.40.5 : tools + thinking + vision annoncés, set_reminder appelé avec le bon délai. Aucune fiche
-  // Artificial Analysis : pas d'intelligence publiée (les chiffres du créateur ne recoupent pas les leurs).
-  { model: 'ornith-1.5:9b', vramGb: 6.6 },
-  { model: 'ministral-3:8b', vramGb: 6.0 },
-  // K2 Horizon 7B, 3.7B et 0.9B : voir la note de l'étape 312 dans FLASH_CANDIDATES.
   { model: 'hf.co/IFM/K2-Horizon-7B-GGUF:Q4_K_M', vramGb: 5.6 },
-  { model: 'granite4.2:8b', vramGb: 5.3 },
-  { model: 'granite4.1:8b', vramGb: 5.3 },
-  // Étape 219, Léo : « tu peux ajouter Ling 3.0 Tiny ». inclusionAI (Ant Group), sorti le 06/08/2026 :
-  // MoE de 7,9 milliards de paramètres dont 1,3 actifs par mot (donc rapide pour sa taille), 256K de contexte,
-  // appel d'outils natif, réflexion activable. Vérifié avant de l'ajouter, pas pris sur parole :
-  // - pas de tag dans la bibliothèque officielle d'Ollama : import `hf.co/` du GGUF OFFICIEL d'inclusionAI
-  //   (créateur du modèle), même mécanisme que G9v3 plus haut — jamais le réupload communautaire
-  //   `maternion/ling-3.0-tiny` ;
-  // - architecture NOUVELLE `bailingmoe3` (attention KDA + MLA) : contrairement à K2 Horizon (FLASH_CANDIDATES),
-  //   llama.cpp la charge depuis github.com/ggml-org/llama.cpp/pull/26608 (fusionnée le 17/08/2026), et
-  //   Ollama aussi (signalement github.com/ollama/ollama/issues/18221 sous 0.33.3). Revérifié pour de vrai :
-  //   téléchargé et chargé par Ollama 0.35.0, qui annonce `tools` et `thinking` (`/api/show`), 4,82 Go ;
-  // - Intelligence Index Artificial Analysis 11 (variante Reasoning, la seule publiée), 58 tokens/s.
-  // Ne gagne pas tout seul : choisi seulement d'après son score d'appel d'outils (verified-tool-scores.md).
-  { model: 'hf.co/inclusionAI/Ling-3.0-tiny-GGUF:Q4_K_M', vramGb: 4.8 },
-  // Spark-X2.6-4B : voir la note de l'étape 347 dans FLASH_CANDIDATES.
-  { model: 'hf.co/XHToken/Spark-X2.6-4B-GGUF:Q4_K_M', vramGb: 3.5 },
-  { model: 'qwen3.5:4b', vramGb: 3.3 },
   { model: 'hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M', vramGb: 3.2 },
-  { model: 'qwen3.5:2b', vramGb: 2.7 },
-  // Phi-4-mini : voir la note de l'étape 316 dans FLASH_CANDIDATES.
-  { model: 'phi4-mini', vramGb: 2.5 },
-  // Nanbeige4.1-3B : voir le commentaire de l'étape 229 dans FLASH_CANDIDATES.
-  { model: 'hf.co/mradermacher/Nanbeige4.1-3B-GGUF:Q4_K_M', vramGb: 2.4 },
-  { model: 'granite4.2:3b', vramGb: 2.2 },
-  { model: 'granite4.1:3b', vramGb: 2.1 },
-  // Candidat "réutilisation" : hf.co/bartowski/ai9stars_G9v3-3B-GGUF (voir FLASH_CANDIDATES pour le détail
-  // complet de la vérification) — même raisonnement que granite4.2:3b, déjà candidat dans les deux paliers.
-  { model: 'hf.co/bartowski/ai9stars_G9v3-3B-GGUF', vramGb: 1.9 },
-  // LFM2.5-2.6B, MiniCPM5-2B et LFM3 1.7B : voir FLASH_CANDIDATES, même raisonnement que G9v3.
-  { model: 'hf.co/LiquidAI/LFM2.5-2.6B-GGUF:Q4_K_M', vramGb: 1.7 },
-  { model: 'hf.co/openbmb/MiniCPM5-2B-GGUF:Q4_K_M', vramGb: 1.6 },
+  { model: 'nemotron-3-nano:4b', vramGb: 2.8 },
   { model: 'lfm3:1.7b', vramGb: 1.1 },
-  { model: 'qwen3.5:0.8b', vramGb: 1.3 },
   { model: 'hf.co/IFM/K2-Horizon-0.9B-GGUF:Q4_K_M', vramGb: 0.7 }
 ]
+// - nemotron-3.5-lightning:30b (NVIDIA, étape 167) : MoE 30 Md / 3 Md actifs, tag 30b = q4_K_M, 25 Go ; très rapide.
+// - K2 Horizon 32B : dense, 21 Go (voir plus haut).
+// - Nanbeige4.3-33B (Apache 2.0, dense, texte seulement, étape 521) : GGUF de bartowski, architecture llama, 20,79 Go.
+// - gemma4:26b (Google, MoE 26 Md / 4 Md actifs) : 18,7 Go, lit les images.
+// - inkling-2-mini:26b-a5b-iq4_NL (Thinking Machines, Apache 2.0, MoE, étape 521) : tag officiel GGUF, 18,27 Go
+//   (modèle + lecteur d'images), « requires 0.40.18 ». Les autres tags sont au format MLX (Mac seulement).
+// - muse-glimmer:30b (Meta, Apache 2.0, étape 333) : dense 30 Md + lecteur d'images, Q4_K_M, 18,2 Go.
+// - qwen3.8:27b (Alibaba) : 17,7 Go, outils + réflexion + images.
 const LARGE_CANDIDATES: ModelCandidate[] = [
-  { model: 'qwen3.5:35b', vramGb: 22.1 },
-  // Ornith 1.5 35B (MoE 35B / 3B actifs, même famille, MIT) : ornith-1.5:35b, 22,6 Go réels (21,71 + 0,90).
-  { model: 'ornith-1.5:35b', vramGb: 22.6 },
-  // Variante DENSE de la famille qwen3.6 (distincte de qwen3.6:35b-a3b, le MoE déjà en Code) : tag réel
-  // confirmé sur ollama.com/library/qwen3.6/tags (vision+tools+thinking natifs, disponible en 27b et 35b —
-  // qwen3.6:27b est déjà candidat plus bas). Taille EXACTE désormais confirmée (23 Go, ollama.com/library/
-  // qwen3.6/tags) — remplace le poids "en attendant" de qwen3.5:35b utilisé jusqu'ici faute de chiffre réel
-  // (revue complète des candidats, demande de Léo "revoire tous les model pour des meilleurs").
-  { model: 'qwen3.6:35b', vramGb: 22.6 },
-  { model: 'qwen3.5:27b', vramGb: 17.5 },
-  // Ajouté après vérification directe sur ollama.com/library/qwen3.8 (18 Go, vision+tools+thinking natifs,
-  // contexte 256K) suite à deux analyses externes (PDF fournis par Léo) le signalant comme successeur de
-  // qwen3.5:27b — gain en code/agentic rapporté par des sources tierces uniquement (pas de chiffre MMLU-Pro
-  // OFFICIEL trouvé à l'époque). Étape 499 : plus aucune note publiée dans Jaris (MMLU-Pro retiré) — ce sont les
-  // tests de Jaris et les duels qui le placent.
-  { model: 'qwen3.8:27b', vramGb: 17.7 },
-  // Muse Glimmer (Meta, Apache 2.0, étape 333) : 30 Md de paramètres DENSE + lecteur d'images, vérifié dans le
-  // registre d'Ollama (muse-glimmer:30b = :latest, Q4_K_M, 18,2 Go réels : modèle 16,76 + projecteur 1,40 ;
-  // tools + thinking + vision, Ollama 0.32.8 minimum). Sans score d'appel d'outils tant que Léo ne l'a pas testé.
-  { model: 'muse-glimmer:30b', vramGb: 18.2 },
-  // Étape 521 (Léo : « Inkling 2 Mini est dingue », puis « oui fais-le ») : sortis de « Futurs modèles » le jour où Ollama
-  // les fait tourner sur PC. Vérifiés dans les registres :
-  // - Inkling 2 Mini (Thinking Machines, Apache 2.0, MoE 26 Md / 5,4 Md actifs, couches en boucle) : tag OFFICIEL
-  //   d'Ollama `inkling-2-mini:26b-a5b-iq4_NL` (GGUF, architecture `inkling2_loop`, « requires 0.40.18 » ; outils + réflexion
-  //   + lecture d'images), 18,27 Go (modèle 17,63 + lecteur d'images 0,64). Les autres tags (`26b-a5b`, `latest`,
-  //   `nvfp4`) sont au format MLX : Mac seulement. Ollama 0.40.18 contient llama.cpp b12651, qui a Inkling (#32694).
-  // - Nanbeige4.3-33B (Nanbeige, Apache 2.0, dense, texte seulement) : GGUF de bartowski (pas de GGUF du créateur),
-  //   architecture llama, 20,79 Go. Ajouté EN MÊME TEMPS qu'Inkling, comme Léo l'avait demandé (étape 511).
-  // Mémoire chargée mesurée avec Ollama 0.40.18 (MODEL_MEMORY_16K_GB). Trop gros pour être essayés ici (15 Go de RAM) :
-  // sans score tant que Léo ne les a pas analysés — jamais choisis avant.
-  { model: 'inkling-2-mini:26b-a5b-iq4_NL', vramGb: 18.3 },
-  { model: 'hf.co/bartowski/Nanbeige_Nanbeige4.3-33B-GGUF:Q4_K_M', vramGb: 20.8 },
-  // Trois candidats supplémentaires dans la même tranche (17-19 Go), utiles pour les machines avec plus de
-  // VRAM que la config de développement (8 Go) — pas retenus faute de "trop lourd" mais parce qu'un candidat
-  // de plus dans cette tranche ne changeait rien pour Léo ; ajoutés maintenant pour ceux qui ont la VRAM.
-  // - qwen3.6:27b : autre variante de la même famille que qwen3.6:35b-a3b (Code), vérifiée sur
-  //   ollama.com/library/qwen3.6 (18 Go, vision+tools+thinking natifs).
-  // - gemma4:26b : MoE Google (25,2 Md total / 3,8 Md actifs), vérifié sur ollama.com/library/gemma4 (19 Go).
-  // - gpt-oss:20b (OpenAI, poids ouverts) : vérifié sur ollama.com/library/gpt-oss (14 Go, tools+thinking,
-  //   texte seul — pas de vision contrairement aux autres candidats de cette liste).
-  { model: 'qwen3.6:27b', vramGb: 17.8 },
-  // granite4.2:30b (IBM, sorti le 25/08/2026, Apache 2.0) : tag réel confirmé sur ollama.com/library/
-  // granite4.2/tags (18 Go, tools natifs, 128K contexte) — voir MEDIUM_CANDIDATES plus haut pour le
-  // raisonnement complet sur pourquoi granite4.1 reste en parallèle plutôt que d'être remplacé.
-  { model: 'granite4.2:30b', vramGb: 17.7 },
-  { model: 'gemma4:26b', vramGb: 18.7 },
-  // K2 Horizon 32B (dense, 21 Go en Q4_K_M) : voir la note de l'étape 312 dans FLASH_CANDIDATES. Peut déborder
-  // sur la RAM comme les autres grands modèles (LARGE_RAM_OFFLOAD_MODELS).
-  { model: 'hf.co/IFM/K2-Horizon-32B-GGUF:Q4_K_M', vramGb: 21.1 },
-  { model: 'gpt-oss:20b', vramGb: 13.8 },
-  // Mistral Small : la conclusion précédente ("3.1"/"3.2" n'existent pas sous ce nom sur Ollama") était
-  // FAUSSE — vérifiée à nouveau sur ollama.com/library/mistral-small3.2 (revue des 5 listes de candidats,
-  // demande de Léo "regarde lm studio... fait tes analyse de ton coté") : mistral-small3.2:24b est un tag
-  // officiel distinct, 15 Go, qui améliore explicitement l'appel d'outils par rapport à la version utilisée
-  // jusqu'ici (`mistral-small:24b`, en réalité l'ancienne Mistral Small 3/2501, jamais versionnée 3.1/3.2,
-  // 32K de contexte seulement, texte uniquement) et ajoute la vision + un contexte de 128K. Remplacé : aucune
-  // raison de garder l'ancienne version une fois la bonne trouvée.
-  { model: 'mistral-small3.2:24b', vramGb: 15.2 },
-  // GLM-4.7-Flash (Zhipu/Z.ai) : plus récent que GLM-4.6V-Flash déjà en Vision (2 mois vs plus ancien),
-  // tools+thinking, texte seul. Vérifié sur ollama.com/library/glm-4.7-flash/tags (tag q4_K_M, 19 Go).
-  // Réexaminé (même revue que Mistral Small ci-dessus) : plusieurs bugs OFFICIELS (github.com/ollama/ollama,
-  // issues #13840/#13820/#14273/#16497, de janvier à juin 2026, jamais dits résolus) montrent que l'appel
-  // d'outils peut casser en cours de conversation avec CE modèle précis sur Ollama — même famille de risque
-  // que DeepSeek-R1 (déjà exclu plus haut pour la même raison). Léo, informé, a choisi de le garder : le vrai
-  // test de Jaris est passé 6/6 sur sa machine (verified-tool-scores.md), aucun signalement réel ici — à
-  // retirer si un vrai échec d'appel d'outils avec ce modèle est un jour rapporté en usage réel.
-  // Nemotron 3.5 Lightning (NVIDIA, août 2026) — ajouté à la demande de Léo (étape 167) : « moi ça tient pas
-  // dans ma carte mais un autre utilisateur peut-être ». 30B MoE, 3B actifs, tools+thinking, vérifié sur
-  // ollama.com/library/nemotron-3.5-lightning/tags (tag 30b = q4_K_M, 25 Go). Intelligence Index 13, vitesse
-  // 264 tokens/s (artificialanalysis.ai/models/nemotron-3-5-lightning, v4.3.2). Sa force est la vitesse, pas
-  // l'intelligence : utile en Rapide sur une carte de 32 Go+. Pas encore de score d'appel d'outils (trop
-  // gros pour être testé ici comme sur la machine de Léo) : Jaris ne le choisit pas tant qu'il n'est pas mesuré.
+  { model: 'qwen4:35b-a3b', vramGb: 37.0 },
   { model: 'nemotron-3.5-lightning:30b', vramGb: 25.4 },
-  { model: 'glm-4.7-flash:q4_K_M', vramGb: 19.0 },
-  { model: 'qwen3.5:9b', vramGb: 6.6 },
-  { model: 'ornith-1.5:9b', vramGb: 6.6 },
-  { model: 'qwen3.5:4b', vramGb: 3.3 },
-  { model: 'qwen3.5:2b', vramGb: 2.7 },
-  { model: 'qwen3.5:0.8b', vramGb: 1.3 }
+  { model: 'hf.co/IFM/K2-Horizon-MoVA-36B-A4B-GGUF:Q4_K_M', vramGb: 22.4 },
+  { model: 'hf.co/IFM/K2-Horizon-32B-GGUF:Q4_K_M', vramGb: 21.1 },
+  { model: 'hf.co/bartowski/Nanbeige_Nanbeige4.3-33B-GGUF:Q4_K_M', vramGb: 20.8 },
+  { model: 'gemma4:26b', vramGb: 18.7 },
+  { model: 'inkling-2-mini:26b-a5b-iq4_NL', vramGb: 18.3 },
+  { model: 'muse-glimmer:30b', vramGb: 18.2 },
+  { model: 'qwen3.8:27b', vramGb: 17.7 }
 ]
 
 /**
- * Les vrais candidats "Puissant" (au-delà de qwen3.5:9b et en dessous, qui servent aussi de replis pour
- * Rapide/Médium) + les gros candidats "Code" tolèrent de déborder sur la RAM plutôt que d'être écartés
- * faute de VRAM — à la demande explicite de Léo, qui préfère un vrai grand modèle plus lent (potentiellement
- * 30s+ par réponse) à un petit modèle rapide pour les paliers censés gérer le plus de réflexion/qualité.
- * Utilisé par pickBestModelsFromBenchmark/computeModelPicks (budget élargi VRAM+RAM pour ces candidats) et
- * pickSafeModel (pas de repli en direct sur un modèle plus petit : Ollama gère lui-même le débordement RAM,
- * contrairement à une vraie absence de place qui ferait échouer le chargement — jamais appelé pour Code,
- * qui n'a pas de Tier, donc sans risque de confusion là). Dupliqué dans scripts/benchmark-models.mjs
- * (RAM_OFFLOAD_MODELS) pour la même raison que les autres listes de candidats — voir son commentaire pour le
- * détail MoE/dense de chacun (certains restent rapides même débordés, d'autres beaucoup moins).
+ * Grands modèles qui peuvent déborder sur la RAM plutôt que d'être écartés faute de VRAM (Léo préfère un vrai grand
+ * modèle plus lent à un petit rapide pour les rôles qui réfléchissent le plus). Utilisé par computeModelPicks (budget
+ * VRAM+RAM) et pickSafeModel (pas de repli en direct sur un modèle plus petit : Ollama gère le débordement). Recopié
+ * dans scripts/benchmark-models.mjs (RAM_OFFLOAD_MODELS), vérifié par test.
  */
 const LARGE_RAM_OFFLOAD_MODELS = new Set([
-  'qwen3.5:35b',
-  'ornith-1.5:35b',
-  'qwen3.6:35b',
-  'qwen3.5:27b',
-  'qwen3.8:27b',
-  'muse-glimmer:30b',
-  'inkling-2-mini:26b-a5b-iq4_NL',
-  'hf.co/bartowski/Nanbeige_Nanbeige4.3-33B-GGUF:Q4_K_M',
-  'qwen3.6:27b',
-  'granite4.2:30b',
-  'gemma4:26b',
-  'gpt-oss:20b',
-  'mistral-small3.2:24b',
-  'glm-4.7-flash:q4_K_M',
+  'qwen4:35b-a3b',
   'nemotron-3.5-lightning:30b',
+  'hf.co/IFM/K2-Horizon-MoVA-36B-A4B-GGUF:Q4_K_M',
+  'hf.co/openbmb/MiniCPM5-15B-A2.5B-GGUF:Q4_K_M',
   'hf.co/IFM/K2-Horizon-32B-GGUF:Q4_K_M',
-  'qwen3.6:35b-a3b',
-  'qwen3-coder:30b',
-  'north-mini-code-1.0',
-  'qwen2.5-coder:32b',
-  'devstral-small-2:24b'
+  'hf.co/bartowski/Nanbeige_Nanbeige4.3-33B-GGUF:Q4_K_M',
+  'gemma4:26b',
+  'inkling-2-mini:26b-a5b-iq4_NL',
+  'muse-glimmer:30b',
+  'qwen3.8:27b',
+  'north-mini-code-1.0'
 ])
 
-// Le modèle de vision (étape 6) était fixe (qwen3-vl:8b, ~8 Go de VRAM) pour tout le monde : sur une carte
-// contrainte, il ne tient pas à côté du modèle de conversation déjà chargé, forçant Ollama à décharger/
-// recharger à chaque appel (des dizaines de secondes). Mêmes tailles/logique que les paliers de conversation
-// ci-dessus, source : ollama.com/library/qwen3-vl.
-// Triée du plus gros au plus petit, comme FLASH/MEDIUM/LARGE_CANDIDATES ci-dessus (voir leur commentaire) :
-// pickForBudget (repli quand aucun candidat n'a de résultat exploitable) suppose cet ordre pour retomber sur
-// le plus petit, jamais un gros modèle par accident — gemma4:e4b (le plus gros ici, 9.6 Go) doit donc rester
-// en TÊTE de liste, pas en queue (bug corrigé : il y était placé en dernier, faisant retomber le repli sur le
-// plus gros modèle vision au lieu du plus petit sur une machine très contrainte).
+// Vision : modèles qui lisent une image (vérifié sur leur fiche : badge « Text, Image » ou lecteur d'images dans le
+// registre). gemma4:31b (Google, dense 31 Md, 20 Go) n'est candidat QU'ICI : les bugs d'appel d'outils ouverts sur la
+// famille Gemma 4 dans Ollama (#18390, #17888, #15539) ne gênent pas la vision, qui n'appelle aucun outil.
+// lfm3-vl:2b (Liquid AI, LFM Open License v1.0 comme LFM3, étape 555, Léo : « oui, ajoute-le ») : sans lui, aucun modèle
+// noté ne lisait les images sur un petit PC (gemma4:e4b, 7,4 Go chargé, était le plus léger). Lu dans le registre
+// d'Ollama : LFM3-VL-2B-Q4_K_M.gguf (1,10 Go, sha256:56dac2e192ff…) + lecteur d'images BF16 (0,38 Go), « requires
+// 0.40.13 », capacités vision, outils, réflexion. Vision seulement : en conversation, LFM3 1.7B (note 6) passe devant.
 const VISION_CANDIDATES: ModelCandidate[] = [
-  // gemma4:31b (Google, Apache 2.0) : ajouté suite à la même recherche externe que ministral-3 ci-dessus,
-  // vérifié directement sur ollama.com/library/gemma4:31b (20 Go, 31,3 Md de paramètres DENSE, vision
-  // native "Text, Image", ~550M de paramètres dans l'encodeur visuel). Volontairement PAS ajouté en
-  // Médium/Puissant/Code : plusieurs bugs de parsing d'appel d'outils OUVERTS sur toute la famille Gemma 4
-  // (github.com/ollama/ollama/issues/18390, #17888, #15539 — clés d'objet sans guillemets, séparateur `=`
-  // non géré, appel abandonné sur un accolade manquante) rendent l'appel d'outils non fiable pour ce
-  // modèle sur Ollama ; la Vision n'a pas cette exigence (look_at_screen ne rappelle pas d'outil depuis ce
-  // modèle). En tête de liste (le plus gros candidat vision) : l'ordre doit rester strictement décroissant.
+  { model: 'qwen4:35b-a3b', vramGb: 37.0 },
   { model: 'gemma4:31b', vramGb: 20.4 },
-  // Même candidat "réutilisation" que gemma4:e4b/gemma4:12b plus bas, mais pour gemma4:26b (déjà dans
-  // LARGE_CANDIDATES, palier Puissant) — signalé par Léo, vérifié directement sur ollama.com/library/gemma4 :
-  // le tag `gemma4:26b` porte bien le badge "Text, Image" (vision native), pas seulement les tags plus
-  // petits de la famille.
   { model: 'gemma4:26b', vramGb: 18.7 },
-  // Candidat "réutilisation" : qwen3.8:27b (déjà dans LARGE_CANDIDATES, palier Puissant) — étape 127,
-  // proposé par ChatGPT (via le comparateur .../models/recommend, inaccessible depuis cet environnement,
-  // voir le commentaire au-dessus de la table d'Artificial Analysis, retirée à l'étape 498). Vérifié directement sur sa
-  // fiche ollama.com : "text, image, and video" en entrée, la FAQ confirme explicitement le support de
-  // l'analyse d'image. Score Artificial Analysis (34) largement au-dessus de gemma4:31b (15), le meilleur
-  // candidat Vision jusqu'ici — et déjà téléchargé pour qui l'a comme modèle Puissant, aucun poids
-  // supplémentaire. Deux chiffres du même rapport se sont révélés FAUX en les revérifiant nous-mêmes avant
-  // d'y toucher (gemma4:31b annoncé à 15 au lieu de 19, qwen3.6:35b-a3b annoncé à 19 au lieu de 18 — la
-  // table ci-dessous n'a pas bougé sur ces deux-là) : seule cette proposition-ci a été retenue, après
-  // vérification indépendante du score ET du support image.
-  { model: 'qwen3.8:27b', vramGb: 17.7 },
-  // Muse Glimmer : vision native (voir LARGE_CANDIDATES).
-  { model: 'muse-glimmer:30b', vramGb: 18.2 },
-  // Étape 521 : Inkling 2 Mini lit les images (voir LARGE_CANDIDATES).
   { model: 'inkling-2-mini:26b-a5b-iq4_NL', vramGb: 18.3 },
-  // Ornith 1.5 : lecteur d'images inclus (voir MEDIUM_CANDIDATES et LARGE_CANDIDATES).
-  { model: 'ornith-1.5:35b', vramGb: 22.6 },
-  { model: 'ornith-1.5:9b', vramGb: 6.6 },
-  // Candidat "réutilisation" : gemma4:e4b (déjà dans MEDIUM_CANDIDATES) est NATIVEMENT multimodal (vérifié
-  // sur ollama.com/library/gemma4 : badge vision+tools+thinking), donc candidat légitime pour la vision
-  // aussi — pas juste un modèle de conversation qu'on force à faire autre chose. Intérêt concret : s'il tient
-  // tête à un qwen3-vl/GLM dédié sur VISION_TEST_CASES, Jaris pourrait un jour réutiliser le modèle de
-  // conversation déjà chargé pour look_at_screen, sans jamais charger un second modèle (zéro swap VRAM). Pas
-  // encore le cas aujourd'hui : resolveVisionModel continue de choisir dans cette liste normalement, ce test
-  // sert juste à savoir si ça vaudrait le coup.
+  { model: 'muse-glimmer:30b', vramGb: 18.2 },
+  { model: 'qwen3.8:27b', vramGb: 17.7 },
   { model: 'gemma4:e4b', vramGb: 6.6 },
-  { model: 'qwen3-vl:8b', vramGb: 6.1 },
-  // Même candidat "réutilisation" que gemma4:e4b ci-dessus, mais pour gemma4:12b (déjà dans
-  // MEDIUM_CANDIDATES, tag réel confirmé sur ollama.com/library/gemma4).
-  { model: 'gemma4:12b', vramGb: 8.0 },
-  // Nemotron 3.5 Bolt E4B : vision native (voir la note de l'étape 347 dans MEDIUM_CANDIDATES).
-  { model: 'nemotron-3.5-bolt:e4b', vramGb: 7.9 },
-  // Étape 462 (Léo : « retire-le ») : GLM-4.6V-Flash (import hf.co/ggml-org) RETIRÉ. Sous Ollama, il répète ses
-  // actions jusqu'à remplir sa fenêtre (192 « Entrée » pour « écris bonjour », 118 regards sur l'écran), ou plante
-  // (« invalid tool call arguments »), et charge mal sur la machine louée ; en vision (27/34), qwen3-vl:8b fait mieux
-  // (29/34) en plus petit — il n'était jamais choisi.
-  // Candidat "réutilisation" : ministral-3:8b (déjà dans MEDIUM_CANDIDATES) est NATIVEMENT multimodal
-  // (vérifié sur ollama.com/library/ministral-3, badge "Text, Image"). Aucune exigence de tool-calling ici
-  // (voir gemma4:31b plus haut) : la réserve response_format+tools qui vaut pour son usage en Médium ne
-  // s'applique pas à ce rôle.
-  { model: 'ministral-3:8b', vramGb: 6.0 },
-  { model: 'qwen3-vl:4b', vramGb: 3.3 },
-  // Même candidat "réutilisation" que gemma4:e4b ci-dessus, mais pour qwen3.5 (déjà dans MEDIUM_CANDIDATES) :
-  // vérifié nativement multimodal sur ollama.com/library/qwen3.5 (badge vision+tools+thinking).
-  { model: 'qwen3.5:4b', vramGb: 3.3 },
-  { model: 'qwen3-vl:2b', vramGb: 1.9 }
+  { model: 'lfm3-vl:2b', vramGb: 1.5 }
 ]
 
-// Palier "Code" : modèles spécialisés génération/complétion de code, distincts des paliers de conversation
-// ci-dessus (entraînés spécifiquement sur du code, pas juste "bons en code en plus du reste"). Utilisé par
-// codeGenerator.ts (mode Code, étape 30) et visible dans le tableau comparatif de l'onglet Modèles :
-// - qwen2.5-coder:7b : modèle rapide, tient sur 8 Go de VRAM. Source taille : ollama.com/library/qwen2.5-coder.
-// - qwen3.6:35b-a3b : nettement plus capable (LiveCodeBench v6 très supérieur), mais 35 Md de paramètres au
-//   total — ne tient pas dans la VRAM d'une carte 8 Go, tourne surtout via la RAM système (plus lent, mais
-//   accessible avec 64 Go de RAM ou plus). vramGb reflète sa taille réelle (quantification Q4_K_M), pas une
-//   VRAM "cible" : il apparaîtra donc comme "ne rentre pas" dans le tableau pour les petites cartes, ce qui
-//   est honnête pour un usage 100% VRAM — le mode Code sait l'utiliser quand même s'il est installé (voir
-//   resolveCodeModel dans codeGenerator.ts). Source taille/quantification : ollama.com/library/qwen3.6:35b-a3b.
-// - north-mini-code-1.0 (Cohere) : spécialiste code agentique, MoE (128 experts, ~3 Md actifs) — donc, comme
-//   qwen3.6:35b-a3b, capable de tourner à cheval VRAM/RAM sans devenir inutilisable (contrairement à un
-//   dense de même taille). Annoncerait un meilleur score que Devstral Small 2 24B (dense) sur l'index code
-//   d'Artificial Analysis. AJOUTÉ ICI EN INFORMATIF SEULEMENT (pas encore promu comme second choix qualité
-//   dans resolveCodeModel) : contrairement à qwen3.6:35b-a3b, pas encore de benchmark indépendant
-//   (LiveCodeBench/SWE-bench) trouvé le comparant directement à ce qui est déjà utilisé — à tester via
-//   "Lancer l'analyse" avant d'envisager de le promouvoir. Source : ollama.com/library/north-mini-code-1.0
-//   (tag :q4_K_M, 19 Go), blog Cohere.
-// - qwen2.5-coder:32b : plus gros frère de qwen2.5-coder:7b, mais DENSE (contrairement à qwen3.6:35b-a3b et
-//   north-mini-code-1.0 ci-dessus, tous deux MoE) — tous ses 32 Md de paramètres servent à chaque mot, donc
-//   un débordement sur la RAM le ralentira beaucoup plus fort, proportionnellement, qu'un MoE de taille
-//   comparable (même écart que Devstral Small 2 24B, dense, vs North Mini Code, MoE, observé cette session :
-//   ~5 tok/s contre ~34 tok/s pour une taille de fichier proche). Ajouté en informatif pour le comparer
-//   objectivement via "Lancer l'analyse" plutôt que de deviner. Source taille : ollama.com/library/qwen2.5-coder
-//   (tag 32b, 20 Go).
-// - qwen3-coder:30b (Alibaba) : ligne dédiée code, DISTINCTE de qwen3.6:35b-a3b (deux modèles réels et
-//   différents, malgré une taille/architecture proche — 30 Md total / 3,3 Md actifs, MoE, 19 Go). Une
-//   analyse externe fournie par Léo affirmait à tort que "qwen3.6:35b-a3b" n'existait pas et n'était qu'une
-//   confusion avec celui-ci — vérifié directement sur ollama.com/library/qwen3.6/tags : les deux tags
-//   existent bel et bien, séparément. Ajouté en informatif, à comparer aux autres via "Lancer l'analyse".
+// Code : north-mini-code-1.0 (Cohere, MoE 128 experts / ~3 Md actifs, tag q4_K_M, 19 Go) et les K2 Horizon (passés
+// au test de code, étape 312). Depuis l'étape 160, le rôle Code cherche dans TOUS les modèles : cette liste dit
+// seulement quels modèles le tableau range sous « Code ».
 const CODE_CANDIDATES: ModelCandidate[] = [
-  // Étape 225 (Léo : « même un modèle 8b est plus fort que lui ») : devstral-2:123b RETIRÉ. Vérifié sur
-  // Artificial Analysis : 8,6, sous granite4.2:8b (11,1) et qwen3.5:9b (11,2), pour 75 Go dense.
-  // Étape 227 (Léo : « il est nul ») : qwen3-coder-next RETIRÉ pour la même raison. Vérifié : 9,2 chez Artificial
-  // Analysis, deux fois moins que qwen3.6:35b-a3b (18,2) juste en dessous, pour 52 Go contre 22.
-  { model: 'qwen3.6:35b-a3b', vramGb: 22.6 },
-  // Étape 312 : les quatre K2 Horizon passent aussi le test de code (voir FLASH_CANDIDATES).
+  { model: 'hf.co/IFM/K2-Horizon-MoVA-36B-A4B-GGUF:Q4_K_M', vramGb: 22.4 },
   { model: 'hf.co/IFM/K2-Horizon-32B-GGUF:Q4_K_M', vramGb: 21.1 },
-  { model: 'qwen3-coder:30b', vramGb: 18.6 },
   { model: 'north-mini-code-1.0', vramGb: 18.6 },
-  { model: 'qwen2.5-coder:32b', vramGb: 19.9 },
-  // Mistral, agent de code autonome (exploration de dépôt, édition multi-fichiers). DENSE comme
-  // qwen2.5-coder:32b ci-dessus (pas de "-a3b"/MoE dans son nom) : même remarque, débordement RAM plus
-  // pénalisant qu'un MoE de taille comparable. Vérifié sur ollama.com/library/devstral-small-2 (15 Go).
-  { model: 'devstral-small-2:24b', vramGb: 15.2 },
-  // Palier intermédiaire entre 32b et 7b ci-dessous, absent jusqu'ici (relecture Codex, étape 46) : taille
-  // vérifiée sur ollama.com/library/qwen2.5-coder:14b (9 Go).
-  { model: 'qwen2.5-coder:14b', vramGb: 9 },
-  // Étape 347 : Nemotron 3.5 Bolt E4B et Spark-X2.6-4B, présentés tous deux pour le code par leur créateur (voir
-  // MEDIUM_CANDIDATES et FLASH_CANDIDATES).
-  { model: 'nemotron-3.5-bolt:e4b', vramGb: 7.9 },
   { model: 'hf.co/IFM/K2-Horizon-7B-GGUF:Q4_K_M', vramGb: 5.6 },
-  { model: 'qwen2.5-coder:7b', vramGb: 4.7 },
-  { model: 'hf.co/XHToken/Spark-X2.6-4B-GGUF:Q4_K_M', vramGb: 3.5 },
   { model: 'hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M', vramGb: 3.2 },
-  // Phi-4-mini : voir la note de l'étape 316 dans FLASH_CANDIDATES.
-  { model: 'phi4-mini', vramGb: 2.5 },
   { model: 'hf.co/IFM/K2-Horizon-0.9B-GGUF:Q4_K_M', vramGb: 0.7 }
 ]
-
-// Revue complète des 5 listes ci-dessus (demande de Léo, "revoire tous les model pour des meilleurs") :
-// aucune famille majeure manquante trouvée par rapport à ce qui est déjà candidat quelque part dans ce
-// fichier. Vérifié en particulier : pas de Qwen4 stable publié à ce jour (Qwen3.8-Flash-Next n'est qu'un
-// aperçu d'architecture, 125 Md de paramètres, MLX UNIQUEMENT — inutilisable sur les GPU NVIDIA visés ici) ;
-// pas de Gemma 5 ni de Granite 4.3 publiés (Gemma4/Granite4.1 déjà candidats restent les dernières versions
-// réelles) ; qwen3.6:35b recalé au vrai poids (23 Go, voir son commentaire dans LARGE_CANDIDATES) au lieu du
-// placeholder précédent. Deux suggestions d'agrégateurs externes examinées et REJETÉES : "Qwen3 8B" (~4,8
-// Go, sans le ".5") ignoré comme déjà dépassé par qwen3.5:9b (même éditeur, génération plus récente, déjà
-// candidat Médium) ; "Hermes 4 14B" introuvable comme modèle OFFICIEL sur ollama.com — recherche sur
-// ollama.com/search?q=hermes ne remonte que Hermes 3 (Nous Research, officiel) et divers "Hermes 4.x" dans
-// des espaces de noms COMMUNAUTAIRES non vérifiés (ericli1018, steelpuddles, MonomythDevelopment...), jamais
-// le fabricant d'origine — même risque déjà écarté ailleurs dans ce fichier (voir granite4.1:8b) d'importer
-// une requantification tierce non vérifiée à la place du modèle officiel.
 /**
  * Étape 160, Léo : « que tous les modèles soient au même endroit, pas des modèles code, pas des modèles
  * rapide : Jaris choisit le plus rapide dans tous les modèles, le meilleur pour le code — ça peut être des
@@ -551,13 +207,16 @@ export const MIN_OLLAMA_VERSION: Record<string, string> = {
   'hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M': '0.40.4',
   'hf.co/IFM/K2-Horizon-7B-GGUF:Q4_K_M': '0.40.4',
   'hf.co/IFM/K2-Horizon-32B-GGUF:Q4_K_M': '0.40.4',
-  // Étape 347 : architecture `spark2_5`, chargée par Ollama 0.40.5 (essayé pour de vrai ; aucune version plus
-  // ancienne vérifiée) ; Bolt E4B déclare lui-même « requires 0.40.10 » dans sa configuration Ollama.
-  'hf.co/XHToken/Spark-X2.6-4B-GGUF:Q4_K_M': '0.40.5',
-  'nemotron-3.5-bolt:e4b': '0.40.10',
   // Étape 501 (test de Léo arrêté « code 1 ») : LFM3 déclare lui-même « requires 0.40.13 » dans sa configuration
   // Ollama (lue dans le registre). Mesuré ici avec 0.40.16 : rien ne disait qu'un Ollama plus ancien ne le charge pas.
   'lfm3:1.7b': '0.40.13',
+  // Étape 555 : LFM3-VL déclare aussi « requires 0.40.13 » (configuration du tag lfm3-vl:2b dans le registre).
+  'lfm3-vl:2b': '0.40.13',
+  // Étape 555 : MiniCPM5-15B (architecture `minicpm5_moe`) planté par le llama.cpp de 0.40.19, chargé par 0.40.21 ;
+  // K2 Horizon MoVA chargé par 0.40.19 (plus ancien non vérifié) ; qwen4 déclare « requires 0.40.21 ».
+  'hf.co/openbmb/MiniCPM5-15B-A2.5B-GGUF:Q4_K_M': '0.40.21',
+  'hf.co/IFM/K2-Horizon-MoVA-36B-A4B-GGUF:Q4_K_M': '0.40.19',
+  'qwen4:35b-a3b': '0.40.21',
   // Étape 521 : Inkling 2 Mini déclare « requires 0.40.18 » (configuration du tag dans le registre) : son architecture
   // n'est dans llama.cpp d'Ollama que depuis cette version.
   'inkling-2-mini:26b-a5b-iq4_NL': '0.40.18'
@@ -579,6 +238,19 @@ function isOlderVersion(version: string, minimum: string): boolean {
     if (diff !== 0) return diff < 0
   }
   return false
+}
+
+/**
+ * Étape 555 : pour le CHOIX des modèles, une version encore inconnue (Ollama pas encore interrogé, ou pas encore installé :
+ * Jaris installera alors la dernière publiée) n'écarte rien. Depuis l'étape 555, TOUS les petits modèles notés exigent une
+ * version (K2 Horizon 0.40.4, LFM3 0.40.13) : les écarter faisait prendre gemma4:e4b (7,4 Go) à tous les rôles d'un petit
+ * PC, impossible à télécharger. Le risque de l'étape 312 (télécharger un modèle qu'Ollama ne charge pas) reste couvert :
+ * tout téléchargement d'un choix passe par runQuickSetup, qui relit la version AVANT de choisir (étape 346) — avec une
+ * version connue trop ancienne, ces modèles restent écartés. La liste des modèles à TESTER reste stricte.
+ */
+function modelsTooNewForChoice(): Set<string> {
+  const version = installedOllamaVersion()
+  return version ? modelsNeedingNewerOllama(version) : new Set()
 }
 
 /** Modèles que cette version d'Ollama ne sait pas charger (version inconnue : tous ceux qui en exigent une). */
@@ -882,36 +554,6 @@ export function parseVerifiedToolScores(): Record<VerifiedTier, Map<string, stri
   return results
 }
 
-/**
- * Étape 533 (Léo : « on utilise UGI plus les duels ») : les notes UGI (« NatInt ») des modèles de Jaris, relues dans
- * scripts/ugi-scores.md (section « ## UGI », voir son en-tête : source, licence, ligne choisie pour chaque modèle). Le
- * point de départ du choix des modèles, que les duels corrigent (computeModelPicks). Fichier illisible : aucune note —
- * jamais une note inventée.
- */
-export function parseUgiScores(): Map<string, number> {
-  const scores = new Map<string, number>()
-  let raw: string
-  try {
-    raw = readFileSync(join(resourcesRoot(), 'scripts', UGI_SCORES_FILE), 'utf-8')
-  } catch {
-    return scores
-  }
-  let inSection = false
-  for (const line of raw.split(/\r?\n/)) {
-    if (line.startsWith('## ')) {
-      inSection = line.slice(3).trim().toLowerCase().startsWith('ugi')
-      continue
-    }
-    if (!inSection || !line.startsWith('|') || line.includes('---') || line.includes('Modèle')) continue
-    const [model, value] = line.split('|').map((c) => c.trim()).filter(Boolean)
-    const ugi = Number(value)
-    if (model && Number.isFinite(ugi) && ugi > 0) scores.set(model, ugi)
-  }
-  return scores
-}
-
-/** Nom du fichier des notes UGI (scripts/, livré avec Jaris : electron-builder.yml). */
-export const UGI_SCORES_FILE = 'ugi-scores.md'
 
 /**
  * Étape 322, Léo : « ça change pas mon pc et ton pc pour les scores tu es sûr ? », puis « oui » pour retester.
@@ -1011,9 +653,7 @@ export function roundsStoppedTask(row: { turns?: unknown }): boolean {
 export const CODE_CTX_RETRY = 3
 export const CODE_CASES_TO_REDO: ReadonlyArray<readonly [string, string]> = [
   ['inkling-2-mini:26b-a5b-iq4_NL', 'addition'],
-  ['inkling-2-mini:26b-a5b-iq4_NL', 'liste-taches'],
-  ['hf.co/XHToken/Spark-X2.6-4B-GGUF:Q4_K_M', 'convertisseur'],
-  ['qwen3-vl:2b', 'liste-taches']
+  ['inkling-2-mini:26b-a5b-iq4_NL', 'liste-taches']
 ]
 const LEAKED_THINK_END_CODE = /<\/(?:ifm\|)?think>/gi
 function withoutLeakedThinking(content: string): string {
@@ -1132,9 +772,9 @@ export function campaignCompletion(tracesText: string): CampaignCompletion {
 }
 
 /**
- * Étape 533 : part de la meilleure note UGI (parmi les modèles qui tiennent) qu'un modèle doit avoir pour donner la vitesse
- * de référence de Faible et Moyen (speedReference, computeModelPicks). Avant UGI, c'étaient les plus fiables aux outils :
- * un petit modèle très rapide mais faible ne doit pas relever la barre de vitesse pour tout le monde.
+ * Étape 533 (étape 555 : note d'Artificial Analysis au lieu d'UGI) : part de la meilleure note (parmi les modèles qui
+ * tiennent) qu'un modèle doit avoir pour donner la vitesse de référence de Faible et Moyen (speedReference,
+ * computeModelPicks) : un petit modèle très rapide mais faible ne doit pas relever la barre de vitesse pour tout le monde.
  */
 export const SPEED_REFERENCE_NOTE_SHARE = 0.5
 
@@ -1147,38 +787,6 @@ export const SPEED_REFERENCE_NOTE_SHARE = 0.5
  * triplent sa note, aucun modèle rapide n'en approchait.
  */
 export const SLOW_MODEL_SPEED = 10
-
-/**
- * Étape 355 (Duel, Léo : « on vote, à la place d'Artificial Analysis ») : la force que les votes donnent à chaque
- * modèle d'une catégorie, branchée par main.ts (votes lus par duelStore.ts, classement de shared/duel.ts) — par une
- * fonction plutôt qu'un import, pour que ce module reste sans dépendance de plus (il est chargé par de nombreux tests).
- */
-/** Échelle des points de duel (shared/duel.ts, DUEL_POINTS_PER_UNIT) : recopiée pour garder ce module sans import de plus. */
-const DUEL_POINTS_PER_UNIT = 400 / Math.LN10
-
-/** Ce que le classement des duels dit d'un modèle (DuelStanding, shared/duel.ts). */
-export interface DuelVotedStanding {
-  model?: string
-  strength: number
-  duels: number
-}
-/** Étape 504 : reçoit un groupe de votes (DuelPool) — une catégorie, ou `actions` (Discussion + Agentique). */
-export type DuelStrengthSource = (pool: DuelPool) => ReadonlyMap<string, DuelVotedStanding>
-let duelStrengthSource: DuelStrengthSource | null = null
-export function setDuelStrengthSource(source: DuelStrengthSource | null): void {
-  duelStrengthSource = source
-}
-
-/**
- * Étape 360 : probabilité qu'un modèle soit réellement meilleur qu'un autre d'après leurs duels d'UNE catégorie
- * (switchProbability, shared/duel.ts : a priori prudent de l'étape 361, pas celui du classement affiché), branchée par
- * main.ts comme la source des votes. Sans elle, aucun modèle en service n'est remplacé.
- */
-export type DuelProbability = (pool: DuelPool, challenger: string, incumbent: string) => number | null
-let duelProbability: DuelProbability | null = null
-export function setDuelProbability(fn: DuelProbability | null): void {
-  duelProbability = fn
-}
 
 /**
  * Étape 367 : la vitesse d'un modèle sur CE PC (mesurée à chaque réponse, speedStore.ts ; règles dans
@@ -1223,112 +831,30 @@ function speedFor(model: string, vramGb: number | null = null): number | undefin
 }
 
 /**
- * Étape 360 (relecture de ChatGPT, acceptée par Léo) : quand un modèle est déjà en service pour un rôle, un autre ne
- * le remplace que s'il est PROUVÉ meilleur — comparaison directe des deux, pas chacun contre la moyenne :
- * - au moins DUEL_MIN_FOR_SWITCH duels (nécessaire, jamais suffisant seul) ;
- * - plus de DUEL_SWITCH_PROBABILITY de chances d'être meilleur (différence des deux forces et son incertitude) ;
- * - et toujours devant une fois la fiabilité aux tests comptée, d'au moins DUEL_SWITCH_MIN_GAIN : deux modèles
- *   presque équivalents ne justifient pas un changement.
- * Sinon, le modèle en service reste, et les duels continuent. Le choix manuel (sélecteur de modèle) n'est pas concerné.
- */
-export const DUEL_MIN_FOR_SWITCH = 5
-export const DUEL_SWITCH_PROBABILITY = 0.95
-export const DUEL_SWITCH_MIN_GAIN = 1.05
-
-function provenBetter(pool: DuelPool, challenger: string, incumbent: string): boolean {
-  if (!duelProbability) return false
-  const standings = duelStandings(pool)
-  const c = standings.get(challenger)
-  const i = standings.get(incumbent)
-  if (!c || !i || c.duels < DUEL_MIN_FOR_SWITCH) return false
-  const p = duelProbability(pool, challenger, incumbent)
-  return p !== null && p > DUEL_SWITCH_PROBABILITY
-}
-
-/** Les modèles votés dans ce groupe de votes (vide sans vote, ou sans source branchée). Voir DuelPool (shared/duel.ts). */
-function duelStandings(pool: DuelPool): ReadonlyMap<string, DuelVotedStanding> {
-  return duelStrengthSource?.(pool) ?? new Map()
-}
-
-/**
- * Étape 358, Léo : « fais comme Arena en point de départ, au début tous les modèles vont être à 0 ». La force d'un
- * modèle pour une catégorie vient UNIQUEMENT des duels : 1 (0 point) tant qu'il n'a pas été voté, puis × 10 tous les
- * 400 points. Remplacer un modèle déjà en service demande en plus une preuve (provenBetter, étape 360). Artificial
- * Analysis ne compte plus. Étape 504 : Faible prend les votes Discussion, Moyen et Élevé ceux de la Discussion ET de
- * l'Agentique (`actions`), Code et Vision les leurs (DuelPool, shared/duel.ts). La voix utilise les mêmes modèles que le
- * Chat (plus de votes « Vocal » à part).
- */
-export function duelStrength(pool: DuelPool): (model: string) => number {
-  return (model) => votedStanding(pool, model)?.strength ?? 1
-}
-
-/** Les votes qui donnent sa force à un modèle pour ce groupe de votes, ou `undefined`. */
-function votedStanding(pool: DuelPool, model: string): DuelVotedStanding | undefined {
-  return duelStandings(pool).get(model)
-}
-
-/**
  * Étape 331, Léo (« revoit tous les modèles et doit mettre s'il est Q4 ou pas ») : version compressée réellement
  * téléchargée par Jaris pour chaque modèle, lue le 19/10/2026 dans le registre lui-même (champ `file_type` de la
- * configuration d'Ollama ; pour un import hf.co/, le tag, et pour G9v3-3B sans tag, le fichier par défaut
- * reconnu à sa taille exacte : ai9stars_G9v3-3B-Q4_K_M.gguf). Q4_K_M partout sauf qwen3.5:0.8b et qwen3.5:2b
- * (Q8_0, plus proches de l'original) et gpt-oss:20b (MXFP4, le format 4 bits dans lequel OpenAI l'a publié).
- * Affichage seulement.
+ * configuration d'Ollama ; pour un import hf.co/, le tag). Q4_K_M partout sauf Inkling 2 Mini (IQ4_NL, le seul tag
+ * GGUF publié). Affichage seulement.
  */
 export const MODEL_QUANTIZATION: Record<string, string> = {
   'nemotron-3.5-lightning:30b': 'Q4_K_M',
-  'qwen3.5:35b': 'Q4_K_M',
-  'ornith-1.5:35b': 'Q4_K_M',
-  'ornith-1.5:9b': 'Q4_K_M',
-  'qwen3.6:35b': 'Q4_K_M',
-  'qwen3.6:35b-a3b': 'Q4_K_M',
   'hf.co/IFM/K2-Horizon-32B-GGUF:Q4_K_M': 'Q4_K_M',
   'gemma4:31b': 'Q4_K_M',
-  'qwen2.5-coder:32b': 'Q4_K_M',
   'gemma4:26b': 'Q4_K_M',
-  'glm-4.7-flash:q4_K_M': 'Q4_K_M',
-  'qwen3-coder:30b': 'Q4_K_M',
   'north-mini-code-1.0': 'Q4_K_M',
   'qwen3.8:27b': 'Q4_K_M',
   'muse-glimmer:30b': 'Q4_K_M',
   'inkling-2-mini:26b-a5b-iq4_NL': 'IQ4_NL',
   'hf.co/bartowski/Nanbeige_Nanbeige4.3-33B-GGUF:Q4_K_M': 'Q4_K_M',
-  'qwen3.6:27b': 'Q4_K_M',
-  'granite4.2:30b': 'Q4_K_M',
-  'qwen3.5:27b': 'Q4_K_M',
-  'mistral-small3.2:24b': 'Q4_K_M',
-  'devstral-small-2:24b': 'Q4_K_M',
-  'gpt-oss:20b': 'MXFP4',
   'gemma4:e4b': 'Q4_K_M',
-  'ministral-3:14b': 'Q4_K_M',
-  'qwen2.5-coder:14b': 'Q4_K_M',
-  'qwen3-vl:8b': 'Q4_K_M',
-  'gemma4:12b': 'Q4_K_M',
-  'nemotron-3.5-bolt:e4b': 'Q4_K_M',
-  'qwen3.5:9b': 'Q4_K_M',
-  'ministral-3:8b': 'Q4_K_M',
   'hf.co/IFM/K2-Horizon-7B-GGUF:Q4_K_M': 'Q4_K_M',
-  'granite4.2:8b': 'Q4_K_M',
-  'granite4.1:8b': 'Q4_K_M',
-  'qwen3-vl:4b': 'Q4_K_M',
-  'hf.co/inclusionAI/Ling-3.0-tiny-GGUF:Q4_K_M': 'Q4_K_M',
-  'qwen2.5-coder:7b': 'Q4_K_M',
-  'hf.co/XHToken/Spark-X2.6-4B-GGUF:Q4_K_M': 'Q4_K_M',
-  'qwen3.5:4b': 'Q4_K_M',
   'hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M': 'Q4_K_M',
-  'ministral-3:3b': 'Q4_K_M',
-  'qwen3-vl:2b': 'Q4_K_M',
-  'qwen3.5:2b': 'Q8_0',
-  'phi4-mini': 'Q4_K_M',
-  'hf.co/mradermacher/Nanbeige4.1-3B-GGUF:Q4_K_M': 'Q4_K_M',
-  'granite4.2:3b': 'Q4_K_M',
-  'granite4.1:3b': 'Q4_K_M',
-  'qwen3:1.7b': 'Q4_K_M',
-  'hf.co/bartowski/ai9stars_G9v3-3B-GGUF': 'Q4_K_M',
-  'hf.co/LiquidAI/LFM2.5-2.6B-GGUF:Q4_K_M': 'Q4_K_M',
-  'hf.co/openbmb/MiniCPM5-2B-GGUF:Q4_K_M': 'Q4_K_M',
   'lfm3:1.7b': 'Q4_K_M',
-  'qwen3.5:0.8b': 'Q8_0',
+  'lfm3-vl:2b': 'Q4_K_M',
+  'qwen4:35b-a3b': 'Q4_K_M',
+  'hf.co/IFM/K2-Horizon-MoVA-36B-A4B-GGUF:Q4_K_M': 'Q4_K_M',
+  'hf.co/openbmb/MiniCPM5-15B-A2.5B-GGUF:Q4_K_M': 'Q4_K_M',
+  'nemotron-3-nano:4b': 'Q4_K_M',
   'hf.co/IFM/K2-Horizon-0.9B-GGUF:Q4_K_M': 'Q4_K_M'
 }
 
@@ -1337,73 +863,38 @@ export const MODEL_QUANTIZATION: Record<string, string> = {
  * « aussi pour les choix ») : mémoire RÉELLE de chaque modèle chargé par Ollama 0.40.16 avec un contexte de 16 384 (le
  * plus petit palier automatique de Jaris, AUTO_CONTEXT_STEPS dans ollama.ts), en Go. Ce n'est pas la taille du fichier
  * (`vramGb` des listes de candidats, gardée pour les téléchargements et le disque) : il s'y ajoute la mémoire du
- * contexte, celle des calculs, le lecteur d'images et le modèle brouillon. Exemples : qwen3:1.7b 1,4 Go de fichier,
- * 3,4 Go chargé ; granite4.2:8b 5,3 → 8,3 Go.
+ * contexte, celle des calculs, le lecteur d'images et le modèle brouillon. Exemples : K2 Horizon 0.9B 0,7 Go de
+ * fichier, 1,7 Go chargé ; gemma4:e4b 6,6 → 7,4 Go.
  *
  * Mesuré avec scripts/measure-model-memory.py : le plan de mémoire de llama.cpp (celui d'Ollama), calculé depuis
  * l'en-tête de chaque fichier, identique au MiB près à un vrai chargement (vérifié sur 4 modèles). Poids : la plus
  * petite valeur entre le fichier et le plan (le plan d'un processeur réorganise les poids ; un fichier peut contenir
- * des parties jamais chargées, comme la vision intégrée de ministral-3). Comparé aux mesures sur carte graphique de la
- * machine louée (12 modèles d'un seul fichier) : 0,1 Go d'écart en moyenne. Deux exceptions, llama.cpp plantant sans
- * carte graphique sur leur attention : GLM-4.7-Flash (19,0 Go de poids + 0,9 Go de contexte MLA + ~0,4 Go de calcul) et
- * Ling-3.0-tiny (mesure de la machine louée, son contexte ×4 retiré). La taille affichée par `ollama ps` ne convient
- * pas : elle oublie le lecteur d'images et le brouillon (0,94 Go annoncés pour qwen3.5:0.8b, 2,0 Go réels sur carte).
+ * des parties jamais chargées). Comparé aux mesures sur carte graphique de la machine louée (12 modèles d'un seul
+ * fichier) : 0,1 Go d'écart en moyenne. La taille affichée par `ollama ps` ne convient pas : elle oublie le lecteur
+ * d'images et le brouillon.
  * Tout nouveau modèle doit y être mesuré (vérifié par test).
  */
 export const MODEL_MEMORY_16K_GB: Record<string, number> = {
   'hf.co/IFM/K2-Horizon-0.9B-GGUF:Q4_K_M': 1.7,
-  'qwen3.5:0.8b': 2.0,
   // Étape 497 : mesuré ici avec measure-model-memory.py (1,71 Go).
   'lfm3:1.7b': 1.7,
-  'hf.co/LiquidAI/LFM2.5-2.6B-GGUF:Q4_K_M': 2.2,
-  'hf.co/openbmb/MiniCPM5-2B-GGUF:Q4_K_M': 2.4,
-  'hf.co/bartowski/ai9stars_G9v3-3B-GGUF': 2.9,
-  'qwen3.5:2b': 3.3,
-  'qwen3:1.7b': 3.4,
-  'qwen3-vl:2b': 3.5,
-  'granite4.1:3b': 3.6,
-  'hf.co/mradermacher/Nanbeige4.1-3B-GGUF:Q4_K_M': 3.7,
-  'granite4.2:3b': 3.8,
-  'qwen3.5:4b': 4.3,
-  'hf.co/XHToken/Spark-X2.6-4B-GGUF:Q4_K_M': 4.5,
-  'ministral-3:3b': 4.5,
-  'phi4-mini': 4.8,
-  'hf.co/inclusionAI/Ling-3.0-tiny-GGUF:Q4_K_M': 5.2,
+  // Étape 555 : mesuré ici avec measure-model-memory.py (2,49 Go, lecteur d'images compris ; LFM3 1.7B redonne 1,72).
+  'lfm3-vl:2b': 2.5,
+  // Étape 555 : mesurés avec measure-model-memory.py et le llama.cpp d'Ollama 0.40.21 (3,53 / 9,91 / 25,85 / 37,52 Go).
+  'nemotron-3-nano:4b': 3.5,
+  'hf.co/openbmb/MiniCPM5-15B-A2.5B-GGUF:Q4_K_M': 9.9,
+  'hf.co/IFM/K2-Horizon-MoVA-36B-A4B-GGUF:Q4_K_M': 25.9,
+  'qwen4:35b-a3b': 37.5,
   'hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M': 5.8,
-  'qwen2.5-coder:7b': 6.0,
-  'qwen3-vl:4b': 6.4,
   'gemma4:e4b': 7.4,
-  'ornith-1.5:9b': 7.7,
-  'qwen3.5:9b': 7.7,
-  'ministral-3:8b': 7.9,
-  'granite4.1:8b': 8.3,
-  'granite4.2:8b': 8.3,
   'hf.co/IFM/K2-Horizon-7B-GGUF:Q4_K_M': 8.3,
-  'nemotron-3.5-bolt:e4b': 8.7,
-  'gemma4:12b': 9.4,
-  'qwen3-vl:8b': 9.4,
-  'ministral-3:14b': 11.4,
-  'qwen2.5-coder:14b': 12.5,
-  'gpt-oss:20b': 14.4,
-  'devstral-small-2:24b': 17.8,
-  'mistral-small3.2:24b': 17.8,
   'muse-glimmer:30b': 19.2,
-  'qwen3.5:27b': 19.3,
-  'qwen3.6:27b': 19.6,
   'qwen3.8:27b': 19.6,
   'north-mini-code-1.0': 19.7,
   'gemma4:26b': 19.9,
-  'glm-4.7-flash:q4_K_M': 20.3,
-  'qwen3-coder:30b': 20.4,
-  'granite4.2:30b': 22.5,
-  'ornith-1.5:35b': 22.9,
-  'qwen3.5:35b': 22.9,
-  'qwen3.6:35b': 22.9,
-  'qwen3.6:35b-a3b': 22.9,
   // Étape 521 : mesuré avec measure-model-memory.py et Ollama 0.40.18 (23,09 Go ; 25,29 Go pour Nanbeige).
   'inkling-2-mini:26b-a5b-iq4_NL': 23.1,
   'gemma4:31b': 24.0,
-  'qwen2.5-coder:32b': 24.6,
   'nemotron-3.5-lightning:30b': 24.7,
   'hf.co/bartowski/Nanbeige_Nanbeige4.3-33B-GGUF:Q4_K_M': 25.3,
   'hf.co/IFM/K2-Horizon-32B-GGUF:Q4_K_M': 25.8
@@ -1414,60 +905,31 @@ export function memoryNeedGb(candidate: { model: string; vramGb: number }): numb
   return MODEL_MEMORY_16K_GB[candidate.model] ?? candidate.vramGb
 }
 
-/** Ce que l'écran affiche d'un modèle en plus de ses scores : compression, vitesse mesurée sur ce PC, points de duel. */
-function shownMeasures(model: string): Pick<ModelOverviewEntry, 'localSpeed' | 'localSpeedKind' | 'quantization' | 'duels'> {
+/** Ce que l'écran affiche d'un modèle en plus de ses notes : compression, vitesse (mesurée sur ce PC ou publiée). */
+function shownMeasures(model: string): Pick<ModelOverviewEntry, 'localSpeed' | 'localSpeedKind' | 'quantization'> {
   const local = localSpeedOf(model)
-  return { quantization: MODEL_QUANTIZATION[model] ?? null, localSpeed: local.speed, localSpeedKind: local.kind, duels: duelPointsOf(model) }
+  return { quantization: MODEL_QUANTIZATION[model] ?? null, localSpeed: local.speed, localSpeedKind: local.kind }
 }
 
 /**
- * Étape 485 : toutes les catégories de duel — un `Record` sur DuelCategory, donc une catégorie ajoutée sans être
- * listée ici ne compile plus (la Vision avait été oubliée).
+ * Étape 555 : les notes d'un modèle (shared/modelScores.ts, Artificial Analysis), branchables pour les tests de mécanique
+ * (des notes d'exemple). Un modèle sans note n'est jamais choisi.
  */
-const OVERVIEW_DUEL_CATEGORIES: Record<DuelCategory, true> = { conversation: true, agent: true, code: true, vision: true }
-
-/** Étape 370 : points de duel par catégorie (votes de la catégorie elle-même). */
-function duelPointsOf(model: string): NonNullable<ModelOverviewEntry['duels']> {
-  const out: NonNullable<ModelOverviewEntry['duels']> = {}
-  // Étape 485 (capture de Léo : colonne « Duels Vision » vide malgré 12 votes Vision) : Vision oubliée à l'étape 475.
-  for (const category of Object.keys(OVERVIEW_DUEL_CATEGORIES) as DuelCategory[]) {
-    const standing = duelStandings(category).get(model)
-    if (standing && standing.duels > 0) {
-      out[category] = { points: Math.log(standing.strength) * DUEL_POINTS_PER_UNIT, duels: standing.duels }
-    }
-  }
-  return out
+export type ModelScoresSource = () => Readonly<Record<string, ModelScore>>
+let modelScoresSource: ModelScoresSource = () => MODEL_SCORES
+export function setModelScoresSource(source: ModelScoresSource | null): void {
+  modelScoresSource = source ?? (() => MODEL_SCORES)
+}
+function currentScores(): Readonly<Record<string, ModelScore>> {
+  return modelScoresSource()
 }
 
 /**
- * Note d'un modèle pour un rôle (étape 533) : force aux duels × note UGI. LA formule qui choisit les modèles (noteOf,
- * computeModelPicks) ET celle qu'affiche « Voir le calcul » (noteBreakdown, étape 329) : une seule définition, pour que
- * l'écran ne puisse jamais montrer un autre calcul que celui réellement fait. `null` sans note UGI — jamais un zéro.
+ * La note d'un modèle, `undefined` s'il n'en a pas (jamais un zéro inventé). Une seule note pour tous les rôles, Code
+ * compris (Léo : l'Intelligence Index v5.0.2 « est un benchmark aussi de code »).
  */
-function modelNote(strength: number, ugi: number | null | undefined): number | null {
-  return ugi === null || ugi === undefined ? null : strength * ugi
-}
-
-/** Rôle au sens de la note : Faible, Moyen et Élevé partagent la même formule (« conversation »). */
-export type NoteRole = 'conversation' | 'vision' | 'code'
-
-/**
- * Étape 329, Léo (« ça utilise combien de pourcentage… ») : la note d'un modèle pour un rôle, facteur par facteur.
- * `total` vient de modelNote, la formule du choix : jamais recalculé à part. Étape 533 : force aux duels × note UGI.
- */
-export function noteBreakdown(
-  model: string,
-  role: NoteRole,
-  // Étape 504 : les votes qui comptent pour ce rôle — Faible : `conversation` ; Moyen et Élevé : `actions`.
-  conversationPool: DuelPool = 'conversation',
-  ugiScores: ReadonlyMap<string, number> = parseUgiScores()
-): ModelNoteBreakdown {
-  // Étape 358 : la force vient des duels du rôle (0 point = force 1 sans vote) — la même source que son choix.
-  const voted = votedStanding(role === 'code' ? 'code' : role === 'vision' ? 'vision' : conversationPool, model)
-  const strength = voted?.strength ?? 1
-  const base: ModelNoteBreakdown['base'] = { kind: 'duel', value: strength, duels: voted?.duels ?? 0, points: Math.log(strength) * DUEL_POINTS_PER_UNIT }
-  const ugi = ugiScores.get(model) ?? null
-  return { base, ugi, total: modelNote(strength, ugi) }
+function noteFor(scores: Readonly<Record<string, ModelScore>>, model: string): number | undefined {
+  return scores[model]?.intelligence
 }
 
 /**
@@ -1655,9 +1117,9 @@ export function describeModelsToTest(
  * qu'il lise les images, et les rôles où Jaris l'utilise. Trié du plus léger au plus lourd (Léo, étape 132).
  */
 export async function getModelOverview(profile?: Profile | null): Promise<ModelOverviewResult> {
-  const ugiScores = parseUgiScores()
+  const scores = currentScores()
   const { vramGb } = await detectGpu()
-  const picks = computeModelPicks(vramGb, detectRamGb(), ugiScores, new Set(), {}, profile?.memoryMode)
+  const picks = computeModelPicks(vramGb, detectRamGb(), scores, new Set(), {}, profile?.memoryMode)
   const activeModels = {
     flash: profile?.models?.flash ?? picks.flash.model,
     medium: profile?.models?.medium ?? picks.medium.model,
@@ -1686,19 +1148,12 @@ export async function getModelOverview(profile?: Profile | null): Promise<ModelO
       category: modelCategory(c.vramGb),
       readsImages: READS_IMAGES.has(c.model),
       usedIn: usageByModel.get(c.model) ?? [],
-      // Étape 533 : la note UGI (point de départ du choix) ; nos scores ne s'affichent plus.
-      ugi: ugiScores.get(c.model) ?? null,
+      // Étape 555 : les notes d'Artificial Analysis (shared/modelScores.ts), seules à choisir les modèles.
+      intelligence: noteFor(scores, c.model) ?? null,
       ...shownMeasures(c.model)
     }))
 
-  // Étape 486 : chaque duel compte dans le total de ses DEUX modèles — la somme divisée par deux est le nombre de duels.
-  const duelTotals = Object.fromEntries(
-    (Object.keys(OVERVIEW_DUEL_CATEGORIES) as DuelCategory[]).map((category) => [
-      category,
-      Math.round([...duelStandings(category).values()].reduce((sum, standing) => sum + standing.duels, 0) / 2)
-    ])
-  ) as Record<DuelCategory, number>
-  return { vramGb, entries, codeModel: picks.code.model, duelTotals }
+  return { vramGb, entries, codeModel: picks.code.model }
 }
 
 /**
@@ -1706,11 +1161,10 @@ export async function getModelOverview(profile?: Profile | null): Promise<ModelO
  * rôle pour un profil matériel donné (vramGb/ramGb) — partagé par pickBestModelsFromBenchmark (ce qui est téléchargé) et
  * getMyModelPicks (ce qui est affiché), pour que les deux ne puissent jamais diverger.
  *
- * Étape 533 (Léo : « on utilise UGI plus les duels, et quand on va avoir assez de duels on va faire full duels ») : la
- * note d'un modèle pour un rôle = sa force aux duels de ce rôle × sa note UGI (scripts/ugi-scores.md, modelNote). Nos
- * scores (verified-tool-scores.md : appels d'outils, demandes complètes, vision, code) ne choisissent plus rien. Un
- * modèle sans note UGI n'est pas choisi d'office : il entre en duel, et passe devant seulement quand ses duels prouvent
- * qu'il est meilleur que le choix (provenBetter). La VRAM ne départage qu'à note égale (le plus gros gagne).
+ * Étape 555 (Léo : « on enlève les duels et UGI et on utilise Artificial Analysis ») : la note d'un modèle pour un rôle
+ * est sa note d'Artificial Analysis (shared/modelScores.ts) — l'Intelligence Index pour Faible, Moyen, Élevé et
+ * Vision, la note de code pour Code. Un modèle sans note n'est jamais choisi. Les vitesses (mesurées sur ce PC, ou
+ * publiées) gardent leur rôle pour Faible et Moyen. La VRAM ne départage qu'à note égale (le plus gros gagne).
  *
  * Renvoie l'entrée COMPLÈTE (pas juste le nom du modèle) pour chaque rôle : getMyModelPicks l'affiche.
  */
@@ -1730,9 +1184,9 @@ function ramForModelsGb(ramGb: number, memoryMode: MemoryMode): number {
 function computeModelPicks(
   vramGb: number | null,
   ramGb: number,
-  ugiScores: ReadonlyMap<string, number>,
+  scores: Readonly<Record<string, ModelScore>>,
   exclude: ReadonlySet<string> = new Set(),
-  // Étape 360 : les modèles déjà en service, gardés sauf preuve qu'un autre est meilleur (provenBetter).
+  // Étape 360 : les modèles déjà en service, gardés tant qu'un autre n'a pas une meilleure note.
   current: Partial<Record<'flash' | 'medium' | 'large' | 'code' | 'vision', string>> = {},
   // Étape 534 : la mémoire que les modèles ont le droit d'utiliser (MemoryMode, réglage de Léo).
   memoryMode: MemoryMode = 'balanced'
@@ -1744,7 +1198,7 @@ function computeModelPicks(
   code: ModelOverviewEntry
 } {
   const budgetGb = vramGb !== null ? Math.max(0, vramGb - GPU_RESERVED_GB) : 0
-  const tooNewForOllama = modelsNeedingNewerOllama()
+  const tooNewForOllama = modelsTooNewForChoice()
   // Budget élargi pour les candidats "Puissant" qui tolèrent de déborder sur la RAM (voir
   // LARGE_RAM_OFFLOAD_MODELS) : VRAM (déjà amputée de la réservation STT) + RAM (moins la marge pour
   // l'OS/les autres logiciels) — jamais pour les autres candidats, qui doivent tenir entièrement en VRAM
@@ -1761,11 +1215,11 @@ function computeModelPicks(
   const entryOf = (model: string, vramGbOfModel: number): ModelOverviewEntry => ({
     model,
     vramGb: vramGbOfModel,
-    ugi: ugiScores.get(model) ?? null,
+    intelligence: noteFor(scores, model) ?? null,
     ...shownMeasures(model)
   })
 
-  type Scored = { model: string; vramGb: number; ugi: number; strength: number }
+  type Scored = { model: string; vramGb: number; note: number }
 
   /** À note égale : le plus gros (étape 125). La mémoire (colonne VRAM) est la seule chose qui reste pour départager. */
   const smartestFirst = (a: Scored, b: Scored): number => b.vramGb - a.vramGb
@@ -1784,19 +1238,17 @@ function computeModelPicks(
     return a.vramGb - b.vramGb
   }
 
-  /** Note d'un modèle pour un rôle : force aux duels × note UGI (modelNote, la même formule que « Voir le calcul »). */
-  const noteOf = (c: Scored): number => modelNote(c.strength, c.ugi) ?? 0
+  /** Note d'un modèle pour le rôle en cours (Artificial Analysis). */
+  const noteOf = (c: Scored): number => c.note
 
   /**
-   * Étape 533 : les modèles qui donnent la vitesse de référence de Faible et Moyen. Avant, « les plus fiables aux
-   * outils » (un test, indépendant des duels) : sans quoi un petit modèle très rapide mais faible relevait la barre pour
-   * tout le monde. Même idée avec UGI : ceux qui ont au moins SPEED_REFERENCE_NOTE_SHARE de la meilleure note UGI parmi
-   * ceux qui tiennent — la note UGI seule, comme l'était la fiabilité : les duels départagent ensuite, au-dessus du
-   * plancher.
+   * Étape 533 (étape 555 : note d'Artificial Analysis) : les modèles qui donnent la vitesse de référence de Faible et
+   * Moyen — ceux qui ont au moins SPEED_REFERENCE_NOTE_SHARE de la meilleure note parmi ceux qui tiennent. Sans quoi un
+   * petit modèle très rapide mais faible relevait la barre pour tout le monde.
    */
   const speedReference = (scored: Scored[]): Scored[] => {
-    const top = Math.max(...scored.map((c) => c.ugi))
-    return scored.filter((c) => c.ugi >= top * SPEED_REFERENCE_NOTE_SHARE)
+    const top = Math.max(...scored.map((c) => c.note))
+    return scored.filter((c) => c.note >= top * SPEED_REFERENCE_NOTE_SHARE)
   }
 
   /**
@@ -1865,15 +1317,13 @@ function computeModelPicks(
    * - `pool` : les modèles capables de ce rôle (tous, sauf Vision qui exige de lire une image) ;
    * - `allowRam` : le modèle peut-il déborder sur la RAM (LARGE_RAM_OFFLOAD_MODELS) ? Non pour Rapide et Médium ;
    * - `rank` : le classement du rôle sur tous les modèles notés qui tiennent ;
-   * - `strengthOf` : la force aux duels qui compte pour ce rôle (duelStrength) ;
-   * - `incumbent` : le modèle en service et le groupe de votes qui peut prouver qu'un autre est meilleur.
+   * - `incumbent` : le modèle en service, gardé tant qu'un autre n'a pas une note strictement meilleure.
    */
   const pickRole = (
     pool: ModelCandidate[],
     allowRam: boolean,
     rank: (scored: Scored[]) => Scored[],
-    strengthOf: (model: string) => number,
-    incumbent: { model: string | undefined; category: DuelPool },
+    incumbent: string | undefined,
     // Étape 539 : écarter les modèles mesurés trop lents, s'il reste au moins un autre modèle noté (SLOW_MODEL_SPEED).
     dropSlow = false
   ): ModelOverviewEntry => {
@@ -1885,30 +1335,21 @@ function computeModelPicks(
     const mayUseRam = roleMayUseRam(allowRam)
     const budgetOf = (c: ModelCandidate): number => (mayUseRam ? budgetForCandidate(c.model) : budgetGb)
     const fits = candidates.filter((c) => c.vramGb <= budgetOf(c))
+    const hasNote = (c: ModelCandidate): boolean => noteFor(scores, c.model) !== undefined
     const toScored = (c: ModelCandidate): Scored | null => {
-      const ugi = ugiScores.get(c.model)
-      return ugi === undefined ? null : { model: c.model, vramGb: c.vramGb, ugi, strength: strengthOf(c.model) }
+      const note = noteFor(scores, c.model)
+      return note === undefined ? null : { model: c.model, vramGb: c.vramGb, note }
     }
     const allScored = fits.map(toScored).filter((c): c is Scored => c !== null)
     const notSlow = dropSlow ? allScored.filter((c) => !tooSlow(c)) : allScored
     const scored = notSlow.length ? notSlow : allScored
 
-    // Étape 533 : un modèle sans note UGI qui tient passe devant le choix seulement sur preuve des duels (au moins
-    // DUEL_MIN_FOR_SWITCH duels et plus de DUEL_SWITCH_PROBABILITY de chances d'être meilleur). Le plus fort aux duels
-    // parmi ceux qui ont cette preuve.
-    const provenUnscored = (against: string): ModelOverviewEntry | null => {
-      const proven = fits
-        .filter((c) => !ugiScores.has(c.model) && provenBetter(incumbent.category, c.model, against))
-        .sort((a, b) => strengthOf(b.model) - strengthOf(a.model) || b.vramGb - a.vramGb)[0]
-      return proven ? entryOf(proven.model, proven.vramGb) : null
-    }
-
     // Repli : aucun modèle noté ne tient (ex. pas de carte graphique du tout), ou la carte est trop petite pour le
     // gabarit des plus petits modèles notés (étape 332 : deux fois le plus léger) — le meilleur des plus légers parmi
     // les modèles notés, sinon le plus gros modèle qui tient (pickForBudget), jamais un chiffre inventé.
-    const knownCandidates = candidates.filter((c) => ugiScores.has(c.model))
+    const knownCandidates = candidates.filter(hasNote)
     // Étape 346 : le gabarit des « petits » se mesure AVANT d'écarter les modèles trop récents pour Ollama.
-    const knownInPool = pool.filter((c) => !exclude.has(c.model) && ugiScores.has(c.model))
+    const knownInPool = pool.filter((c) => !exclude.has(c.model) && hasNote(c))
     const lightestKnown = Math.min(...(knownInPool.length ? knownInPool : knownCandidates).map((c) => c.vramGb))
     const tinyClass = lightestKnown * SMALL_CLASS_FACTOR
     const onlyTinyFit = scored.length > 0 && budgetGb < tinyClass && scored.every((c) => c.vramGb <= tinyClass)
@@ -1916,7 +1357,7 @@ function computeModelPicks(
       if (knownCandidates.length) {
         const ranked = knownCandidates.map(toScored).filter((c): c is Scored => c !== null)
         const best = bestOfLightest(ranked, lightestKnown)[0]
-        return provenUnscored(best.model) ?? entryOf(best.model, best.vramGb)
+        return entryOf(best.model, best.vramGb)
       }
       const model = pickForBudget(candidates, budgetGb)
       const candidate = candidates.find((c) => c.model === model)
@@ -1924,34 +1365,26 @@ function computeModelPicks(
     }
 
     let winner = rank(scored)[0] ?? scored[0]
-    // Étape 360 : un modèle en service qui tient toujours n'est remplacé que sur preuve des duels — sauf si le gagnant
-    // passe devant même sans eux (meilleure note UGI).
-    const kept = incumbent.model && incumbent.model !== winner.model ? scored.find((c) => c.model === incumbent.model) : undefined
-    if (kept && winner.ugi <= kept.ugi) {
-      const proven = provenBetter(incumbent.category, winner.model, kept.model) && noteOf(winner) >= noteOf(kept) * DUEL_SWITCH_MIN_GAIN
-      if (!proven) winner = kept
-    }
-    return provenUnscored(winner.model) ?? entryOf(winner.model, winner.vramGb)
+    // Étape 360 : un modèle en service qui tient toujours reste tant que le gagnant n'a pas une note STRICTEMENT
+    // meilleure (deux modèles à égalité ne justifient pas un téléchargement de plus).
+    const kept = incumbent && incumbent !== winner.model ? scored.find((c) => c.model === incumbent) : undefined
+    if (kept && winner.note <= kept.note) winner = kept
+    return entryOf(winner.model, winner.vramGb)
   }
-
-  // Étape 355 : la force aux duels ; Faible par la Discussion ; Moyen et Élevé, qui agissent, par la Discussion ET
-  // l'Agentique (étape 504) ; Code et Vision par les leurs.
-  const conversationNote = duelStrength('conversation')
-  const actionsNote = duelStrength('actions')
 
   // Étape 471 : chaque candidat avec la mémoire qu'il prend VRAIMENT une fois chargé (MODEL_MEMORY_16K_GB).
   const SIZED = ALL_MODELS.map((c) => ({ ...c, vramGb: memoryNeedGb(c) }))
   return {
     // Rapide : la meilleure note parmi les quasi aussi rapides que la référence, sur la carte seule.
-    flash: pickRole(SIZED, false, fastEnoughThenSmartest, conversationNote, { model: current.flash, category: 'conversation' }),
+    flash: pickRole(SIZED, false, fastEnoughThenSmartest, current.flash),
     // Médium : la meilleure note qui tient entièrement sur la carte, parmi ceux qui ne sont pas trop lents.
-    medium: pickRole(SIZED, false, notTooSlowThenSmartest, actionsNote, { model: current.medium, category: 'actions' }),
+    medium: pickRole(SIZED, false, notTooSlowThenSmartest, current.medium),
     // Puissant : la meilleure note de tous, même en débordant sur la RAM.
-    large: pickRole(SIZED, true, bestNote, actionsNote, { model: current.large, category: 'actions' }, avoidSlow),
-    // Vision : la meilleure note parmi ceux qui lisent une image, avec les duels Vision (étape 475).
-    vision: pickRole(SIZED.filter((c) => READS_IMAGES.has(c.model)), true, bestNote, duelStrength('vision'), { model: current.vision, category: 'vision' }, avoidSlow),
-    // Code : la meilleure note de tous en code, même lent (choix de Léo, étape 160), avec les duels Code.
-    code: pickRole(SIZED, true, bestNote, duelStrength('code'), { model: current.code, category: 'code' }, avoidSlow)
+    large: pickRole(SIZED, true, bestNote, current.large, avoidSlow),
+    // Vision : la meilleure note (Intelligence Index) parmi ceux qui lisent une image (choix de Léo, étape 555).
+    vision: pickRole(SIZED.filter((c) => READS_IMAGES.has(c.model)), true, bestNote, current.vision, avoidSlow),
+    // Code : la meilleure note, même lent (choix de Léo, étape 160) — la même note qu'Élevé (étape 555).
+    code: pickRole(SIZED, true, bestNote, current.code, avoidSlow)
   }
 }
 
@@ -1965,7 +1398,7 @@ function inServiceModels(profile: Profile | null | undefined): Partial<Record<'f
 export async function pickBestModelsFromBenchmark(exclude: ReadonlySet<string> = new Set(), profile?: Profile | null): Promise<CapacityScanResult> {
   const { name, vramGb } = await detectGpu()
   const ramGb = detectRamGb()
-  const picks = computeModelPicks(vramGb, ramGb, parseUgiScores(), exclude, inServiceModels(profile), profile?.memoryMode)
+  const picks = computeModelPicks(vramGb, ramGb, currentScores(), exclude, inServiceModels(profile), profile?.memoryMode)
   const models = { flash: picks.flash.model, medium: picks.medium.model, large: picks.large.model }
   return {
     gpuName: name,
@@ -1974,151 +1407,6 @@ export async function pickBestModelsFromBenchmark(exclude: ReadonlySet<string> =
     visionModel: picks.vision.model,
     codeModel: picks.code.model
   }
-}
-
-/** Sans carte graphique : taille jusqu'à laquelle un modèle compte parmi les « petits » d'une session de duel. */
-const CARDLESS_SMALL_MODEL_GB = 6
-
-/**
- * Étape 357 : sans carte graphique, RAM laissée à Windows et à Jaris pendant un duel. La marge habituelle
- * (RESOURCE_SAFETY_MARGIN_GB, 16 Go) protège des GROS modèles qui débordent sur la RAM ; appliquée à un PC sans carte
- * de 16 Go, elle ne laissait plus rien — « Modèles qui conviennent : 0 ».
- */
-const CARDLESS_RAM_RESERVE_GB = 6
-
-/** Un modèle qui peut entrer dans une session de duel sur CETTE machine (voir selectDuelModels, shared/duel.ts). */
-export interface DuelCandidate {
-  model: string
-  vramGb: number
-  /** Note actuelle pour la catégorie (votes compris) ; `null` sans note de départ ni vote. */
-  note: number | null
-  /** Duels déjà joués par ce modèle dans la catégorie. */
-  duels: number
-  /** Jaris s'en sert déjà pour cette catégorie : toujours dans la session, pour qu'un autre puisse le détrôner. */
-  inUse: boolean
-  /** `card` (tient sur la carte), `ram` (déborde sur la RAM) ou `code` : voir selectDuelModels (shared/duel.ts). */
-  group: string
-}
-
-/**
- * Étape 355, Léo : « une session télécharge 4-6 modèles, c'est modèle qui tient ». Les modèles qui TIENNENT sur ce PC
- * comme Jaris les ferait tourner (sur la carte, ou en débordant sur la RAM pour ceux qui le peuvent, comme Élevé et
- * Code) et qu'Ollama sait charger. Étape 376 : le test d'appel d'outils n'est plus un filtre, les votes jugent.
- */
-/** Ce que le Duel a détecté sur ce PC, affiché quand il n'y a pas assez de modèles (au lieu d'un message sans cause). */
-export async function duelMachine(machine?: DuelMachineOverride): Promise<{ vramGb: number | null; ramGb: number }> {
-  if (machine) return { vramGb: machine.vramGb, ramGb: Math.round(machine.ramGb) }
-  const { vramGb } = await detectGpu()
-  return { vramGb, ramGb: Math.round(detectRamGb()) }
-}
-
-/**
- * Étape 377 : les modèles des duels tournent sur une AUTRE machine (Ollama d'une carte louée) — sa carte et sa RAM,
- * données par Léo, et la version de SON Ollama (`null` = inconnue, prudence comme sur ce PC).
- */
-export interface DuelMachineOverride {
-  vramGb: number | null
-  ramGb: number
-  ollamaVersion: string | null
-}
-
-/**
- * Étapes 355 et 363 : la même règle pour composer une session au hasard (getDuelCandidates) et pour la liste à cocher
- * (getDuelModelList) — un seul calcul, pour qu'un modèle coché soit toujours un modèle que le hasard aurait pu prendre.
- */
-async function assessDuelModels(category: DuelCategory, profile?: Profile | null, machine?: DuelMachineOverride) {
-  const vramGb = machine ? machine.vramGb : (await detectGpu()).vramGb
-  const ramGb = machine ? machine.ramGb : detectRamGb()
-  const budgetGb = vramGb !== null ? Math.max(0, vramGb - GPU_RESERVED_GB) : 0
-  // Étape 534 : le réglage de mémoire vaut aussi pour les duels (sur CE PC ; une machine louée garde la règle d'avant).
-  const memoryMode: MemoryMode = machine ? 'balanced' : profile?.memoryMode ?? 'balanced'
-  const ramOffloadBudgetGb = budgetGb + ramForModelsGb(ramGb, memoryMode)
-  // Sans carte graphique détectée, TOUS les modèles tournent sur le processeur, dans la RAM : la règle « Faible et
-  // Moyen sur la carte » ne laissait alors que deux ou trois gros modèles, et le Duel disait « pas assez de modèles ».
-  const cardless = vramGb === null
-  const cardlessBudgetGb = Math.max(ramOffloadBudgetGb, ramGb - CARDLESS_RAM_RESERVE_GB)
-  const ugiScores = parseUgiScores()
-  const tooNew = machine ? modelsNeedingNewerOllama(machine.ollamaVersion) : modelsNeedingNewerOllama()
-  // Un téléchargement bloqué sur CE PC (Ollama trop ancien pour un import hf.co/) ne dit rien d'une autre machine.
-  const blocked = new Set(machine ? [] : Object.keys(profile?.blockedModels ?? {}))
-  const reasonFor = (c: ModelCandidate): DuelUnavailableReason | null => {
-    if (tooNew.has(c.model)) return { kind: 'ollama', version: MIN_OLLAMA_VERSION[c.model] ?? '' }
-    if (blocked.has(c.model)) return { kind: 'blocked' }
-    // Étape 376, Léo : « je veux tout le monde en duel ». Le test d'appel d'outils ne décide plus qui peut entrer en
-    // duel (un modèle peut appeler les bons outils et mal répondre, et le Code n'en appelle aucun) : seuls le
-    // matériel, la version d'Ollama et un téléchargement bloqué écartent un modèle. Le choix des modèles garde le
-    // test d'appel d'outils, que tous les modèles passent (getUnscoredModels).
-    const limit = cardless
-      ? cardlessBudgetGb
-      : memoryMode === 'fast'
-        ? budgetGb
-        : memoryMode === 'models' || LARGE_RAM_OFFLOAD_MODELS.has(c.model)
-          ? ramOffloadBudgetGb
-          : budgetGb
-    // Étape 471 : la mémoire qu'il prend chargé, comme pour le choix des modèles.
-    if (memoryNeedGb(c) > limit) return { kind: 'tooBig', needGb: memoryNeedGb(c), budgetGb: Math.max(0, Math.round(limit * 10) / 10) }
-    return null
-  }
-  // Étape 475 : un Duel Vision ne met face à face que des modèles qui lisent une image.
-  const pool = category === 'vision' ? ALL_MODELS.filter((c) => READS_IMAGES.has(c.model)) : ALL_MODELS
-  return { ugiScores, budgetGb, cardless, assessed: pool.map((c) => ({ c, reason: reasonFor(c) })) }
-}
-
-export async function getDuelCandidates(category: DuelCategory, profile?: Profile | null, machine?: DuelMachineOverride): Promise<DuelCandidate[]> {
-  const { ugiScores, budgetGb, cardless, assessed } = await assessDuelModels(category, profile, machine)
-  const standings = duelStandings(category)
-  const strengthOf = duelStrength(category)
-  const used =
-    category === 'code'
-      ? [profile?.codeModel]
-      : category === 'vision'
-        ? [profile?.visionModel]
-        : Object.values(profile?.models ?? {})
-  const inUse = new Set(used.filter((m): m is string => Boolean(m)))
-  return assessed.filter(({ reason }) => reason === null).map(({ c }) => {
-    return {
-      model: c.model,
-      vramGb: c.vramGb,
-      // Étape 533 : la même note que le choix des modèles (force aux duels × UGI) ; `null` sans note UGI.
-      note: modelNote(strengthOf(c.model), ugiScores.get(c.model)),
-      duels: standings.get(c.model)?.duels ?? 0,
-      inUse: inUse.has(c.model),
-      // Conversation et Vocal : Faible et Moyen doivent tenir sur la carte, Élevé peut déborder sur la RAM — une session
-      // propose des challengers des deux côtés (selectDuelModels). Le Code n'a qu'un rôle, même lent.
-      // Sans carte, les « petits » (6 Go au plus) tiennent le rôle de ceux qui tiendraient sur une carte : une session
-      // garde des challengers rapides au lieu de n'aligner que des modèles de 20 Go et plus, très lents sur processeur.
-      group: category === 'code' ? 'code' : memoryNeedGb(c) <= (cardless ? CARDLESS_SMALL_MODEL_GB : budgetGb) ? 'card' : 'ram'
-    }
-  })
-}
-
-/**
- * Étape 363, Léo : « on doit voir tous les modèles de Jaris, et si le PC ne peut pas, il est en gris mais présent ».
- * Tous les modèles candidats, disponibles d'abord puis du plus léger au plus lourd, avec la raison de ceux qui ne
- * peuvent pas entrer dans un duel ici.
- */
-export async function getDuelModelList(category: DuelCategory, profile?: Profile | null, machine?: DuelMachineOverride): Promise<DuelModelOption[]> {
-  const { assessed } = await assessDuelModels(category, profile, machine)
-  return assessed
-    .map(({ c, reason }) => {
-      // Étape 414 : la vitesse de CE PC ; sur une autre machine, elle ne dirait rien (même carte ou pas).
-      const speed = machine ? { speed: null, kind: null } : localSpeedOf(c.model)
-      return { model: c.model, vramGb: c.vramGb, reason, speed: speed.speed, speedKind: speed.kind }
-    })
-    .sort((a, b) => Number(a.reason !== null) - Number(b.reason !== null) || a.vramGb - b.vramGb || a.model.localeCompare(b.model))
-}
-
-/**
- * Étape 355 : ce que les votes des duels choisissent pour CETTE machine — les rôles de conversation, Vision et Code.
- * Même calcul que « Retester la configuration ».
- */
-export async function pickModelsForDuelCategory(
-  _category: DuelCategory,
-  profile?: Profile | null
-): Promise<{ flash: string; medium: string; large: string; code: string; vision: string }> {
-  const { vramGb } = await detectGpu()
-  const picks = computeModelPicks(vramGb, detectRamGb(), parseUgiScores(), new Set(), inServiceModels(profile), profile?.memoryMode)
-  return { flash: picks.flash.model, medium: picks.medium.model, large: picks.large.model, code: picks.code.model, vision: picks.vision.model }
 }
 
 /**
@@ -2130,7 +1418,7 @@ export async function pickModelsForDuelCategory(
  */
 export async function pickBestCodeModel(profile?: Profile | null): Promise<string> {
   const { vramGb } = await detectGpu()
-  const picks = computeModelPicks(vramGb, detectRamGb(), parseUgiScores(), new Set(), {}, profile?.memoryMode)
+  const picks = computeModelPicks(vramGb, detectRamGb(), currentScores(), new Set(), {}, profile?.memoryMode)
   return picks.code.model
 }
 
@@ -2151,13 +1439,13 @@ export async function pickBestCodeModel(profile?: Profile | null): Promise<strin
 export async function getMyModelPicks(profile?: Profile | null): Promise<MyModelPicks> {
   const { name, vramGb } = await detectGpu()
   const ramGb = detectRamGb()
-  const ugiScores = parseUgiScores()
-  // Étape 360 : le « meilleur choix » signalé est celui qui remplacerait vraiment le modèle en service (preuve par
-  // les duels), jamais un modèle seulement un peu devant.
-  const ideal = computeModelPicks(vramGb, ramGb, ugiScores, new Set(), inServiceModels(profile), profile?.memoryMode)
+  const scores = currentScores()
+  // Étape 360 : le « meilleur choix » signalé est celui qui remplacerait vraiment le modèle en service (note
+  // strictement meilleure), jamais un modèle seulement à égalité.
+  const ideal = computeModelPicks(vramGb, ramGb, scores, new Set(), inServiceModels(profile), profile?.memoryMode)
   // Étape 537 : les choix de mémoire qui donnent les mêmes modèles ici (même calcul, un par réglage).
   const sameMemoryModes = groupSameMemoryModes((mode) => {
-    const picks = computeModelPicks(vramGb, ramGb, ugiScores, new Set(), inServiceModels(profile), mode)
+    const picks = computeModelPicks(vramGb, ramGb, scores, new Set(), inServiceModels(profile), mode)
     return (['flash', 'medium', 'large', 'vision', 'code'] as const).map((role) => picks[role].model).join('\u0000')
   })
 
@@ -2174,16 +1462,11 @@ export async function getMyModelPicks(profile?: Profile | null): Promise<MyModel
     vision: profile?.visionModel ?? ideal.vision.model,
     code: profile?.codeModel ?? ideal.code.model
   }
-  // Étape 329 : la note affichée est celle du rôle (Faible, Moyen et Élevé : même formule).
-  const noteRole: Record<ModelRole, NoteRole> = { flash: 'conversation', medium: 'conversation', large: 'conversation', vision: 'vision', code: 'code' }
-  // Étape 504 : les votes qui comptent pour chaque rôle de conversation (Moyen et Élevé : Discussion + Agentique).
-  const notePool: Record<ModelRole, DuelPool> = { flash: 'conversation', medium: 'actions', large: 'actions', vision: 'vision', code: 'code' }
   const upgrades: MyModelPicks['upgrades'] = {}
   const entries = {} as Record<ModelRole, ModelOverviewEntry>
   for (const role of Object.keys(inUse) as ModelRole[]) {
     const model = inUse[role]
-    const entry = model === ideal[role].model ? ideal[role] : entryForModel(model, ugiScores)
-    entries[role] = { ...entry, note: noteBreakdown(model, noteRole[role], notePool[role], ugiScores) }
+    entries[role] = model === ideal[role].model ? ideal[role] : entryForModel(model, scores)
     if (model !== ideal[role].model) {
       upgrades[role] = { model: ideal[role].model, blockedReason: profile?.blockedModels?.[ideal[role].model] ?? null }
     }
@@ -2238,13 +1521,13 @@ export async function isUnusedInstalledModel(model: string, profile?: Profile | 
   return picks.installCheck?.otherInstalled.includes(model) ?? false
 }
 
-/** Entrée complète (note UGI, mesures) pour un modèle quelconque — le modèle du profil n'est pas forcément le gagnant
+/** Entrée complète (notes, mesures) pour un modèle quelconque — le modèle du profil n'est pas forcément le gagnant
  * du calcul, mais sa ligne doit afficher SES chiffres, pas ceux de l'idéal. */
-function entryForModel(model: string, ugiScores: ReadonlyMap<string, number>): ModelOverviewEntry {
+function entryForModel(model: string, scores: Readonly<Record<string, ModelScore>>): ModelOverviewEntry {
   return {
     model,
     vramGb: ALL_MODELS.find((c) => c.model === model)?.vramGb ?? 0,
-    ugi: ugiScores.get(model) ?? null,
+    intelligence: noteFor(scores, model) ?? null,
     ...shownMeasures(model)
   }
 }

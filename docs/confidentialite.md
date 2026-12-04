@@ -1,6 +1,6 @@
 # Jaris — Politique de confidentialité / Privacy policy
 
-*Dernière mise à jour : 26 novembre 2026 · Last updated: November 26, 2026*
+*Dernière mise à jour : 4 décembre 2026 · Last updated: December 4, 2026*
 
 [English version below](#english)
 
@@ -18,8 +18,8 @@ exception, **seulement si tu l'acceptes**, ce sont les rapports d'erreurs anonym
   par un modèle installé sur ton ordinateur.
 - **Ce que Jaris enregistre**, uniquement sur ton ordinateur, dans son dossier de données (par défaut
   `C:\Users\<toi>\Jaris` pour la version Microsoft Store) : tes conversations, les notes de mémoire, ton profil (prénom,
-  préférences), tes rappels, le journal de tes demandes, les images, vidéos et applications créées, tes votes des
-  duels de modèles, et les réglages. Les clés et jetons que tu donnes (GitHub, Claude, services connectés) sont
+  préférences), tes rappels, le journal de tes demandes, les images, vidéos et applications créées, tes anciens votes
+  des duels de modèles, et les réglages. Les clés et jetons que tu donnes (GitHub, services connectés) sont
   **chiffrés par Windows**.
 
 Tu peux tout effacer à tout moment en supprimant ce dossier. Désinstaller Jaris ne l'efface pas, pour ne jamais
@@ -33,8 +33,6 @@ perdre tes données par erreur.
 - **Recherche sur le Web** : quand tu poses une question qui demande Internet, ta recherche est envoyée à DuckDuckGo
   (ou Startpage) et les pages trouvées sont lues.
 - **Seulement si tu l'actives** :
-  - **Claude (Anthropic)** : si tu enregistres ta propre clé API Claude, les duels de modèles que tu fais juger ou
-    voter par Claude (la demande, les réponses, l'image éventuelle) sont envoyés à Anthropic, payés avec ta clé.
   - **GitHub** : en mode Code, si tu connectes ton compte GitHub, Jaris lit et modifie les dépôts que tu choisis.
   - **Accès depuis le téléphone** : passe par un tunnel chiffré Tailscale vers ton propre ordinateur.
   - **Services connectés (MCP)** et **machine louée** : seulement ceux que tu ajoutes toi-même ; ils reçoivent ce
@@ -75,8 +73,8 @@ anonymous error reports described below.
   on your computer.
 - **What Jaris stores**, only on your computer, in its data folder (by default `C:\Users\<you>\Jaris` for the
   Microsoft Store version): your conversations, memory notes, profile (first name, preferences), reminders, request
-  log, the images, videos and apps it creates, your model-duel votes, and settings. Keys and tokens you provide
-  (GitHub, Claude, connected services) are **encrypted by Windows**.
+  log, the images, videos and apps it creates, your past model-duel votes, and settings. Keys and tokens you provide
+  (GitHub, connected services) are **encrypted by Windows**.
 
 You can delete everything at any time by deleting this folder. Uninstalling Jaris does not delete it, so your data is
 never lost by mistake.
@@ -88,8 +86,6 @@ never lost by mistake.
 - **Web search**: when a question needs the Internet, your search is sent to DuckDuckGo (or Startpage) and the pages
   found are read.
 - **Only if you turn it on**:
-  - **Claude (Anthropic)**: if you save your own Claude API key, the model duels you ask Claude to judge or vote on
-    (the request, the answers, any image) are sent to Anthropic and billed to your key.
   - **GitHub**: in Code mode, if you connect your GitHub account, Jaris reads and changes the repositories you choose.
   - **Phone access**: goes through an encrypted Tailscale tunnel to your own computer.
   - **Connected services (MCP)** and **rented machine**: only the ones you add yourself; they receive what you ask them.

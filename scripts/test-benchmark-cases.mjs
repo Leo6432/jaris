@@ -285,13 +285,13 @@ const perfectAnswer = (prompt) => Object.entries(PERFECT).find(([start]) => prom
 test('le vrai script : vraies consignes et 15 outils envoyés, 17 questions notées, résultats dans le dossier de données', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'jaris-bench-'))
   const fake = await startFakeOllama({
-    installed: ['ministral-3:3b', 'qwen3:1.7b', 'qwen3.5:0.8b'],
-    // ministral-3:3b répond parfaitement ; qwen3:1.7b programme ses rappels au mauvais délai ; qwen3.5:0.8b
+    installed: ['lfm3:1.7b', 'hf.co/IFM/K2-Horizon-0.9B-GGUF:Q4_K_M', 'hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M'],
+    // lfm3:1.7b répond parfaitement ; K2 Horizon 0.9B programme ses rappels au mauvais délai ; K2 Horizon 3.7B
     // n'appelle jamais d'outil.
     answer: (model, prompt) => {
-      if (model === 'qwen3.5:0.8b') return null
+      if (model === 'hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M') return null
       const call = perfectAnswer(prompt)
-      if (model === 'qwen3:1.7b' && call?.[0] === 'set_reminder') return ['set_reminder', { ...call[1], delay_minutes: 1 }]
+      if (model === 'hf.co/IFM/K2-Horizon-0.9B-GGUF:Q4_K_M' && call?.[0] === 'set_reminder') return ['set_reminder', { ...call[1], delay_minutes: 1 }]
       return call
     }
   })
@@ -312,19 +312,19 @@ test('le vrai script : vraies consignes et 15 outils envoyés, 17 questions not�
 
     const results = readFileSync(resultsPath, 'utf8')
     const scoreOf = (model) => results.match(new RegExp(`\\| ${model.replace(/[.*+?^${}()|[\]\\:]/g, '\\$&')} \\|[^\\n]*\\| (\\d+/\\d+) \\|`))?.[1]
-    assert.equal(scoreOf('ministral-3:3b'), `${CONVERSATION_TOTAL}/${CONVERSATION_TOTAL}`)
+    assert.equal(scoreOf('lfm3:1.7b'), `${CONVERSATION_TOTAL}/${CONVERSATION_TOTAL}`)
     // Deux rappels au mauvais délai : deux questions ratées à chaque passage, même avec le bon outil.
-    assert.equal(scoreOf('qwen3:1.7b'), `${CONVERSATION_TOTAL - 2 * CONVERSATION_REPEATS}/${CONVERSATION_TOTAL}`)
+    assert.equal(scoreOf('hf.co/IFM/K2-Horizon-0.9B-GGUF:Q4_K_M'), `${CONVERSATION_TOTAL - 2 * CONVERSATION_REPEATS}/${CONVERSATION_TOTAL}`)
     // Aucun outil jamais : seules les questions « sans outil » sont justes, à chaque passage.
     const noToolQuestions = TEST_CASES.filter((c) => c.expectedTool === null).length
     assert.equal(noToolQuestions, 5)
-    assert.equal(scoreOf('qwen3.5:0.8b'), `${noToolQuestions * CONVERSATION_REPEATS}/${CONVERSATION_TOTAL}`)
+    assert.equal(scoreOf('hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M'), `${noToolQuestions * CONVERSATION_REPEATS}/${CONVERSATION_TOTAL}`)
     // Étape 230 : le détail dit QUELLE question est ratée, combien de fois, et ce que le modèle a fait à la place.
-    assert.match(results, /### qwen3:1\.7b — \d+\/\d+\n\n- RATÉ 3\/3 « Rappelle-moi d'appeler le dentiste dans 20 minutes\. » \(attendu : set_reminder\) — obtenu : set_reminder \{"message":"Appeler le dentiste","delay_minutes":1\}/)
-    assert.match(results, /### ministral-3:3b — \d+\/\d+\n\nAucune question ratée\./)
+    assert.match(results, /### hf\.co\/IFM\/K2-Horizon-0\.9B-GGUF:Q4_K_M — \d+\/\d+\n\n- RATÉ 3\/3 « Rappelle-moi d'appeler le dentiste dans 20 minutes\. » \(attendu : set_reminder\) — obtenu : set_reminder \{"message":"Appeler le dentiste","delay_minutes":1\}/)
+    assert.match(results, /### lfm3:1\.7b — \d+\/\d+\n\nAucune question ratée\./)
     // Étape 230 : TOUTES les réponses sont recopiées, justes et fausses, avec leur jugement.
     assert.match(results, /- « Merci, c'est parfait ! »\n  > compté juste : aucun outil : « Je suis Jaris\. »\n  > compté juste : aucun outil : « Je suis Jaris\. »\n  > compté juste : aucun outil : « Je suis Jaris\. »/)
-    assert.match(results, /### ministral-3:3b[\s\S]*?- « Monte le son\. »\n  > compté juste : media_control \{"action":"volume_up"\}/)
+    assert.match(results, /### lfm3:1\.7b[\s\S]*?- « Monte le son\. »\n  > compté juste : media_control \{"action":"volume_up"\}/)
     assert.match(results, /- « Rappelle-moi d'appeler le dentiste dans 20 minutes\. »\n  > compté faux : set_reminder \{"message":"Appeler le dentiste","delay_minutes":1\}/)
   } finally {
     fake.server.close()
@@ -338,7 +338,7 @@ test('étape 314 : une longue réponse donne un signe de vie régulier, puis le 
   const dir = mkdtempSync(join(tmpdir(), 'jaris-bench-'))
   let slowed = false
   const fake = await startFakeOllama({
-    installed: ['ministral-3:3b'],
+    installed: ['lfm3:1.7b'],
     answer: (_model, prompt) => perfectAnswer(prompt),
     delay: () => (slowed ? 0 : ((slowed = true), 1700))
   })
@@ -346,13 +346,13 @@ test('étape 314 : une longue réponse donne un signe de vie régulier, puis le 
     const { code, out } = await runScript({
       OLLAMA_HOST: fake.host,
       JARIS_RESULTS_PATH: join(dir, 'r.md'),
-      JARIS_ONLY_MODELS: 'ministral-3:3b',
+      JARIS_ONLY_MODELS: 'lfm3:1.7b',
       JARIS_RETEST_ALL: '1',
       JARIS_HEARTBEAT_MS: '400'
     })
     assert.equal(code, 0, out)
     const beats = [...out.matchAll(/^##WORKING## (\S+) (\d+)$/gm)].map((m) => ({ model: m[1], seconds: Number(m[2]) }))
-    assert.ok(beats.every((b) => b.model === 'ministral-3:3b'), JSON.stringify(beats))
+    assert.ok(beats.every((b) => b.model === 'lfm3:1.7b'), JSON.stringify(beats))
     const firstReset = beats.findIndex((b) => b.seconds === 0)
     assert.ok(firstReset >= 3, `au moins 3 signes de vie avant la fin de la réponse lente : ${JSON.stringify(beats)}`)
     const during = beats.slice(0, firstReset).map((b) => b.seconds)
@@ -365,7 +365,7 @@ test('étape 314 : une longue réponse donne un signe de vie régulier, puis le 
 })
 
 test('étape 453 : sur une grande machine louée, plusieurs modèles se testent en même temps — mêmes scores, lignes jamais mélangées', async () => {
-  const flash = ['ministral-3:3b', 'qwen3:1.7b', 'qwen3.5:0.8b']
+  const flash = ['lfm3:1.7b', 'hf.co/IFM/K2-Horizon-0.9B-GGUF:Q4_K_M', 'hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M']
   const run = async (machine) => {
     const dir = mkdtempSync(join(tmpdir(), 'jaris-bench-'))
     const fake = await startFakeOllama({ installed: [...flash], answer: (_model, prompt) => perfectAnswer(prompt), delay: () => 15 })
@@ -400,17 +400,18 @@ test('étape 453 : sur une grande machine louée, plusieurs modèles se testent 
   // Chaque verdict reste sur la ligne de SA question, préfixée du modèle quand plusieurs tournent.
   const verdicts = together.out.split('\n').filter((line) => /\] "[^"]*" \.\.\. (OK|RATÉ|ERREUR)/.test(line))
   assert.equal(verdicts.length, 3 * CONVERSATION_TOTAL)
-  assert.ok(verdicts.every((line) => /^\[(ministral-3:3b|qwen3:1\.7b|qwen3\.5:0\.8b)\] +\[\d\/\d\] "/.test(line)), verdicts.find((line) => !/^\[/.test(line)))
+  assert.ok(verdicts.every((line) => /^\[(lfm3:1\.7b|hf\.co\/IFM\/K2-Horizon-0\.9B-GGUF:Q4_K_M|hf\.co\/IFM\/K2-Horizon-3\.7B-GGUF:Q4_K_M)\] +\[\d\/\d\] "/.test(line)), verdicts.find((line) => !/^\[/.test(line)))
 })
 
 test('étape 453 : disque de la machine juste — les téléchargements attendent la place libérée par les tests, aucun modèle sauté', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'jaris-bench-'))
-  const sizesGb = { 'ministral-3:3b': 3.0, 'qwen3:1.7b': 1.4, 'qwen3.5:0.8b': 1.3 }
+  // Étape 555 : dans l'ordre du script, lfm3:1.7b (1,1 Go) et K2 Horizon 0.9B (0,7 Go), puis K2 Horizon 3.7B (3,2 Go).
+  const sizesGb = { 'lfm3:1.7b': 1.1, 'hf.co/IFM/K2-Horizon-0.9B-GGUF:Q4_K_M': 0.7, 'hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M': 3.2 }
   const fake = await startFakeOllama({ installed: [], sizesGb, answer: (_model, prompt) => perfectAnswer(prompt), delay: () => 5 })
   try {
     const resultsPath = join(dir, 'r.md')
-    // 18,5 Go - 10 Go pour le système - 5 Go de marge = 3,5 Go : ministral-3:3b (3 Go) seul, puis les deux autres
-    // (1,4 + 1,3 Go) ensemble, une fois ministral testé et supprimé.
+    // 18,5 Go - 10 Go pour le système - 5 Go de marge = 3,5 Go : les deux petits (1,1 + 0,7 Go) ensemble, puis K2 Horizon
+    // 3.7B (3,2 Go) seul, une fois les deux petits testés et supprimés.
     const { code, out } = await runScript({
       OLLAMA_HOST: fake.host,
       JARIS_RESULTS_PATH: resultsPath,
@@ -424,10 +425,13 @@ test('étape 453 : disque de la machine juste — les téléchargements attenden
     })
     assert.equal(code, 0, out)
     assert.doesNotMatch(out, /^##MODEL_SKIPPED##/m, 'aucun modèle sauté faute de place')
-    assert.ok(out.indexOf('ministral-3:3b : supprimé') < out.indexOf('Téléchargement de qwen3:1.7b'), 'qwen3:1.7b attend que ministral libère le disque')
+    for (const small of ['lfm3:1.7b', 'hf.co/IFM/K2-Horizon-0.9B-GGUF:Q4_K_M']) {
+      assert.ok(out.indexOf(`${small} : supprimé`) > 0, `${small} supprimé après son test`)
+      assert.ok(out.indexOf(`${small} : supprimé`) < out.indexOf('Téléchargement de hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M'), `K2 Horizon 3.7B attend que ${small} libère le disque`)
+    }
     assert.deepEqual([...fake.pulled].sort(), Object.keys(sizesGb).sort())
     assert.deepEqual([...fake.deleted].sort(), Object.keys(sizesGb).sort(), 'chacun supprimé après son test')
-    assert.equal(fake.stats.maxModels, 2, 'les deux petits ensemble, jamais avec ministral (le disque ne le permet pas)')
+    assert.equal(fake.stats.maxModels, 2, 'les deux petits ensemble, jamais avec K2 Horizon 3.7B (le disque ne le permet pas)')
     const results = readFileSync(resultsPath, 'utf8')
     for (const model of Object.keys(sizesGb)) assert.match(results, new RegExp(`\\| ${model.replace(/[.*+?^${}()|[\]\\:]/g, '\\$&')} \\|[^\\n]*\\| ${CONVERSATION_TOTAL}/${CONVERSATION_TOTAL} \\|`))
   } finally {
@@ -439,8 +443,8 @@ test('étape 453 : disque de la machine juste — les téléchargements attenden
 test('JARIS_ONLY_MODELS : seuls les modèles demandés sont testés, dans leurs épreuves (appel d’outils et code pour tous)', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'jaris-bench-'))
   const fake = await startFakeOllama({
-    // MiniCPM5 et devstral-2:123b n'ont PAS de score non plus : sans le filtre, ils seraient testés eux aussi.
-    installed: ['ministral-3:3b', 'nemotron-3.5-lightning:30b', 'qwen2.5-coder:14b', 'qwen2.5-coder:7b', 'hf.co/openbmb/MiniCPM5-1B-GGUF', 'devstral-2:123b'],
+    // Les autres modèles installés sont aussi dans les listes du script : sans le filtre, ils seraient testés eux aussi.
+    installed: ['lfm3:1.7b', 'nemotron-3.5-lightning:30b', 'north-mini-code-1.0', 'hf.co/IFM/K2-Horizon-7B-GGUF:Q4_K_M', 'nemotron-3-nano:4b', 'gemma4:e4b'],
     answer: (_m, p) => perfectAnswer(p)
   })
   try {
@@ -451,24 +455,24 @@ test('JARIS_ONLY_MODELS : seuls les modèles demandés sont testés, dans leurs 
       JARIS_RESULTS_PATH: resultsPath,
       JARIS_RESUME: '1',
       // Ces deux modèles ont désormais un score (26/09/2026) : RETEST_ALL isole le filtre de ce test du contenu
-      // de verified-tool-scores.md. Sans le filtre, ministral-3:3b et les autres installés seraient testés aussi.
+      // de verified-tool-scores.md. Sans le filtre, lfm3:1.7b et les autres installés seraient testés aussi.
       JARIS_RETEST_ALL: '1',
-      JARIS_ONLY_MODELS: 'nemotron-3.5-lightning:30b,qwen2.5-coder:14b'
+      JARIS_ONLY_MODELS: 'nemotron-3.5-lightning:30b,north-mini-code-1.0'
     })
     assert.equal(code, 0, out)
     const tested = new Set(fake.requests.map((r) => r.model))
-    assert.deepEqual([...tested].sort(), ['nemotron-3.5-lightning:30b', 'qwen2.5-coder:14b'])
+    assert.deepEqual([...tested].sort(), ['nemotron-3.5-lightning:30b', 'north-mini-code-1.0'])
     const lightning = fake.requests.filter((r) => r.model === 'nemotron-3.5-lightning:30b')
     assert.equal(lightning.filter((r) => r.tools).length, CONVERSATION_TOTAL, 'Lightning passe chaque question d’appel d’outils, 3 fois')
     // Étape 463 : le test de code concerne désormais TOUS les modèles, Lightning compris.
     assert.ok(lightning.some((r) => !r.tools), 'Lightning passe aussi le test de code')
     // Étape 376 : le modèle de code passe aussi le test d'appel d'outils, comme tous les modèles, puis son test de code.
-    const coder = fake.requests.filter((r) => r.model === 'qwen2.5-coder:14b')
+    const coder = fake.requests.filter((r) => r.model === 'north-mini-code-1.0')
     assert.ok(coder.some((r) => r.tools), 'le modèle de code passe le test d’appel d’outils')
     assert.ok(coder.some((r) => !r.tools), 'le modèle de code passe le test de code')
     const results = readFileSync(resultsPath, 'utf8')
     assert.match(results, new RegExp(`\\| nemotron-3\\.5-lightning:30b \\|[^\\n]*\\| ${CONVERSATION_TOTAL}/${CONVERSATION_TOTAL} \\|`))
-    assert.match(results, /## Code[\s\S]*\| qwen2\.5-coder:14b \|/)
+    assert.match(results, /## Code[\s\S]*\| north-mini-code-1\.0 \|/)
     assert.match(results, /## Code[\s\S]*\| nemotron-3\.5-lightning:30b \|/)
   } finally {
     fake.server.close()
@@ -561,18 +565,18 @@ test('un modèle sauté donne sa VRAIE raison, dans le suivi en direct et dans l
       JARIS_ANALYSIS_SCOPE: 'all',
       JARIS_RESULTS_PATH: resultsPath,
       JARIS_RESUME: '1',
-      JARIS_ONLY_MODELS: 'hf.co/openbmb/MiniCPM5-1B-GGUF',
+      JARIS_ONLY_MODELS: 'nemotron-3-nano:4b',
       // Marge minimale : la machine de test a peu de RAM, le modèle doit être jugé téléchargeable.
       JARIS_RAM_SAFETY_MARGIN_GB: '0.1'
     })
     assert.equal(code, 0, out)
-    const skipped = out.split('\n').find((l) => l.startsWith('##MODEL_SKIPPED## hf.co/openbmb/MiniCPM5-1B-GGUF'))
+    const skipped = out.split('\n').find((l) => l.startsWith('##MODEL_SKIPPED## nemotron-3-nano:4b'))
     assert.ok(skipped, out)
     assert.match(skipped, /téléchargement impossible : .+/, 'la raison doit suivre le nom du modèle')
-    assert.match(readFileSync(resultsPath, 'utf8'), /## Modèles non testés[\s\S]*MiniCPM5-1B-GGUF\*\* : téléchargement impossible/)
+    assert.match(readFileSync(resultsPath, 'utf8'), /## Modèles non testés[\s\S]*nemotron-3-nano:4b\*\* : téléchargement impossible/)
     // Aussi dans le fichier brut (GLM-4.6V-Flash sauté pendant la campagne de Léo sans y laisser de ligne).
     const traces = readFileSync(join(dir, 'benchmark-nouveaux-modeles.traces.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l))
-    const row = traces.find((t) => t.type === 'modèle-sauté' && t.model === 'hf.co/openbmb/MiniCPM5-1B-GGUF')
+    const row = traces.find((t) => t.type === 'modèle-sauté' && t.model === 'nemotron-3-nano:4b')
     assert.ok(row, 'modèle sauté absent du fichier brut')
     assert.match(row.reason, /téléchargement impossible : .+/)
   } finally {
@@ -583,7 +587,7 @@ test('un modèle sauté donne sa VRAIE raison, dans le suivi en direct et dans l
 
 test('reprise : un modèle déjà passé au NOUVEAU test est sauté, une ligne de l’ANCIEN test (x/6) est refaite', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'jaris-bench-'))
-  const fake = await startFakeOllama({ installed: ['ministral-3:3b', 'qwen3:1.7b', 'qwen3.5:0.8b'], answer: (_m, p) => perfectAnswer(p) })
+  const fake = await startFakeOllama({ installed: ['lfm3:1.7b', 'hf.co/IFM/K2-Horizon-0.9B-GGUF:Q4_K_M', 'hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M'], answer: (_m, p) => perfectAnswer(p) })
   try {
     const resultsPath = join(dir, 'benchmark-results.md')
     writeFileSync(
@@ -594,16 +598,16 @@ test('reprise : un modèle déjà passé au NOUVEAU test est sauté, une ligne d
         '## Conversation — appel d’outils',
         '| Modèle | Latence moyenne | Vitesse moyenne | Fiabilité |',
         '|---|---|---|---|',
-        `| ministral-3:3b | 100 ms | 50 tok/s | ${CONVERSATION_TOTAL}/${CONVERSATION_TOTAL} |`,
-        '| qwen3:1.7b | 100 ms | 50 tok/s | 6/6 |'
+        `| lfm3:1.7b | 100 ms | 50 tok/s | ${CONVERSATION_TOTAL}/${CONVERSATION_TOTAL} |`,
+        '| hf.co/IFM/K2-Horizon-0.9B-GGUF:Q4_K_M | 100 ms | 50 tok/s | 6/6 |'
       ].join('\n')
     )
     const { code, out } = await runScript({ OLLAMA_HOST: fake.host, JARIS_RESULTS_PATH: resultsPath, JARIS_RETEST_ALL: '1', JARIS_RESUME: '1' })
     assert.equal(code, 0, out)
     const testedModels = new Set(fake.requests.map((r) => r.model))
-    assert.ok(!testedModels.has('ministral-3:3b'), 'déjà passé au nouveau test : ne doit pas être refait')
-    assert.ok(testedModels.has('qwen3:1.7b'), 'une ligne de l’ancien test doit être refaite')
-    assert.ok(testedModels.has('qwen3.5:0.8b'))
+    assert.ok(!testedModels.has('lfm3:1.7b'), 'déjà passé au nouveau test : ne doit pas être refait')
+    assert.ok(testedModels.has('hf.co/IFM/K2-Horizon-0.9B-GGUF:Q4_K_M'), 'une ligne de l’ancien test doit être refaite')
+    assert.ok(testedModels.has('hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M'))
   } finally {
     fake.server.close()
     rmSync(dir, { recursive: true, force: true })
@@ -612,7 +616,7 @@ test('reprise : un modèle déjà passé au NOUVEAU test est sauté, une ligne d
 
 test('sans « tout retester », un score du test ACTUEL dispense du test ; un score de l’ancien test (sur 17) non', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'jaris-bench-'))
-  const fake = await startFakeOllama({ installed: ['ministral-3:3b', 'qwen3:1.7b', 'qwen3.5:0.8b'], answer: (_m, p) => perfectAnswer(p) })
+  const fake = await startFakeOllama({ installed: ['lfm3:1.7b', 'hf.co/IFM/K2-Horizon-0.9B-GGUF:Q4_K_M', 'hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M'], answer: (_m, p) => perfectAnswer(p) })
   try {
     const verified = join(dir, 'verified.md')
     writeFileSync(
@@ -622,15 +626,15 @@ test('sans « tout retester », un score du test ACTUEL dispense du test ; un sc
         '',
         '| Modèle | Fiabilité |',
         '|---|---|',
-        `| ministral-3:3b | ${CONVERSATION_TOTAL - 1}/${CONVERSATION_TOTAL} |`,
-        `| qwen3.5:0.8b | ${CONVERSATION_TOTAL}/${CONVERSATION_TOTAL} |`,
-        // Étape 230 : granite4.2:3b, testé à l'ancien test, doit repasser le nouveau.
-        '| qwen3:1.7b | 16/17 |'
+        `| lfm3:1.7b | ${CONVERSATION_TOTAL - 1}/${CONVERSATION_TOTAL} |`,
+        `| hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M | ${CONVERSATION_TOTAL}/${CONVERSATION_TOTAL} |`,
+        // Étape 230 : un modèle testé à l'ancien test (sur 17) doit repasser le nouveau.
+        '| hf.co/IFM/K2-Horizon-0.9B-GGUF:Q4_K_M | 16/17 |'
       ].join('\n')
     )
     const plain = await runScript({ OLLAMA_HOST: fake.host, JARIS_RESULTS_PATH: join(dir, 'a.md'), JARIS_VERIFIED_SCORES_PATH: verified })
     assert.equal(plain.code, 0, plain.out)
-    assert.deepEqual([...new Set(fake.requests.map((r) => r.model))], ['qwen3:1.7b'], 'seul le score de l’ancien test est refait')
+    assert.deepEqual([...new Set(fake.requests.map((r) => r.model))], ['hf.co/IFM/K2-Horizon-0.9B-GGUF:Q4_K_M'], 'seul le score de l’ancien test est refait')
     fake.requests.length = 0
     const all = await runScript({ OLLAMA_HOST: fake.host, JARIS_RESULTS_PATH: join(dir, 'b.md'), JARIS_VERIFIED_SCORES_PATH: verified, JARIS_RETEST_ALL: '1' })
     assert.equal(all.code, 0, all.out)
@@ -641,12 +645,14 @@ test('sans « tout retester », un score du test ACTUEL dispense du test ; un sc
   }
 })
 
-test('pendant l’analyse, TOUS les modèles peuvent déborder sur la RAM (gemma4:12b n’était jamais testé sur 8 Go)', () => {
+test('pendant l’analyse, TOUS les modèles peuvent déborder sur la RAM (gemma4:31b, hors liste de débordement, est testé sur 8 Go)', () => {
   // Test du code lui-même : simuler une carte graphique ici demanderait un faux nvidia-smi, impossible à
   // poser proprement sur la CI Windows. Réussir une question ne dépend pas du matériel, seule la durée change.
   const script = readFileSync(new URL('./benchmark-models.mjs', import.meta.url), 'utf8')
   assert.match(script, /const memBudget = Math\.max\(vramBudgetGb, ramOffloadBudgetGb\)/)
-  assert.ok(script.includes("'gemma4:12b'"), 'gemma4:12b doit rester dans la liste des modèles testés')
+  // Étape 555 : gemma4:12b (l'exemple d'origine) est retiré ; gemma4:31b n'est pas non plus dans RAM_OFFLOAD_MODELS.
+  assert.ok(script.includes("'gemma4:31b'"), 'gemma4:31b doit rester dans la liste des modèles testés')
+  assert.ok(!/const RAM_OFFLOAD_MODELS = new Set\(\[[^\]]*'gemma4:31b'/.test(script), 'gemma4:31b ne déborde sur la RAM que grâce à cette règle')
 })
 
 test('la fenêtre de contexte des questions laisse de la place aux vraies consignes et aux 15 outils', () => {
@@ -658,7 +664,7 @@ test('la fenêtre de contexte des questions laisse de la place aux vraies consig
 
 test('reprise : des scores de conversation d’une version PRÉCÉDENTE du test (même sur 17) sont refaits', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'jaris-bench-'))
-  const fake = await startFakeOllama({ installed: ['ministral-3:3b', 'qwen3:1.7b', 'qwen3.5:0.8b'], answer: (_m, p) => perfectAnswer(p) })
+  const fake = await startFakeOllama({ installed: ['lfm3:1.7b', 'hf.co/IFM/K2-Horizon-0.9B-GGUF:Q4_K_M', 'hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M'], answer: (_m, p) => perfectAnswer(p) })
   try {
     const resultsPath = join(dir, 'benchmark-results.md')
     // Le fichier réel de la première analyse de Léo : aucune ligne de version, des scores sur 17 faussés.
@@ -671,8 +677,8 @@ test('reprise : des scores de conversation d’une version PRÉCÉDENTE du test 
         '',
         '| Modèle | Latence moyenne | Vitesse moyenne | Fiabilité |',
         '|---|---|---|---|',
-        '| ministral-3:3b | 900 ms | 85.4 tok/s | 17/17 |',
-        '| qwen3.5:0.8b | 3857 ms | 151.6 tok/s | 4/17 |'
+        '| lfm3:1.7b | 900 ms | 85.4 tok/s | 17/17 |',
+        '| hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M | 3857 ms | 151.6 tok/s | 4/17 |'
       ].join('\n')
     )
     const { code, out } = await runScript({ OLLAMA_HOST: fake.host, JARIS_RESULTS_PATH: resultsPath, JARIS_RETEST_ALL: '1', JARIS_RESUME: '1' })
@@ -688,8 +694,8 @@ test('reprise : des scores de conversation d’une version PRÉCÉDENTE du test 
 test('une réponse coupée faute de place compte comme un échec, jamais comme « aucun outil » réussi', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'jaris-bench-'))
   const fake = await startFakeOllama({
-    installed: ['ministral-3:3b', 'qwen3:1.7b', 'qwen3.5:0.8b'],
-    answer: (model, prompt) => (model === 'qwen3.5:0.8b' ? 'length' : perfectAnswer(prompt))
+    installed: ['lfm3:1.7b', 'hf.co/IFM/K2-Horizon-0.9B-GGUF:Q4_K_M', 'hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M'],
+    answer: (model, prompt) => (model === 'hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M' ? 'length' : perfectAnswer(prompt))
   })
   try {
     const resultsPath = join(dir, 'benchmark-results.md')
@@ -697,7 +703,7 @@ test('une réponse coupée faute de place compte comme un échec, jamais comme �
     assert.equal(code, 0, out)
     const results = readFileSync(resultsPath, 'utf8')
     // Sans ce garde-fou, les 4 questions « sans outil » auraient été comptées justes : 4/17.
-    assert.match(results, new RegExp(`\\| qwen3\\.5:0\\.8b \\|[^\\n]*\\| 0/${CONVERSATION_TOTAL} \\|`))
+    assert.match(results, new RegExp(`\\| hf\\.co/IFM/K2-Horizon-3\\.7B-GGUF:Q4_K_M \\|[^\\n]*\\| 0/${CONVERSATION_TOTAL} \\|`))
     assert.match(results, /fenêtre de contexte pleine/)
   } finally {
     fake.server.close()
@@ -723,13 +729,13 @@ test('les vérifications jugent le fond, pas la forme (« BTC », « return », 
 test('Ollama coupé un instant : l’analyse attend son retour et note le VRAI score, jamais un faux 0', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'jaris-bench-'))
   // Les 3 premières questions tombent sur une coupure, puis Ollama répond de nouveau.
-  const fake = await startFakeOllama({ installed: ['ministral-3:3b'], answer: (_m, p) => perfectAnswer(p), dropChat: (n) => n < 3 })
+  const fake = await startFakeOllama({ installed: ['lfm3:1.7b'], answer: (_m, p) => perfectAnswer(p), dropChat: (n) => n < 3 })
   try {
     const resultsPath = join(dir, 'benchmark-results.md')
     const { code, out } = await runScript({ OLLAMA_HOST: fake.host, JARIS_RESULTS_PATH: resultsPath, JARIS_RETEST_ALL: '1' })
     assert.equal(code, 0, out)
     assert.match(out, /Ollama ne répond plus/)
-    assert.match(readFileSync(resultsPath, 'utf8'), new RegExp(`\\| ministral-3:3b \\|[^\\n]*\\| ${CONVERSATION_TOTAL}/${CONVERSATION_TOTAL} \\|`))
+    assert.match(readFileSync(resultsPath, 'utf8'), new RegExp(`\\| lfm3:1.7b \\|[^\\n]*\\| ${CONVERSATION_TOTAL}/${CONVERSATION_TOTAL} \\|`))
   } finally {
     fake.server.close()
     rmSync(dir, { recursive: true, force: true })
@@ -738,7 +744,7 @@ test('Ollama coupé un instant : l’analyse attend son retour et note le VRAI s
 
 test('Ollama qui ne revient pas : l’analyse s’arrête et n’enregistre AUCUN score pour le modèle en cours', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'jaris-bench-'))
-  const fake = await startFakeOllama({ installed: ['ministral-3:3b'], answer: (_m, p) => perfectAnswer(p), dropChat: () => true })
+  const fake = await startFakeOllama({ installed: ['lfm3:1.7b'], answer: (_m, p) => perfectAnswer(p), dropChat: () => true })
   try {
     const resultsPath = join(dir, 'benchmark-results.md')
     const { code, out } = await runScript({ OLLAMA_HOST: fake.host, JARIS_RESULTS_PATH: resultsPath, JARIS_RETEST_ALL: '1' })
@@ -750,7 +756,7 @@ test('Ollama qui ne revient pas : l’analyse s’arrête et n’enregistre AUCU
     } catch {
       // Aucun fichier écrit : c'est aussi un bon résultat.
     }
-    assert.ok(!results.includes('| ministral-3:3b |'), 'aucun faux score ne doit être enregistré')
+    assert.ok(!results.includes('| lfm3:1.7b |'), 'aucun faux score ne doit être enregistré')
   } finally {
     fake.server.close()
     rmSync(dir, { recursive: true, force: true })
@@ -759,7 +765,7 @@ test('Ollama qui ne revient pas : l’analyse s’arrête et n’enregistre AUCU
 
 test('reprise : une ligne sans AUCUNE réponse (0/17, latence « — ») est refaite, pas prise pour un score', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'jaris-bench-'))
-  const fake = await startFakeOllama({ installed: ['ministral-3:3b', 'qwen3:1.7b', 'qwen3.5:0.8b'], answer: (_m, p) => perfectAnswer(p) })
+  const fake = await startFakeOllama({ installed: ['lfm3:1.7b', 'hf.co/IFM/K2-Horizon-0.9B-GGUF:Q4_K_M', 'hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M'], answer: (_m, p) => perfectAnswer(p) })
   try {
     const resultsPath = join(dir, 'benchmark-results.md')
     // Le vrai fichier de la deuxième analyse de Léo.
@@ -772,15 +778,15 @@ test('reprise : une ligne sans AUCUNE réponse (0/17, latence « — ») est ref
         '',
         '| Modèle | Latence moyenne | Vitesse moyenne | Fiabilité |',
         '|---|---|---|---|',
-        `| ministral-3:3b | — ms | — tok/s | 0/${CONVERSATION_TOTAL} |`,
-        `| qwen3:1.7b | 900 ms | 85.4 tok/s | ${CONVERSATION_TOTAL}/${CONVERSATION_TOTAL} |`
+        `| lfm3:1.7b | — ms | — tok/s | 0/${CONVERSATION_TOTAL} |`,
+        `| hf.co/IFM/K2-Horizon-0.9B-GGUF:Q4_K_M | 900 ms | 85.4 tok/s | ${CONVERSATION_TOTAL}/${CONVERSATION_TOTAL} |`
       ].join('\n')
     )
     const { code, out } = await runScript({ OLLAMA_HOST: fake.host, JARIS_RESULTS_PATH: resultsPath, JARIS_RETEST_ALL: '1', JARIS_RESUME: '1' })
     assert.equal(code, 0, out)
     const tested = new Set(fake.requests.map((r) => r.model))
-    assert.ok(tested.has('ministral-3:3b'), 'un 0/17 sans aucune réponse doit être refait')
-    assert.ok(!tested.has('qwen3:1.7b'), 'un vrai score du test actuel est gardé')
+    assert.ok(tested.has('lfm3:1.7b'), 'un 0/17 sans aucune réponse doit être refait')
+    assert.ok(!tested.has('hf.co/IFM/K2-Horizon-0.9B-GGUF:Q4_K_M'), 'un vrai score du test actuel est gardé')
   } finally {
     fake.server.close()
     rmSync(dir, { recursive: true, force: true })
@@ -803,10 +809,10 @@ test('aucune question n’est posée avec fetch (qui abandonne au bout de 5 minu
 
 test('reprise : une mesure de code INCOMPLÈTE (3/4, une génération perdue) est refaite, une complète (4/5) est gardée', { skip: BROWSER ? false : 'aucun navigateur ici (le test de code en a besoin)' }, async () => {
   const dir = mkdtempSync(join(tmpdir(), 'jaris-bench-'))
-  const fake = await startFakeOllama({ installed: ['qwen2.5-coder:32b', 'qwen2.5-coder:7b'], answer: () => null })
+  const fake = await startFakeOllama({ installed: ['north-mini-code-1.0', 'hf.co/IFM/K2-Horizon-7B-GGUF:Q4_K_M'], answer: () => null })
   try {
     const resultsPath = join(dir, 'benchmark-results.md')
-    // Le vrai cas de Léo : qwen2.5-coder:32b n'avait passé que 2 des 3 générations.
+    // Le vrai cas de Léo : north-mini-code-1.0 n'avait passé que 2 des 3 générations.
     writeFileSync(
       resultsPath,
       [
@@ -817,8 +823,8 @@ test('reprise : une mesure de code INCOMPLÈTE (3/4, une génération perdue) es
         '',
         '| Modèle | Latence moyenne | Vitesse moyenne | Fiabilité |',
         '|---|---|---|---|',
-        '| qwen2.5-coder:32b | 271491 ms | 3.1 tok/s | 3/4 |',
-        '| qwen2.5-coder:7b | 20745 ms | 50.0 tok/s | 4/5 |'
+        '| north-mini-code-1.0 | 271491 ms | 3.1 tok/s | 3/4 |',
+        '| hf.co/IFM/K2-Horizon-7B-GGUF:Q4_K_M | 20745 ms | 50.0 tok/s | 4/5 |'
       ].join('\n')
     )
     const { code, out } = await runScript({
@@ -830,8 +836,8 @@ test('reprise : une mesure de code INCOMPLÈTE (3/4, une génération perdue) es
     })
     assert.equal(code, 0, out)
     const tested = new Set(fake.requests.map((r) => r.model))
-    assert.ok(tested.has('qwen2.5-coder:32b'), 'une mesure incomplète doit être refaite')
-    assert.ok(!tested.has('qwen2.5-coder:7b'), 'une mesure complète est gardée')
+    assert.ok(tested.has('north-mini-code-1.0'), 'une mesure incomplète doit être refaite')
+    assert.ok(!tested.has('hf.co/IFM/K2-Horizon-7B-GGUF:Q4_K_M'), 'une mesure complète est gardée')
   } finally {
     fake.server.close()
     rmSync(dir, { recursive: true, force: true })
@@ -852,11 +858,7 @@ test('chaque outil de Jaris est testé par au moins une question (5 sur 15 ne l�
   const tested = new Set(TEST_CASES.map((c) => c.expectedTool).filter(Boolean))
   const untested = TOOLS.map((t) => t.function.name).filter((name) => !tested.has(name))
   assert.deepEqual(untested, NOT_YET_IN_QUESTIONS, `outils jamais testés : ${untested.join(', ')}`)
-  // En attendant : chaque outil pas encore dans les questions a au moins une tâche du duel Agentique qui l'attend.
-  const { DUEL_AGENT_TASKS } = await import('./duel-agent-tasks.mjs')
-  for (const tool of NOT_YET_IN_QUESTIONS) {
-    assert.ok(DUEL_AGENT_TASKS.some((task) => (task.allow ?? []).includes(tool) || task.uses?.includes(tool)), `aucune tâche Agentique pour ${tool}`)
-  }
+  // Étape 555 : le duel Agentique, qui les exerçait en attendant, est retiré avec le Duel.
 })
 
 test('chaque question est posée plusieurs fois, et le total suit (26 questions × 3)', () => {
@@ -917,7 +919,7 @@ test('les nouvelles questions jugent le fond : bons arguments justes, mauvais ar
 
 test('reprise : le détail par question des modèles déjà testés est gardé dans le fichier final', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'jaris-bench-'))
-  const fake = await startFakeOllama({ installed: ['ministral-3:3b', 'qwen3:1.7b', 'qwen3.5:0.8b'], answer: (_m, p) => perfectAnswer(p) })
+  const fake = await startFakeOllama({ installed: ['lfm3:1.7b', 'hf.co/IFM/K2-Horizon-0.9B-GGUF:Q4_K_M', 'hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M'], answer: (_m, p) => perfectAnswer(p) })
   try {
     const resultsPath = join(dir, 'benchmark-results.md')
     writeFileSync(
@@ -930,21 +932,21 @@ test('reprise : le détail par question des modèles déjà testés est gardé d
         '',
         '| Modèle | Latence moyenne | Vitesse moyenne | Fiabilité |',
         '|---|---|---|---|',
-        `| ministral-3:3b | 900 ms | 85.4 tok/s | ${CONVERSATION_TOTAL - 1}/${CONVERSATION_TOTAL} |`,
+        `| lfm3:1.7b | 900 ms | 85.4 tok/s | ${CONVERSATION_TOTAL - 1}/${CONVERSATION_TOTAL} |`,
         '',
         '## Vision',
         '',
         '| Modèle | Latence moyenne | Vitesse moyenne | Fiabilité |',
         '|---|---|---|---|',
-        `| qwen3.5:4b | 900 ms | 85.4 tok/s | 19/${VISION_TOTAL} |`,
+        `| gemma4:e4b | 900 ms | 85.4 tok/s | 19/${VISION_TOTAL} |`,
         '',
         '## Détail de la conversation, modèle par modèle',
         '',
-        `### ministral-3:3b — ${CONVERSATION_TOTAL - 1}/${CONVERSATION_TOTAL}`,
+        `### lfm3:1.7b — ${CONVERSATION_TOTAL - 1}/${CONVERSATION_TOTAL}`,
         '',
         '- RATÉ 1/3 « Monte le son. » (attendu : media_control) — obtenu : media_control {"action":"play_pause"}',
         '',
-        `### qwen3.5:4b (vision) — 19/${VISION_TOTAL}`,
+        `### gemma4:e4b (vision) — 19/${VISION_TOTAL}`,
         '',
         '- RATÉ 1/2 « Quelle heure affiche l’horloge ? » — obtenu : « 14 h 47 »',
         ''
@@ -952,13 +954,13 @@ test('reprise : le détail par question des modèles déjà testés est gardé d
     )
     const { code, out } = await runScript({ OLLAMA_HOST: fake.host, JARIS_RESULTS_PATH: resultsPath, JARIS_RETEST_ALL: '1', JARIS_RESUME: '1' })
     assert.equal(code, 0, out)
-    assert.ok(!fake.requests.some((r) => r.model === 'ministral-3:3b'), 'déjà fait : pas retesté')
+    assert.ok(!fake.requests.some((r) => r.model === 'lfm3:1.7b'), 'déjà fait : pas retesté')
     const results = readFileSync(resultsPath, 'utf8')
-    assert.match(results, new RegExp(`### ministral-3:3b — ${CONVERSATION_TOTAL - 1}/${CONVERSATION_TOTAL}\\n\\n- RATÉ 1/3 « Monte le son\\. »`), 'le détail du modèle repris doit rester')
-    assert.match(results, new RegExp(`### qwen3:1\\.7b — ${CONVERSATION_TOTAL}/${CONVERSATION_TOTAL}`))
+    assert.match(results, new RegExp(`### lfm3:1.7b — ${CONVERSATION_TOTAL - 1}/${CONVERSATION_TOTAL}\\n\\n- RATÉ 1/3 « Monte le son\\. »`), 'le détail du modèle repris doit rester')
+    assert.match(results, new RegExp(`### hf\\.co/IFM/K2-Horizon-0\\.9B-GGUF:Q4_K_M — ${CONVERSATION_TOTAL}/${CONVERSATION_TOTAL}`))
     // Le détail de vision d'un modèle repris reste lui aussi (la ligne vision est sur le total du test actuel).
-    assert.match(results, new RegExp(`### qwen3\\.5:4b \\(vision\\) — 19/${VISION_TOTAL}\\n\\n- RATÉ 1/2 « Quelle heure affiche l’horloge \\? »`))
-    assert.equal((results.match(/### ministral-3:3b/g) ?? []).length, 1)
+    assert.match(results, new RegExp(`### gemma4:e4b \\(vision\\) — 19/${VISION_TOTAL}\\n\\n- RATÉ 1/2 « Quelle heure affiche l’horloge \\? »`))
+    assert.equal((results.match(/### lfm3:1\.7b/g) ?? []).length, 1)
   } finally {
     fake.server.close()
     rmSync(dir, { recursive: true, force: true })
@@ -967,22 +969,22 @@ test('reprise : le détail par question des modèles déjà testés est gardé d
 
 test('un modèle téléchargé pour le test est supprimé après ; un modèle déjà installé, jamais', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'jaris-bench-'))
-  // ministral-3:3b est déjà là (Léo s'en sert) ; qwen3:1.7b est téléchargé par le test.
-  const fake = await startFakeOllama({ installed: ['ministral-3:3b'], answer: (_m, p) => perfectAnswer(p) })
+  // lfm3:1.7b est déjà là (Léo s'en sert) ; K2 Horizon 0.9B est téléchargé par le test.
+  const fake = await startFakeOllama({ installed: ['lfm3:1.7b'], answer: (_m, p) => perfectAnswer(p) })
   try {
     const { code, out } = await runScript({
       OLLAMA_HOST: fake.host,
       JARIS_RESULTS_PATH: join(dir, 'r.md'),
       JARIS_RETEST_ALL: '1',
-      JARIS_ONLY_MODELS: 'ministral-3:3b,qwen3:1.7b',
+      JARIS_ONLY_MODELS: 'lfm3:1.7b,hf.co/IFM/K2-Horizon-0.9B-GGUF:Q4_K_M',
       JARIS_DELETE_AFTER_TEST: '1',
       JARIS_RAM_SAFETY_MARGIN_GB: '0.1',
       JARIS_DISK_SAFETY_MARGIN_GB: '0'
     })
     assert.equal(code, 0, out)
-    assert.deepEqual(fake.pulled, ['qwen3:1.7b'])
-    assert.ok(fake.requests.some((r) => r.model === 'qwen3:1.7b'), 'testé avant d’être supprimé')
-    assert.deepEqual(fake.deleted, ['qwen3:1.7b'])
+    assert.deepEqual(fake.pulled, ['hf.co/IFM/K2-Horizon-0.9B-GGUF:Q4_K_M'])
+    assert.ok(fake.requests.some((r) => r.model === 'hf.co/IFM/K2-Horizon-0.9B-GGUF:Q4_K_M'), 'testé avant d’être supprimé')
+    assert.deepEqual(fake.deleted, ['hf.co/IFM/K2-Horizon-0.9B-GGUF:Q4_K_M'])
   } finally {
     fake.server.close()
     rmSync(dir, { recursive: true, force: true })
@@ -997,9 +999,9 @@ test('Jaris lance le test en supprimant les modèles téléchargés pour lui', (
 
 test('test coupé après un téléchargement : à la reprise, ce modèle est bien supprimé, jamais pris pour un modèle de Léo', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'jaris-bench-'))
-  // Coupure précédente : qwen3:1.7b téléchargé ET testé, mais pas encore supprimé ; qwen3.5:0.8b téléchargé, pas
-  // encore testé. ministral-3:3b, lui, appartient à Léo.
-  const fake = await startFakeOllama({ installed: ['ministral-3:3b', 'qwen3:1.7b', 'qwen3.5:0.8b'], answer: (_m, p) => perfectAnswer(p) })
+  // Coupure précédente : K2 Horizon 0.9B téléchargé ET testé, mais pas encore supprimé ; K2 Horizon 3.7B téléchargé, pas
+  // encore testé. lfm3:1.7b, lui, appartient à Léo.
+  const fake = await startFakeOllama({ installed: ['lfm3:1.7b', 'hf.co/IFM/K2-Horizon-0.9B-GGUF:Q4_K_M', 'hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M'], answer: (_m, p) => perfectAnswer(p) })
   try {
     const resultsPath = join(dir, 'r.md')
     writeFileSync(
@@ -1011,21 +1013,21 @@ test('test coupé après un téléchargement : à la reprise, ce modèle est bie
         '',
         '| Modèle | Latence moyenne | Vitesse moyenne | Fiabilité |',
         '|---|---|---|---|',
-        `| qwen3:1.7b | 900 ms | 85.4 tok/s | ${CONVERSATION_TOTAL}/${CONVERSATION_TOTAL} |`
+        `| hf.co/IFM/K2-Horizon-0.9B-GGUF:Q4_K_M | 900 ms | 85.4 tok/s | ${CONVERSATION_TOTAL}/${CONVERSATION_TOTAL} |`
       ].join('\n')
     )
-    writeFileSync(`${resultsPath}.telecharges.json`, JSON.stringify(['qwen3:1.7b', 'qwen3.5:0.8b']))
+    writeFileSync(`${resultsPath}.telecharges.json`, JSON.stringify(['hf.co/IFM/K2-Horizon-0.9B-GGUF:Q4_K_M', 'hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M']))
     const { code, out } = await runScript({
       OLLAMA_HOST: fake.host,
       JARIS_RESULTS_PATH: resultsPath,
       JARIS_RETEST_ALL: '1',
       JARIS_RESUME: '1',
       JARIS_DELETE_AFTER_TEST: '1',
-      JARIS_ONLY_MODELS: 'ministral-3:3b,qwen3:1.7b,qwen3.5:0.8b'
+      JARIS_ONLY_MODELS: 'lfm3:1.7b,hf.co/IFM/K2-Horizon-0.9B-GGUF:Q4_K_M,hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M'
     })
     assert.equal(code, 0, out)
-    assert.ok(!fake.requests.some((r) => r.model === 'qwen3:1.7b'), 'déjà testé : pas retesté')
-    assert.deepEqual([...fake.deleted].sort(), ['qwen3.5:0.8b', 'qwen3:1.7b'], 'les deux modèles du test sont supprimés, jamais celui de Léo')
+    assert.ok(!fake.requests.some((r) => r.model === 'hf.co/IFM/K2-Horizon-0.9B-GGUF:Q4_K_M'), 'déjà testé : pas retesté')
+    assert.deepEqual([...fake.deleted].sort(), ['hf.co/IFM/K2-Horizon-0.9B-GGUF:Q4_K_M', 'hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M'], 'les deux modèles du test sont supprimés, jamais celui de Léo')
     assert.deepEqual(JSON.parse(readFileSync(`${resultsPath}.telecharges.json`, 'utf8')), [])
   } finally {
     fake.server.close()
@@ -1108,7 +1110,7 @@ test('vision de bout en bout : 10 lectures et 7 visées × 2, les consignes de J
     return JSON.stringify({ action: 'click', x: Math.round(((b.x + b.width / 2) / 1280) * 1000), y: Math.round(((b.y + b.height / 2) / 720) * 1000) })
   }
   const fake = await startFakeOllama({
-    installed: ['qwen3-vl:2b'],
+    installed: ['gemma4:e4b'],
     answer: (_m, prompt) => ({
       content: prompt.startsWith('Objectif : ') ? pilotAnswer(prompt) : Object.entries(VISION_ANSWERS).find(([start]) => prompt.startsWith(start))?.[1] ?? ''
     })
@@ -1120,7 +1122,7 @@ test('vision de bout en bout : 10 lectures et 7 visées × 2, les consignes de J
       JARIS_RESULTS_PATH: resultsPath,
       JARIS_ANALYSIS_SCOPE: 'vision',
       JARIS_RETEST_ALL: '1',
-      JARIS_ONLY_MODELS: 'qwen3-vl:2b'
+      JARIS_ONLY_MODELS: 'gemma4:e4b'
     })
     assert.equal(code, 0, out)
     assert.equal(fake.requests.length, VISION_TOTAL)
@@ -1136,8 +1138,8 @@ test('vision de bout en bout : 10 lectures et 7 visées × 2, les consignes de J
     }
     const results = readFileSync(resultsPath, 'utf8')
     assert.match(results, new RegExp(`Version du test de vision : ${VISION_TEST_VERSION}`))
-    assert.match(results, /\| qwen3-vl:2b \|[^\n]*\| 30\/34 \|/)
-    assert.match(results, /### qwen3-vl:2b \(vision\) — 30\/34\n\n- RATÉ 2\/2 « Quelle heure affiche l'horloge[^»]*» — obtenu : « 14 h 47 »/)
+    assert.match(results, /\| gemma4:e4b \|[^\n]*\| 30\/34 \|/)
+    assert.match(results, /### gemma4:e4b \(vision\) — 30\/34\n\n- RATÉ 2\/2 « Quelle heure affiche l'horloge[^»]*» — obtenu : « 14 h 47 »/)
     assert.match(results, /- RATÉ 2\/2 « visée recherche-a-faire — Cherche « tuto guitare » sur YouTube\. » — obtenu : dit que c’est fini alors que rien n’est fait/)
     assert.match(results, /Lecture : 18\/20 ; visée \(pilotage de l'écran\) : 12\/14\./)
     // Toutes les réponses sont recopiées, justes comprises, pour pouvoir corriger un score à la main.
@@ -1168,28 +1170,28 @@ test(
     const dir = mkdtempSync(join(tmpdir(), 'jaris-bench-'))
     const wrapper = join(dir, 'navigateur.sh')
     writeFileSync(wrapper, '#!/bin/sh\necho "[1124:ERROR] profil impossible a creer" >&2\nexit 7\n', { mode: 0o755 })
-    const fake = await startFakeOllama({ installed: ['ministral-3:3b'], answer: () => ({ content: 'Je ne sais pas.' }) })
+    const fake = await startFakeOllama({ installed: ['lfm3:1.7b'], answer: () => ({ content: 'Je ne sais pas.' }) })
     try {
       const resultsPath = join(dir, 'benchmark-results.md')
       const { code, out } = await runScript({
         OLLAMA_HOST: fake.host,
         JARIS_RESULTS_PATH: resultsPath,
         JARIS_ANALYSIS_SCOPE: 'all',
-        JARIS_ONLY_MODELS: 'ministral-3:3b',
+        JARIS_ONLY_MODELS: 'lfm3:1.7b',
         JARIS_BROWSER_PATH: wrapper,
         JARIS_RETEST_ALL: '1'
       })
       assert.equal(code, 0, out)
       assert.match(out, /^##CODE_SKIPPED## le navigateur s’est fermé dès son lancement \(code 7 : \[1124:ERROR\] profil impossible a creer\)$/m)
       const traces = readFileSync(join(dir, 'benchmark-results.traces.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l))
-      assert.ok(traces.some((t) => t.type === 'question' && t.model === 'ministral-3:3b'), 'les questions ont été jouées')
+      assert.ok(traces.some((t) => t.type === 'question' && t.model === 'lfm3:1.7b'), 'les questions ont été jouées')
       assert.ok(!traces.some((t) => t.type === 'code' || t.type === 'code-generation'), 'aucun test de code')
       // Rien d'autre à faire que le code : arrêt, comme avant (rien téléchargé, la raison dite).
       const onlyCode = await runScript({
         OLLAMA_HOST: fake.host,
         JARIS_RESULTS_PATH: join(dir, 'code.md'),
         JARIS_ANALYSIS_SCOPE: 'code',
-        JARIS_ONLY_MODELS: 'ministral-3:3b',
+        JARIS_ONLY_MODELS: 'lfm3:1.7b',
         JARIS_BROWSER_PATH: wrapper,
         JARIS_RETEST_ALL: '1'
       })
@@ -1218,14 +1220,14 @@ test(
       { mode: 0o755 }
     )
     const app = '<!DOCTYPE html><html><head><meta charset="utf-8"></head><body><button id="go">Go</button></body></html>'
-    const fake = await startFakeOllama({ installed: ['qwen2.5-coder:7b'], answer: () => ({ content: `\`\`\`html\n${app}\n\`\`\`` }) })
+    const fake = await startFakeOllama({ installed: ['hf.co/IFM/K2-Horizon-7B-GGUF:Q4_K_M'], answer: () => ({ content: `\`\`\`html\n${app}\n\`\`\`` }) })
     try {
       const resultsPath = join(dir, 'benchmark-results.md')
       const { code, out } = await runScript({
         OLLAMA_HOST: fake.host,
         JARIS_RESULTS_PATH: resultsPath,
         JARIS_ANALYSIS_SCOPE: 'code',
-        JARIS_ONLY_MODELS: 'qwen2.5-coder:7b',
+        JARIS_ONLY_MODELS: 'hf.co/IFM/K2-Horizon-7B-GGUF:Q4_K_M',
         JARIS_BROWSER_PATH: wrapper,
         // Le modèle a un score de code depuis la campagne du 05/10/2026 : on le reteste quand même.
         JARIS_RETEST_ALL: '1'
@@ -1236,7 +1238,7 @@ test(
       const generations = traces.filter((t) => t.type === 'code-generation')
       assert.equal(generations.length, 1, 'la génération faite avant la panne est écrite')
       assert.equal(generations[0].html, app)
-      assert.equal(generations[0].model, 'qwen2.5-coder:7b')
+      assert.equal(generations[0].model, 'hf.co/IFM/K2-Horizon-7B-GGUF:Q4_K_M')
       assert.ok(!traces.some((t) => t.type === 'code'), 'la vérification n’a jamais eu lieu')
     } finally {
       fake.server.close()
@@ -1250,7 +1252,7 @@ test(
 // comme rejoués. Le modèle doit rester installé jusqu'à son rejeu, et n'être supprimé qu'après.
 test('rejeu : un modèle qui a des cas à refaire n’est supprimé qu’APRÈS leur rejeu', { timeout: 240000, skip: BROWSER ? false : 'aucun navigateur ici (le test de code en a besoin)' }, async () => {
   const dir = mkdtempSync(join(tmpdir(), 'jaris-bench-'))
-  const model = 'qwen2.5-coder:7b'
+  const model = 'hf.co/IFM/K2-Horizon-7B-GGUF:Q4_K_M'
   const resultsPath = join(dir, 'r.md')
   writeFileSync(`${resultsPath}.telecharges.json`, JSON.stringify([model]))
   const codePrompt = CODE_TEST_CASES[0].prompt
@@ -1292,11 +1294,11 @@ test('rejeu : un modèle qui a des cas à refaire n’est supprimé qu’APRÈS 
 
 // Étape 317 : le 17/10/2026, les 2 applis à refaire de K2 Horizon 7B n'ont pas été rejouées : son score de code
 // (provisoire) était déjà recopié, et le rejeu ne regardait que les modèles de code ENCORE à noter. La demande à
-// refaire du même modèle, elle, l'a bien été. qwen2.5-coder:7b a un vrai 5/5 recopié : son cas coupé doit être rejoué.
+// refaire du même modèle, elle, l'a bien été. K2 Horizon 7B a un vrai 5/5 recopié : son cas coupé doit être rejoué.
 test('rejeu : un cas de code à refaire est rejoué même quand le modèle a déjà un score de code recopié', { timeout: 120000, skip: BROWSER ? false : 'aucun navigateur ici (le test de code en a besoin)' }, async () => {
   const dir = mkdtempSync(join(tmpdir(), 'jaris-bench-'))
-  const model = 'qwen2.5-coder:7b'
-  assert.match(readFileSync(new URL('./verified-tool-scores.md', import.meta.url), 'utf8'), /\| qwen2\.5-coder:7b \| 5\/5 \|/)
+  const model = 'hf.co/IFM/K2-Horizon-7B-GGUF:Q4_K_M'
+  assert.match(readFileSync(new URL('./verified-tool-scores.md', import.meta.url), 'utf8'), /\| hf\.co\/IFM\/K2-Horizon-7B-GGUF:Q4_K_M \| 5\/5 \|/)
   const testCase = CODE_TEST_CASES[0]
   writeFileSync(
     join(dir, 'r.traces.jsonl'),
@@ -1332,9 +1334,10 @@ test('rejeu : un cas de code à refaire est rejoué même quand le modèle a dé
 // Depuis l'étape 466, le test de code vaut pour TOUS les modèles (CODE_TEST_CANDIDATES), mais le rejeu ne regardait
 // que l'ancienne liste CODE_CANDIDATES : les cas coupés de qwen3.5:4b (et 10 autres) n'étaient jamais rejoués, alors
 // que Jaris les affichait « à tester ». Le cas réel : une ligne de code déjà écrite (2/5), un cas en délai dépassé.
-test('rejeu : un cas de code à refaire est rejoué pour un modèle hors de l’ancienne liste de code (qwen3.5:4b)', { timeout: 120000, skip: BROWSER ? false : 'aucun navigateur ici (le test de code en a besoin)' }, async () => {
+// Étape 555 : qwen3.5:4b est retiré de Jaris ; gemma4:e4b, lui aussi hors de CODE_CANDIDATES, prend sa place.
+test('rejeu : un cas de code à refaire est rejoué pour un modèle hors de l’ancienne liste de code (gemma4:e4b)', { timeout: 120000, skip: BROWSER ? false : 'aucun navigateur ici (le test de code en a besoin)' }, async () => {
   const dir = mkdtempSync(join(tmpdir(), 'jaris-bench-'))
-  const model = 'qwen3.5:4b'
+  const model = 'gemma4:e4b'
   const script = readFileSync(new URL('./benchmark-models.mjs', import.meta.url), 'utf8')
   const oldList = script.slice(script.indexOf('const CODE_CANDIDATES = ['), script.indexOf('\n]', script.indexOf('const CODE_CANDIDATES = [')))
   assert.ok(!oldList.includes(`'${model}'`), 'le cas de Léo : un modèle absent de l’ancienne liste de code')
@@ -1387,8 +1390,8 @@ test('rejeu : un cas de code à refaire est rejoué pour un modèle hors de l’
 // successifs avaient empêché ce rejeu ; vérifié ici d'un seul tenant : retéléchargé, ces 2 applis seulement, supprimé.
 test('rejeu : modèle supprimé, score recopié, « model not found » au 1er rejeu — retéléchargé, 2 applis rejouées, supprimé', { timeout: 120000, skip: BROWSER ? false : 'aucun navigateur ici (le test de code en a besoin)' }, async () => {
   const dir = mkdtempSync(join(tmpdir(), 'jaris-bench-'))
-  const model = 'qwen2.5-coder:7b'
-  assert.match(readFileSync(new URL('./verified-tool-scores.md', import.meta.url), 'utf8'), /\| qwen2\.5-coder:7b \| 5\/5 \|/)
+  const model = 'hf.co/IFM/K2-Horizon-7B-GGUF:Q4_K_M'
+  assert.match(readFileSync(new URL('./verified-tool-scores.md', import.meta.url), 'utf8'), /\| hf\.co\/IFM\/K2-Horizon-7B-GGUF:Q4_K_M \| 5\/5 \|/)
   const [cut1, cut2] = [CODE_TEST_CASES[2], CODE_TEST_CASES[4]]
   const rows = [{ type: 'campagne', versions: { conversation: CONVERSATION_TEST_VERSION, code: CODE_TEST_VERSION } }]
   for (const testCase of CODE_TEST_CASES) {
@@ -1475,7 +1478,7 @@ test('« model not found » : même règle dans le script et dans Jaris (hardwar
   assert.match(jaris, /\(!row\.replay \|\| MODEL_NOT_FOUND\.test\(reason\)\)/)
 })
 
-// Répétition générale du 04/10/2026 : qwen3-vl:2b a réfléchi jusqu'à remplir sa fenêtre de contexte malgré
+// Répétition générale du 04/10/2026 : gemma4:e4b a réfléchi jusqu'à remplir sa fenêtre de contexte malgré
 // `think: false`, puis n'a rien répondu. Le verdict était juste (« réponse vide ») mais n'en disait pas la cause.
 // Léo, 05/10/2026 : « bon c'est bon, faux c'est faux, et dès qu'il n'a pas eu le temps, on refait ». Vision et code
 // aussi : seuls les cas arrêtés par le délai sont rejoués, jamais une réponse fausse. Jaris lance toujours le test en
@@ -1489,14 +1492,14 @@ test('rejeu : en vision et en code, seuls les cas arrêtés par le délai sont r
     content: prompt.startsWith("Combien d'œufs") ? '6' : prompt.startsWith("Quel fichier n'a pas") ? 'Rapport annuel.docx' : prompt.startsWith("Quelle heure affiche") ? '14 h 47' : ''
   })
   const frozen = (model, prompt) =>
-    (model === 'qwen3-vl:2b' && FROZEN.some((start) => prompt.startsWith(start))) || (model === 'qwen2.5-coder:7b' && prompt.includes(codePrompt))
+    (model === 'gemma4:e4b' && FROZEN.some((start) => prompt.startsWith(start))) || (model === 'hf.co/IFM/K2-Horizon-7B-GGUF:Q4_K_M' && prompt.includes(codePrompt))
   const env = (host) => ({
     OLLAMA_HOST: host,
     JARIS_RESULTS_PATH: join(dir, 'r.md'),
     JARIS_ANALYSIS_SCOPE: 'all',
     JARIS_RETEST_ALL: '1',
     JARIS_RESUME: '1',
-    JARIS_ONLY_MODELS: 'qwen3-vl:2b,qwen2.5-coder:7b',
+    JARIS_ONLY_MODELS: 'gemma4:e4b,hf.co/IFM/K2-Horizon-7B-GGUF:Q4_K_M',
     // 0,01 min = 0,6 s au lieu de 20 min (test) et de 120 min (rejeu).
     JARIS_CALL_TIMEOUT_MIN: '0.01',
     JARIS_REPLAY_TIMEOUT_MIN: '0.01'
@@ -1504,7 +1507,7 @@ test('rejeu : en vision et en code, seuls les cas arrêtés par le délai sont r
   const tracesPath = join(dir, 'r.traces.jsonl')
   const readTraces = () => readFileSync(tracesPath, 'utf8').trim().split('\n').map((l) => JSON.parse(l))
   const userPrompt = (r) => withoutDateTimeNote(r.messages.findLast((m) => m.role === 'user').content)
-  const first = await startFakeOllama({ installed: ['qwen3-vl:2b', 'qwen2.5-coder:7b'], answer, hang: frozen })
+  const first = await startFakeOllama({ installed: ['gemma4:e4b', 'hf.co/IFM/K2-Horizon-7B-GGUF:Q4_K_M'], answer, hang: frozen })
   try {
     // 1er lancement : le modèle reste figé, même pendant le rejeu de fin de test.
     const run1 = await runScript(env(first.host))
@@ -1522,7 +1525,7 @@ test('rejeu : en vision et en code, seuls les cas arrêtés par le délai sont r
     assert.equal(traces1.filter((t) => t.type === 'code' && t.replay).length, 1, 'un autre modèle repart de zéro')
 
     // 2e lancement : le modèle répond. Seuls les 5 cas encore en délai sont rejoués.
-    const second = await startFakeOllama({ installed: ['qwen3-vl:2b', 'qwen2.5-coder:7b'], answer })
+    const second = await startFakeOllama({ installed: ['gemma4:e4b', 'hf.co/IFM/K2-Horizon-7B-GGUF:Q4_K_M'], answer })
     try {
       const { code, out } = await runScript(env(second.host))
       assert.equal(code, 0, out)
@@ -1544,7 +1547,7 @@ test('rejeu : en vision et en code, seuls les cas arrêtés par le délai sont r
       second.server.close()
     }
     // 3e lancement : plus aucun délai, plus rien à rejouer.
-    const third = await startFakeOllama({ installed: ['qwen3-vl:2b', 'qwen2.5-coder:7b'], answer })
+    const third = await startFakeOllama({ installed: ['gemma4:e4b', 'hf.co/IFM/K2-Horizon-7B-GGUF:Q4_K_M'], answer })
     try {
       const { code, out } = await runScript(env(third.host))
       assert.equal(code, 0, out)
@@ -1568,13 +1571,13 @@ test('rejeu : un code dont seule la vérification a planté est revérifié tel 
     JARIS_ANALYSIS_SCOPE: 'code',
     JARIS_RETEST_ALL: '1',
     JARIS_RESUME: '1',
-    JARIS_ONLY_MODELS: 'qwen2.5-coder:7b'
+    JARIS_ONLY_MODELS: 'hf.co/IFM/K2-Horizon-7B-GGUF:Q4_K_M'
   })
   const html =
     '<!DOCTYPE html><html><head><meta charset="utf-8"></head><body><input id="t"><button id="a">Ajouter</button><ul id="l"></ul><script>' +
     "a.onclick=()=>{const li=document.createElement('li');li.textContent=t.value;const d=document.createElement('button');d.textContent='Supprimer';d.onclick=()=>li.remove();li.appendChild(d);l.appendChild(li);t.value=''}" +
     '</script></body></html>'
-  const first = await startFakeOllama({ installed: ['qwen2.5-coder:7b'], answer: () => ({ content: '' }) })
+  const first = await startFakeOllama({ installed: ['hf.co/IFM/K2-Horizon-7B-GGUF:Q4_K_M'], answer: () => ({ content: '' }) })
   try {
     const run1 = await runScript(env(first.host))
     assert.equal(run1.code, 0, run1.out)
@@ -1583,7 +1586,7 @@ test('rejeu : un code dont seule la vérification a planté est revérifié tel 
   }
   const tracesPath = join(dir, 'r.traces.jsonl')
   // La ligne telle que la campagne l'a écrite : application écrite, vérification plantée.
-  appendFileSync(tracesPath, JSON.stringify({ type: 'code', model: 'qwen2.5-coder:7b', id: 'liste-taches', ok: false, reason: "erreur : Cannot read properties of undefined (reading 'map')", timeout: false, skipped: false, steps: [], ms: 1234, html }) + '\n')
+  appendFileSync(tracesPath, JSON.stringify({ type: 'code', model: 'hf.co/IFM/K2-Horizon-7B-GGUF:Q4_K_M', id: 'liste-taches', ok: false, reason: "erreur : Cannot read properties of undefined (reading 'map')", timeout: false, skipped: false, steps: [], ms: 1234, html }) + '\n')
   // Le modèle n'est plus installé (supprimé après le test) : il ne doit PAS être retéléchargé pour revérifier.
   const second = await startFakeOllama({ installed: [], answer: () => ({ content: '' }) })
   try {
@@ -1592,8 +1595,8 @@ test('rejeu : un code dont seule la vérification a planté est revérifié tel 
     assert.equal(second.requests.length, 0, 'aucune nouvelle génération')
     assert.deepEqual(second.pulled, [], 'aucun téléchargement pour revérifier un code déjà écrit')
     // Suivi en direct de Jaris : le rejeu se voit (avant, l'écran restait figé).
-    assert.match(out, /##MODEL_TESTING## qwen2\.5-coder:7b/)
-    assert.match(out, /##REPLAY_DONE## qwen2\.5-coder:7b 1/)
+    assert.match(out, /##MODEL_TESTING## hf\.co\/IFM\/K2-Horizon-7B-GGUF:Q4_K_M/)
+    assert.match(out, /##REPLAY_DONE## hf\.co\/IFM\/K2-Horizon-7B-GGUF:Q4_K_M 1/)
     const row = readFileSync(tracesPath, 'utf8').trim().split('\n').map((l) => JSON.parse(l)).at(-1)
     assert.equal(row.type, 'code')
     assert.ok(row.replay && row.recheck)
@@ -1609,7 +1612,7 @@ test('rejeu : un code dont seule la vérification a planté est revérifié tel 
 test('vision : une réponse coupée faute de place le dit, en lecture comme en visée', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'jaris-bench-'))
   const fake = await startFakeOllama({
-    installed: ['qwen3-vl:2b'],
+    installed: ['gemma4:e4b'],
     answer: (_m, prompt) =>
       prompt.startsWith("Quelle heure affiche l'horloge") || prompt.startsWith('Objectif : Ouvre le message de Julie.') ? 'length' : { content: '?' }
   })
@@ -1620,7 +1623,7 @@ test('vision : une réponse coupée faute de place le dit, en lecture comme en v
       JARIS_RESULTS_PATH: resultsPath,
       JARIS_ANALYSIS_SCOPE: 'vision',
       JARIS_RETEST_ALL: '1',
-      JARIS_ONLY_MODELS: 'qwen3-vl:2b'
+      JARIS_ONLY_MODELS: 'gemma4:e4b'
     })
     assert.equal(code, 0, out)
     const results = readFileSync(resultsPath, 'utf8')
@@ -1643,7 +1646,7 @@ const COUNTER_APP =
 
 test('étape 528 : réponse de code coupée = un nouvel essai avec la fenêtre doublée, comme Jaris', { timeout: 120000, skip: BROWSER ? false : 'aucun navigateur ici (le test de code en a besoin)' }, async () => {
   const dir = mkdtempSync(join(tmpdir(), 'jaris-bench-'))
-  const model = 'qwen2.5-coder:7b'
+  const model = 'hf.co/IFM/K2-Horizon-7B-GGUF:Q4_K_M'
   const testCase = CODE_TEST_CASES[0]
   let calls = 0
   const fake = await startFakeOllama({
@@ -1675,7 +1678,7 @@ test('étape 528 : réponse de code coupée = un nouvel essai avec la fenêtre d
 
 test('étape 528 : une application coupée AVANT le nouvel essai est régénérée au rejeu (une fois), pas revérifiée', { timeout: 120000, skip: BROWSER ? false : 'aucun navigateur ici (le test de code en a besoin)' }, async () => {
   const dir = mkdtempSync(join(tmpdir(), 'jaris-bench-'))
-  const model = 'qwen2.5-coder:7b'
+  const model = 'hf.co/IFM/K2-Horizon-7B-GGUF:Q4_K_M'
   const testCase = CODE_TEST_CASES[0]
   writeFileSync(
     join(dir, 'r.traces.jsonl'),
@@ -1703,7 +1706,7 @@ test('étape 528 : une application coupée AVANT le nouvel essai est régénér�
 
 test('étape 532 : une page commencée puis coupée est CONTINUÉE (fenêtre plus grande, sa partie écrite renvoyée), comme Jaris', { timeout: 120000, skip: BROWSER ? false : 'aucun navigateur ici (le test de code en a besoin)' }, async () => {
   const dir = mkdtempSync(join(tmpdir(), 'jaris-bench-'))
-  const model = 'qwen2.5-coder:7b'
+  const model = 'hf.co/IFM/K2-Horizon-7B-GGUF:Q4_K_M'
   const testCase = CODE_TEST_CASES[0]
   const fake = await startFakeOllama({ installed: [model], answer: (_m, prompt) => (prompt.includes(testCase.prompt) ? { content: '```html\n<!DOCTYPE html><html><body><div id="n">0' } : '') })
   // Le faux Ollama répond « stop » : on force « length » pour cette réponse commencée.
@@ -1762,7 +1765,7 @@ test('étape 531 : fenêtre automatique, limite et règles du code — copies id
 
 test('étape 531 : une réponse de code qui n’est PAS une page web a UNE relance avec la consigne corrective de Jaris', { timeout: 120000, skip: BROWSER ? false : 'aucun navigateur ici (le test de code en a besoin)' }, async () => {
   const dir = mkdtempSync(join(tmpdir(), 'jaris-bench-'))
-  const model = 'qwen2.5-coder:7b'
+  const model = 'hf.co/IFM/K2-Horizon-7B-GGUF:Q4_K_M'
   const testCase = CODE_TEST_CASES[0]
   let calls = 0
   const fake = await startFakeOllama({
@@ -1790,12 +1793,12 @@ test('étape 531 : une réponse de code qui n’est PAS une page web a UNE relan
 test('étape 531 : lecture d’écran — la réflexion fuitée est retirée avant d’être jugée, comme describeImage', { timeout: 240000 }, async () => {
   const dir = mkdtempSync(join(tmpdir(), 'jaris-bench-'))
   const fake = await startFakeOllama({
-    installed: ['qwen3-vl:2b'],
+    installed: ['gemma4:e4b'],
     // La réflexion cite un MAUVAIS nombre ; la vraie réponse, après « </think> », est juste.
     answer: (_m, prompt) => ({ content: prompt.startsWith("Combien d'œufs") ? 'Je compte… peut-être 4 ?</think>6' : 'je ne sais pas' })
   })
   try {
-    const { code, out } = await runScript({ OLLAMA_HOST: fake.host, JARIS_RESULTS_PATH: join(dir, 'r.md'), JARIS_ANALYSIS_SCOPE: 'vision', JARIS_RETEST_ALL: '1', JARIS_ONLY_MODELS: 'qwen3-vl:2b' })
+    const { code, out } = await runScript({ OLLAMA_HOST: fake.host, JARIS_RESULTS_PATH: join(dir, 'r.md'), JARIS_ANALYSIS_SCOPE: 'vision', JARIS_RETEST_ALL: '1', JARIS_ONLY_MODELS: 'gemma4:e4b' })
     assert.equal(code, 0, out)
     const eggs = readFileSync(join(dir, 'r.traces.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l)).filter((t) => t.type === 'vision' && /Combien d'œufs/.test(t.prompt ?? ''))
     assert.ok(eggs.length >= 1)

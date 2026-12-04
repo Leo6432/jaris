@@ -312,9 +312,7 @@ export const CODE_TOTAL = CODE_TEST_CASES.length
 export const CODE_CTX_RETRY = 3
 export const CODE_CASES_TO_REDO = [
   ['inkling-2-mini:26b-a5b-iq4_NL', 'addition'],
-  ['inkling-2-mini:26b-a5b-iq4_NL', 'liste-taches'],
-  ['hf.co/XHToken/Spark-X2.6-4B-GGUF:Q4_K_M', 'convertisseur'],
-  ['qwen3-vl:2b', 'liste-taches']
+  ['inkling-2-mini:26b-a5b-iq4_NL', 'liste-taches']
 ]
 /** Réponse vide (réflexion fuitée retirée) et coupée par la fenêtre : Jaris réessaie avec une fenêtre doublée. */
 export function codeNeedsLargerCtx(data) {

@@ -397,13 +397,14 @@ function fakeSafeStorage() {
 function loadSecrets(dataRoot, fsPromises) {
   const atomicFile = loadAtomicFile(fsPromises)
   const common = { electron: { safeStorage: fakeSafeStorage() }, 'fs/promises': fsPromises, path: nodePath, './atomicFile': atomicFile, './dataLocation': { getDataRoot: () => dataRoot } }
-  return { github: loadTsModule('electron/services/github.ts', common), claude: loadTsModule('electron/services/claudeKey.ts', common) }
+  // Étape 555 : la clé Claude (juge des duels) est retirée avec le Duel ; le jeton GitHub garde ces gardes.
+  return { github: loadTsModule('electron/services/github.ts', common) }
 }
 
-test('jeton GitHub et clé Claude : une coupure en pleine écriture laisse l’ancien intact', async (t) => {
+test('jeton GitHub : une coupure en pleine écriture laisse l’ancien intact', async (t) => {
   const dataRoot = tempDir(t)
   const { faults, fsPromises } = faultyFsPromises()
-  const { github, claude } = loadSecrets(dataRoot, fsPromises)
+  const { github } = loadSecrets(dataRoot, fsPromises)
 
   await github.saveGithubToken({ token: 'gho_a', refreshToken: 'ghr_a', expiresAt: 1 })
   faults.cutWrite = true
@@ -412,37 +413,28 @@ test('jeton GitHub et clé Claude : une coupure en pleine écriture laisse l’a
   // Des octets quelconques (le chiffrement de Windows) passent tels quels, sans réencodage.
   await github.saveGithubToken({ token: 'gho_c', refreshToken: 'ghr_c', expiresAt: 3 })
   assert.equal((await github.readGithubToken()).token, 'gho_c')
-
-  const first = `sk-ant-${'a'.repeat(30)}`
-  await claude.saveClaudeKey(first)
-  faults.cutWrite = true
-  await assert.rejects(claude.saveClaudeKey(`sk-ant-${'b'.repeat(30)}`), /EIO/)
-  assert.equal(await claude.loadClaudeKey(), first, 'clé tronquée : perdue')
 })
 
-// Relecture adverse : « Effacer » la clé Claude (ou se déconnecter de GitHub) pendant un enregistrement retardé par
-// un antivirus (renommage réessayé) effaçait AVANT le renommage — qui faisait ensuite revenir la clé effacée.
-test('effacer la clé Claude, le jeton GitHub ou la trace pendant un enregistrement retardé : rien ne revient', async (t) => {
+// Relecture adverse : se déconnecter de GitHub pendant un enregistrement retardé par un antivirus (renommage réessayé)
+// effaçait AVANT le renommage — qui faisait ensuite revenir le jeton effacé.
+test('effacer le jeton GitHub ou la trace pendant un enregistrement retardé : rien ne revient', async (t) => {
   const dataRoot = tempDir(t)
   const { faults, fsPromises } = faultyFsPromises()
-  const { github, claude } = loadSecrets(dataRoot, fsPromises)
-  const keyFile = join(dataRoot, 'claude-key.bin')
+  const { github } = loadSecrets(dataRoot, fsPromises)
   const tokenFile = join(dataRoot, 'github-token.bin')
   const recordFile = join(dataRoot, 'github-connection.json')
-  for (const file of [keyFile, tokenFile, recordFile]) faults.refuseRename.set(file, 2)
+  for (const file of [tokenFile, recordFile]) faults.refuseRename.set(file, 2)
 
   const saving = [
-    claude.saveClaudeKey(`sk-ant-${'a'.repeat(30)}`),
     github.saveGithubToken({ token: 'gho_a', refreshToken: 'ghr_a', expiresAt: 1 }),
     github.writeConnectionRecord({ connectedAt: 1, login: 'leo', memoryOnly: false, rejectedAt: null })
   ]
   await new Promise((resolve) => setTimeout(resolve, 10)) // les renommages sont refusés une première fois
-  await Promise.all([claude.clearClaudeKey(), github.clearGithubToken(), github.clearConnectionRecord()])
+  await Promise.all([github.clearGithubToken(), github.clearConnectionRecord()])
   await Promise.all(saving)
-  assert.equal(await claude.loadClaudeKey(), null, 'la clé effacée est revenue')
   assert.equal((await github.readGithubToken()).token, null, 'le jeton effacé est revenu')
   assert.equal(await github.readConnectionRecord(), null, 'la trace effacée est revenue')
-  for (const file of [keyFile, tokenFile, recordFile]) assert.equal(existsSync(file), false, file)
+  for (const file of [tokenFile, recordFile]) assert.equal(existsSync(file), false, file)
 })
 
 test('trace de connexion GitHub : un échec d’écriture ne fait pas échouer la connexion, mais il laisse une trace', async (t) => {
@@ -460,8 +452,8 @@ test('trace de connexion GitHub : un échec d’écriture ne fait pas échouer l
   assert.match(String(logged.mock.calls[0].arguments[0]), /\[github\]/)
 })
 
-test('jeton GitHub, clé Claude, téléphones : plus jamais écrits directement par-dessus leur fichier', () => {
-  for (const name of ['github', 'claudeKey', 'phoneDevices']) {
+test('jeton GitHub, téléphones : plus jamais écrits directement par-dessus leur fichier', () => {
+  for (const name of ['github', 'phoneDevices']) {
     const source = readFileSync(new URL(`../electron/services/${name}.ts`, import.meta.url), 'utf8')
     assert.ok(!/\bwriteFile\(/.test(source), `${name}.ts écrit encore par-dessus un fichier (writeFile) au lieu de writeFileAtomic`)
     assert.ok(source.includes('writeFileAtomic('), `${name}.ts doit écrire d’un seul tenant (writeFileAtomic)`)

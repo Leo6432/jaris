@@ -1,4 +1,4 @@
-import { app, clipboard, dialog, ipcMain, nativeImage, nativeTheme, powerSaveBlocker, safeStorage, session, shell, BrowserWindow, globalShortcut, screen, Tray, Menu, Notification } from 'electron'
+import { app, clipboard, dialog, ipcMain, nativeImage, nativeTheme, safeStorage, session, shell, BrowserWindow, globalShortcut, screen, Tray, Menu, Notification } from 'electron'
 // Étape 143 : EN PREMIER — redirige le dossier interne de Chromium et les données vers le dossier de Jaris
 // (installé sur D, ou déplacé) avant que quoi que ce soit ne calcule un chemin ou ne prenne le verrou d'instance.
 import { PHONE_TUNNEL_DIR, cleanupStaleChromiumData, getMissingStorageRoot } from './services/storageRoot'
@@ -36,10 +36,10 @@ import {
   listGeneratedVideos,
   readGeneratedVideo
 } from './services/videoGenerator'
-import { removeLeftoverMontage, removeLeftoverSearxng, removeLeftoverTerminalBench, removeLeftoverVideoDuel } from './services/legacyCleanup'
+import { removeLeftoverClaudeKey, removeLeftoverMontage, removeLeftoverSearxng, removeLeftoverTerminalBench, removeLeftoverVideoDuel } from './services/legacyCleanup'
 import { spawn } from 'child_process'
 import { basename, extname, join } from 'path'
-import { copyFile, mkdtemp, readdir, readFile, rm, writeFile } from 'fs/promises'
+import { copyFile, mkdtemp, readFile, rm, writeFile } from 'fs/promises'
 import { decodePngDataUrl, defaultImageFileName, withPngExtension } from './services/imageSave'
 import {
   ensureOllamaRunning,
@@ -86,56 +86,11 @@ import {
   getMyModelPicks,
   isUnusedInstalledModel,
   setOllamaVersionSource,
-  setDuelStrengthSource,
-  setDuelProbability,
   setLocalSpeedResolver,
   setModelsRemoteSource,
   setMemoryModeSource,
   detectGpu
 } from './services/hardwareScan'
-import { buildDuelVotesExport, defaultDuelExportName, getRankingVotes, loadDuelReviews, loadDuelVotes, loadSharedDuelVotes } from './services/duelStore'
-import { claudeKeyStatus, cleanClaudeKey, clearClaudeKey, saveClaudeKey } from './services/claudeKey'
-import { checkClaudeKey } from './services/duelJudge'
-import {
-  abortDuel,
-  askDuel,
-  adviseDuel,
-  startDuelAutoVote,
-  stopDuelAutoVote,
-  askDuelImage,
-  closeDuel,
-  deleteDuelModels,
-  duelAudio,
-  decideDuelReviewFromScreen,
-  deleteDuelHistory,
-  duelReviews,
-  duelHistory,
-  duelHistoryApp,
-  duelHistoryCode,
-  duelExportFile,
-  duelSideCode,
-  duelRankings,
-  startDuelBatch,
-  openBatchRound,
-  closeBatchRound,
-  endDuel,
-  moveDuelSeries,
-  getDuelView,
-  planDuel,
-  retryDuel,
-  swapDuelModel,
-  writeNowDuel,
-  runDuelB,
-  followUpDuel,
-  setDuelEnvironment,
-  skipDuel,
-  nextDuel,
-  startDuel,
-  restoreDuelSeries,
-  stopDuelRun,
-  voteDuel
-} from './services/duelSession'
-import { inDuelPool, isDuelCategory, isDuelOutcome, isDuelSeriesCount, rankDuels, switchProbability, type DuelCategory, type DuelPool } from '../shared/duel'
 import { setModelsDirSource, setVramSource } from './services/systemResources'
 import { getRuntimeSetupStatus, runFirstRunSetup } from './services/firstRunSetup'
 import { restoreReminders } from './services/reminders'
@@ -208,7 +163,6 @@ import {
 import { appendJournal, getJournalPath } from './services/requestJournal'
 import { getProfile, patchProfile, saveProfile } from './services/profileStore'
 import { setPilotWindowHooks } from './services/pilotWindows'
-import { captureScreenJpegBase64 } from './services/vision'
 import { DOCUMENT_EXTENSIONS, extractDocumentFromBytes, extractDocumentText, isDocumentName, type DocumentText } from './services/documentText'
 import {
   getLaunchAtStartup,
@@ -245,7 +199,6 @@ import {
   type PickedChatDocument,
   type PickedChatFile,
   type SaveImageResult,
-  type DuelExportResult,
   type TestResultsExportResult,
   type SpeedExportResult,
   type Profile,
@@ -286,33 +239,6 @@ const gotSingleInstanceLock = app.requestSingleInstanceLock()
 if (gotSingleInstanceLock) startErrorReports()
 // Étape 312 : les choix de modèles écartent ce que la version d'Ollama installée ne sait pas charger (K2 Horizon).
 setOllamaVersionSource(() => getLocalOllamaVersion())
-// Étape 355 : la force que les votes des duels donnent aux modèles remplace leur note d'Artificial Analysis. Recalculée
-// seulement quand les votes changent (le choix des modèles la demande à chaque calcul).
-let duelStrengthCache: { votes: unknown; byCategory: Map<string, ReturnType<typeof rankDuels>> } | null = null
-// Étape 504 : par groupe de votes (DuelPool) — `actions` réunit Discussion et Agentique pour Moyen et Élevé.
-setDuelStrengthSource((pool: DuelPool) => {
-  const votes = getRankingVotes()
-  if (duelStrengthCache?.votes !== votes) duelStrengthCache = { votes, byCategory: new Map() }
-  let standings = duelStrengthCache.byCategory.get(pool)
-  if (!standings) {
-    standings = rankDuels(votes.filter((v) => inDuelPool(v.category, pool)))
-    duelStrengthCache.byCategory.set(pool, standings)
-  }
-  return standings
-})
-// Étape 360 : un challenger ne remplace le modèle en service que s'il a plus de 95 % de chances d'être meilleur.
-// Étape 361 : probabilité calculée avec l'a priori prudent de la décision (switchProbability), sur les votes de la
-// catégorie, mise en cache par jeu de votes comme la force.
-let switchCache: { votes: unknown; results: Map<string, number | null> } | null = null
-setDuelProbability((pool, challenger, incumbent) => {
-  const votes = getRankingVotes()
-  if (switchCache?.votes !== votes) switchCache = { votes, results: new Map() }
-  const key = `${pool}\u0000${challenger}\u0000${incumbent}`
-  if (!switchCache.results.has(key)) {
-    switchCache.results.set(key, switchProbability(votes.filter((v) => inDuelPool(v.category, pool)), challenger, incumbent))
-  }
-  return switchCache.results.get(key) ?? null
-})
 // Étape 514 : la vitesse d'un modèle vient du test de vitesse (speedTest.ts, mêmes questions pour tous), plus de
 // chaque réponse ; c'est la seule vitesse que Faible et Moyen regardent (étape 498 : plus de vitesse publiée).
 // Étape 389 : aucune limite d'attente du premier fragment (voir setChatDispatcher). Une heure, pas l'infini : un Ollama
@@ -968,9 +894,8 @@ function hasWidgetToShow(): boolean {
 
 /** Code, Image et Vidéo (étapes 200 et 203) n'ont pas de widget : ce sont des écrans de travail. */
 function modeWithoutWidget(): boolean {
-  // Étape 355 : le Duel non plus — on y compare des modèles, Jaris n'y répond pas lui-même.
   // Le Classement non plus : un tableau à lire.
-  return activeMode === 'code' || activeMode === 'image' || activeMode === 'video' || activeMode === 'duel' || activeMode === 'ranking'
+  return activeMode === 'code' || activeMode === 'image' || activeMode === 'video' || activeMode === 'ranking'
 }
 
 /** Délai avant d'afficher le widget après une perte de focus : juste le temps que Windows finisse la bascule. */
@@ -1217,16 +1142,6 @@ function refreshTrayMenu(): void {
 }
 
 /** Envoie un évènement du pipeline vocal à toutes les fenêtres actuellement ouvertes (réglages et/ou widget). */
-/**
- * Étape 476 : les images proposées du Duel Vision, lues ici — l'écran (file:// en production) ne pourrait ni les relire
- * par fetch ni les redessiner sans « salir » son canevas. Livrées avec l'appli (extraResources). Étape 484 : aussi pour
- * les séries Vision.
- */
-async function readVisionSamples(): Promise<PickedImageFile[]> {
-  const folder = join(resourcesRoot(), 'scripts', 'duel-vision')
-  const names = (await readdir(folder)).filter((name) => name.toLowerCase().endsWith('.jpg')).sort()
-  return Promise.all(names.map(async (name) => ({ name, type: 'image/jpeg', base64: (await readFile(join(folder, name))).toString('base64') })))
-}
 
 function broadcast(channel: string, payload?: unknown): void {
   if (channel === IPC_CHANNELS.log) console.log('[jaris]', payload)
@@ -1465,7 +1380,7 @@ const STARTUP_ENGINE_CONFIRM_MS = 10_000
  */
 async function warmUpConversationModel(): Promise<boolean> {
   const profile = await getProfile()
-  // Étape 355 : les modèles de la voix quand les duels « Vocal » en ont choisi d'autres que ceux du Chat.
+  // Le modèle choisi à la main pour la voix, sinon le palier rapide.
   const model = profile?.modelChoices?.voice || profile?.models?.flash
   if (!model) return false
   // Fenêtre automatique (ollama.ts) : la même que la première vraie demande.
@@ -1892,6 +1807,8 @@ app.whenReady().then(async () => {
   // Étape 353 : le test Terminal-Bench est retiré ; Harbor, ses tâches et les images Docker de ses tâches ne servent
   // plus. Ses résultats restent.
   void removeLeftoverTerminalBench(getDataRoot()).catch(() => {})
+  // Étape 555 : la clé API Claude du juge des duels (Duel retiré).
+  void removeLeftoverClaudeKey(getDataRoot())
   registerPreviewHandler()
 
   // Accorde sans demander le micro (noms des périphériques, Options → Voix) et le plein écran (lecteur vidéo) ;
@@ -2033,10 +1950,6 @@ app.whenReady().then(async () => {
     applyListeningForActiveMode()
   })
 
-  // Étape 355 — le Duel. Ce qui vient de l'écran est revérifié ici (catégorie, issue du vote, taille de session).
-  // Étape 382 : une série de duels tourne toute une nuit — le PC ne doit pas se mettre en veille (l'écran, lui, peut
-  // s'éteindre). Même blocage que le test des modèles (benchmarkRunner.ts).
-  let seriesAwake: number | null = null
   // Étape 437 : la page Machine suit son état partout (pastille de la barre d'icônes, page elle-même) ; un test de
   // modèles en cours a choisi sa machine au départ, elle ne change pas sous ses pieds.
   setMachineBusySource(() => (isModelTestRunning() ? 'test' : null))
@@ -2045,41 +1958,6 @@ app.whenReady().then(async () => {
   // Étape 536 : en « Le plus de modèles », la mémoire libre de la carte ne fait plus prendre un modèle plus petit.
   setMemoryModeSource(async () => (await getProfile())?.memoryMode ?? 'balanced')
   onMachineChanged((view) => broadcast(IPC_CHANNELS.machineChanged, view))
-  setDuelEnvironment({
-    onReminderFire: fireReminder,
-    // Étape 484 : les séries Vision tirent leurs images parmi les images proposées (les mêmes que l'écran).
-    visionSamples: () => readVisionSamples(),
-    emit: (view) => broadcast(IPC_CHANNELS.duelChanged, view),
-    keepAwake: (on) => {
-      if (on && seriesAwake === null) seriesAwake = powerSaveBlocker.start('prevent-app-suspension')
-      else if (!on && seriesAwake !== null) {
-        if (powerSaveBlocker.isStarted(seriesAwake)) powerSaveBlocker.stop(seriesAwake)
-        seriesAwake = null
-      }
-    },
-    // Étape 399 : les fenêtres de Jaris sont retirées de la capture le temps de la prendre (sous Windows 10 2004 et
-    // plus, setContentProtection les exclut des captures) : Claude doit voir ce que les modèles ont fait, pas Jaris.
-    captureScreen: async () => {
-      const ours = [fullWindow, widgetWindow].filter((w): w is BrowserWindow => !!w && !w.isDestroyed())
-      ours.forEach((w) => w.setContentProtection(true))
-      try {
-        await new Promise((resolve) => setTimeout(resolve, 150))
-        return await captureScreenJpegBase64()
-      } catch (err) {
-        console.error('[jaris] Capture pour Claude impossible :', err)
-        return null
-      } finally {
-        if (fullWindow && !fullWindow.isDestroyed()) fullWindow.setContentProtection(false)
-        // Le widget reprend l'état que lui donne le pilotage d'écran (protégé seulement pendant un pilotage).
-        applyPilotWidgetGuard()
-      }
-    }
-  })
-  void loadDuelVotes()
-  void loadDuelReviews()
-  // Étape 382 : une série de duels interrompue (Windows redémarré, Jaris fermé) reprend là où elle s'était arrêtée.
-  void restoreDuelSeries().catch((err) => console.error('[jaris] Série de duels non reprise :', err))
-  void loadSharedDuelVotes(join(resourcesRoot(), 'scripts', 'shared-duel-votes.json'))
   void loadModelSpeeds()
   // Étape 418 : les serveurs MCP de Léo, branchés en arrière-plan (un serveur lent ne retarde jamais Jaris).
   setMcpChangeListener(() => void listMcpServers().then((servers) => broadcast(IPC_CHANNELS.mcpChanged, servers)))
@@ -2103,99 +1981,7 @@ app.whenReady().then(async () => {
   ipcMain.handle(IPC_CHANNELS.mcpCatalogAdd, (_event, id: unknown) => addCatalogServer(id))
   ipcMain.handle(IPC_CHANNELS.mcpSignIn, (_event, id: unknown) => signInMcpServer(id))
   ipcMain.handle(IPC_CHANNELS.mcpCancelSignIn, (_event, id: unknown) => cancelMcpSignIn(id))
-  const duelCategory = (value: unknown): DuelCategory => {
-    if (!isDuelCategory(value)) throw new Error(t('duel.error.badRequest'))
-    return value
-  }
-  ipcMain.handle(IPC_CHANNELS.duelPlan, (_event, category: unknown) => planDuel(duelCategory(category)))
-  ipcMain.handle(IPC_CHANNELS.duelStart, (_event, category: unknown, pick: unknown, series: unknown, judged: unknown, judgeScreens: unknown, spokenAnswers: unknown) => {
-    // Étape 382 : une série de duels Code — le nombre de duels par modèle (revérifié par startDuel).
-    if (series !== undefined && series !== null && !isDuelSeriesCount(series)) throw new Error(t('duel.error.badRequest'))
-    // Étape 399 : duels Conversation jugés par Claude — le nombre de duels par modèle (revérifié par startDuel).
-    if (judged !== undefined && judged !== null && !isDuelSeriesCount(judged)) throw new Error(t('duel.error.badRequest'))
-    const perModel = typeof series === 'number' ? series : undefined
-    const judgePerModel = typeof judged === 'number' ? judged : undefined
-    // Étape 399 : montrer l'écran à Claude (captures) — un booléen, rien d'autre.
-    const screens = judgeScreens === true
-    // Étape 504 : Discussion lue à voix haute (l'ancien duel Vocal) — un booléen, rien d'autre (revérifié par startDuel).
-    const spoken = spokenAnswers === true
-    // Un nombre (modèles au hasard) ou, étape 363, la liste des modèles choisis à la main — revérifiée par startDuel.
-    if (Array.isArray(pick)) {
-      if (pick.length > 200 || !pick.every((m) => typeof m === 'string' && m.length > 0 && m.length <= 200)) {
-        throw new Error(t('duel.error.badRequest'))
-      }
-      return startDuel(duelCategory(category), pick as string[], perModel, judgePerModel, screens, spoken)
-    }
-    if (typeof pick !== 'number' || !Number.isInteger(pick) || pick < 2 || pick > 6) throw new Error(t('duel.error.badRequest'))
-    return startDuel(duelCategory(category), pick, perModel, judgePerModel, screens, spoken)
-  })
-  // Étape 399 : la clé API Claude (jamais renvoyée à l'écran : seulement « enregistrée » et ses 4 derniers caractères).
-  ipcMain.handle(IPC_CHANNELS.claudeKeyStatus, () => claudeKeyStatus())
-  ipcMain.handle(IPC_CHANNELS.claudeKeySave, async (_event, value: unknown) => {
-    const key = cleanClaudeKey(value)
-    if (!key) throw new Error(t('judge.error.keyFormat'))
-    const problem = await checkClaudeKey(key)
-    if (problem) throw new Error(problem)
-    await saveClaudeKey(key)
-    return claudeKeyStatus()
-  })
-  ipcMain.handle(IPC_CHANNELS.claudeKeyClear, async () => {
-    await clearClaudeKey()
-    return claudeKeyStatus()
-  })
-  ipcMain.handle(IPC_CHANNELS.duelReviews, () => duelReviews())
-  ipcMain.handle(IPC_CHANNELS.duelReviewDecide, (_event, id: unknown, accept: unknown) => decideDuelReviewFromScreen(id, accept))
-  ipcMain.handle(IPC_CHANNELS.duelAsk, (_event, prompt: unknown) => {
-    if (typeof prompt !== 'string' || prompt.length > 20_000) throw new Error(t('duel.error.badRequest'))
-    // Comme toute nouvelle demande (étape 324) : la mémoire automatique ne doit pas occuper Ollama pendant le tour d'un
-    // modèle — elle le ralentirait, et seulement lui, au détriment de la comparaison.
-    cancelMemoryExtraction()
-    return askDuel(prompt)
-  })
-  // Étape 475 : l'image du Duel Vision, revérifiée par askDuelImage (base64 seulement, taille bornée).
-  ipcMain.handle(IPC_CHANNELS.duelAskImage, (_event, image: unknown) => {
-    cancelMemoryExtraction()
-    return askDuelImage(image)
-  })
-  ipcMain.handle(IPC_CHANNELS.duelAdvice, (_event, model: unknown, effort: unknown) => adviseDuel(model, effort))
-  ipcMain.handle(IPC_CHANNELS.duelAutoVote, (_event, model: unknown, effort: unknown) => startDuelAutoVote(model, effort))
-  ipcMain.handle(IPC_CHANNELS.duelAutoVoteStop, () => stopDuelAutoVote())
-  // Étape 476 : les images proposées du Duel Vision (voir readVisionSamples).
-  ipcMain.handle(IPC_CHANNELS.duelVisionSamples, (): Promise<PickedImageFile[]> => readVisionSamples())
-  ipcMain.handle(IPC_CHANNELS.duelRunB, () => {
-    cancelMemoryExtraction()
-    return runDuelB()
-  })
-  ipcMain.handle(IPC_CHANNELS.duelFollowUp, (_event, message: unknown) => {
-    cancelMemoryExtraction()
-    return followUpDuel(message)
-  })
-  ipcMain.handle(IPC_CHANNELS.duelStop, () => stopDuelRun())
-  ipcMain.handle(IPC_CHANNELS.duelVote, (_event, outcome: unknown) => {
-    if (!isDuelOutcome(outcome)) throw new Error(t('duel.error.badRequest'))
-    return voteDuel(outcome)
-  })
-  ipcMain.handle(IPC_CHANNELS.duelEnd, (_event, force: unknown) => endDuel(force === true))
-  ipcMain.handle(IPC_CHANNELS.duelSeriesMove, () => moveDuelSeries())
-  ipcMain.handle(IPC_CHANNELS.duelClose, () => closeDuel())
-  ipcMain.handle(IPC_CHANNELS.duelState, () => getDuelView())
-  ipcMain.handle(IPC_CHANNELS.duelAudio, (_event, side: unknown) => (side === 'a' || side === 'b' ? duelAudio(side) : null))
-  ipcMain.handle(IPC_CHANNELS.duelDeleteModels, (_event, models: unknown) => {
-    if (!Array.isArray(models) || !models.every((m) => typeof m === 'string')) throw new Error(t('duel.error.badRequest'))
-    return deleteDuelModels(models)
-  })
-  ipcMain.handle(IPC_CHANNELS.duelRankings, () => duelRankings())
-  // Étape 381 : plusieurs duels Code d'un coup (revérifiés par startDuelBatch).
-  ipcMain.handle(IPC_CHANNELS.duelBatchStart, (_event, prompts: unknown) => {
-    if (!Array.isArray(prompts) || prompts.length > 50) throw new Error(t('duel.error.badRequest'))
-    return startDuelBatch(prompts)
-  })
-  ipcMain.handle(IPC_CHANNELS.duelBatchOpen, (_event, number: unknown) => {
-    if (typeof number !== 'number' || !Number.isInteger(number)) throw new Error(t('duel.error.badRequest'))
-    return openBatchRound(number)
-  })
-  ipcMain.handle(IPC_CHANNELS.duelBatchClose, () => closeBatchRound())
-  // Étape 437 : la page Machine (réglages revérifiés par connectMachine ; un test ou un duel en cours la fait attendre).
+  // Étape 437 : la page Machine (réglages revérifiés par connectMachine ; un test de modèles en cours la fait attendre).
   // Étape 541 : tâches planifiées. Ce que l'écran envoie est revérifié ici (parseTaskDraft), jamais cru tel quel.
   ipcMain.handle(IPC_CHANNELS.scheduledTasksList, () => scheduledTasksView())
   ipcMain.handle(IPC_CHANNELS.scheduledTasksSave, async (_event, draft: unknown) => {
@@ -2216,87 +2002,6 @@ app.whenReady().then(async () => {
   ipcMain.handle(IPC_CHANNELS.machineGet, () => loadMachineView())
   ipcMain.handle(IPC_CHANNELS.machineConnect, (_event, settings: unknown) => connectMachine(settings))
   ipcMain.handle(IPC_CHANNELS.machineDisconnect, () => disconnectMachine())
-  ipcMain.handle(IPC_CHANNELS.duelHistory, () => duelHistory())
-  ipcMain.handle(IPC_CHANNELS.duelHistoryDelete, (_event, which: unknown) => deleteDuelHistory(which))
-  // Étape 362 : « Télécharger les votes ». Même garde dialogOpen que les autres « Enregistrer sous » (étape 93).
-  ipcMain.handle(IPC_CHANNELS.duelExportVotes, async (): Promise<DuelExportResult> => {
-    const now = new Date()
-    const dialogOptions = {
-      title: t('main.dialog.saveVotes'),
-      defaultPath: join(app.getPath('documents'), defaultDuelExportName(now)),
-      filters: [{ name: t('main.dialog.votesFilter'), extensions: ['json'] }]
-    }
-    dialogOpen = true
-    let target: string | undefined
-    try {
-      const result = fullWindow ? await dialog.showSaveDialog(fullWindow, dialogOptions) : await dialog.showSaveDialog(dialogOptions)
-      target = result.canceled ? undefined : result.filePath
-    } finally {
-      dialogOpen = false
-    }
-    if (!target) return { saved: false }
-    try {
-      const { json, count } = await buildDuelVotesExport(app.getVersion(), now)
-      await writeFile(/\.json$/i.test(target) ? target : `${target}.json`, json, 'utf8')
-      return { saved: true, count }
-    } catch (err) {
-      return { saved: false, error: t('main.saveVotesFailed', { error: err instanceof Error ? err.message : String(err) }) }
-    }
-  })
-  ipcMain.handle(IPC_CHANNELS.duelHistoryApp, (_event, voteId: unknown, side: unknown) => {
-    if (typeof voteId !== 'string' || (side !== 'a' && side !== 'b')) throw new Error(t('duel.error.badRequest'))
-    return duelHistoryApp(voteId, side)
-  })
-  ipcMain.handle(IPC_CHANNELS.duelHistoryCode, (_event, voteId: unknown, side: unknown) => {
-    if (typeof voteId !== 'string' || (side !== 'a' && side !== 'b')) throw new Error(t('duel.error.badRequest'))
-    return duelHistoryCode(voteId, side)
-  })
-  // Étape 458 : un duel en un fichier (demande + code des deux modèles), enregistré où Léo veut (dialogue gardé).
-  // Étape 460 : sans identifiant, le duel ouvert AVANT le vote (à l'aveugle) ; avec, un duel voté de l'historique.
-  ipcMain.handle(IPC_CHANNELS.duelExport, async (_event, voteId: unknown): Promise<DuelExportResult> => {
-    if (voteId !== undefined && (typeof voteId !== 'string' || !voteId)) throw new Error(t('duel.error.badRequest'))
-    const built = await duelExportFile(voteId)
-    if (!built) return { saved: false, error: t('duel.error.noRound') }
-    const dialogOptions = {
-      title: t('main.dialog.saveDuel'),
-      defaultPath: join(app.getPath('documents'), built.fileName),
-      filters: [{ name: t('main.dialog.duelFilter'), extensions: ['md'] }]
-    }
-    dialogOpen = true
-    let target: string | undefined
-    try {
-      const result = fullWindow ? await dialog.showSaveDialog(fullWindow, dialogOptions) : await dialog.showSaveDialog(dialogOptions)
-      target = result.canceled ? undefined : result.filePath
-    } finally {
-      dialogOpen = false
-    }
-    if (!target) return { saved: false }
-    try {
-      await writeFile(/\.md$/i.test(target) ? target : `${target}.md`, built.text, 'utf8')
-      return { saved: true }
-    } catch (err) {
-      return { saved: false, error: err instanceof Error ? err.message : String(err) }
-    }
-  })
-  ipcMain.handle(IPC_CHANNELS.duelSideCode, (_event, side: unknown) => {
-    if (side !== 'a' && side !== 'b') throw new Error(t('duel.error.badRequest'))
-    return duelSideCode(side)
-  })
-  ipcMain.handle(IPC_CHANNELS.duelRetry, () => {
-    cancelMemoryExtraction()
-    return retryDuel()
-  })
-  ipcMain.handle(IPC_CHANNELS.duelSwapModel, (_event, side: unknown) => {
-    if (side !== 'a' && side !== 'b') throw new Error(t('duel.error.badRequest'))
-    cancelMemoryExtraction()
-    return swapDuelModel(side)
-  })
-  ipcMain.handle(IPC_CHANNELS.duelWriteNow, (_event, side: unknown) => {
-    if (side !== 'a' && side !== 'b') throw new Error(t('duel.error.badRequest'))
-    return writeNowDuel(side)
-  })
-  ipcMain.handle(IPC_CHANNELS.duelSkip, () => skipDuel())
-  ipcMain.handle(IPC_CHANNELS.duelNext, () => nextDuel())
   ipcMain.handle(IPC_CHANNELS.getWidgetMode, (): WidgetMode => displayedWidgetMode)
   ipcMain.on(IPC_CHANNELS.setChatWidgetHeight, (_event, height: number | null) => {
     chatWidgetHeight = height
@@ -2436,8 +2141,6 @@ app.whenReady().then(async () => {
     // téléphones appairés, messages reçus) et un test de modèles en cours (il reprendra au prochain clic). Attendus
     // jusqu'à leur sortie : sous Windows, un fichier encore ouvert ne s'efface pas de l'ancien dossier.
     await stopModelTest()
-    // Étape 355 : un duel en cours s'arrête aussi (les modèles écrivent sur le PC, et un téléchargement remplit le disque).
-    abortDuel()
     await phoneStudioStopped
     await phoneAccess?.disable().catch(() => {})
     if (!(await waitForEngineExit())) log(t('main.move.engineStillRunning', { seconds: ENGINE_EXIT_WAIT_MS / 1000 }))
@@ -3234,8 +2937,6 @@ app.on('before-quit', () => {
   // Étape 230 : un test de modèles (des heures) ne doit jamais continuer après Jaris : il reprendra au relancement.
   stopModelTest()
   void stopSpeedTest()
-  // Étape 355 : un duel en cours s'arrête avec Jaris ; aucun vote n'est donné à la place de Léo.
-  abortDuel()
   stopOllamaIfStartedByJaris()
   // Étape 153 : app.quit() (mise à jour, croix, « Quitter ») ne déclenche PAS 'window-all-closed' — seul
   // endroit où les deux programmes Python (écoute, voix) étaient arrêtés. Ils survivaient donc à Jaris, micro

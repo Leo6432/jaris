@@ -1,14 +1,13 @@
-import { useEffect, useMemo, useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { ModelCategory, ModelOverviewEntry, ModelOverviewResult } from '../../shared/ipc'
 import { formatModelName } from '../lib/formatModelName'
-import { UgiSource } from './UgiSource'
+import { ScoresSource } from './ScoresSource'
 import SpeedTest from './SpeedTest'
 import { filterModels } from '../lib/filterModels'
 import { formatDecimal, t } from '@/lib/i18n'
 import type { MessageKey } from '../../shared/i18n'
 import { FUTURE_MODELS } from '../../shared/futureModels'
-import { DUEL_RELIABLE_COUNT, duelConfidence } from '../../shared/duel'
-import { shownSpeed, speedSourceLabel } from '../lib/shownSpeed'
+import { shownSpeed, speedSourceLabel, speedSourceShort } from '../lib/shownSpeed'
 import { ipcErrorMessage } from '@/lib/ipcError'
 
 
@@ -64,98 +63,66 @@ const CATEGORY_LABELS: Record<ModelCategory, MessageKey> = { Rapide: 'role.flash
  * comptent dans le choix depuis l'étape 328 ont leur colonne — Omniscience (« n'invente pas », Faible/Moyen/Élevé)
  * et Terminal-Bench 2.1 (Code) —, triables comme les autres, du meilleur au moins bon au premier clic.
  */
-type SortKey = 'vramGb' | 'ugi' | 'duelConversation' | 'duelAgent' | 'duelCode' | 'duelVision' | 'localSpeed'
+/**
+ * Étape 555 (Léo : « on utilise Artificial Analysis ») : une seule colonne de note, l'Intelligence Index v5.0.2
+ * d'Artificial Analysis, qui choisit tous les rôles (Code compris) — plus d'UGI ni de duels. Source citée sous le tableau.
+ */
+type SortKey = 'vramGb' | 'intelligence' | 'localSpeed'
 type SortState = { key: SortKey; dir: 'asc' | 'desc' } | null
 
 /** Sens de lecture "utile" au premier clic sur chaque colonne : VRAM du plus léger au plus lourd, les 3
  * autres du meilleur au moins bon (Léo : "le plus rapide, le plus inteligent, le plus appelle outils"). */
 const DEFAULT_SORT_DIR: Record<SortKey, 'asc' | 'desc'> = {
   vramGb: 'asc',
-  ugi: 'desc',
-  duelConversation: 'desc',
-  duelCode: 'desc',
-  duelAgent: 'desc',
-  duelVision: 'desc',
+  intelligence: 'desc',
   localSpeed: 'desc'
 }
 
 const SORT_LABELS: Record<SortKey, MessageKey> = {
   vramGb: 'models.sort.vram',
-  ugi: 'models.sort.ugi',
-  duelConversation: 'models.sort.duelConversation',
-  duelCode: 'models.sort.duelCode',
-  duelAgent: 'models.sort.duelAgent',
-  duelVision: 'models.sort.duelVision',
+  intelligence: 'models.sort.intelligence',
   localSpeed: 'models.sort.speed'
 }
 
-/** Libellés COURTS pour la barre "Trier par" (étape 129) : les titres de colonne complets ci-dessus
- * ("Intelligence (Artificial Analysis)") sont bien trop longs pour tenir en pastilles sur une seule ligne. */
+/** Libellés COURTS pour la barre "Trier par" (étape 129). */
 const SORT_CHIP_LABELS: Record<SortKey, MessageKey> = {
   vramGb: 'models.chip.vram',
-  ugi: 'models.sort.ugi',
-  duelConversation: 'models.sort.duelConversation',
-  duelCode: 'models.sort.duelCode',
-  duelAgent: 'models.sort.duelAgent',
-  duelVision: 'models.sort.duelVision',
+  intelligence: 'models.sort.intelligence',
   localSpeed: 'models.chip.speed'
 }
 
-const SORT_KEYS: SortKey[] = ['vramGb', 'ugi', 'duelConversation', 'duelAgent', 'duelCode', 'duelVision', 'localSpeed']
+const SORT_KEYS: SortKey[] = ['vramGb', 'intelligence', 'localSpeed']
 
-/** Étape 367 : vitesse du test sur CE PC, sinon (étape 517) celle publiée par Jaris ; « — » sans l'une ni l'autre. */
+/**
+ * Étape 367 : vitesse du test sur CE PC, sinon (étape 517) celle publiée par Jaris ; « — » sans l'une ni l'autre.
+ * Étape 555 (Léo : « dans vitesse ajoute GeForce RTX 3070, pour savoir sur quoi on a mesuré ») : la machine de mesure
+ * écrite SOUS le chiffre, plus seulement en infobulle.
+ */
+/**
+ * Étape 555 (Léo : « mets GeForce RTX en dessous de Vitesse, pas en dessous de tout ») : la carte de mesure des vitesses
+ * publiées est écrite UNE fois, sous le titre de la colonne ; seule une vitesse mesurée sur CE PC le dit sous son chiffre
+ * (« ce PC »), puisqu'elle ne vient pas de cette carte. L'infobulle de chaque case garde le détail.
+ */
 function SpeedCell({ entry }: { entry: ModelOverviewEntry }) {
   const speed = shownSpeed(entry)
   if (speed.value === null) return <td className="options-menu__col-num">—</td>
   return (
     <td className="options-menu__col-num" title={speedSourceLabel(speed.kind)}>
       {formatDecimal(speed.value)}
+      {speed.kind === 'measured' && <span className="options-menu__speed-source">{speedSourceShort(speed.kind)}</span>}
     </td>
   )
 }
 
-/** Étape 533 : la note UGI (point de départ du choix), « — » quand UGI ne note pas le modèle. */
-function UgiCell({ ugi }: { ugi: number | null }): JSX.Element {
-  return <td className="options-menu__col-num">{ugi === null ? '—' : formatDecimal(ugi, 1)}</td>
+/** Étape 555 : une note d'Artificial Analysis, « — » quand le modèle n'en a pas. */
+function ScoreCell({ value }: { value: number | null }): JSX.Element {
+  return <td className="options-menu__col-num">{value === null ? '—' : formatDecimal(value)}</td>
 }
 
 function sortValue(entry: ModelOverviewEntry, key: SortKey): number | null {
-  if (key === 'ugi') return entry.ugi ?? null
   // `?? null` : une mesure absente (y compris d'une réponse plus ancienne sans ce champ) reste toujours en fin de liste.
   if (key === 'localSpeed') return shownSpeed(entry).value
-  if (key === 'duelConversation') return entry.duels?.conversation?.points ?? null
-  if (key === 'duelCode') return entry.duels?.code?.points ?? null
-  if (key === 'duelAgent') return entry.duels?.agent?.points ?? null
-  if (key === 'duelVision') return entry.duels?.vision?.points ?? null
   return entry[key] ?? null
-}
-
-/** Points de duel façon Arena (étape 358) : « 0 », « +120 », « -45 » ; « — » pour un modèle jamais passé en duel. */
-function DuelCell({ cell, noVision = false }: { cell: { points: number; duels: number } | undefined; noVision?: boolean }): JSX.Element {
-  // Étape 519 (Léo : « à la place d'avoir — mets des croix dans Duels Vision ») : un modèle qui ne lit pas les images ne
-  // peut jamais entrer dans un duel Vision — la même croix que la colonne Vision, pas un « pas encore de duel ».
-  if (noVision) {
-    return (
-      <td className="options-menu__col-num">
-        <span className="options-menu__no-vision" role="img" aria-label={t('models.vision.none')} title={t('models.vision.none')}>
-          ✕
-        </span>
-      </td>
-    )
-  }
-  if (!cell) return <td className="options-menu__col-num">—</td>
-  const rounded = Math.round(cell.points)
-  // Étape 378 : la note passe du rouge (très peu de duels, encore incertaine) au vert (assez de duels pour être sûre).
-  const confidence = duelConfidence(cell.duels)
-  return (
-    <td className="options-menu__col-num" title={t('models.duel.reliability', { reliable: DUEL_RELIABLE_COUNT })}>
-      <span className="options-menu__duel-points" style={{ '--duel-confidence': confidence } as CSSProperties}>
-        {`${rounded > 0 ? '+' : ''}${formatDecimal(rounded === 0 ? 0 : rounded)}`}
-      </span>
-      {/* Étape 371 (Léo : « mettre le score avec le nombre de votes ») : visible, plus seulement en infobulle. */}
-      <span className="options-menu__duel-count">{t('models.duel.count', { count: cell.duels })}</span>
-    </td>
-  )
 }
 
 function sortEntries(entries: ModelOverviewEntry[], sort: SortState): ModelOverviewEntry[] {
@@ -318,7 +285,8 @@ export default function ModelsRanking({ active = true }: { active?: boolean }): 
                     </p>
                   )}
 
-                  {/* Étape 533 : plus de « Modèles à tester » — nos tests ne choisissent plus les modèles (notes UGI, puis duels). */}
+                  {/* Étape 533 : plus de « Modèles à tester » — nos tests ne choisissent plus les modèles (étape 555 : notes
+                      d'Artificial Analysis). */}
                   {overview && <SpeedTest reloadKey={listsKey} onTested={() => setRefresh((n) => n + 1)} />}
                   {overview && (
                     <SortBar sort={sort} onSort={toggleSort} onReset={() => setSort(null)} query={query} onQuery={setQuery} />
@@ -340,19 +308,13 @@ export default function ModelsRanking({ active = true }: { active?: boolean }): 
                               <th className="options-menu__col-num">
                                 <SortButton sortKey="vramGb" sort={sort} onSort={toggleSort} />
                               </th>
-                              {/* Étape 533 : la note UGI (point de départ du choix) remplace nos quatre colonnes de scores. */}
-                              <th className="options-menu__col-num" title={t('models.col.ugi.title')}>
-                                <SortButton sortKey="ugi" sort={sort} onSort={toggleSort} />
+                              {/* Étape 555 : la note d'Artificial Analysis qui choisit les modèles. */}
+                              <th className="options-menu__col-num" title={t('models.col.intelligence.title')}>
+                                <SortButton sortKey="intelligence" sort={sort} onSort={toggleSort} />
                               </th>
-                              {/* Étape 370 (Léo : « tout enlever ») : plus aucune colonne d'Artificial Analysis — ce sont
-                                  les points de duel qui décident, une colonne par catégorie de duel. */}
-                              {(['duelConversation', 'duelAgent', 'duelCode', 'duelVision'] as const).map((key) => (
-                                <th key={key} className="options-menu__col-num" title={t('models.col.duel.title')}>
-                                  <SortButton sortKey={key} sort={sort} onSort={toggleSort} />
-                                </th>
-                              ))}
                               <th className="options-menu__col-num" title={t('models.col.speed.title')}>
                                 <SortButton sortKey="localSpeed" sort={sort} onSort={toggleSort} />
+                                <span className="options-menu__speed-source">{speedSourceShort('published')}</span>
                               </th>
                             </tr>
                           </thead>
@@ -367,22 +329,18 @@ export default function ModelsRanking({ active = true }: { active?: boolean }): 
                                       {entry.quantization}
                                     </span>
                                   )}
-                                  {/* Étape 446 : « lit les images » n'est plus répété, la colonne Vision le dit (croix ou score). */}
+                                  {/* Étape 555 : plus de colonne Vision (duels retirés) — « lit les images » revient sous le nom, seuls
+                                      ces modèles pouvant tenir le rôle Vision. */}
                                   <span className="options-menu__model-meta">
                                     {entry.category ? t(CATEGORY_LABELS[entry.category]) : '—'}
+                                    {entry.readsImages ? ` · ${t('models.readsImages')}` : ''}
                                     {entry.usedIn?.length
                                       ? ` · ${t('common.labelValue', { label: t('models.col.used'), value: entry.usedIn.join(', ') })}`
                                       : ''}
                                   </span>
                                 </td>
                                 <td className="options-menu__col-num">{t('unit.gb', { value: formatDecimal(entry.vramGb) })}</td>
-                                <UgiCell ugi={entry.ugi ?? null} />
-                                <DuelCell cell={entry.duels?.conversation} />
-                                {/* Étape 504 : Agentique à la place de Vocal (fusionné dans la Discussion). */}
-                                <DuelCell cell={entry.duels?.agent} />
-                                <DuelCell cell={entry.duels?.code} />
-                                {/* Étape 475 : le Duel Vision, seulement pour les modèles qui lisent une image. */}
-                                <DuelCell cell={entry.duels?.vision} noVision={!entry.readsImages} />
+                                <ScoreCell value={entry.intelligence ?? null} />
                                 <SpeedCell entry={entry} />
                               </tr>
                             ))}
@@ -402,47 +360,17 @@ export default function ModelsRanking({ active = true }: { active?: boolean }): 
                                 <td className="options-menu__col-num">
                                   {entry.vramGb === null ? '—' : t('unit.gb', { value: formatDecimal(entry.vramGb) })}
                                 </td>
-                                <UgiCell ugi={null} />
-                                {/* Quatre duels (Discussion, Agentique, Code, Vision — étape 475) et la vitesse : une case chacun. Étape 519 :
-                                    une croix en Duels Vision pour un modèle qui ne lit pas les images, comme les autres lignes. */}
+                                {/* Note et vitesse : une case chacune. */}
                                 <td className="options-menu__col-num">—</td>
-                                <td className="options-menu__col-num">—</td>
-                                <td className="options-menu__col-num">—</td>
-                                <DuelCell cell={undefined} noVision={!entry.readsImages} />
                                 <td className="options-menu__col-num">—</td>
                               </tr>
                             ))}
                           </tbody>
-                          {overview?.duelTotals && (
-                            // Étape 486 (Léo : « le nombre de duels en bas, sous les colonnes ») : une ligne de total, chaque
-                            // nombre sous SA colonne de duels ; le total général sous « Modèle ».
-                            <tfoot>
-                              <tr className="options-menu__totals-row">
-                                <th scope="row" className="options-menu__totals-label">
-                                  {t('models.duelTotals.label')}
-                                  <span className="options-menu__totals-all">
-                                    {t('models.duelTotals.total', {
-                                      total: formatDecimal(
-                                        overview.duelTotals.conversation + overview.duelTotals.agent + overview.duelTotals.code + overview.duelTotals.vision
-                                      )
-                                    })}
-                                  </span>
-                                </th>
-                                <td colSpan={2} />
-                                {(['conversation', 'agent', 'code', 'vision'] as const).map((category) => (
-                                  <td key={category} className="options-menu__col-num options-menu__totals-count">
-                                    {formatDecimal(overview.duelTotals?.[category] ?? 0)}
-                                  </td>
-                                ))}
-                                <td />
-                              </tr>
-                            </tfoot>
-                          )}
                         </table>
                       </div>
                     </div>
                   )}
-                  {overview && <UgiSource />}
+                  {overview && <ScoresSource />}
                 </div>
               </section>
             </div>

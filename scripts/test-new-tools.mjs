@@ -333,9 +333,8 @@ test('étape 520 : chercher ne liste jamais les données de Jaris (rangées dans
   assert.match(await files.findFiles('conversations', [data], [data]), /^Aucun fichier ni dossier/, 'un dossier de recherche DANS les données : rien')
 })
 
-test('les nouveaux outils sont branchés : interdits en duel Discussion (vrai PC) et depuis le téléphone, sauf les rappels', () => {
-  const duel = loadTsModule('shared/duel.ts')
-  for (const tool of ['app_window', 'manage_reminders', 'files', 'windows_setting', 'shutdown_pc']) assert.ok(duel.DUEL_FORBIDDEN_TOOLS.has(tool), tool)
+// Étape 555 : le Duel (et sa liste d'outils interdits) est retiré ; la garde du téléphone reste.
+test('les nouveaux outils sont branchés : interdits depuis le téléphone, sauf les rappels', () => {
   const phone = read('electron/services/phoneAccess.ts')
   assert.match(phone, /'manage_reminders'/)
   for (const tool of ['app_window', 'files', 'windows_setting', 'scroll']) assert.ok(!phone.includes(`'${tool}'`), tool)

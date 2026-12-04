@@ -1,3 +1,4 @@
+import { REAL_SCORES_MODULE } from './verified-scores-for-tests.mjs'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -28,6 +29,8 @@ async function jarisModels() {
     fs: { readFileSync: () => { throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' }) } },
     '../paths': { resourcesRoot: () => '/fake' },
     './systemResources': { RESOURCE_SAFETY_MARGIN_GB: 16, detectRamGb: () => 32 },
+    // Étape 555 : les notes d'Artificial Analysis (shared/modelScores.ts), importées par hardwareScan.ts.
+    '../../shared/modelScores': REAL_SCORES_MODULE,
     './ollama': { getModelInfo: async () => null, getInstalledModelSizeBytes: async () => null, listInstalledModels: async () => [] }
   }
   const exports = {}
@@ -45,7 +48,10 @@ function setLiteral(source, name) {
 
 test('chaque modèle de Jaris figure dans le script de test', async () => {
   const models = await jarisModels()
-  assert.ok(models.length >= 40)
+  // Étape 555 : le catalogue = les modèles notés par Artificial Analysis (shared/modelScores.ts), ni plus ni moins (un
+  // modèle sans note est retiré ; une note sans modèle serait une note recopiée pour rien).
+  assert.ok(models.length >= 10, `catalogue anormalement court : ${models.length} modèles`)
+  assert.deepEqual([...models].sort(), Object.keys(REAL_SCORES_MODULE.MODEL_SCORES).sort())
   const missing = models.filter((m) => !script.includes(`'${m}'`))
   assert.deepEqual(missing, [], `modèles jamais testables par benchmark-models.mjs : ${missing.join(', ')}`)
 })

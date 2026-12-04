@@ -17,7 +17,7 @@ Jaris est en version bêta : si vous trouvez un bug, dites-le sur le Discord.
 - **Chat** : conversations écrites, avec des réponses interactives (tableaux, listes à cocher, questions).
 - **Code** : crée une application à partir d'une phrase (aperçu à côté), ou travaille sur un dépôt GitHub.
 - **Image** et **Vidéo** : dessin et vidéo en local.
-- **Duel** : compare deux modèles à l'aveugle pour choisir les meilleurs.
+- **Classement** : les modèles de Jaris avec leurs notes (Artificial Analysis) et leur vitesse.
 - **Téléphone** : parler à Jaris depuis son téléphone, de partout.
 - Interface en 24 langues ; Jaris choisit tout seul les modèles adaptés à la machine.
 

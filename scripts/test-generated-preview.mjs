@@ -34,13 +34,12 @@ test('chaque nouvelle génération obtient son propre aperçu',async()=>{
  assert.notEqual(first,next);assert.equal(await request(next).text(),api.withMemoryStorage('suivant'));assert.equal(await request(first).text(),api.withMemoryStorage('premier'))
 })
 // Étape 482 (captures de Léo : en série de duels Code, des aperçus tout blancs) : la mémoire des aperçus est limitée.
-test('étape 482 : un aperçu effacé de la mémoire se reconnaît (previewAvailable), un nouveau le remplace',async()=>{
+// Étape 555 : previewAvailable servait seulement au Duel (retiré) — la limite se vérifie par ce que sert le protocole.
+test('étape 482 : un aperçu effacé de la mémoire n’est plus servi, un nouveau le remplace',async()=>{
  const {api,request}=setup();const first=api.createGeneratedAppPreview('<p>premier</p>')
- assert.equal(api.previewAvailable(first),true)
+ assert.equal(request(first).status,200)
  for(let i=0;i<25;i++)api.createGeneratedAppPreview(`<p>${i}</p>`)
- assert.equal(api.previewAvailable(first),false,'effacé après plus de 20 autres')
- assert.equal(request(first).status,404,'c’est ce que voyait Léo : un cadre vide')
- assert.equal(api.previewAvailable(null),false);assert.equal(api.previewAvailable('pas une adresse'),false)
+ assert.equal(request(first).status,404,'effacé après plus de 20 autres : c’est ce que voyait Léo, un cadre vide')
  const again=api.createGeneratedAppPreview('<p>premier</p>')
- assert.equal(api.previewAvailable(again),true);assert.equal(request(again).status,200)
+ assert.equal(request(again).status,200)
 })

@@ -819,7 +819,7 @@ test('aucune phrase de demande n’est prise par un raccourci de Jaris (la répo
 // --- (4) Le vrai script de test, de bout en bout, contre un faux Ollama -------------------------------------
 
 /**
- * Faux Ollama : « ministral-3:3b » joue la bonne façon de faire de chaque demande, « qwen3:1.7b » la mauvaise et
+ * Faux Ollama : « lfm3:1.7b » joue la bonne façon de faire de chaque demande, « K2 Horizon 0.9B » la mauvaise et
  * refuse la réflexion (comme granite/ministral en vrai). Chaque passage est reconnu par sa graine : le compteur
  * d'appels repart de zéro à chaque passage, exactement comme une nouvelle demande.
  */
@@ -843,7 +843,7 @@ function startFakeOllama({ installed, dropAfter = Infinity, failFrom = null, han
       if (++chats > dropAfter) return req.socket.destroy()
       const json = JSON.parse(body)
       requests.push(json)
-      const bad = json.model === 'qwen3:1.7b'
+      const bad = json.model === 'hf.co/IFM/K2-Horizon-0.9B-GGUF:Q4_K_M'
       if (bad && json.think) {
         res.statusCode = 400
         return res.end(JSON.stringify({ error: `"${json.model}" does not support thinking` }))
@@ -889,7 +889,7 @@ function verifiedFile(dir, extraScenarios = '') {
     path,
     [
       '## Conversation', '', '| Modèle | Appel d\'outils |', '|---|---|',
-      '| ministral-3:3b | 73/78 |', '| qwen3:1.7b | 71/78 |', '| qwen3.5:0.8b | 40/78 |', '',
+      '| lfm3:1.7b | 73/78 |', '| hf.co/IFM/K2-Horizon-0.9B-GGUF:Q4_K_M | 71/78 |', '| hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M | 40/78 |', '',
       '## Demandes complètes', '', '| Modèle | Réussite |', '|---|---|', extraScenarios, ''
     ].join('\n')
   )
@@ -898,24 +898,24 @@ function verifiedFile(dir, extraScenarios = '') {
 
 test('vrai script : demandes complètes notées, trace, configuration et graines écrites dans le fichier', { timeout: 120000 }, async () => {
   const dir = mkdtempSync(join(tmpdir(), 'jaris-scen-'))
-  const fake = await startFakeOllama({ installed: ['ministral-3:3b', 'qwen3:1.7b', 'qwen3.5:0.8b'] })
+  const fake = await startFakeOllama({ installed: ['lfm3:1.7b', 'hf.co/IFM/K2-Horizon-0.9B-GGUF:Q4_K_M', 'hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M'] })
   try {
     const resultsPath = join(dir, 'resultats.md')
-    // qwen3.5:0.8b a déjà un score de demandes complètes du test ACTUEL : il n'est pas rejoué.
-    const verified = verifiedFile(dir, `| qwen3.5:0.8b | 12/${SCENARIO_TOTAL} |`)
+    // K2 Horizon 3.7B a déjà un score de demandes complètes du test ACTUEL : il n'est pas rejoué.
+    const verified = verifiedFile(dir, `| hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M | 12/${SCENARIO_TOTAL} |`)
     const { code, out } = await runScript({ OLLAMA_HOST: fake.host, JARIS_RESULTS_PATH: resultsPath, JARIS_VERIFIED_SCORES_PATH: verified })
     assert.equal(code, 0, out)
     const results = readFileSync(resultsPath, 'utf8')
     assert.match(results, new RegExp(`Version du test des demandes complètes : ${SCENARIO_TEST_VERSION}`))
     assert.match(results, /Ollama : 0\.99\.0-test/)
-    assert.match(results, new RegExp(`\\| ministral-3:3b \\| [\\d.]+ s \\| [\\d.]+ s \\| ${SCENARIO_TOTAL}/${SCENARIO_TOTAL} \\|`))
-    assert.match(results, new RegExp(`\\| qwen3:1\\.7b \\|[^\\n]*\\| 0/${SCENARIO_TOTAL} \\|`))
-    assert.ok(!fake.requests.some((r) => r.model === 'qwen3.5:0.8b'), 'un modèle déjà noté au test actuel n’est jamais rejoué')
+    assert.match(results, new RegExp(`\\| lfm3:1\\.7b \\| [\\d.]+ s \\| [\\d.]+ s \\| ${SCENARIO_TOTAL}/${SCENARIO_TOTAL} \\|`))
+    assert.match(results, new RegExp(`\\| hf\\.co/IFM/K2-Horizon-0\\.9B-GGUF:Q4_K_M \\|[^\\n]*\\| 0/${SCENARIO_TOTAL} \\|`))
+    assert.ok(!fake.requests.some((r) => r.model === 'hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M'), 'un modèle déjà noté au test actuel n’est jamais rejoué')
     // Aucune des 78 questions n'est reposée : seuls des messages de demandes complètes arrivent.
     assert.ok(fake.requests.every((r) => SCENARIOS.some((s) => r.messages.some((m) => m.role === 'user' && withoutDateTimeNote(m.content) === s.turns[0]))))
     // Détail lisible : configuration, ratés avec leur raison, et chaque passage avec sa graine et sa trace.
-    assert.match(results, /### ministral-3:3b \(demandes\) — 48\/48\n\nConfiguration : digest abcdef123456, [^\n]*réflexion envoyée medium, contexte 16384/)
-    assert.match(results, /### qwen3:1\.7b \(demandes\) — 0\/48\n\nConfiguration : [^\n]*réflexion envoyée désactivée \(refusée par le modèle\)/)
+    assert.match(results, /### lfm3:1\.7b \(demandes\) — 48\/48\n\nConfiguration : digest abcdef123456, [^\n]*réflexion envoyée medium, contexte 16384/)
+    assert.match(results, /### hf\.co\/IFM\/K2-Horizon-0\.9B-GGUF:Q4_K_M \(demandes\) — 0\/48\n\nConfiguration : [^\n]*réflexion envoyée désactivée \(refusée par le modèle\)/)
     assert.match(results, /Réussite moyenne par demande : 100 % \(40 demandes, dont 8 jouées deux fois\)/)
     assert.match(results, /Relances de Jaris : \d+ ; réponses coupées \(fenêtre pleine\) : 0 ; [^\n]*tokens envoyés : médiane 5000, maximum 5000 sur 16384/)
     assert.match(results, /- RATÉ 1\/1 « ne-pas-lancer — Ne lance pas Spotify[^»]*» — obtenu : appel non prévu : open_app/)
@@ -923,7 +923,7 @@ test('vrai script : demandes complètes notées, trace, configuration et graines
     assert.match(results, /compté juste — graine 1\d{3} — \[1\] « Lance Spotify et monte le son\. » ⇒ open_app \{"app_name":"Spotify"\} → « Spotify a été lancé\. »/)
     // Graines : chaque passage d'une demande a la sienne.
     const seedsOf = (model) => new Set(fake.requests.filter((r) => r.model === model).map((r) => r.options.seed))
-    assert.equal(seedsOf('ministral-3:3b').size, SCENARIO_TOTAL)
+    assert.equal(seedsOf('lfm3:1.7b').size, SCENARIO_TOTAL)
     // Étape 531 : la fenêtre AUTOMATIQUE de Jaris (autoContextFor, ollama.ts) — la demande estimée + 8 192, au palier du
     // dessus (16 384 au moins), gardée par modèle (elle ne redescend jamais d'une demande à la suivante) ; et la limite
     // num_predict = la fenêtre, comme Jaris.
@@ -938,8 +938,8 @@ test('vrai script : demandes complètes notées, trace, configuration et graines
     }
     assert.ok(fake.requests.some((r) => r.options.num_ctx === CONVERSATION_NUM_CTX), 'les premières demandes restent à 16 384')
     // Données brutes : chaque passage, complet, relisible et rejugeable sans relancer le test.
-    const rawLine = results.split('\n').find((l) => l.startsWith('- `ministral-3:3b` '))
-    const raw = JSON.parse(rawLine.slice('- `ministral-3:3b` '.length))
+    const rawLine = results.split('\n').find((l) => l.startsWith('- `lfm3:1.7b` '))
+    const raw = JSON.parse(rawLine.slice('- `lfm3:1.7b` '.length))
     assert.equal(raw.length, SCENARIO_TOTAL)
     for (const record of raw) assert.equal(rejudge(SCENARIOS.find((sc) => sc.id === record.id), record).ok, record.ok)
     assert.match(results, /Par demande : spotify-volume 1\/1, discord-ecrire 1\/1, [^\n]*mail-avec-recherche 2\/2,/)
@@ -950,17 +950,17 @@ test('vrai script : demandes complètes notées, trace, configuration et graines
     assert.ok(traces[0].harness['benchmark-scenarios.mjs'])
     assert.deepEqual(traces[0].tools, TOOLS, 'les outils exacts envoyés aux modèles')
     assert.equal(traces[0].callTimeoutMs, 20 * 60 * 1000)
-    const runs = traces.filter((t) => t.type === 'demande' && t.model === 'ministral-3:3b')
+    const runs = traces.filter((t) => t.type === 'demande' && t.model === 'lfm3:1.7b')
     assert.equal(runs.length, SCENARIO_TOTAL)
     const system = traces.find((t) => t.type === 'texte' && t.hash === runs[0].turns[0].messages[0].ref)
     assert.match(system.text, /^Tu es Jaris/)
     assert.equal(runs[0].modelCalls[0].meta.prompt_eval_count, 5000)
     assert.equal(runs[0].modelCalls[0].meta.jaris_think, 'medium')
-    assert.ok(traces.some((t) => t.type === 'demande' && t.model === 'qwen3:1.7b' && t.modelCalls[0].meta.jaris_think === false))
-    assert.ok(traces.some((t) => t.type === 'modèle' && t.model === 'ministral-3:3b' && t.phase === 'demandes'))
+    assert.ok(traces.some((t) => t.type === 'demande' && t.model === 'hf.co/IFM/K2-Horizon-0.9B-GGUF:Q4_K_M' && t.modelCalls[0].meta.jaris_think === false))
+    assert.ok(traces.some((t) => t.type === 'modèle' && t.model === 'lfm3:1.7b' && t.phase === 'demandes'))
     // Suivi en direct lu par Jaris.
-    assert.match(out, new RegExp(`##MODEL_DONE## ministral-3:3b ${SCENARIO_TOTAL} ${SCENARIO_TOTAL}`))
-    assert.match(out, new RegExp(`##MODEL_DONE## qwen3:1\\.7b 0 ${SCENARIO_TOTAL}`))
+    assert.match(out, new RegExp(`##MODEL_DONE## lfm3:1\\.7b ${SCENARIO_TOTAL} ${SCENARIO_TOTAL}`))
+    assert.match(out, new RegExp(`##MODEL_DONE## hf\\.co/IFM/K2-Horizon-0\\.9B-GGUF:Q4_K_M 0 ${SCENARIO_TOTAL}`))
   } finally {
     fake.server.close()
     rmSync(dir, { recursive: true, force: true })
@@ -969,23 +969,23 @@ test('vrai script : demandes complètes notées, trace, configuration et graines
 
 test('reprise : un modèle déjà passé aux demandes complètes n’est pas rejoué, son détail est gardé', { timeout: 120000 }, async () => {
   const dir = mkdtempSync(join(tmpdir(), 'jaris-scen-'))
-  const first = await startFakeOllama({ installed: ['ministral-3:3b', 'qwen3:1.7b', 'qwen3.5:0.8b'] })
+  const first = await startFakeOllama({ installed: ['lfm3:1.7b', 'hf.co/IFM/K2-Horizon-0.9B-GGUF:Q4_K_M', 'hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M'] })
   try {
     const resultsPath = join(dir, 'resultats.md')
-    const verified = verifiedFile(dir, `| qwen3.5:0.8b | 12/${SCENARIO_TOTAL} |`)
+    const verified = verifiedFile(dir, `| hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M | 12/${SCENARIO_TOTAL} |`)
     await runScript({ OLLAMA_HOST: first.host, JARIS_RESULTS_PATH: resultsPath, JARIS_VERIFIED_SCORES_PATH: verified })
     first.server.close()
-    const second = await startFakeOllama({ installed: ['ministral-3:3b', 'qwen3:1.7b', 'qwen3.5:0.8b'] })
+    const second = await startFakeOllama({ installed: ['lfm3:1.7b', 'hf.co/IFM/K2-Horizon-0.9B-GGUF:Q4_K_M', 'hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M'] })
     try {
       const { code, out } = await runScript({ OLLAMA_HOST: second.host, JARIS_RESULTS_PATH: resultsPath, JARIS_VERIFIED_SCORES_PATH: verified, JARIS_RESUME: '1' })
       assert.equal(second.requests.length, 0, out)
       assert.equal(code, 0, out)
       const results = readFileSync(resultsPath, 'utf8')
-      assert.match(results, /### ministral-3:3b \(demandes\) — 48\/48/)
-      assert.match(results, /### qwen3:1\.7b \(demandes\) — 0\/48/)
+      assert.match(results, /### lfm3:1\.7b \(demandes\) — 48\/48/)
+      assert.match(results, /### hf\.co\/IFM\/K2-Horizon-0\.9B-GGUF:Q4_K_M \(demandes\) — 0\/48/)
       // Les données brutes des modèles repris sont gardées, elles aussi.
-      assert.ok(results.includes('- `ministral-3:3b` [{'))
-      assert.ok(results.includes('- `qwen3:1.7b` [{'))
+      assert.ok(results.includes('- `lfm3:1.7b` [{'))
+      assert.ok(results.includes('- `hf.co/IFM/K2-Horizon-0.9B-GGUF:Q4_K_M` [{'))
     } finally {
       second.server.close()
     }
@@ -997,14 +997,14 @@ test('reprise : un modèle déjà passé aux demandes complètes n’est pas rej
 
 test('Ollama qui tombe pendant les demandes : le test s’arrête, aucun faux score n’est écrit', { timeout: 120000 }, async () => {
   const dir = mkdtempSync(join(tmpdir(), 'jaris-scen-'))
-  const fake = await startFakeOllama({ installed: ['ministral-3:3b'], dropAfter: 30 })
+  const fake = await startFakeOllama({ installed: ['lfm3:1.7b'], dropAfter: 30 })
   try {
     const resultsPath = join(dir, 'resultats.md')
-    const verified = verifiedFile(dir, `| qwen3:1.7b | 1/${SCENARIO_TOTAL} |\n| qwen3.5:0.8b | 1/${SCENARIO_TOTAL} |`)
+    const verified = verifiedFile(dir, `| hf.co/IFM/K2-Horizon-0.9B-GGUF:Q4_K_M | 1/${SCENARIO_TOTAL} |\n| hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M | 1/${SCENARIO_TOTAL} |`)
     const { code, out } = await runScript({ OLLAMA_HOST: fake.host, JARIS_RESULTS_PATH: resultsPath, JARIS_VERIFIED_SCORES_PATH: verified })
     assert.equal(code, 1, out)
     assert.match(out, /Ollama ne répond plus/)
-    assert.ok(!existsSync(resultsPath) || !/\| ministral-3:3b \|/.test(readFileSync(resultsPath, 'utf8')))
+    assert.ok(!existsSync(resultsPath) || !/\| lfm3:1\.7b \|/.test(readFileSync(resultsPath, 'utf8')))
   } finally {
     fake.server.close()
     rmSync(dir, { recursive: true, force: true })
@@ -1048,10 +1048,10 @@ test('chaque date des résultats simulés s’accorde avec l’horloge du test (
 test('erreur d’Ollama au milieu d’une demande : ce qui s’était passé avant est gardé', { timeout: 120000 }, async () => {
   const dir = mkdtempSync(join(tmpdir(), 'jaris-scen-'))
   // spotify-volume, 1er passage (graine 1000) : open_app réussit, puis Ollama tombe en erreur au 2e appel.
-  const fake = await startFakeOllama({ installed: ['ministral-3:3b'], failFrom: { id: 'spotify-volume', seed: 1000, call: 1 } })
+  const fake = await startFakeOllama({ installed: ['lfm3:1.7b'], failFrom: { id: 'spotify-volume', seed: 1000, call: 1 } })
   try {
     const resultsPath = join(dir, 'resultats.md')
-    const verified = verifiedFile(dir, `| qwen3:1.7b | 1/${SCENARIO_TOTAL} |\n| qwen3.5:0.8b | 1/${SCENARIO_TOTAL} |`)
+    const verified = verifiedFile(dir, `| hf.co/IFM/K2-Horizon-0.9B-GGUF:Q4_K_M | 1/${SCENARIO_TOTAL} |\n| hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M | 1/${SCENARIO_TOTAL} |`)
     const { code, out } = await runScript({ OLLAMA_HOST: fake.host, JARIS_RESULTS_PATH: resultsPath, JARIS_VERIFIED_SCORES_PATH: verified })
     assert.equal(code, 0, out)
     const traces = readFileSync(join(dir, 'resultats.traces.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l))
@@ -1072,7 +1072,7 @@ test('erreur d’Ollama au milieu d’une demande : ce qui s’était passé ava
     assert.equal(record.turns[0].messages.at(-1).role, 'tool')
     // Même chose dans les données brutes du fichier de résultats (de quoi rejuger).
     const results = readFileSync(resultsPath, 'utf8')
-    const raw = JSON.parse(results.split('\n').find((l) => l.startsWith('- `ministral-3:3b` ')).slice('- `ministral-3:3b` '.length))
+    const raw = JSON.parse(results.split('\n').find((l) => l.startsWith('- `lfm3:1.7b` ')).slice('- `lfm3:1.7b` '.length))
     assert.equal(raw.find((r) => r.id === 'spotify-volume' && r.seed === 1000).calls.length, tools.length)
   } finally {
     fake.server.close()
@@ -1082,25 +1082,25 @@ test('erreur d’Ollama au milieu d’une demande : ce qui s’était passé ava
 
 test('modèle figé : délai maximal par appel, noté à part, et le reste du modèle n’attend pas indéfiniment', { timeout: 120000 }, async () => {
   const dir = mkdtempSync(join(tmpdir(), 'jaris-scen-'))
-  const fake = await startFakeOllama({ installed: ['ministral-3:3b'], hang: (json) => json.model === 'ministral-3:3b' })
+  const fake = await startFakeOllama({ installed: ['lfm3:1.7b'], hang: (json) => json.model === 'lfm3:1.7b' })
   try {
     const resultsPath = join(dir, 'resultats.md')
-    const verified = verifiedFile(dir, `| qwen3:1.7b | 1/${SCENARIO_TOTAL} |\n| qwen3.5:0.8b | 1/${SCENARIO_TOTAL} |`)
+    const verified = verifiedFile(dir, `| hf.co/IFM/K2-Horizon-0.9B-GGUF:Q4_K_M | 1/${SCENARIO_TOTAL} |\n| hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M | 1/${SCENARIO_TOTAL} |`)
     // 0,01 min = 0,6 s par appel, au lieu de 20 minutes.
     const { code, out } = await runScript({ OLLAMA_HOST: fake.host, JARIS_RESULTS_PATH: resultsPath, JARIS_VERIFIED_SCORES_PATH: verified, JARIS_CALL_TIMEOUT_MIN: '0.01' })
     assert.equal(code, 0, out)
     assert.doesNotMatch(out, /Ollama ne répond plus/, 'un modèle figé n’est pas une panne d’Ollama')
     // Trois délais dépassés, puis plus aucun appel : les autres demandes sont notées « non joué ».
-    assert.equal(fake.requests.filter((r) => r.model === 'ministral-3:3b').length, 3)
+    assert.equal(fake.requests.filter((r) => r.model === 'lfm3:1.7b').length, 3)
     const traces = readFileSync(join(dir, 'resultats.traces.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l))
-    const runs = traces.filter((t) => t.type === 'demande' && t.model === 'ministral-3:3b')
+    const runs = traces.filter((t) => t.type === 'demande' && t.model === 'lfm3:1.7b')
     assert.equal(runs.length, SCENARIO_TOTAL)
     assert.equal(runs.filter((t) => t.timeout && !t.skipped).length, 3)
     assert.equal(runs.filter((t) => t.skipped).length, SCENARIO_TOTAL - 3)
     assert.match(runs[0].reason, /délai dépassé : aucune réponse du modèle en 1 s/)
     assert.match(runs.at(-1).reason, /non joué : le modèle ne répondait plus \(3 délais dépassés de suite\)/)
     const results = readFileSync(resultsPath, 'utf8')
-    assert.match(results, new RegExp(`### ministral-3:3b \\(demandes\\) — 0/${SCENARIO_TOTAL}`))
+    assert.match(results, new RegExp(`### lfm3:1\\.7b \\(demandes\\) — 0/${SCENARIO_TOTAL}`))
     assert.match(results, /délais dépassés \(1 s par appel\) : 3\./)
   } finally {
     fake.server.close()
@@ -1118,36 +1118,36 @@ test('reprise : seules les demandes arrêtées par le délai ou plantées sont r
   const frozen = SCENARIOS.filter((sc) => ['bitcoin', 'meteo'].includes(sc.id)).map((sc) => sc.turns[0])
   const spotify = SCENARIOS.find((sc) => sc.id === 'spotify-volume').turns[0]
   // « spotify-volume » (1er passage) plante après une première action, comme un appel d'outil illisible pour Ollama.
-  const crash = { model: 'ministral-3:3b', id: 'spotify-volume', seed: 1000, call: 1 }
+  const crash = { model: 'lfm3:1.7b', id: 'spotify-volume', seed: 1000, call: 1 }
   const userOf = (r) => withoutDateTimeNote(r.messages.find((m) => m.role === 'user').content)
   const first = await startFakeOllama({
-    installed: ['ministral-3:3b', 'qwen3:1.7b'],
+    installed: ['lfm3:1.7b', 'hf.co/IFM/K2-Horizon-0.9B-GGUF:Q4_K_M'],
     failFrom: crash,
-    hang: (json) => json.model === 'ministral-3:3b' && json.messages.some((m) => m.role === 'user' && frozen.includes(withoutDateTimeNote(m.content)))
+    hang: (json) => json.model === 'lfm3:1.7b' && json.messages.some((m) => m.role === 'user' && frozen.includes(withoutDateTimeNote(m.content)))
   })
   try {
     const resultsPath = join(dir, 'resultats.md')
-    const verified = verifiedFile(dir, `| qwen3.5:0.8b | 1/${SCENARIO_TOTAL} |`)
+    const verified = verifiedFile(dir, `| hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M | 1/${SCENARIO_TOTAL} |`)
     const run1 = await runScript({ OLLAMA_HOST: first.host, JARIS_RESULTS_PATH: resultsPath, JARIS_VERIFIED_SCORES_PATH: verified, JARIS_CALL_TIMEOUT_MIN: '0.01' })
     assert.equal(run1.code, 0, run1.out)
     first.server.close()
     const tracesPath = join(dir, 'resultats.traces.jsonl')
     const readRuns = () => readFileSync(tracesPath, 'utf8').trim().split('\n').map((l) => JSON.parse(l)).filter((t) => t.type === 'demande')
     const before = readRuns()
-    const stopped = before.filter((t) => t.model === 'ministral-3:3b' && t.timeout)
+    const stopped = before.filter((t) => t.model === 'lfm3:1.7b' && t.timeout)
     assert.deepEqual([...new Set(stopped.map((t) => t.id))].sort(), ['bitcoin', 'meteo'])
-    const crashed = before.filter((t) => t.model === 'ministral-3:3b' && !t.timeout && /^erreur/.test(t.reason))
+    const crashed = before.filter((t) => t.model === 'lfm3:1.7b' && !t.timeout && /^erreur/.test(t.reason))
     assert.deepEqual(crashed.map((t) => `${t.id}|${t.seed}`), ['spotify-volume|1000'])
-    assert.ok(before.some((t) => t.model === 'qwen3:1.7b' && !t.ok && !t.timeout), 'des ratés ordinaires existent')
+    assert.ok(before.some((t) => t.model === 'hf.co/IFM/K2-Horizon-0.9B-GGUF:Q4_K_M' && !t.ok && !t.timeout), 'des ratés ordinaires existent')
 
     // 2e lancement : le modèle répond, mais « spotify-volume » plante encore.
-    const second = await startFakeOllama({ installed: ['ministral-3:3b', 'qwen3:1.7b'], failFrom: crash })
+    const second = await startFakeOllama({ installed: ['lfm3:1.7b', 'hf.co/IFM/K2-Horizon-0.9B-GGUF:Q4_K_M'], failFrom: crash })
     try {
       const { code, out } = await runScript({ OLLAMA_HOST: second.host, JARIS_RESULTS_PATH: resultsPath, JARIS_VERIFIED_SCORES_PATH: verified, JARIS_RESUME: '1' })
       assert.equal(code, 0, out)
       assert.match(out, new RegExp(`${stopped.length + 1} test\\(s\\) arrêté\\(s\\) par le délai maximal, par une erreur, ou à refaire : rejoués à l'identique, délai porté à 120 min`))
       assert.doesNotMatch(out, /Aucun des modèles à tester n'a pu être installé/)
-      assert.ok(!second.requests.some((r) => r.model === 'qwen3:1.7b'), 'une mauvaise réponse n’est jamais rejouée')
+      assert.ok(!second.requests.some((r) => r.model === 'hf.co/IFM/K2-Horizon-0.9B-GGUF:Q4_K_M'), 'une mauvaise réponse n’est jamais rejouée')
       assert.ok(second.requests.every((r) => frozen.includes(userOf(r)) || userOf(r) === spotify), 'seules les demandes arrêtées ou plantées')
       // Mêmes graines qu'au premier passage : la même demande, pas une nouvelle chance tirée au hasard.
       const seeds = new Set(second.requests.map((r) => r.options.seed))
@@ -1168,7 +1168,7 @@ test('reprise : seules les demandes arrêtées par le délai ou plantées sont r
     }
     // 3e lancement : plus aucun délai ; « spotify-volume » a replanté au rejeu, à l'identique — c'est bien le modèle,
     // on ne le rejoue pas une 3e fois.
-    const third = await startFakeOllama({ installed: ['ministral-3:3b', 'qwen3:1.7b'] })
+    const third = await startFakeOllama({ installed: ['lfm3:1.7b', 'hf.co/IFM/K2-Horizon-0.9B-GGUF:Q4_K_M'] })
     try {
       const { code, out } = await runScript({ OLLAMA_HOST: third.host, JARIS_RESULTS_PATH: resultsPath, JARIS_VERIFIED_SCORES_PATH: verified, JARIS_RESUME: '1' })
       assert.equal(code, 0, out)
@@ -1462,7 +1462,7 @@ test('étape 402 : seules les demandes coupées par l’ancienne limite de 10 al
 // sur l'écran doit être refaite MÊME quand le score du modèle est déjà recopié dans verified-tool-scores.md.
 test('vrai script : une demande arrêtée par l’ancien regard sur l’écran est refaite, même avec un score déjà recopié', { timeout: 120000 }, async () => {
   const dir = mkdtempSync(join(tmpdir(), 'jaris-scen-'))
-  const fake = await startFakeOllama({ installed: ['ministral-3:3b'] })
+  const fake = await startFakeOllama({ installed: ['lfm3:1.7b'] })
   try {
     const resultsPath = join(dir, 'resultats.md')
     const tracesPath = join(dir, 'resultats.traces.jsonl')
@@ -1470,15 +1470,15 @@ test('vrai script : une demande arrêtée par l’ancien regard sur l’écran e
     for (const run of SCENARIO_RUNS) {
       const looked = run.scenario.id === 'echec-partiel' && run.pass === 1
       lines.push({
-        type: 'demande', model: 'ministral-3:3b', id: run.scenario.id, family: run.scenario.family, pass: run.pass,
+        type: 'demande', model: 'lfm3:1.7b', id: run.scenario.id, family: run.scenario.family, pass: run.pass,
         variant: run.variant, seed: scenarioSeed(run.pass, run.index), ok: !looked, reason: looked ? 'appel non prévu : look_at_screen' : null,
         turns: run.scenario.turns.map((user) => ({ user, shortCircuit: looked })),
         calls: looked ? ['open_app', 'type_text', 'look_at_screen'].map((name) => ({ turn: 0, name, args: {} })) : []
       })
     }
     writeFileSync(tracesPath, lines.map((l) => JSON.stringify(l)).join('\n') + '\n')
-    const verified = verifiedFile(dir, `| ministral-3:3b | 47/${SCENARIO_TOTAL} |`)
-    const { code, out } = await runScript({ OLLAMA_HOST: fake.host, JARIS_RESULTS_PATH: resultsPath, JARIS_VERIFIED_SCORES_PATH: verified, JARIS_RESUME: '1', JARIS_ONLY_MODELS: 'ministral-3:3b' })
+    const verified = verifiedFile(dir, `| lfm3:1.7b | 47/${SCENARIO_TOTAL} |`)
+    const { code, out } = await runScript({ OLLAMA_HOST: fake.host, JARIS_RESULTS_PATH: resultsPath, JARIS_VERIFIED_SCORES_PATH: verified, JARIS_RESUME: '1', JARIS_ONLY_MODELS: 'lfm3:1.7b' })
     assert.equal(code, 0, out)
     assert.match(out, /1 demande\(s\) arrêtée\(s\) par « regarder l'écran » en pleine tâche/)
     const echec = SCENARIOS.find((s) => s.id === 'echec-partiel').turns[0]

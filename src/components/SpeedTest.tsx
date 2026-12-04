@@ -150,10 +150,10 @@ export default function SpeedTest({ onTested, reloadKey = 0 }: { onTested?: () =
         <>
           <div className="duel-picks__tools">
             <button type="button" className="duel-btn" onClick={() => setPicked(models.map((m) => m.model))} disabled={phase === 'running' || picked.length === models.length}>
-              {t('duel.pick.all')}
+              {t('common.pick.all')}
             </button>
             <button type="button" className="duel-btn" onClick={() => setPicked([])} disabled={phase === 'running' || picked.length === 0}>
-              {t('duel.pick.none')}
+              {t('common.pick.none')}
             </button>
           </div>
           <ul className="duel-picks options-menu__unscored-picks">

@@ -1,7 +1,6 @@
 import type { ThinkValue } from '../shared/effort'
 import type { VideoQuality } from '../shared/videoModel'
 import type { ImageQuality } from '../shared/imageModel'
-import type { DuelAdviceEffort, DuelAdviceModel, DuelCategory, DuelOutcome, DuelSide } from '../shared/duel'
 import type { MachineView, RemoteMachineSettings } from '../shared/machine'
 import type { ScheduledTasksView, TaskDraft } from '../shared/scheduledTasks'
 import type { ShortcutKind } from '../shared/shortcuts'
@@ -11,14 +10,6 @@ import type { CodeConversationsData, CodeRepoEntry } from '../shared/codeConvers
 import type {
   LanguageState,
   AppMode,
-  DuelHistoryEntry,
-  DuelPlan,
-  DuelRankingView,
-  DuelSessionView,
-  DuelAdvice,
-  ClaudeKeyStatus,
-  DuelReviewView,
-  DuelSummary,
   GithubDeviceCode,
   GithubRepoSummary,
   GithubStatus,
@@ -65,7 +56,6 @@ import type {
   PickedChatDocument,
   PickedChatFile,
   SaveImageResult,
-  DuelExportResult,
   TestResultsExportResult,
   GeneratedImageSummary,
   GeneratedVideoSummary,
@@ -246,38 +236,10 @@ declare global {
       stopTestWakeWord: () => void
       onWakeTestHeard: (cb: (payload: WakeTestHeardPayload) => void) => () => void
       setActiveMode: (mode: AppMode) => void
-      duelPlan: (category: DuelCategory) => Promise<DuelPlan>
-      duelStart: (category: DuelCategory, pick: number | string[], series?: number, judged?: number, judgeScreens?: boolean, spoken?: boolean) => Promise<DuelSessionView>
-      claudeKeyStatus: () => Promise<ClaudeKeyStatus>
-      claudeKeySave: (key: string) => Promise<ClaudeKeyStatus>
-      claudeKeyClear: () => Promise<ClaudeKeyStatus>
-      duelReviews: () => Promise<DuelReviewView[]>
-      duelReviewDecide: (id: string, accept: boolean) => Promise<DuelReviewView[]>
-      duelAsk: (prompt: string) => Promise<DuelSessionView>
-      /** Étape 475 : l'image d'un Duel Vision (base64, sans en-tête). */
-      duelAskImage: (image: string) => Promise<DuelSessionView>
-      duelVisionSamples: () => Promise<PickedImageFile[]>
-      duelAdvice: (model: DuelAdviceModel, effort: DuelAdviceEffort) => Promise<DuelAdvice>
-      duelAutoVote: (model: DuelAdviceModel, effort: DuelAdviceEffort) => Promise<DuelSessionView>
       /** Étape 491 : version Microsoft Store. Absent dans les faux ponts des tests = version habituelle. */
       storeBuild?: boolean
       openStartupSettings: () => Promise<void>
       openStoreUpdates: () => Promise<void>
-      duelAutoVoteStop: () => Promise<DuelSessionView | null>
-      duelRunB: () => Promise<DuelSessionView>
-      duelFollowUp: (message: string) => Promise<DuelSessionView>
-      duelStop: () => Promise<void>
-      duelVote: (outcome: DuelOutcome) => Promise<DuelSessionView>
-      duelEnd: (force?: boolean) => Promise<DuelSummary>
-      duelSeriesMove: () => Promise<DuelSessionView>
-      duelClose: () => Promise<void>
-      duelState: () => Promise<DuelSessionView | null>
-      duelAudio: (side: DuelSide) => Promise<Uint8Array | null>
-      duelDeleteModels: (models: string[]) => Promise<{ deleted: string[]; failed: { model: string; error: string }[] }>
-      duelRankings: () => Promise<DuelRankingView[]>
-      duelHistory: () => Promise<DuelHistoryEntry[]>
-      duelHistoryDelete: (which: string[] | 'all') => Promise<DuelHistoryEntry[]>
-      duelExportVotes: () => Promise<DuelExportResult>
       exportTestResults: () => Promise<TestResultsExportResult>
       machineGet: () => Promise<MachineView>
       machineConnect: (settings: RemoteMachineSettings) => Promise<MachineView>
@@ -296,19 +258,6 @@ declare global {
       circleCancel: () => void
       onShownImage: (cb: (image: ShownImage | null) => void) => () => void
       clearShownImage: () => void
-      duelHistoryApp: (voteId: string, side: DuelSide) => Promise<string | null>
-      duelHistoryCode: (voteId: string, side: DuelSide) => Promise<string | null>
-      duelExport: (voteId?: string) => Promise<DuelExportResult>
-      duelSideCode: (side: DuelSide) => Promise<string | null>
-      duelRetry: () => Promise<DuelSessionView>
-      duelSwapModel: (side: DuelSide) => Promise<DuelSessionView>
-      duelWriteNow: (side: DuelSide) => Promise<DuelSessionView>
-      duelSkip: () => Promise<DuelSessionView>
-      duelNext: () => Promise<DuelSessionView>
-      duelBatchStart: (prompts: string[]) => Promise<DuelSessionView>
-      duelBatchOpen: (number: number) => Promise<DuelSessionView>
-      duelBatchClose: () => Promise<DuelSessionView>
-      onDuelChanged: (cb: (view: DuelSessionView | null) => void) => () => void
       setOptionsOpen: (open: boolean) => void
       setShownEmotion: (emotion: string) => void
       getWindowChrome: () => Promise<WindowChrome>
