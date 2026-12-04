@@ -14219,3 +14219,10 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
   - **Vitesses de Léo** (jaris-vitesses-2026-12-04.json, Ollama 0.40.18, Jaris 0.94.1) : LFM3-VL 2B 192,4 et Nemotron 3
     Nano 4B 98,1 tok/s publiées ; la date du tableau suit (empreinte des vitesses). Qwen4, K2 MoVA et MiniCPM5-15B n'ont
     pas été proposés à son test : son Ollama 0.40.18 ne les charge pas (0.40.19/0.40.21) — à mettre à jour dans Options.
+  - **Vérification croisée demandée par Léo (avis de ChatGPT : « tableau plausible, validation non démontrée »)** : pour
+    les 19 modèles, tag exact → empreinte du fichier (sha256) → compression lue dans l'en-tête (`general.file_type`) →
+    mémoire du plan de llama.cpp (Ollama 0.40.21, contexte 16 384) = chiffre affiché ; tout concorde. Nemotron 3.5
+    Lightning prend moins que son fichier (24,68 contre 25,43 Go) : PROUVÉ dans le fichier — `nextn_predict_layers = 1`,
+    `n_layer` 52 pour `n_layer_all` 53 : la couche de prédiction du mot suivant (accélération « MTP », non activée par
+    Ollama sans modèle brouillon) n'est pas chargée (plan : 24,33 Go de poids). Limite dite à Léo : plan calculé sans carte
+    graphique ; `ollama ps` oublie le lecteur d'images (étape 471).
