@@ -14095,8 +14095,19 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
     après un `await` (benchmark, faux « conditional inutile ») ; `RAM_OFFLOAD_MODELS` gardé pour le test de copie ;
     `calls.list.includes(POD)` (tableau, pas une adresse) ; fonctions de faux remplaçables (« arguments en trop ») ;
     `${…}` voulus dans des chaînes (textes cherchés tels quels) ; courses dans des scripts de test.
-  - **Pas encore compris** : « Insecure randomness » `assistant.ts:848` (aucun `Math.random` dans ce fichier) — détail
-    de l'alerte demandé à Léo.
+  - **« Insecure randomness » `assistant.ts:848`** (capture de Léo) : le « puits » est le paramètre `userName` (CodeQL
+    traite ce nom comme une donnée d'identification) ; aucun appel ne lui passe une valeur tirée au hasard (toujours
+    `profile?.name`) — le hasard de Jaris ne sert qu'à l'ordre des duels et aux graines d'image. Faux positif, à fermer.
+  - **Dependabot (18, captures de Léo)** : TOUS dans `tar` ≤ 8.0.1 (16) et `minimatch` 7–11.0.7 (2), « Development,
+    Transitive » : tirés par electron-builder (app-builder-lib, node-gyp, @electron/universal), outil de construction
+    sur la CI, jamais livrés. Même electron-builder 26.18 (dernier) demande `tar ^7.5.7` et `minimatch ^10.2.5` : pas de
+    correctif officiel ; forcer tar 8 / minimatch 11 (`overrides`) risquerait de casser l'installeur pour un risque
+    quasi nul (archives extraites seulement depuis des sources sûres). Laissé, à revoir à la prochaine version
+    d'electron-builder. Les 3 failles corrigées à l'étape 553 apparaissent fermées par Dependabot.
+  - **Test « Lire à voix haute » (`test-chat-conversations-ui`)** : deux fois « Target crashed » sur CE test pendant la
+    suite complète (jamais seul). Le test donnait 4 octets « RIFF » au vrai `<audio>` de Chromium, qui tentait de les
+    décoder. Remplacé par un faux lecteur (`window.Audio`) — il vérifie la même chose (préparation, lecture, arrêt, fin,
+    erreur). Cause exacte non prouvée (pas de journal mémoire lisible ici) ; à surveiller.
   - **Tests (mordent)** : `test-codegen-validate` (fermetures de script/commentaire), `test-main-guards` (dictée et note
     en dossier privé), `test-document-text` (lecture bornée), `test-request-journal` (la coupe aurait attrapé le piège
     `a+`), `test-benchmark-scenarios` (clé réunie).

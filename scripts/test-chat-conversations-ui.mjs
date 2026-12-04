@@ -633,15 +633,23 @@ test('étape 548 : « Lire à voix haute » sous une réponse — préparation, 
   await withPage(async (page) => {
     await page.waitForSelector('.chat-panel__message')
     // La lecture elle-même est simulée (pas de haut-parleur ici) : play() noté, « ended » envoyé par le test.
+    // Étape 554 : un faux lecteur entier, plus le vrai <audio> de Chromium — il décodait les 4 octets du faux son et le
+    // navigateur de test a planté deux fois sur ce test pendant la suite complète (« Target crashed », sous charge).
     await page.evaluate(() => {
       window.__played = 0
-      HTMLMediaElement.prototype.play = function () {
-        window.__played += 1
-        window.__player = this
-        return Promise.resolve()
-      }
-      HTMLMediaElement.prototype.pause = function () {
-        window.__paused = (window.__paused ?? 0) + 1
+      window.Audio = class {
+        constructor() {
+          this.src = ''
+          this.onended = null
+        }
+        play() {
+          window.__played += 1
+          window.__player = this
+          return Promise.resolve()
+        }
+        pause() {
+          window.__paused = (window.__paused ?? 0) + 1
+        }
       }
     })
     const read = page.getByRole('button', { name: 'Lire à voix haute' }).last()
