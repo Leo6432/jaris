@@ -14078,7 +14078,10 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
       liste (rappel programmé, rappel invalide) était écrasée. Une seule clé ; vérifié en abîmant une phrase ;
     - taille vérifiée par le chemin puis fichier relu par le chemin (`documentText`, `fileTools`, `requestJournal`) :
       un seul descripteur (`boundedRead.ts`, lecture arrêtée au-delà de la limite même si le fichier grandit) ; piège du
-      journal : en mode ajout (`a+`), la position courante est à la FIN — relire par position depuis 0 ;
+      journal : en mode ajout (`a+`), la position courante est à la FIN — relire par position depuis 0 ; et SOUS
+      WINDOWS un fichier ouvert en mode ajout ne se raccourcit pas (`EPERM` sur `ftruncate`, vu par la CI Windows
+      sur le premier envoi de 0.93.4 — le journal n'aurait plus jamais été coupé chez Léo) : `a` pour le créer, puis
+      un descripteur `r+`, écriture à la position de fin ;
     - fichiers temporaires à nom connu dans le dossier partagé (dictée dans `main.ts`, notes du Bloc-notes dans
       `jaris-notes`) : `mkdtemp` (dossier privé), création exclusive `wx`, mode 0o600, dossier effacé en entier ;
     - mode Code : `</script >`, `</SCRIPT foo>` et `--!>` ferment aussi un script/commentaire — sinon tout le code

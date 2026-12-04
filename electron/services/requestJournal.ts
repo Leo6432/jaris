@@ -53,14 +53,17 @@ export function appendJournal(lines: string[], path: string = getJournalPath()):
     .then(async () => {
       await mkdir(dirname(path), { recursive: true })
       // Étape 554 (CodeQL « file system race condition ») : ajout, mesure et coupe par le MÊME descripteur — plus de
-      // stat puis readFile/writeFile par le chemin, où le fichier aurait pu changer entre deux.
-      const handle = await open(path, 'a+')
+      // stat puis readFile/writeFile par le chemin, où le fichier aurait pu changer entre deux. Ouvert en `r+` (pas
+      // `a+`) : sous Windows, un fichier ouvert en mode ajout ne se raccourcit pas (EPERM sur ftruncate, vu par la CI).
+      // `a` crée le fichier s'il n'existe pas, sans jamais le vider.
+      await (await open(path, 'a')).close()
+      const handle = await open(path, 'r+')
       try {
-        await handle.appendFile(text, 'utf8')
-        const { size } = await handle.stat()
+        const { size: before } = await handle.stat()
+        await handle.write(text, before, 'utf8')
+        const size = before + Buffer.byteLength(text, 'utf8')
         if (size > JOURNAL_MAX_BYTES) {
           // On coupe à une demande entière (ligne « ===== ») pour ne jamais garder une demande à moitié.
-          // Lu depuis le DÉBUT, par position : en mode ajout, la position courante est déjà à la fin du fichier.
           const buffer = Buffer.alloc(size)
           let filled = 0
           while (filled < size) {
@@ -72,7 +75,7 @@ export function appendJournal(lines: string[], path: string = getJournalPath()):
           const tail = content.slice(content.length - Math.floor(JOURNAL_MAX_BYTES / 2))
           const start = tail.indexOf('\n=====')
           await handle.truncate(0)
-          await handle.appendFile(start >= 0 ? tail.slice(start + 1) : tail, 'utf8')
+          await handle.write(start >= 0 ? tail.slice(start + 1) : tail, 0, 'utf8')
         }
       } finally {
         await handle.close()
