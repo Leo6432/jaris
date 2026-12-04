@@ -311,7 +311,7 @@ test('le vrai script : vraies consignes et 15 outils envoyés, 17 questions not�
     assert.match(readFileSync(resultsPath, 'utf8'), new RegExp(`Version du test de conversation : ${CONVERSATION_TEST_VERSION}`))
 
     const results = readFileSync(resultsPath, 'utf8')
-    const scoreOf = (model) => results.match(new RegExp(`\\| ${model.replace(/[.:]/g, '\\$&')} \\|[^\\n]*\\| (\\d+/\\d+) \\|`))?.[1]
+    const scoreOf = (model) => results.match(new RegExp(`\\| ${model.replace(/[.*+?^${}()|[\]\\:]/g, '\\$&')} \\|[^\\n]*\\| (\\d+/\\d+) \\|`))?.[1]
     assert.equal(scoreOf('ministral-3:3b'), `${CONVERSATION_TOTAL}/${CONVERSATION_TOTAL}`)
     // Deux rappels au mauvais délai : deux questions ratées à chaque passage, même avec le bon outil.
     assert.equal(scoreOf('qwen3:1.7b'), `${CONVERSATION_TOTAL - 2 * CONVERSATION_REPEATS}/${CONVERSATION_TOTAL}`)
@@ -376,7 +376,7 @@ test('étape 453 : sur une grande machine louée, plusieurs modèles se testent 
       const { code, out } = await runScript({ ...env, ...machineEnv })
       assert.equal(code, 0, out)
       const results = readFileSync(resultsPath, 'utf8')
-      const scores = flash.map((m) => results.match(new RegExp(`\\| ${m.replace(/[.:]/g, '\\$&')} \\|[^\\n]*\\| (\\d+/\\d+) \\|`))?.[1])
+      const scores = flash.map((m) => results.match(new RegExp(`\\| ${m.replace(/[.*+?^${}()|[\]\\:]/g, '\\$&')} \\|[^\\n]*\\| (\\d+/\\d+) \\|`))?.[1])
       return { out, scores, maxModels: fake.stats.maxModels, overlappingLoads: fake.stats.overlappingLoads }
     } finally {
       fake.server.close()
@@ -429,7 +429,7 @@ test('étape 453 : disque de la machine juste — les téléchargements attenden
     assert.deepEqual([...fake.deleted].sort(), Object.keys(sizesGb).sort(), 'chacun supprimé après son test')
     assert.equal(fake.stats.maxModels, 2, 'les deux petits ensemble, jamais avec ministral (le disque ne le permet pas)')
     const results = readFileSync(resultsPath, 'utf8')
-    for (const model of Object.keys(sizesGb)) assert.match(results, new RegExp(`\\| ${model.replace(/[.:]/g, '\\$&')} \\|[^\\n]*\\| ${CONVERSATION_TOTAL}/${CONVERSATION_TOTAL} \\|`))
+    for (const model of Object.keys(sizesGb)) assert.match(results, new RegExp(`\\| ${model.replace(/[.*+?^${}()|[\]\\:]/g, '\\$&')} \\|[^\\n]*\\| ${CONVERSATION_TOTAL}/${CONVERSATION_TOTAL} \\|`))
   } finally {
     fake.server.close()
     rmSync(dir, { recursive: true, force: true })

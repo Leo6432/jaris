@@ -1,4 +1,4 @@
-import { appendFile, mkdir, readFile, stat, writeFile } from 'fs/promises'
+import { mkdir, open } from 'fs/promises'
 import { dirname, join } from 'path'
 import type { ChatMetrics } from './ollama'
 import { getDataRoot } from './dataLocation'
@@ -52,14 +52,30 @@ export function appendJournal(lines: string[], path: string = getJournalPath()):
   queue = queue
     .then(async () => {
       await mkdir(dirname(path), { recursive: true })
-      await appendFile(path, text, 'utf8')
-      const size = (await stat(path)).size
-      if (size > JOURNAL_MAX_BYTES) {
-        // On coupe à une demande entière (ligne « ===== ») pour ne jamais garder une demande à moitié.
-        const content = await readFile(path, 'utf8')
-        const tail = content.slice(content.length - Math.floor(JOURNAL_MAX_BYTES / 2))
-        const start = tail.indexOf('\n=====')
-        await writeFile(path, start >= 0 ? tail.slice(start + 1) : tail, 'utf8')
+      // Étape 554 (CodeQL « file system race condition ») : ajout, mesure et coupe par le MÊME descripteur — plus de
+      // stat puis readFile/writeFile par le chemin, où le fichier aurait pu changer entre deux.
+      const handle = await open(path, 'a+')
+      try {
+        await handle.appendFile(text, 'utf8')
+        const { size } = await handle.stat()
+        if (size > JOURNAL_MAX_BYTES) {
+          // On coupe à une demande entière (ligne « ===== ») pour ne jamais garder une demande à moitié.
+          // Lu depuis le DÉBUT, par position : en mode ajout, la position courante est déjà à la fin du fichier.
+          const buffer = Buffer.alloc(size)
+          let filled = 0
+          while (filled < size) {
+            const { bytesRead } = await handle.read(buffer, filled, size - filled, filled)
+            if (bytesRead === 0) break
+            filled += bytesRead
+          }
+          const content = buffer.subarray(0, filled).toString('utf8')
+          const tail = content.slice(content.length - Math.floor(JOURNAL_MAX_BYTES / 2))
+          const start = tail.indexOf('\n=====')
+          await handle.truncate(0)
+          await handle.appendFile(start >= 0 ? tail.slice(start + 1) : tail, 'utf8')
+        }
+      } finally {
+        await handle.close()
       }
     })
     .catch((err) => console.error('[journal] écriture impossible :', err))

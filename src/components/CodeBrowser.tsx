@@ -401,7 +401,7 @@ export default function CodeBrowser({ files, changes, initialPath, load, version
           ) : text === null ? (
             <p className="code-browser__message">{t('code.browser.binary')}</p>
           ) : (
-            <CodeSource text={text} label={active ?? ''} />
+            <CodeSource text={text} label={active} />
           )}
         </div>
       </div>

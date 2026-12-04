@@ -88,7 +88,7 @@ let announcedSize
 
 /** GitHub (l'API des Releases) et le serveur de fichiers, tous les deux simulés sur la même fonction. */
 globalThis.fetch = (url) => {
-  if (String(url).includes('api.github.com')) {
+  if (new URL(String(url)).hostname === 'api.github.com') {
     return Promise.resolve({
       ok: true,
       status: 200,
@@ -216,7 +216,7 @@ test('étape 512 : version Store — Release sur GitHub mais rien dans le Store 
   const realFetch = globalThis.fetch
   let githubAsked = 0
   globalThis.fetch = (url) => {
-    if (String(url).includes('api.github.com')) githubAsked++
+    if (new URL(String(url)).hostname === 'api.github.com') githubAsked++
     return realFetch(url)
   }
   storeRun = async () => ({ error: null, stdout: '{"updates":[]}' })
@@ -272,7 +272,7 @@ test('étape 491 : la Release porte aussi le paquet du Store — la mise à jour
   reset()
   const realFetch = globalThis.fetch
   globalThis.fetch = (url) =>
-    String(url).includes('api.github.com')
+    new URL(String(url)).hostname === 'api.github.com'
       ? Promise.resolve({
           ok: true,
           status: 200,

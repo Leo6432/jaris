@@ -52,7 +52,7 @@ const close = (actual, expected, message) => assert.ok(Math.abs(actual - expecte
 const ROLES = ['flash', 'medium', 'large', 'vision', 'code']
 /** Le produit des parts affichées, tel que l'écran l'écrit (« Note = UGI × duels »). */
 const product = (note) => note.base.value * note.ugi
-const realUgi = (model) => Number(REAL_UGI_FILE.match(new RegExp(`^\\| ${model.replace(/[.:]/g, '\\$&')} \\| ([\\d.]+) \\|`, 'm'))?.[1])
+const realUgi = (model) => Number(REAL_UGI_FILE.match(new RegExp(`^\\| ${model.replace(/[.*+?^${}()|[\]\\:]/g, '\\$&')} \\| ([\\d.]+) \\|`, 'm'))?.[1])
 
 test('machine de Léo (8 Go, 32 Go) : chaque mesure du calcul vient de la bonne source, et le produit fait la note', async () => {
   // Sans vote de duel, tous les rôles partent de 0 point (force 1) : seule la note UGI les sépare (étape 533).

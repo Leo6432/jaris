@@ -516,7 +516,7 @@ test('étape 494 : le poids annoncé de chaque niveau (Options → Modèles) cor
   const t = loadGenerator()
   // Tailles figées dans imageGenerator.ts (lues sur le disque : loadGenerator les remplace pour simuler les téléchargements).
   const source = readFileSync(join(projectRoot, 'electron/services/imageGenerator.ts'), 'utf8')
-  const bytesOf = (name) => Number(source.match(new RegExp(`fileName: '${name.replace(/\./g, '\\.')}'[^}]*?bytes: ([\\d_]+)`))[1].replaceAll('_', ''))
+  const bytesOf = (name) => Number(source.match(new RegExp(`fileName: '${name.replace(/[.*+?^${}()|[\]\\:]/g, '\\$&')}'[^}]*?bytes: ([\\d_]+)`))[1].replaceAll('_', ''))
   const engine = Number(source.match(/bytes: ([\d_]+),\s*sha256: '63e8/)[1].replaceAll('_', ''))
   const shared = bytesOf('z-image-vae.safetensors') + bytesOf('Qwen3-4B-Q4_K_M.gguf')
   for (const level of imageModel.IMAGE_QUALITIES) {

@@ -39,7 +39,7 @@ import {
 import { removeLeftoverMontage, removeLeftoverSearxng, removeLeftoverTerminalBench, removeLeftoverVideoDuel } from './services/legacyCleanup'
 import { spawn } from 'child_process'
 import { basename, extname, join } from 'path'
-import { copyFile, readdir, readFile, rm, writeFile } from 'fs/promises'
+import { copyFile, mkdtemp, readdir, readFile, rm, writeFile } from 'fs/promises'
 import { decodePngDataUrl, defaultImageFileName, withPngExtension } from './services/imageSave'
 import {
   ensureOllamaRunning,
@@ -602,12 +602,15 @@ function titleBarOverlay(): Electron.TitleBarOverlayOptions {
  */
 async function transcribeWav(wav: Buffer): Promise<string> {
   if (!pipeline) throw new Error(t('main.noPipeline'))
-  const path = join(tmpdir(), `jaris-dictee-${randomUUID()}.wav`)
-  await writeFile(path, wav)
+  // Étape 554 (CodeQL « Insecure temporary file ») : un dossier temporaire PRIVÉ créé exprès (mkdtemp, nom
+  // imprévisible, réservé à Jaris), et le fichier créé de façon exclusive — jamais un fichier déjà là repris.
+  const dir = await mkdtemp(join(tmpdir(), 'jaris-dictee-'))
+  const path = join(dir, 'dictee.wav')
   try {
+    await writeFile(path, wav, { flag: 'wx', mode: 0o600 })
     return await pipeline.transcribeFile(path)
   } finally {
-    await rm(path, { force: true })
+    await rm(dir, { recursive: true, force: true })
   }
 }
 

@@ -156,6 +156,7 @@ class Microphone:
             try:
                 getattr(stream, method)()
             except Exception:
+                # Voulu : un micro débranché refuse stop/close ; le flux est de toute façon abandonné juste au-dessus.
                 pass
 
     def went_silent(self) -> bool:

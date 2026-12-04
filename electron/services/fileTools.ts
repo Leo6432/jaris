@@ -1,7 +1,8 @@
 import { app, shell } from 'electron'
-import { readdir, readFile, realpath, stat } from 'fs/promises'
+import { readdir, realpath, stat } from 'fs/promises'
 import { extname, isAbsolute, join, relative, resolve, sep } from 'path'
 import { t } from '../../shared/i18n'
+import { readFileUpTo } from './boundedRead'
 import { getDataRoot } from './dataLocation'
 
 /**
@@ -177,11 +178,12 @@ export async function openFile(path: string, roots: readonly string[], open: (p:
 export async function readTextFile(path: string, roots: readonly string[]): Promise<string> {
   const real = await insideRoots(path, roots)
   if (!real) return t('files.outside')
-  const info = await stat(real).catch(() => null)
-  if (!info || !info.isFile()) return t('files.notFound', { path })
   if (!READ_EXTENSIONS.has(extname(real).toLowerCase())) return t('files.notReadable', { ext: extname(real) || '?' })
-  if (info.size > READ_MAX_BYTES) return t('files.tooBig')
-  const text = (await readFile(real, 'utf8')).replace(/^\uFEFF/, '')
+  // Étape 554 : taille vérifiée et lecture par le même descripteur (boundedRead.ts), plus de stat puis readFile.
+  const read = await readFileUpTo(real, READ_MAX_BYTES).catch(() => null)
+  if (!read || 'notFile' in read) return t('files.notFound', { path })
+  if ('tooBig' in read) return t('files.tooBig')
+  const text = read.bytes.toString('utf8').replace(/^\uFEFF/, '')
   return text.length > READ_MAX_CHARS ? `${text.slice(0, READ_MAX_CHARS)}\n[… fichier coupé : ${text.length} caractères en tout]` : text
 }
 

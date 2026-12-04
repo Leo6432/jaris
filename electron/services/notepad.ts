@@ -1,6 +1,6 @@
 import { execFile } from 'child_process'
 import { promisify } from 'util'
-import { mkdir, writeFile } from 'fs/promises'
+import { mkdtemp, writeFile } from 'fs/promises'
 import { tmpdir } from 'os'
 import { join } from 'path'
 import { randomUUID } from 'crypto'
@@ -54,11 +54,12 @@ export function requestedNotepadText(prompt: string): string | undefined {
 /** Nouveau fichier indépendant : aucune frappe envoyée à une fenêtre au focus incertain. */
 export async function openNotepadText(text: string, signal?: AbortSignal): Promise<string> {
   signal?.throwIfAborted()
-  const directory = join(tmpdir(), 'jaris-notes')
-  await mkdir(directory, { recursive: true })
+  // Étape 554 (CodeQL « Insecure temporary file ») : un dossier PRIVÉ créé exprès pour cette note (mkdtemp), plus un
+  // dossier « jaris-notes » au nom connu d'avance dans le dossier temporaire partagé.
+  const directory = await mkdtemp(join(tmpdir(), 'jaris-note-'))
   const stem = `Note-Jaris-${randomUUID()}`
   const path = join(directory, `${stem}.txt`)
-  await writeFile(path, text, { encoding: 'utf8', flag: 'wx' })
+  await writeFile(path, text, { encoding: 'utf8', flag: 'wx', mode: 0o600 })
   signal?.throwIfAborted()
   // Les seules valeurs interpolées sont le nom UUID et le chemin encodé, jamais le texte dicté.
   const encodedPath = Buffer.from(path, 'utf8').toString('base64')

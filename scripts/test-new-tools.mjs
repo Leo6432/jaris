@@ -239,8 +239,11 @@ test('étape 520 : annuler « le 2 », « n°2 », « numéro 1 » ; « le rappe
 })
 
 // --- Fichiers (fileTools.ts), sur le vrai disque.
+// Étape 554 : lecture bornée par un seul descripteur (boundedRead.ts), importée par fileTools.ts.
+const boundedRead = loadTsModule('electron/services/boundedRead.ts', { 'fs/promises': nodeRequire('fs/promises') })
 function loadFiles(openPath = async () => '') {
   return loadTsModule('electron/services/fileTools.ts', {
+    './boundedRead': boundedRead,
     electron: { app: { getPath: () => { throw new Error('pas ici') } }, shell: { openPath } },
     'fs/promises': nodeRequire('fs/promises'),
     path: nodeRequire('path'),
@@ -462,6 +465,7 @@ test('relecture adverse : un chemin réseau (\\\\serveur…) est refusé AVANT t
   const touched = []
   const fsp = nodeRequire('fs/promises')
   const files = loadTsModule('electron/services/fileTools.ts', {
+    './boundedRead': boundedRead,
     electron: { app: { getPath: () => { throw new Error('pas ici') } }, shell: { openPath: async () => '' } },
     'fs/promises': { ...fsp, realpath: async (p) => { touched.push(p); return fsp.realpath(p) }, stat: async (p) => { touched.push(p); return fsp.stat(p) } },
     path: nodeRequire('path').win32,
@@ -485,6 +489,7 @@ test('relecture adverse : jamais les données de Jaris (même déplacées dans D
   writeFileSync(join(docs, 'AppData', 'Roaming', 'jeton.txt'), 'jeton')
   writeFileSync(join(docs, 'liste.txt'), 'ok')
   const files = loadTsModule('electron/services/fileTools.ts', {
+    './boundedRead': boundedRead,
     electron: { app: { getPath: () => { throw new Error('pas ici') } }, shell: { openPath: async () => '' } },
     'fs/promises': nodeRequire('fs/promises'),
     path: nodeRequire('path'),
@@ -504,6 +509,7 @@ test('relecture adverse : jamais les données de Jaris (même déplacées dans D
   }
   if (aliased) {
     const viaAlias = loadTsModule('electron/services/fileTools.ts', {
+    './boundedRead': boundedRead,
       electron: { app: { getPath: () => { throw new Error('pas ici') } }, shell: { openPath: async () => '' } },
       'fs/promises': nodeRequire('fs/promises'),
       path: nodeRequire('path'),

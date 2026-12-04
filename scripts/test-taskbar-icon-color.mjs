@@ -77,7 +77,7 @@ test('la couleur part aussi vers Windows comme icône de fenêtre, avec l’iden
   assert.match(handler, /applyTaskbarIcon\(fullWindow, emotion\)/)
   assert.match(main, /appIconPath: taskbarIcons\[emotion\]/)
   const appId = read('electron-builder.yml').match(/^appId: (.+)$/m)[1].trim()
-  assert.match(main, new RegExp(`TASKBAR_APP_ID = '${appId.replace(/\./g, '\\.')}'`), 'même identifiant que le raccourci de l’installeur')
+  assert.match(main, new RegExp(`TASKBAR_APP_ID = '${appId.replace(/[.*+?^${}()|[\]\\:]/g, '\\$&')}'`), 'même identifiant que le raccourci de l’installeur')
   assert.match(main, /applyTaskbarIcon\(win, iconEmotion\)\n  return win/, 'une fenêtre recréée reprend la bonne couleur')
   assert.match(read('electron/services/trayIcon.ts'), /paths = \{ idle: windowsIconPath\(\) \}/, 'au repos : le .ico d’origine')
 })

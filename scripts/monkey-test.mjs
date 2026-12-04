@@ -301,7 +301,7 @@ async function session(browser, pagePath, seed, deadline, findings, coverage, ou
     }
     if (message.type() === 'error') {
       // Les échecs simulés non gérés et les exceptions arrivent aussi par la page elle-même (comptés une seule fois).
-      if (/Échec simulé par le test singe|^Uncaught/.test(text)) return
+      if (text.startsWith('Uncaught') || text.includes('Échec simulé par le test singe')) return
       record(/\[ErrorBoundary\]/.test(text) ? 'écran tombé' : 'console.error', text, message.location()?.url ?? '')
     } else if (message.type() === 'warning' && /^Warning:|React/.test(text)) record('avertissement React', text, '')
   })

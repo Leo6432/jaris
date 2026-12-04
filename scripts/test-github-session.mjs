@@ -731,7 +731,7 @@ test('vue « Code » : la liste et le texte des fichiers suivent les changements
 // Étape 304 (Léo : « l'aperçu montre toujours l'ancien site, et pas le nouveau — je viens de confirmer avec Vercel ») :
 // l'aperçu avait déjà lu index.html AVANT le travail ; après l'enregistrement, ce cache le resservait sous le même nom.
 test('après un enregistrement sur GitHub, l’aperçu montre la NOUVELLE version, jamais celle lue avant', async () => {
-  const { session, state } = setup({
+  const { session } = setup({
     token: 't',
     files: { 'index.html': '<h1>Ancien</h1>' },
     replies: [

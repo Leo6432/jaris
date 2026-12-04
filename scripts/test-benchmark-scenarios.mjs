@@ -717,7 +717,6 @@ test('les résultats simulés sont les MÊMES textes que les vrais outils de Jar
       '"pilot.noGoal": "Dis-moi ce qu\'il faut faire à l\'écran."',
       '"input.typeFailed": "Échec de la saisie du texte : {error}"'
     ],
-    'electron/services/reminders.ts': ["`Rappel programmé dans ${delayMinutes} minute${delayMinutes > 1 ? 's' : ''} : ${reminder.message}`", "Je n'ai pas pu programmer ce rappel : message ou délai invalide."],
     'electron/services/memoryStore.ts': ['Noté dans la mémoire ("${title}").', 'Aucune note trouvée pour "${title}".', "const entry = `\\n\\n_${timestamp}_\\n${content}`", '`# ${sanitizeTitle(title)}${entry}`', ".replace(/[\\\\/:*?\"<>|\\x00-\\x1f]/g, '')", ".replace(/[\\s.]+$/, '')", '/^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])$/i'],
     // Étape 337 : la source change (DuckDuckGo au lieu de SearXNG), pas le texte rendu au modèle (extrait vide si absent).
     'electron/services/webSearch.ts': ["t('search.noResult', { query })", '`${i + 1}. ${r.title} — ${r.content} (${r.url})`', "content: clean(item.content)"],
@@ -740,7 +739,9 @@ test('les résultats simulés sont les MÊMES textes que les vrais outils de Jar
       "'Mode sombre activé.' : 'Mode clair activé.'", "`Page de Paramètres ouverte : ${String(value)}.`",
       "`Action \"${action}\" inconnue : close ou focus.`", "'Pourcentage de volume invalide : un nombre de 0 à 100.'"
     ],
-    'electron/services/reminders.ts': ["'Aucun rappel programmé.'", "`Rappel annulé : ${target.message}.`", '`Plusieurs rappels correspondent, lequel annuler ?\\n`'],
+    // Étape 554 (CodeQL « Overwritten property ») : cette clé existait deux fois — la première liste (rappel programmé,
+    // rappel invalide) était écrasée par la seconde et ne se vérifiait plus. Une seule clé, les deux listes.
+    'electron/services/reminders.ts': ["`Rappel programmé dans ${delayMinutes} minute${delayMinutes > 1 ? 's' : ''} : ${reminder.message}`", "Je n'ai pas pu programmer ce rappel : message ou délai invalide.", "'Aucun rappel programmé.'", "`Rappel annulé : ${target.message}.`", '`Plusieurs rappels correspondent, lequel annuler ?\\n`'],
     'electron/services/fileTools.ts': ['`Ouvert : ${real}`', "'Dis le nom (ou une partie du nom) du fichier à chercher.'"]
   }
   for (const [file, snippets] of Object.entries(sources)) {

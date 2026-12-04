@@ -874,9 +874,10 @@ function validateGeneratedHtml(html) {
   }
 
   const visibleText = html
-    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
-    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
-    .replace(/<!--[\s\S]*?-->/g, ' ')
+    // Étape 554 (CodeQL) : comme codeGenerator.ts, `</script >`, `</style foo>` et `--!>` ferment aussi.
+    .replace(/<script[\s\S]*?<\/script[^>]*>/gi, ' ')
+    .replace(/<style[\s\S]*?<\/style[^>]*>/gi, ' ')
+    .replace(/<!--[\s\S]*?--!?>/g, ' ')
     .replace(/<[^>]+>/g, ' ')
 
   const jsSignals = [

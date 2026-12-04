@@ -189,3 +189,18 @@ test('la page piégée (`<p>` puis `a<b` répété, jamais fermée) est vérifi�
     assert.equal(issues.length, 2, issues.join(' | '))
   }
 })
+
+// Étape 554 (CodeQL « Bad HTML filtering regexp ») : un navigateur ferme aussi un script par `</script >` (ou
+// `</SCRIPT foo>`) et un commentaire par `--!>`. Sans ça, tout le code d'un script fermé ainsi comptait comme du texte
+// affiché, et Jaris demandait au modèle de « déplacer le code dans un <script> » alors qu'il y était déjà.
+test('étape 554 : un script fermé par `</script >` ou un commentaire fermé par `--!>` n’est pas du code affiché', () => {
+  const looseJs = (issues) => issues.some((issue) => issue.includes('directement dans le <body>'))
+  const code = 'const total = 1\nfunction ajoute(a) { return a + 1 }\ndocument.addEventListener("click", () => {})'
+  for (const html of [
+    `<!DOCTYPE html><html><body><p>Salut</p><script>${code}</script ></body></html>`,
+    `<!DOCTYPE html><html><body><p>Salut</p><SCRIPT>${code}</SCRIPT  ></body></html>`,
+    `<!DOCTYPE html><html><body><p>Salut</p><!-- ${code} --!></body></html>`
+  ]) assert.equal(looseJs(validateGeneratedHtml(html)), false, html)
+  // Contre-épreuve : le même code vraiment posé dans le <body> reste signalé.
+  assert.equal(looseJs(validateGeneratedHtml(`<!DOCTYPE html><html><body><p>${code}</p></body></html>`)), true)
+})

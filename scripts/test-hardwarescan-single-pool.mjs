@@ -181,7 +181,7 @@ test('« Tous les modèles » : chaque modèle une seule fois, avec son étiquet
   assert.equal(overview.groups, undefined, 'plus de groupes par palier')
   // Étape 533 : la note UGI de chaque modèle, lue dans le vrai fichier ; plus aucun de nos scores affiché.
   const byModel = new Map(overview.entries.map((e) => [e.model, e]))
-  const realUgi = (model) => Number(REAL_UGI_FILE.match(new RegExp(`^\\| ${model.replace(/[.:]/g, '\\$&')} \\| ([\\d.]+) \\|`, 'm'))?.[1])
+  const realUgi = (model) => Number(REAL_UGI_FILE.match(new RegExp(`^\\| ${model.replace(/[.*+?^${}()|[\]\\:]/g, '\\$&')} \\| ([\\d.]+) \\|`, 'm'))?.[1])
   assert.equal(byModel.get('gemma4:31b').ugi, realUgi('gemma4:31b'))
   assert.ok(realUgi('gemma4:31b') > 30)
   assert.equal(byModel.get('granite4.2:8b').ugi, null, 'UGI ne note pas granite4.2:8b')

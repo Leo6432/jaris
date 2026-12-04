@@ -200,6 +200,7 @@ def remove_old_stt_model() -> None:
         if os.path.isdir(old):
             shutil.rmtree(old, ignore_errors=True)
     except Exception:
+        # Voulu (voir la docstring) : un nettoyage de confort, jamais une raison d'empêcher l'écoute de démarrer.
         pass
 
 
@@ -330,11 +331,16 @@ def main() -> None:
             elif line == "resume-wake":
                 wake_paused.clear()
             elif line.startswith("transcribe-file "):
+                # Étape 554 (CodeQL « Empty except ») : une demande illisible était ignorée sans un mot, et Jaris
+                # attendait une réponse qui ne venait jamais. Si son identifiant se lit, l'erreur lui est renvoyée.
                 try:
                     request = json.loads(line[len("transcribe-file "):])
+                except ValueError:
+                    request = None
+                if isinstance(request, dict) and "id" in request and "path" in request:
                     file_requests.put({"id": str(request["id"]), "path": str(request["path"])})
-                except Exception:
-                    pass
+                elif isinstance(request, dict) and "id" in request:
+                    emit({"event": "file_transcript", "id": str(request["id"]), "error": "demande de transcription sans fichier"})
 
     threading.Thread(target=stdin_listener, daemon=True).start()
 

@@ -15,6 +15,7 @@ import { loadTsModule } from './load-ts-module.mjs'
 const nodeRequire = createRequire(import.meta.url)
 const fixtures = fileURLToPath(new URL('./fixtures/', import.meta.url))
 const documentText = loadTsModule('electron/services/documentText.ts', {
+  './boundedRead': loadTsModule('electron/services/boundedRead.ts', { 'fs/promises': nodeRequire('fs/promises') }),
   'fs/promises': nodeRequire('fs/promises'),
   path: nodeRequire('path'),
   zlib: nodeRequire('zlib'),
@@ -109,4 +110,22 @@ test('étape 550 : un document déposé est lu depuis ses octets ; nom inconnu o
   await assert.rejects(documentText.extractDocumentFromBytes('enorme.txt', Buffer.alloc(51 * 1024 * 1024)), /trop gros/)
   assert.equal(documentText.isDocumentName('Rapport.DOCX'), true)
   assert.equal(documentText.isDocumentName('photo.png'), false)
+})
+
+// Étape 554 (CodeQL « file system race condition ») : la taille vérifiée est celle du fichier LU, par le même descripteur.
+test('étape 554 : lecture bornée — le contenu exact, « trop gros » au-delà de la limite, un dossier n’est pas un fichier', async (t) => {
+  const { readFileUpTo } = loadTsModule('electron/services/boundedRead.ts', { 'fs/promises': nodeRequire('fs/promises') })
+  const { mkdtempSync, writeFileSync, rmSync, mkdirSync } = nodeRequire('fs')
+  const { join } = nodeRequire('path')
+  const dir = mkdtempSync(join(nodeRequire('os').tmpdir(), 'jaris-borne-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const file = join(dir, 'a.txt')
+  writeFileSync(file, 'x'.repeat(200_000))
+  const read = await readFileUpTo(file, 200_000)
+  assert.equal(read.bytes.length, 200_000)
+  assert.equal(read.bytes.toString(), 'x'.repeat(200_000))
+  assert.deepEqual(await readFileUpTo(file, 199_999), { tooBig: true })
+  mkdirSync(join(dir, 'dossier'))
+  const folder = await readFileUpTo(join(dir, 'dossier'), 10).catch((err) => ({ error: err.code }))
+  assert.ok('notFile' in folder || folder.error === 'EISDIR', JSON.stringify(folder))
 })

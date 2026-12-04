@@ -135,3 +135,21 @@ test('étape 550 : « Image ou fichier » — un sélecteur, garde dialogOpen ; 
   assert.match(read, /rememberDocument\(await extractDocumentFromBytes\(name, buffer\)\)/)
   assert.ok(!main.includes('pickChatDocument'), 'l’ancien sélecteur de documents seuls a disparu')
 })
+
+// Étape 554 (CodeQL « Insecure temporary file ») : la voix dictée (ou envoyée du téléphone) n'est jamais écrite à un
+// nom prévisible dans le dossier temporaire partagé, ni dans un fichier déjà là.
+test('étape 554 : la dictée passe par un dossier temporaire privé, créé exprès et effacé en entier', () => {
+  const start = main.indexOf('async function transcribeWav')
+  const body = main.slice(start, main.indexOf('\n}\n', start))
+  assert.match(body, /const dir = await mkdtemp\(join\(tmpdir\(\), 'jaris-dictee-'\)\)/)
+  assert.match(body, /writeFile\(path, wav, \{ flag: 'wx', mode: 0o600 \}\)/)
+  assert.match(body, /finally \{\s*await rm\(dir, \{ recursive: true, force: true \}\)/)
+  assert.doesNotMatch(body, /join\(tmpdir\(\), `jaris-dictee-\$\{randomUUID\(\)\}\.wav`\)/)
+})
+
+test('étape 554 : une note du Bloc-notes s’écrit dans un dossier temporaire privé, jamais dans « jaris-notes » partagé', () => {
+  const notepad = read('electron/services/notepad.ts')
+  assert.match(notepad, /const directory = await mkdtemp\(join\(tmpdir\(\), 'jaris-note-'\)\)/)
+  assert.match(notepad, /flag: 'wx', mode: 0o600/)
+  assert.doesNotMatch(notepad, /'jaris-notes'/)
+})

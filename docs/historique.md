@@ -14070,3 +14070,34 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
   - **Tests (mordent)** : `test-options-reorganization-ui` (micro et mot « Jaris » en erreur), `test-window-chrome-ui`
     (« Nouvelle conversation » en erreur).
   - « Nouveautés » : entrée 0.93.3, image sans texte (robot qui clique sur une fenêtre, un bouton réparé).
+
+- **Étape 554 (v0.93.4), les 69 alertes du premier passage de CodeQL (captures de Léo : l'onglet Security n'est pas
+  lisible par l'outil de Claude, 403 ; les écrire dans les journaux publics de la CI les montrerait à tout le monde).**
+  - **Vrais défauts corrigés** :
+    - test qui ne vérifiait plus rien : `test-benchmark-scenarios` avait DEUX fois la clé `reminders.ts` — la première
+      liste (rappel programmé, rappel invalide) était écrasée. Une seule clé ; vérifié en abîmant une phrase ;
+    - taille vérifiée par le chemin puis fichier relu par le chemin (`documentText`, `fileTools`, `requestJournal`) :
+      un seul descripteur (`boundedRead.ts`, lecture arrêtée au-delà de la limite même si le fichier grandit) ; piège du
+      journal : en mode ajout (`a+`), la position courante est à la FIN — relire par position depuis 0 ;
+    - fichiers temporaires à nom connu dans le dossier partagé (dictée dans `main.ts`, notes du Bloc-notes dans
+      `jaris-notes`) : `mkdtemp` (dossier privé), création exclusive `wx`, mode 0o600, dossier effacé en entier ;
+    - mode Code : `</script >`, `</SCRIPT foo>` et `--!>` ferment aussi un script/commentaire — sinon tout le code
+      comptait comme « JavaScript affiché » et Jaris demandait de le déplacer (`codeGenerator`, `benchmark-models`) ;
+    - voix : une demande `transcribe-file` mal formée était ignorée (`except: pass`), le main attendait une réponse
+      jamais envoyée — l'erreur est renvoyée à son identifiant s'il se lit (vérifié par lecture, pas de test Python) ;
+    - `.docx` : balises retirées jusqu'à ce qu'il n'en reste plus (un passage pouvait en recoller une) ;
+    - lisibilité : `^` qui ne portait que sur une branche (`failureDetail`, `monkey-test`), `active ?? ''` inutile
+      (CodeBrowser), échappements incomplets et adresses testées par morceau dans 9 fichiers de test (hôte exact,
+      seulement http/https), variables inutilisées, `except` voulus commentés (Python).
+  - **Voulus, à fermer dans GitHub (« Won't fix » / « False positive »)** : fichiers envoyés à l'Ollama LOCAL
+    (`ollama.ts` ×5, `huggingFaceImport`) ; données du modèle écrites dans un fichier (journal, note, appli générée,
+    résultats du test des modèles) ; 19 « Log injection » (journaux locaux d'un seul utilisateur) ; `while (!settled)`
+    après un `await` (benchmark, faux « conditional inutile ») ; `RAM_OFFLOAD_MODELS` gardé pour le test de copie ;
+    `calls.list.includes(POD)` (tableau, pas une adresse) ; fonctions de faux remplaçables (« arguments en trop ») ;
+    `${…}` voulus dans des chaînes (textes cherchés tels quels) ; courses dans des scripts de test.
+  - **Pas encore compris** : « Insecure randomness » `assistant.ts:848` (aucun `Math.random` dans ce fichier) — détail
+    de l'alerte demandé à Léo.
+  - **Tests (mordent)** : `test-codegen-validate` (fermetures de script/commentaire), `test-main-guards` (dictée et note
+    en dossier privé), `test-document-text` (lecture bornée), `test-request-journal` (la coupe aurait attrapé le piège
+    `a+`), `test-benchmark-scenarios` (clé réunie).
+  - « Nouveautés » : entrée 0.93.4, image sans texte (bouclier coché entre des lignes de code).

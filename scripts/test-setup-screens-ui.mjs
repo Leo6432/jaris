@@ -26,7 +26,6 @@ try {
 
 const projectRoot = fileURLToPath(new URL('..', import.meta.url))
 const entryPath = join(projectRoot, 'tmp-setup-screens-entry.tsx')
-const GB = 1024 ** 3
 
 // Des noms longs, réels (étapes 312 à 316) : c'est sur eux que la carte cédait la première.
 const MODELS = {

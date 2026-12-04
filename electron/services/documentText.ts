@@ -1,7 +1,7 @@
-import { readFile, stat } from 'fs/promises'
 import { basename, extname } from 'path'
 import { inflateRawSync } from 'zlib'
 import { t } from '../../shared/i18n'
+import { readFileUpTo } from './boundedRead'
 
 /**
  * Étape 548 (Léo : « PDF / Word dans le Chat ») : le texte d'un document choisi dans le Chat, lu ICI, sur le PC — rien
@@ -28,9 +28,11 @@ export interface DocumentText {
 
 export async function extractDocumentText(path: string): Promise<DocumentText> {
   checkDocumentName(basename(path))
-  const info = await stat(path)
-  if (info.size > MAX_FILE_BYTES) throw new Error(t('document.error.tooBig', { mb: Math.round(MAX_FILE_BYTES / 1024 / 1024) }))
-  return extractDocumentFromBytes(basename(path), await readFile(path))
+  // Étape 554 : taille vérifiée et lecture par le même descripteur (boundedRead.ts).
+  const read = await readFileUpTo(path, MAX_FILE_BYTES)
+  if ('tooBig' in read) throw new Error(t('document.error.tooBig', { mb: Math.round(MAX_FILE_BYTES / 1024 / 1024) }))
+  if ('notFile' in read) throw new Error(t('document.error.unreadable', { error: basename(path) }))
+  return extractDocumentFromBytes(basename(path), read.bytes)
 }
 
 /** Un document reconnu à son extension (le seul indice fiable d'un fichier choisi ou déposé). */
@@ -101,16 +103,20 @@ async function pdfText(bytes: Buffer): Promise<string> {
 export function docxText(bytes: Buffer): string {
   const xml = zipEntry(bytes, 'word/document.xml')
   if (xml === null) throw new Error(t('document.error.unreadable', { error: 'word/document.xml' }))
-  return decodeXmlText(
-    xml
-      // La mise en page du XML (retours à la ligne entre les balises) n'est pas du texte ; une espace seule dans
-      // <w:t xml:space="preserve"> </w:t>, si.
-      .replace(/>\s*\n\s*</g, '><')
-      .replace(/<w:tab\/>/g, '\t')
-      .replace(/<w:(?:br|cr)\/>/g, '\n')
-      .replace(/<\/w:p>/g, '\n')
-      .replace(/<[^>]+>/g, '')
-  )
+  let text = xml
+    // La mise en page du XML (retours à la ligne entre les balises) n'est pas du texte ; une espace seule dans
+    // <w:t xml:space="preserve"> </w:t>, si.
+    .replace(/>\s*\n\s*</g, '><')
+    .replace(/<w:tab\/>/g, '\t')
+    .replace(/<w:(?:br|cr)\/>/g, '\n')
+    .replace(/<\/w:p>/g, '\n')
+  // Étape 554 (CodeQL « Incomplete multi-character sanitization ») : retirer les balises jusqu'à ce qu'il n'en reste
+  // plus — un seul passage pouvait en recoller une avec les morceaux de deux autres (« <<a>b> »).
+  for (let previous = ''; previous !== text; ) {
+    previous = text
+    text = text.replace(/<[^>]+>/g, '')
+  }
+  return decodeXmlText(text)
 }
 
 function decodeXmlText(text: string): string {

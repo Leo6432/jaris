@@ -93,7 +93,7 @@ test('les liens du moteur lui-même (publicités, redirections), les doublons et
   assert.equal(kept.length, 5, 'les 5 premiers seulement')
   assert.deepEqual(kept[0], { title: 'Piscine du Petit Port', url: 'https://petitport-nantes.fr/', content: 'Ouvert jusqu’à 14 h' })
   assert.deepEqual(kept[1], { title: 'https://sans-titre.fr/', url: 'https://sans-titre.fr/', content: '' })
-  assert.ok(!kept.some((r) => r.url.includes('startpage.com') || r.url.startsWith('javascript:')))
+  assert.ok(kept.every((r) => ['http:', 'https:'].includes(new URL(r.url).protocol) && !new URL(r.url).hostname.endsWith('startpage.com')))
   // DuckDuckGo n'écarte que ses propres liens.
   assert.equal(cleanResults([{ title: 'x', url: 'https://duckduckgo.com/y.js?ad=1' }], DDG).length, 0)
   assert.equal(cleanResults([{ title: 'x', url: 'https://www.startpage.com/a' }], DDG).length, 1)
