@@ -221,7 +221,8 @@ test('étape 539 : une vitesse publiée par modèle de Jaris, chaque nom est un 
   assert.ok(candidates.size >= 10)
   assert.equal(PUBLISHED.PUBLISHED_SPEEDS['north-mini-code-1.0'], 32.2)
   assert.equal(PUBLISHED.PUBLISHED_SPEEDS['lfm3:1.7b'], 150, 'mesure du 23/11 inchangée')
-  assert.equal(PUBLISHED.PUBLISHED_SPEED_REFERENCE.measuredAt, '2026-11-29')
+  assert.equal(PUBLISHED.PUBLISHED_SPEED_REFERENCE.measuredAt, '2026-12-04')
+  assert.equal(PUBLISHED.PUBLISHED_SPEEDS['lfm3-vl:2b'], 192.4, 'mesure du 04/12 (étape 556)')
 })
 
 // Étape 539 : sur une carte PAS plus grande que la carte de mesure (8 Go), un modèle trop gros y déborde aussi sur la

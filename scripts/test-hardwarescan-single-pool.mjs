@@ -109,13 +109,14 @@ test('machine de Léo (8 Go de VRAM) : Code prend le plus intelligent de TOUS le
   const picks = await picksFor(8, 32)
   // Test version 6 (03/10/2026) : qwen3.8:27b (77/78, Intelligence 33,7) bat qwen3.5:27b (78/78) — une réponse
   // d'écart sur 78 est une égalité (TOOL_SCORE_TOLERANCE), l'intelligence départage.
-  // Étape 555 : qwen3.8:27b (Intelligence 18) reste le mieux noté qui tient dans carte + RAM (7 + 32 − 16 = 23 Go) :
-  // Nanbeige4.3-33B (20) prend 25,3 Go, Inkling 2 Mini (20) 23,1 Go. (Sans vitesse publiée branchée dans ce test.)
-  assert.equal(picks.large, 'qwen3.8:27b')
+  // Étape 555 : le mieux noté qui tient dans carte + RAM (7 + 32 − 16 = 23 Go). Étape 556 : remesuré avec Ollama 0.40.21,
+  // Inkling 2 Mini (20) ne prend plus que 19,8 Go (23,1 mesurés en 0.40.18) — il tient, et passe devant qwen3.8:27b (18) ;
+  // Nanbeige4.3-33B (20 aussi) prend 25,3 Go. (Sans vitesse publiée branchée dans ce test.)
+  assert.equal(picks.large, 'inkling-2-mini:26b-a5b-iq4_NL')
   // Avant l'étape 160 : qwen3.6:35b-a3b (Intelligence 18), le seul choix possible dans la liste « code ». Étape 555 : une
-  // seule note pour tous les rôles — Code = Puissant, hors de la liste « code » (qwen3.8:27b n'y est pas).
-  assert.equal(picks.code, 'qwen3.8:27b', `Code attendu : le même que Puissant, obtenu ${picks.code}`)
-  assert.doesNotMatch(source.match(/const CODE_CANDIDATES[\s\S]*?\n\]/)[0], /qwen3\.8:27b/, 'pris hors de la liste « code »')
+  // seule note pour tous les rôles — Code = Puissant, hors de la liste « code » (Inkling 2 Mini n'y est pas).
+  assert.equal(picks.code, 'inkling-2-mini:26b-a5b-iq4_NL', `Code attendu : le même que Puissant, obtenu ${picks.code}`)
+  assert.doesNotMatch(source.match(/const CODE_CANDIDATES[\s\S]*?\n\]/)[0], /inkling-2-mini/, 'pris hors de la liste « code »')
 })
 
 test('Rapide sur 8 Go, seuil de 50 % (Léo, 04/10/2026) : le plus intelligent parmi ceux qui restent assez rapides', async () => {
@@ -200,9 +201,9 @@ test('Rapide et Médium ne débordent JAMAIS sur la RAM, même avec beaucoup de 
 
 test('Médium peut être un « gros » modèle quand la carte le permet (plus de liste réservée)', async () => {
   const picks = await picksFor(24, 64)
-  // Étape 348 : qwen3.8:27b (45,2 tokens/s publiés) repasse au-dessus du plancher de Médium (20 % de gpt-oss:20b,
-  // 156,1 — il était à 235,4) : le plus intelligent qui tient sur la carte redevient le choix, un « gros » modèle.
-  assert.equal(picks.medium, 'qwen3.8:27b', `24 Go : le plus intelligent qui tient sur la carte, obtenu ${picks.medium}`)
+  // Étape 348 : un « gros » modèle redevient le choix de Médium quand il tient sur la carte. Étape 556 : Inkling 2 Mini
+  // (20, 19,8 Go remesurés) tient sur les 23 Go utiles et passe devant qwen3.8:27b (18).
+  assert.equal(picks.medium, 'inkling-2-mini:26b-a5b-iq4_NL', `24 Go : le plus intelligent qui tient sur la carte, obtenu ${picks.medium}`)
 })
 
 test('Vision ne choisit QUE parmi les modèles qui lisent une image', async () => {

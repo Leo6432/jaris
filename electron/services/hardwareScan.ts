@@ -875,30 +875,30 @@ export const MODEL_QUANTIZATION: Record<string, string> = {
  * Tout nouveau modèle doit y être mesuré (vérifié par test).
  */
 export const MODEL_MEMORY_16K_GB: Record<string, number> = {
-  'hf.co/IFM/K2-Horizon-0.9B-GGUF:Q4_K_M': 1.7,
-  // Étape 497 : mesuré ici avec measure-model-memory.py (1,71 Go).
-  'lfm3:1.7b': 1.7,
-  // Étape 555 : mesuré ici avec measure-model-memory.py (2,49 Go, lecteur d'images compris ; LFM3 1.7B redonne 1,72).
-  'lfm3-vl:2b': 2.5,
-  // Étape 555 : mesurés avec measure-model-memory.py et le llama.cpp d'Ollama 0.40.21 (3,53 / 9,91 / 25,85 / 37,52 Go).
-  'nemotron-3-nano:4b': 3.5,
-  'hf.co/openbmb/MiniCPM5-15B-A2.5B-GGUF:Q4_K_M': 9.9,
-  'hf.co/IFM/K2-Horizon-MoVA-36B-A4B-GGUF:Q4_K_M': 25.9,
-  'qwen4:35b-a3b': 37.5,
-  'hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M': 5.8,
-  'gemma4:e4b': 7.4,
-  'hf.co/IFM/K2-Horizon-7B-GGUF:Q4_K_M': 8.3,
-  'muse-glimmer:30b': 19.2,
-  'qwen3.8:27b': 19.6,
-  'north-mini-code-1.0': 19.7,
-  'gemma4:26b': 19.9,
-  // Étape 521 : mesuré avec measure-model-memory.py et Ollama 0.40.18 (23,09 Go ; 25,29 Go pour Nanbeige).
-  'inkling-2-mini:26b-a5b-iq4_NL': 23.1,
-  'gemma4:31b': 24.0,
-  'nemotron-3.5-lightning:30b': 24.7,
-  'hf.co/bartowski/Nanbeige_Nanbeige4.3-33B-GGUF:Q4_K_M': 25.3,
-  'hf.co/IFM/K2-Horizon-32B-GGUF:Q4_K_M': 25.8
+  // Étape 556 (Léo : « remesure tous les modèles, je veux que tout soit exact ») : les 19 modèles remesurés le 04/12 avec
+  // measure-model-memory.py et le llama.cpp d'Ollama 0.40.21 (celui que Jaris installe), au centième près entre
+  // parenthèses. Huit chiffres avaient vieilli avec Ollama, dont Inkling 2 Mini (23,1 → 19,8 Go, mesuré en 0.40.18).
+  'hf.co/IFM/K2-Horizon-0.9B-GGUF:Q4_K_M': 1.7, // 1,74
+  'lfm3:1.7b': 1.7, // 1,71
+  'lfm3-vl:2b': 2.5, // 2,48
+  'nemotron-3-nano:4b': 3.5, // 3,53
+  'hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M': 5.8, // 5,82
+  'gemma4:e4b': 7.8, // 7,81
+  'hf.co/IFM/K2-Horizon-7B-GGUF:Q4_K_M': 8.4, // 8,36
+  'hf.co/openbmb/MiniCPM5-15B-A2.5B-GGUF:Q4_K_M': 9.9, // 9,91
+  'muse-glimmer:30b': 19.5, // 19,50
+  'qwen3.8:27b': 19.6, // 19,62
+  'inkling-2-mini:26b-a5b-iq4_NL': 19.8, // 19,82
+  'north-mini-code-1.0': 20.1, // 20,11
+  'gemma4:26b': 20.5, // 20,50
+  'nemotron-3.5-lightning:30b': 24.7, // 24,68
+  'gemma4:31b': 25.0, // 25,00
+  'hf.co/bartowski/Nanbeige_Nanbeige4.3-33B-GGUF:Q4_K_M': 25.3, // 25,29
+  'hf.co/IFM/K2-Horizon-MoVA-36B-A4B-GGUF:Q4_K_M': 25.9, // 25,85
+  'hf.co/IFM/K2-Horizon-32B-GGUF:Q4_K_M': 26.3, // 26,26
+  'qwen4:35b-a3b': 37.5 // 37,52
 }
+
 
 /** Mémoire qu'un candidat prend une fois chargé (contexte 16 384) ; repli : la taille de son fichier. */
 export function memoryNeedGb(candidate: { model: string; vramGb: number }): number {

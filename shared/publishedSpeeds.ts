@@ -15,16 +15,20 @@ export const PUBLISHED_SPEED_REFERENCE = {
   gpu: 'NVIDIA GeForce RTX 3070',
   vramGb: 8,
   ramGb: 63,
-  // 41 premiers modèles : Ollama 0.40.16, Jaris 0.76.1, le 23/11 ; les 13 suivants : Ollama 0.40.18, Jaris 0.84.2.
+  // 41 premiers modèles : Ollama 0.40.16, Jaris 0.76.1, le 23/11 ; les 13 suivants : Ollama 0.40.18, Jaris 0.84.2 ;
+  // étape 556 : LFM3-VL 2B et Nemotron 3 Nano 4B, Ollama 0.40.18, Jaris 0.94.1, le 04/12 (jaris-vitesses-2026-12-04.json).
   ollama: '0.40.18',
-  jaris: '0.84.2',
+  jaris: '0.94.1',
   testVersion: 1,
-  measuredAt: '2026-11-29'
+  measuredAt: '2026-12-04'
 } as const
 
 export const PUBLISHED_SPEEDS: Record<string, number> = {
   'hf.co/IFM/K2-Horizon-0.9B-GGUF:Q4_K_M': 227.8,
   'lfm3:1.7b': 150.0,
+  // Étape 556 : mesurés par Léo le 04/12 (jaris-vitesses-2026-12-04.json).
+  'lfm3-vl:2b': 192.4,
+  'nemotron-3-nano:4b': 98.1,
   'hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M': 69.4,
   'hf.co/IFM/K2-Horizon-7B-GGUF:Q4_K_M': 29.0,
   'qwen3.8:27b': 4.7,
@@ -46,9 +50,8 @@ export const PUBLISHED_SPEEDS: Record<string, number> = {
  * modèle de Jaris est soit ici, soit dans PUBLISHED_SPEEDS (vérifié par test), jamais oublié sans le dire.
  */
 export const SPEEDS_TO_MEASURE: readonly string[] = [
-  'lfm3-vl:2b',
+  // Étape 556 : pas proposés au test de vitesse de Léo — son Ollama (0.40.18) ne les charge pas (0.40.19 et 0.40.21).
   'qwen4:35b-a3b',
   'hf.co/IFM/K2-Horizon-MoVA-36B-A4B-GGUF:Q4_K_M',
-  'hf.co/openbmb/MiniCPM5-15B-A2.5B-GGUF:Q4_K_M',
-  'nemotron-3-nano:4b'
+  'hf.co/openbmb/MiniCPM5-15B-A2.5B-GGUF:Q4_K_M'
 ]

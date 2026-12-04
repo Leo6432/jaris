@@ -272,8 +272,8 @@ for (const scheme of ['dark', 'light']) {
       // Étape 556 : la colonne Images (coche ou croix) — cinq colonnes, toutes visibles à 760 px.
       assert.equal(table.columns, 5)
       assert.deepEqual(table.hidden, [], `colonnes cachées : ${table.hidden.join(', ')}`)
-      // Étape 555 (Léo) : « GeForce RTX 3070 » une fois, sous le titre ; « ce PC » sous la vitesse mesurée ici.
-      assert.deepEqual(table.sources.map((s) => s.text), ['GeForce RTX 3070', 'ce PC'])
+      // Étape 555 (Léo) : « GeForce RTX 3070 » une fois, sous le titre ; étape 557 : plus de « ce PC ».
+      assert.deepEqual(table.sources.map((s) => s.text), ['GeForce RTX 3070'])
       for (const source of table.sources) {
         assert.equal(source.lines, 1, `« ${source.text} » sur ${source.lines} lignes`)
         assert.ok(source.inside, `« ${source.text} » dépasse de sa case`)

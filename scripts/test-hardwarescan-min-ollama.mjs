@@ -172,7 +172,7 @@ test('étape 521 : Inkling 2 Mini et Nanbeige4.3 proposés à l’analyse tant q
   const done = setup({ scores: REAL_SCORES, vramMib: 48 * 1024, ramGb: 64, ollamaVersion: '0.40.18' })
   assert.ok(![...done.getUnscoredModels()].includes(INKLING) && ![...done.getUnscoredModels()].includes(NANBEIGE))
   const entry = (await recent.getModelOverview()).entries.find((e) => e.model === INKLING)
-  assert.equal(JSON.stringify({ vramGb: entry.vramGb, quantization: entry.quantization }), JSON.stringify({ vramGb: 23.1, quantization: 'IQ4_NL' }), 'mémoire chargée mesurée avec Ollama 0.40.18')
+  assert.equal(JSON.stringify({ vramGb: entry.vramGb, quantization: entry.quantization }), JSON.stringify({ vramGb: 19.8, quantization: 'IQ4_NL' }), 'mémoire chargée remesurée avec Ollama 0.40.21 (étape 556 ; 23,1 en 0.40.18)')
 })
 
 // Étape 347 (Spark-X2.6 et Bolt E4B, retirés à l'étape 555) : un modèle que l'Ollama installé ne sait pas charger n'est

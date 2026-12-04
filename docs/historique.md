@@ -14198,3 +14198,24 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
     l'original relancé donne 100 % et 0 (une première version du calcul donnait 0,16 sur lui-même : normalisation fausse,
     corrigée avant de rien dire). 18 modèles sur 19 sont en Q4_K_M ; seul Inkling 2 Mini est en IQ4_NL (seul tag GGUF
     d'Ollama), donc très légèrement désavantagé — sa note, celle d'Artificial Analysis, porte sur l'original.
+- **Étape 557 (v0.94.2), Classement exact (Léo, capture : « Vitesse est pas au même endroit… on doit mettre 3,3 tokens
+  par seconde… pourquoi il y a écrit ce PC… remesure tous les modèles, la VRAM nécessaire réelle, et regarde la
+  compression, je veux que tout soit exact »).**
+  - **Mémoire** : les 19 modèles remesurés avec measure-model-memory.py et le llama.cpp d'Ollama 0.40.21 (celui que Jaris
+    installe). Huit chiffres avaient vieilli avec les versions d'Ollama : Inkling 2 Mini 23,1 → 19,8 Go (mesuré en
+    0.40.18), Gemma 4 31B 24,0 → 25,0, Gemma 4 26B 19,9 → 20,5, K2 Horizon 32B 25,8 → 26,3, North Mini Code 19,7 → 20,1,
+    Muse Glimmer 19,2 → 19,5, Gemma 4 E4B 7,4 → 7,8, K2 Horizon 7B 8,3 → 8,4. Inkling tient désormais dans 8 Go + 32 Go
+    (Élevé/Code sans vitesse branchée) et sur une carte de 24 Go (Moyen). Une première mesure a semblé bloquée sur
+    Gemma 4 E4B : c'était le modèle suivant, relancé, tout est mesuré.
+  - **Compression** : lue dans l'EN-TÊTE de chaque fichier (`general.file_type`, pas la page du registre, qui refusait
+    des demandes et ne dit rien pour Hugging Face) : les 19 correspondent à l'écran (18 Q4_K_M, Inkling IQ4_NL).
+  - **Titres** : `vertical-align: top` sur tous les titres du tableau — avant, les titres chiffrés étaient calés en bas,
+    « Vitesse » (deux lignes avec « GeForce RTX 3070 ») remontait. Test : tous les titres commencent à la même hauteur
+    (mord : remis « bottom », écart de 14 px).
+  - **Unité** : « 3,3 tok/s » dans les cases, comme sur « Mes modèles » (la virgule est l'écriture française de 3.3 ;
+    en anglais Jaris écrit 3.3). « ce PC » (vitesse mesurée par le test de vitesse sur le PC) retiré du tableau (Léo :
+    « enlève ce PC, car personne ne va avoir ça sauf moi ») — l'infobulle le dit encore ; texte `speed.source.thisPc` retiré
+    des 24 langues.
+  - **Vitesses de Léo** (jaris-vitesses-2026-12-04.json, Ollama 0.40.18, Jaris 0.94.1) : LFM3-VL 2B 192,4 et Nemotron 3
+    Nano 4B 98,1 tok/s publiées ; la date du tableau suit (empreinte des vitesses). Qwen4, K2 MoVA et MiniCPM5-15B n'ont
+    pas été proposés à son test : son Ollama 0.40.18 ne les charge pas (0.40.19/0.40.21) — à mettre à jour dans Options.

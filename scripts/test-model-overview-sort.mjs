@@ -70,7 +70,8 @@ test('"Tous les modèles" : une seule liste, triée par VRAM croissante, le moin
   const lightest = overview.entries.filter((e) => e.vramGb === overview.entries[0].vramGb).map((e) => e.model).sort()
   assert.equal(lightest.join(' + '), 'hf.co/IFM/K2-Horizon-0.9B-GGUF:Q4_K_M + lfm3:1.7b')
   assert.equal(overview.entries[0].vramGb, 1.7)
-  assert.equal(overview.entries.find((e) => e.model === 'hf.co/IFM/K2-Horizon-7B-GGUF:Q4_K_M').vramGb, 8.3, 'mémoire chargée, pas la taille du fichier (5,6 Go)')
+  // Étape 556 : remesurée avec Ollama 0.40.21 (8,36 Go ; 8,3 avant).
+  assert.equal(overview.entries.find((e) => e.model === 'hf.co/IFM/K2-Horizon-7B-GGUF:Q4_K_M').vramGb, 8.4, 'mémoire chargée, pas la taille du fichier (5,6 Go)')
 })
 
 test('chaque modèle n\'apparaît qu\'une fois, avec son étiquette Rapide/Moyen/Puissant (repère affiché)', async () => {

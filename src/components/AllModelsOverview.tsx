@@ -7,7 +7,7 @@ import { filterModels } from '../lib/filterModels'
 import { formatDecimal, t } from '@/lib/i18n'
 import type { MessageKey } from '../../shared/i18n'
 import { FUTURE_MODELS } from '../../shared/futureModels'
-import { shownSpeed, speedSourceLabel, speedSourceShort } from '../lib/shownSpeed'
+import { publishedSpeedGpu, shownSpeed, speedSourceLabel } from '../lib/shownSpeed'
 import { ipcErrorMessage } from '@/lib/ipcError'
 
 
@@ -100,16 +100,16 @@ const SORT_KEYS: SortKey[] = ['vramGb', 'intelligence', 'localSpeed']
  */
 /**
  * Étape 555 (Léo : « mets GeForce RTX en dessous de Vitesse, pas en dessous de tout ») : la carte de mesure des vitesses
- * publiées est écrite UNE fois, sous le titre de la colonne ; seule une vitesse mesurée sur CE PC le dit sous son chiffre
- * (« ce PC »), puisqu'elle ne vient pas de cette carte. L'infobulle de chaque case garde le détail.
+ * publiées est écrite UNE fois, sous le titre de la colonne. Étape 557 (Léo : « enlève ce PC ») : rien sous les chiffres ;
+ * l'infobulle de chaque case dit d'où vient la vitesse (publiée, ou mesurée sur ce PC).
  */
 function SpeedCell({ entry }: { entry: ModelOverviewEntry }) {
   const speed = shownSpeed(entry)
   if (speed.value === null) return <td className="options-menu__col-num">—</td>
   return (
     <td className="options-menu__col-num" title={speedSourceLabel(speed.kind)}>
-      {formatDecimal(speed.value)}
-      {speed.kind === 'measured' && <span className="options-menu__speed-source">{speedSourceShort(speed.kind)}</span>}
+      {/* Étape 556 (Léo : « on doit mettre 3,3 tokens par seconde ») : l'unité avec le chiffre, comme sur « Mes modèles ». */}
+      {`${formatDecimal(speed.value)} tok/s`}
     </td>
   )
 }
@@ -334,7 +334,7 @@ export default function ModelsRanking({ active = true }: { active?: boolean }): 
                               </th>
                               <th className="options-menu__col-num" title={t('models.col.speed.title')}>
                                 <SortButton sortKey="localSpeed" sort={sort} onSort={toggleSort} />
-                                <span className="options-menu__speed-source">{speedSourceShort('published')}</span>
+                                <span className="options-menu__speed-source">{publishedSpeedGpu()}</span>
                               </th>
                             </tr>
                           </thead>

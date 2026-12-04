@@ -26,11 +26,10 @@ export function speedSourceLabel(kind: 'measured' | 'published' | null | undefin
 }
 
 /**
- * Étape 555 (Léo : « dans vitesse ajoute GeForce RTX 3070, pour savoir sur quoi on a mesuré ») : la machine de mesure en
- * clair, sous le chiffre — la carte du fichier publié (sans « NVIDIA »), ou « ce PC ».
+ * Étape 555 (Léo : « dans vitesse ajoute GeForce RTX 3070, pour savoir sur quoi on a mesuré ») : la carte de mesure des
+ * vitesses publiées, en clair (sans « NVIDIA »), écrite sous le titre « Vitesse ». Étape 557 (Léo : « enlève ce PC, car
+ * personne ne va avoir ça sauf moi ») : plus de « ce PC » sous une vitesse mesurée ici — l'infobulle le dit encore.
  */
-export function speedSourceShort(kind: 'measured' | 'published' | null | undefined): string {
-  if (kind === 'measured') return t('speed.source.thisPc')
-  if (kind === 'published') return PUBLISHED_SPEED_REFERENCE.gpu.replace(/^NVIDIA\s+/i, '')
-  return ''
+export function publishedSpeedGpu(): string {
+  return PUBLISHED_SPEED_REFERENCE.gpu.replace(/^NVIDIA\s+/i, '')
 }

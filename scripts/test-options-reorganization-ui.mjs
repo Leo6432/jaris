@@ -819,8 +819,12 @@ test('Classement : la colonne Vitesse dit d’où vient chaque vitesse (publiée
         return { value, source: source?.textContent ?? null, below, title: td.getAttribute('title') }
       })
     // Vitesse publiée : le chiffre seul (la carte est sous le titre), le détail en infobulle.
-    assert.deepEqual(await cell('ministral-3:3b'), { value: '88,2', source: null, below: null, title: 'Mesurée par Jaris sur une RTX 3070 (8 Go), avec le test de vitesse' })
-    assert.deepEqual(await cell('qwen3:1.7b'), { value: '160', source: 'ce PC', below: true, title: 'Mesurée sur ton PC (test de vitesse)' })
+    // Étape 556 (Léo : « on doit mettre 3,3 tokens par seconde ») : l'unité avec le chiffre.
+    assert.deepEqual(await cell('ministral-3:3b'), { value: '88,2 tok/s', source: null, below: null, title: 'Mesurée par Jaris sur une RTX 3070 (8 Go), avec le test de vitesse' })
+    // Étape 557 (Léo : « enlève ce PC, car personne ne va avoir ça sauf moi ») : rien sous une vitesse mesurée ici ;
+    // l'infobulle le dit encore.
+    assert.deepEqual(await cell('qwen3:1.7b'), { value: '160 tok/s', source: null, below: null, title: 'Mesurée sur ton PC (test de vitesse)' })
+    assert.equal(await page.locator('.options-page--models tbody', { hasText: 'ce PC' }).count(), 0, '« ce PC » n’est plus écrit dans le tableau')
     // Sans vitesse : « — » seul, sans machine de mesure inventée.
     assert.deepEqual(await cell('gemma4:31b'), { value: '—', source: null, below: null, title: null })
     const header = await page.$eval('.options-page--models thead th:nth-child(5)', (th) => {
@@ -833,6 +837,17 @@ test('Classement : la colonne Vitesse dit d’où vient chaque vitesse (publiée
     assert.equal(header.below, true, '« GeForce RTX 3070 » sous « Vitesse », pas à côté')
     assert.equal(await page.locator('.options-page--models tbody .options-menu__speed-source', { hasText: 'GeForce' }).count(), 0, 'plus répété sous chaque vitesse')
     assert.equal(await page.getAttribute('.options-page--models thead th:nth-child(5)', 'title'), 'Vitesse de génération (tokens/s)')
+    // Étape 556 (Léo, capture : « Vitesse est pas au même endroit… mettre GeForce RTX en bas, pas Vitesse en haut ») :
+    // tous les titres commencent sur la même ligne ; « GeForce RTX 3070 » est la seule chose en dessous.
+    const tops = await page.$$eval('.options-page--models thead th', (ths) =>
+      ths.map((th) => {
+        const label = th.querySelector('button') ?? th
+        const range = document.createRange()
+        range.selectNodeContents(label)
+        return Math.round(range.getClientRects()[0].top)
+      })
+    )
+    assert.ok(Math.max(...tops) - Math.min(...tops) <= 2, `titres pas sur la même ligne : ${tops.join(', ')}`)
   }, "window.__overviewEntries = [{ model: 'ministral-3:3b', vramGb: 3, category: 'Rapide', usedIn: [], intelligence: 13.5, localSpeed: 88.2, localSpeedKind: 'published' }, { model: 'qwen3:1.7b', vramGb: 2, category: 'Rapide', usedIn: [], intelligence: null, localSpeed: 160, localSpeedKind: 'measured' }, { model: 'gemma4:31b', vramGb: 20, category: 'Puissant', usedIn: [], intelligence: 38.91, localSpeed: null, localSpeedKind: null }]")
 })
 
