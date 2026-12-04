@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { ModelCategory, ModelOverviewEntry, ModelOverviewResult } from '../../shared/ipc'
 import { formatModelName } from '../lib/formatModelName'
-import { ScoresSource } from './ScoresSource'
+import { ScoresSource, scoresDate } from './ScoresSource'
 import SpeedTest from './SpeedTest'
 import { filterModels } from '../lib/filterModels'
 import { formatDecimal, t } from '@/lib/i18n'
@@ -110,6 +110,21 @@ function SpeedCell({ entry }: { entry: ModelOverviewEntry }) {
     <td className="options-menu__col-num" title={speedSourceLabel(speed.kind)}>
       {formatDecimal(speed.value)}
       {speed.kind === 'measured' && <span className="options-menu__speed-source">{speedSourceShort(speed.kind)}</span>}
+    </td>
+  )
+}
+
+/**
+ * Étape 556 (Léo : « mets lit image avec croix ou une coche dans le tableau ») : une coche si le modèle lit les images
+ * (seuls ceux-là peuvent tenir le rôle Vision), une croix sinon — dite en toutes lettres aux lecteurs d'écran.
+ */
+function ImagesCell({ readsImages }: { readsImages: boolean | undefined }): JSX.Element {
+  const label = t(readsImages ? 'models.images.yes' : 'models.images.no')
+  return (
+    <td className="options-menu__col-num">
+      <span className={`options-menu__images options-menu__images--${readsImages ? 'yes' : 'no'}`} role="img" aria-label={label} title={label}>
+        {readsImages ? '✓' : '✗'}
+      </span>
     </td>
   )
 }
@@ -285,6 +300,8 @@ export default function ModelsRanking({ active = true }: { active?: boolean }): 
                     </p>
                   )}
 
+                  {/* Étape 556 (Léo : « mets dernière actualisation du tableau le … ») : la date des notes, en haut. */}
+                  {overview && <p className="options-menu__table-updated">{t('models.updatedOn', { date: scoresDate() })}</p>}
                   {/* Étape 533 : plus de « Modèles à tester » — nos tests ne choisissent plus les modèles (étape 555 : notes
                       d'Artificial Analysis). */}
                   {overview && <SpeedTest reloadKey={listsKey} onTested={() => setRefresh((n) => n + 1)} />}
@@ -312,6 +329,9 @@ export default function ModelsRanking({ active = true }: { active?: boolean }): 
                               <th className="options-menu__col-num" title={t('models.col.intelligence.title')}>
                                 <SortButton sortKey="intelligence" sort={sort} onSort={toggleSort} />
                               </th>
+                              <th className="options-menu__col-num" title={t('models.col.images.title', { role: t('role.vision') })}>
+                                {t('models.col.images')}
+                              </th>
                               <th className="options-menu__col-num" title={t('models.col.speed.title')}>
                                 <SortButton sortKey="localSpeed" sort={sort} onSort={toggleSort} />
                                 <span className="options-menu__speed-source">{speedSourceShort('published')}</span>
@@ -329,11 +349,9 @@ export default function ModelsRanking({ active = true }: { active?: boolean }): 
                                       {entry.quantization}
                                     </span>
                                   )}
-                                  {/* Étape 555 : plus de colonne Vision (duels retirés) — « lit les images » revient sous le nom, seuls
-                                      ces modèles pouvant tenir le rôle Vision. */}
+                                  {/* Étape 556 : « lit les images » a sa colonne (coche ou croix), plus répété ici. */}
                                   <span className="options-menu__model-meta">
                                     {entry.category ? t(CATEGORY_LABELS[entry.category]) : '—'}
-                                    {entry.readsImages ? ` · ${t('models.readsImages')}` : ''}
                                     {entry.usedIn?.length
                                       ? ` · ${t('common.labelValue', { label: t('models.col.used'), value: entry.usedIn.join(', ') })}`
                                       : ''}
@@ -341,6 +359,7 @@ export default function ModelsRanking({ active = true }: { active?: boolean }): 
                                 </td>
                                 <td className="options-menu__col-num">{t('unit.gb', { value: formatDecimal(entry.vramGb) })}</td>
                                 <ScoreCell value={entry.intelligence ?? null} />
+                                <ImagesCell readsImages={entry.readsImages} />
                                 <SpeedCell entry={entry} />
                               </tr>
                             ))}
@@ -360,7 +379,8 @@ export default function ModelsRanking({ active = true }: { active?: boolean }): 
                                 <td className="options-menu__col-num">
                                   {entry.vramGb === null ? '—' : t('unit.gb', { value: formatDecimal(entry.vramGb) })}
                                 </td>
-                                {/* Note et vitesse : une case chacune. */}
+                                {/* Note, images et vitesse : une case chacune. */}
+                                <td className="options-menu__col-num">—</td>
                                 <td className="options-menu__col-num">—</td>
                                 <td className="options-menu__col-num">—</td>
                               </tr>

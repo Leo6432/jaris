@@ -153,6 +153,7 @@ python scripts/test-wake-confirmation.py   # mot d'activation
   une licence) : Duel et UGI retirés ; la note d'un modèle est sa note d'Artificial Analysis (`shared/modelScores.ts`,
   recopiée À LA MAIN depuis les captures de Léo, jamais lue par un robot sur leur site ; source citée à l'écran) —
   Intelligence Index v5.0.2 pour TOUS les rôles, Code compris. Un modèle sans note n'est pas au catalogue (retiré).
+  Toute note ajoutée/changée : mettre à jour `SCORES_SOURCE.readOn` (« Dernière mise à jour du tableau », imposé par test).
   Les vitesses (mesurées sur ce PC, ou publiées : GeForce RTX 3070) gardent leur rôle pour Faible et Moyen.
 - Taille d'un modèle : lue dans le registre, jamais de mémoire. Vérifier licence, architecture supportée par
   Ollama, et digest du tag avant d'ajouter un modèle. Après tout changement, comparer les choix sur une grille

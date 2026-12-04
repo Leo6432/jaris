@@ -14167,3 +14167,20 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
     `node_modules/`, qui ne couvre pas un LIEN) → lien commité, et la fusion a REMPLACÉ le vrai dossier `node_modules`
     du dépôt principal (git traite un dossier ignoré comme jetable). Réinstallé (`npm ci`), lien retiré. Règle : dans un
     worktree, jamais `git add -A` ; ajouter les fichiers un par un.
+- **Étape 556 (v0.94.1), colonne « Images » dans le Classement (Léo : « mets lit image avec croix ou une coche dans le
+  tableau »).** Entre Intelligence et Vitesse : ✓ verte (`--hud-ok` : l'accent de Jaris est gris, la coche était blanche sur la
+  première capture) pour un modèle qui lit les images, ✗ grise
+  sinon ; dit en toutes lettres en infobulle et aux lecteurs d'écran (`role="img"`, « Lit les images » / « Ne lit pas
+  les images ») ; le titre de la colonne explique que seuls ces modèles tiennent le rôle Vision. La mention « lit les
+  images » sous le nom (étape 555) est retirée : la colonne la remplace. Cinq colonnes, toutes visibles à 760 px
+  (mesuré). Test qui mord : coche et croix de même couleur, ou toujours une coche → échec.
+  - **« Dernière mise à jour du tableau : 4 décembre 2026 »** en haut du Classement (Léo : « et on change chaque fois
+    qu'on ajoute ou change des scores ») : `SCORES_SOURCE.readOn`. Imposé : `SCORES_TABLE_CHECK` garde l'empreinte de la
+    table des notes ; `test-model-scores-date.mjs` échoue dès qu'une note change sans que la date (et l'empreinte) suive,
+    et donne la nouvelle empreinte. Règle ajoutée dans CLAUDE.md/AGENTS.md.
+  - **Tâche planifiée chaque semaine** (Léo : « regarder si un nouveau modèle à moins de 40B est sorti sur Artificial
+    Analysis ») : leurs conditions interdisent les robots — la tâche cherche donc les nouveaux modèles ouverts de moins
+    de 40 Md sur la bibliothèque d'Ollama et Hugging Face, les compare à shared/modelScores.ts, et demande à Léo une
+    capture d'Artificial Analysis pour leur note. Elle ne modifie rien.
+  - Vitesses à mesurer par Léo (test de vitesse du Classement) : les 5 modèles ajoutés à l'étape 555
+    (`SPEEDS_TO_MEASURE`).

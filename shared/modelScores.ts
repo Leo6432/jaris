@@ -18,8 +18,20 @@ export const SCORES_SOURCE = {
   /** Nom affiché à l'écran (nom propre, jamais traduit). */
   name: 'Artificial Analysis Intelligence Index v5.0.2',
   url: 'https://artificialanalysis.ai',
+  /**
+   * Étape 556 (Léo : « mets dernière actualisation du tableau le … et on change chaque fois qu'on ajoute ou change des
+   * scores ») : affichée en haut du Classement. À changer à CHAQUE note ajoutée, retirée ou modifiée — imposé par
+   * SCORES_TABLE_CHECK ci-dessous.
+   */
   readOn: '2026-12-04'
 } as const
+
+/**
+ * Étape 556 : empreinte de MODEL_SCORES (modèles et notes), vérifiée par scripts/test-model-scores-date.mjs. Quand une
+ * note change, ce test échoue : mettre à jour `readOn` (la date affichée), puis cette empreinte (le test donne la
+ * nouvelle). Sans ça, la date « Dernière mise à jour du tableau » mentirait.
+ */
+export const SCORES_TABLE_CHECK = { fingerprint: '4173b26a751f', readOn: '2026-12-04' } as const
 
 export interface ModelScore {
   /** Nom du modèle chez Artificial Analysis (pour relire la note). */

@@ -269,7 +269,8 @@ for (const scheme of ['dark', 'light']) {
           })
         }
       })
-      assert.equal(table.columns, 4)
+      // Étape 556 : la colonne Images (coche ou croix) — cinq colonnes, toutes visibles à 760 px.
+      assert.equal(table.columns, 5)
       assert.deepEqual(table.hidden, [], `colonnes cachées : ${table.hidden.join(', ')}`)
       // Étape 555 (Léo) : « GeForce RTX 3070 » une fois, sous le titre ; « ce PC » sous la vitesse mesurée ici.
       assert.deepEqual(table.sources.map((s) => s.text), ['GeForce RTX 3070', 'ce PC'])

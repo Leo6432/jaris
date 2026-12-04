@@ -884,12 +884,28 @@ body.body--splash {
   white-space: normal;
 }
 
-/* Étape 446 : croix de la colonne Vision pour un modèle qui ne lit pas les images (discrète, pas une erreur). */
-.options-menu__no-vision {
+/* Étape 556 : date de la dernière mise à jour des notes, en haut du Classement (discrète, mais lisible : 13 px). */
+.options-menu__table-updated {
+  margin: 0 0 10px;
+  font-family: var(--hud-font-body);
+  font-size: 13px;
   color: var(--hud-text-dim);
+}
+
+/* Étape 556 : colonne « Images » du Classement — coche verte (la couleur « ça va » de Jaris : l'accent est gris) ou
+   croix discrète (pas une erreur). */
+.options-menu__images {
   font-family: var(--hud-font-body);
   font-size: 15px;
   font-weight: 600;
+}
+
+.options-menu__images--yes {
+  color: var(--hud-ok);
+}
+
+.options-menu__images--no {
+  color: var(--hud-text-dim);
 }
 
 .options-menu__duel-count {
