@@ -14190,3 +14190,11 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
     empreintes (notes, vitesses) vérifiées par `test-model-scores-date.mjs`, qui donne la nouvelle et dit quoi changer.
     « Notes : …, relevées le … » garde sa propre date (`SCORES_SOURCE.readOn`, notes seulement). Pas de nouvelle version
     pour ça (rien ne change à l'écran aujourd'hui) : part avec la prochaine, celle des vitesses mesurées par Léo.
+  - **Q4_K_M ou IQ4_NL, la qualité (Léo : « je ne veux pas qu'un modèle soit mieux compressé que d'autres »)** : mesuré
+    ici sur LFM3 1.7B, le MÊME original BF16 (`lfm3:1.7b-bf16`) compressé des deux façons par le `llama-quantize`
+    d'Ollama 0.40.21 (sans matrice d'importance ; le Q4_K_M obtenu a exactement la taille du tag officiel), puis comparé
+    à l'original par `llama-server` sur 1 200 positions de docs/confidentialite.md (20 mots les plus probables) :
+    même mot que l'original 76,8 % (Q4_K_M) contre 74,4 % (IQ4_NL) ; écart moyen (KL partiel) 0,17 contre 0,22. Contrôle :
+    l'original relancé donne 100 % et 0 (une première version du calcul donnait 0,16 sur lui-même : normalisation fausse,
+    corrigée avant de rien dire). 18 modèles sur 19 sont en Q4_K_M ; seul Inkling 2 Mini est en IQ4_NL (seul tag GGUF
+    d'Ollama), donc très légèrement désavantagé — sa note, celle d'Artificial Analysis, porte sur l'original.
