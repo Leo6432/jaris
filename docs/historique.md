@@ -14233,3 +14233,10 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
     une carte NVIDIA (l'écart de 0,1 Go de l'étape 471 ne tient pas ici). **Décision de Léo : on garde ces chiffres**
     (« mieux vaut de la prudence que l'inverse ») — une marge, jamais un débordement. Ne pas les « corriger » vers le bas ;
     une mesure sur la carte de référence pendant le test de vitesse a été proposée et non retenue.
+  - **Q4 d'Ollama contre Q4 d'Unsloth (Léo : « je veux savoir la qualité »)** : matrice d'importance lue dans l'en-tête
+    des 19 fichiers (`quantize.imatrix.*`) — AVEC : Gemma 4 E4B et 26B, Inkling 2 Mini, Nanbeige4.3-33B (bartowski),
+    MiniCPM5-15B ; SANS : les 14 autres (dont Qwen4, Qwen3.8, LFM3, LFM3-VL, K2 Horizon, Nemotron). Mesure sur Gemma 4
+    E4B (référence : Q8_0 d'Unsloth, 1 200 positions de docs/confidentialite.md, même découpage vérifié) : Ollama Q4_K_M
+    (5,49 Go) 87,9 % même mot, KL 0,14 ; Unsloth Q4_K_M (4,98 Go) 84,8 %, 0,19 ; Unsloth UD-Q4_K_XL (5,13 Go) 85,9 %,
+    0,21 ; vrai mot suivant : 41 à 42 % pour tous (référence 41,8 %). Rien ne justifie de passer à Unsloth. Limite : un
+    modèle (déjà compressé AVEC matrice chez Ollama), un texte ; Qwen3.8 27B (sans matrice) trop gros pour être mesuré ici.
