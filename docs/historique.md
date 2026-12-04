@@ -14226,3 +14226,10 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
     `n_layer` 52 pour `n_layer_all` 53 : la couche de prédiction du mot suivant (accélération « MTP », non activée par
     Ollama sans modèle brouillon) n'est pas chargée (plan : 24,33 Go de poids). Limite dite à Léo : plan calculé sans carte
     graphique ; `ollama ps` oublie le lecteur d'images (étape 471).
+  - **Mesure réelle sur la RTX 3070 de Léo (04/12, Ollama 0.40.18, Windows)** : `curl http://127.0.0.1:11435/api/ps` —
+    K2 Horizon 3.7B 5,41 Go (contexte 16 384, tout sur la carte) contre 5,8 affichés ; LFM3 1.7B 1,20 Go (contexte
+    32 768) contre 1,7. `nvidia-smi` : 1 735 MiB Jaris fermé, 7 608 MiB avec les deux modèles (~6,2 Go). Le plan de
+    llama.cpp calculé SANS carte graphique (measure-model-memory.py) SURESTIME donc d'environ 0,4-0,5 Go par modèle sur
+    une carte NVIDIA (l'écart de 0,1 Go de l'étape 471 ne tient pas ici). **Décision de Léo : on garde ces chiffres**
+    (« mieux vaut de la prudence que l'inverse ») — une marge, jamais un débordement. Ne pas les « corriger » vers le bas ;
+    une mesure sur la carte de référence pendant le test de vitesse a été proposée et non retenue.
