@@ -119,7 +119,8 @@ test('sortie bornée (début et fin), sans codes de couleur ; environnement sans
 test('commandShell : PowerShell (sortie UTF-8) sous Windows, sh ailleurs ; la commande reste UN argument', () => {
   const win = workspace.commandShell('npm test', 'win32')
   assert.equal(win.file, 'powershell.exe')
-  assert.equal(win.args.at(-1), '[Console]::OutputEncoding = [Text.Encoding]::UTF8; npm test')
+  // Étape 562 (CI Windows) : le vrai code de retour du programme, pas le 1 que PowerShell rend par défaut.
+  assert.equal(win.args.at(-1), '[Console]::OutputEncoding = [Text.Encoding]::UTF8\nnpm test\n$jarisOk = $?\nif ($LASTEXITCODE) { exit $LASTEXITCODE }\nif (-not $jarisOk) { exit 1 }')
   assert.equal(win.label, 'PowerShell')
   const unix = workspace.commandShell('npm test', 'linux')
   assert.deepEqual([unix.file, ...unix.args], ['/bin/sh', '-c', 'npm test'])

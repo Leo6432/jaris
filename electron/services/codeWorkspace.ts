@@ -180,10 +180,18 @@ export function commandEnv(source: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   return { ...env, CI: '1', NO_COLOR: '1', FORCE_COLOR: '0', npm_config_yes: 'true' }
 }
 
-/** Le programme qui lance la commande : PowerShell sous Windows (sortie en UTF-8), sh ailleurs. */
+/**
+ * Le programme qui lance la commande : PowerShell sous Windows (sortie en UTF-8), sh ailleurs.
+ *
+ * Trouvé par la CI Windows (étape 562) : avec -Command, PowerShell rend 1 quand un programme échoue, jamais SON code
+ * (« node -e process.exit(3) » rendait 1) — le modèle ne voyait pas le vrai code de retour. Le code du dernier
+ * programme ($LASTEXITCODE) est donc rendu tel quel ; une commande PowerShell qui échoue (sans programme) rend 1. La
+ * commande est sur sa propre ligne : un commentaire « # … » à la fin ne peut pas avaler la suite.
+ */
 export function commandShell(command: string, platform: NodeJS.Platform = process.platform): { file: string; args: string[]; label: string } {
   if (platform === 'win32') {
-    return { file: 'powershell.exe', args: ['-NoProfile', '-NonInteractive', '-Command', `[Console]::OutputEncoding = [Text.Encoding]::UTF8; ${command}`], label: 'PowerShell' }
+    const script = ['[Console]::OutputEncoding = [Text.Encoding]::UTF8', command, '$jarisOk = $?', 'if ($LASTEXITCODE) { exit $LASTEXITCODE }', 'if (-not $jarisOk) { exit 1 }'].join('\n')
+    return { file: 'powershell.exe', args: ['-NoProfile', '-NonInteractive', '-Command', script], label: 'PowerShell' }
   }
   return { file: '/bin/sh', args: ['-c', command], label: 'sh' }
 }
