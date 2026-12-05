@@ -205,6 +205,8 @@
   "changelog.title": "Noutăți",
   "changelog.version": "Versiunea {version}",
   "changelog.latest": "Nou",
+  "changelog.v0944.title": "Imaginea atașată în conversație",
+  "changelog.v0944.codeImage": "Modul Cod: o imagine atașată părăsește câmpul imediat ce este trimisă și apare în conversație, ca în Chat.",
   "changelog.v0943.title": "Toate vitezele măsurate",
   "changelog.v0943.speeds": "Viteze noi măsurate pe o GeForce RTX 3070: Qwen4 35B (26 tok/s), MiniCPM5 15B (68 tok/s), K2 Horizon MoVA 36B (19 tok/s). Acum fiecare model din clasament are viteza sa.",
   "changelog.v0942.title": "Un clasament mai exact",

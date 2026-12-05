@@ -204,6 +204,8 @@
   "changelog.title": "Τι νέο υπάρχει",
   "changelog.version": "Έκδοση {version}",
   "changelog.latest": "Νέο",
+  "changelog.v0944.title": "Η συνημμένη εικόνα στη συζήτηση",
+  "changelog.v0944.codeImage": "Λειτουργία Κώδικας: μια συνημμένη εικόνα φεύγει από το πεδίο μόλις σταλεί και εμφανίζεται στη συζήτηση, όπως στο Chat.",
   "changelog.v0943.title": "Όλες οι ταχύτητες μετρήθηκαν",
   "changelog.v0943.speeds": "Νέες ταχύτητες μετρημένες σε GeForce RTX 3070: Qwen4 35B (26 tok/s), MiniCPM5 15B (68 tok/s), K2 Horizon MoVA 36B (19 tok/s). Όλα τα μοντέλα της κατάταξης έχουν πλέον ταχύτητα.",
   "changelog.v0942.title": "Πιο ακριβής κατάταξη",

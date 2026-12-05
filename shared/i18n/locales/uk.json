@@ -206,6 +206,8 @@
   "changelog.title": "Що нового",
   "changelog.version": "Версія {version}",
   "changelog.latest": "Нове",
+  "changelog.v0944.title": "Прикріплене зображення в розмові",
+  "changelog.v0944.codeImage": "Режим «Код»: прикріплене зображення зникає з поля одразу після надсилання й з’являється в розмові, як у «Чаті».",
   "changelog.v0943.title": "Усі швидкості виміряно",
   "changelog.v0943.speeds": "Нові швидкості, виміряні на GeForce RTX 3070: Qwen4 35B (26 tok/s), MiniCPM5 15B (68 tok/s), K2 Horizon MoVA 36B (19 tok/s). Тепер кожна модель у рейтингу має свою швидкість.",
   "changelog.v0942.title": "Точніший рейтинг",

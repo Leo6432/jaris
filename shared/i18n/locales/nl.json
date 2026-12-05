@@ -204,6 +204,8 @@
   "changelog.title": "Nieuw",
   "changelog.version": "Versie {version}",
   "changelog.latest": "Nieuw",
+  "changelog.v0944.title": "Bijgevoegde afbeelding in het gesprek",
+  "changelog.v0944.codeImage": "Code-modus: een bijgevoegde afbeelding verdwijnt uit het invoerveld zodra je verstuurt en verschijnt in het gesprek, net als in Chat.",
   "changelog.v0943.title": "Alle snelheden gemeten",
   "changelog.v0943.speeds": "Nieuwe snelheden gemeten op een GeForce RTX 3070: Qwen4 35B (26 tok/s), MiniCPM5 15B (68 tok/s), K2 Horizon MoVA 36B (19 tok/s). Alle modellen in de ranglijst hebben nu hun snelheid.",
   "changelog.v0942.title": "Een nauwkeurigere ranglijst",

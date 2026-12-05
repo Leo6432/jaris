@@ -62,7 +62,11 @@ window.jaris = {
   // Conversations du mode Code (code-conversations.json, tenu par le main) : un fichier vide au départ, et l'écran
   // garde ses changements en mémoire le temps de la page.
   loadCodeConversations: () => ({ repos: [], conversations: {} }),
-  saveCodeConversation: () => Promise.resolve(),
+  // Étape 559 : ce qui part VRAIMENT vers code-conversations.json (la vignette jointe ne doit jamais y aller).
+  saveCodeConversation: (key, turns) => {
+    window.__savedTurns = turns
+    return Promise.resolve()
+  },
   saveCodeRepos: () => Promise.resolve(),
   importCodeConversations: () => Promise.resolve(),
   // Étape 277 : le bouton GitHub du champ demande l'état de la connexion au montage (masqué si indisponible).
@@ -85,7 +89,10 @@ window.jaris = {
   },
   generateApp: (description, currentHtml, imageBase64) => {
     window.__sent.push({ prompt: description, imageBase64 })
-    return Promise.resolve({ html: '<!DOCTYPE html><html></html>', path: '/tmp/app', issues: [], previewUrl: 'about:blank' })
+    const result = { html: '<!DOCTYPE html><html></html>', path: '/tmp/app', issues: [], previewUrl: 'about:blank' }
+    // Étape 559 : une génération qui dure (comme en vrai, plusieurs minutes) — terminée par window.__finish().
+    if (window.__holdGeneration) return new Promise((resolve) => { window.__finish = () => resolve(result) })
+    return Promise.resolve(result)
   }
 }
 
@@ -299,6 +306,60 @@ test('en mode Code, une maquette jointe part bien avec la demande de génératio
 
       // L'aperçu est vidé après la génération, pour ne pas rejoindre par erreur la demande suivante.
       assert.equal(await page.locator('.composer__attachment').count(), 0)
+    },
+    'CodePanel',
+    '.composer'
+  )
+})
+
+/**
+ * Étape 559 (Léo, capture à l'appui : « je mets une image, et l'image reste en bas, et rien sur la conversation ») :
+ * PENDANT la génération — qui dure en vrai plusieurs minutes —, l'image quitte le champ et apparaît dans la bulle de
+ * la demande, comme dans le Chat. Avant, elle n'était retirée du champ qu'à la fin d'un travail réussi et la
+ * conversation ne montrait que « Reproduis l'image jointe. ». Et la vignette ne part jamais dans le fichier des
+ * conversations (des centaines de ko par image).
+ */
+test('en mode Code, l’image jointe quitte le champ dès l’envoi et s’affiche dans la conversation', options, async () => {
+  await withPage(
+    async (page) => {
+      await page.evaluate(() => {
+        window.__holdGeneration = true
+      })
+      const dataUrl = await page.evaluate(MAKE_WIDE_PNG)
+      await pickFile(page, { name: '', type: 'image/png', base64: dataUrl.split(',')[1] })
+      await page.waitForSelector('.composer__attachment img')
+      await page.fill('.composer textarea', 'il y a un bug')
+      await page.click('.composer__send')
+      await page.waitForFunction(() => window.__sent.length === 1)
+
+      // Génération toujours en cours : le champ est vide, l'image est dans la bulle de la demande.
+      assert.equal(await page.locator('.composer__attachment').count(), 0, 'l’image reste dans le champ pendant la génération')
+      const bubble = page.locator('.code-chat__user').last()
+      assert.equal(await bubble.locator('img.code-chat__user-image').count(), 1, 'aucune image dans la conversation')
+      assert.match(await bubble.textContent(), /il y a un bug/)
+      const shown = await bubble.locator('img').evaluate((img) => ({
+        complete: img.complete,
+        width: img.getBoundingClientRect().width,
+        height: img.getBoundingClientRect().height,
+        bubbleWidth: img.parentElement.getBoundingClientRect().width,
+        src: img.getAttribute('src').slice(0, 22)
+      }))
+      assert.match(shown.src, /^data:image\//)
+      assert.ok(shown.complete && shown.width > 0 && shown.height > 0 && shown.height <= 260, JSON.stringify(shown))
+      assert.ok(shown.width <= shown.bubbleWidth, `image plus large que sa bulle : ${JSON.stringify(shown)}`)
+
+      // Fin du travail : l'image reste dans la conversation, le champ reste vide.
+      await page.evaluate(() => window.__finish())
+      await page.waitForSelector('.code-chat__changes, .code-chat__worked, .code-chat__user img')
+      assert.equal(await page.locator('.code-chat__user img').count(), 1)
+      assert.equal(await page.locator('.composer__attachment').count(), 0)
+
+      // Enregistrée une fois le travail fini : le fichier des conversations reçoit la demande, sans la vignette.
+      await page.waitForFunction(() => Array.isArray(window.__savedTurns) && window.__savedTurns.some((turn) => turn.kind === 'user'))
+      const saved = await page.evaluate(() => window.__savedTurns.filter((turn) => turn.kind === 'user'))
+      assert.equal(saved.length, 1)
+      assert.equal(saved[0].text, 'il y a un bug')
+      assert.equal('image' in saved[0], false, 'la vignette part dans code-conversations.json')
     },
     'CodePanel',
     '.composer'

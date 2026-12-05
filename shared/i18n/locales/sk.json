@@ -205,6 +205,8 @@
   "changelog.title": "Novinky",
   "changelog.version": "Verzia {version}",
   "changelog.latest": "Nové",
+  "changelog.v0944.title": "Priložený obrázok v konverzácii",
+  "changelog.v0944.codeImage": "Režim Kód: priložený obrázok zmizne z poľa hneď po odoslaní a zobrazí sa v konverzácii, rovnako ako v Chate.",
   "changelog.v0943.title": "Všetky rýchlosti zmerané",
   "changelog.v0943.speeds": "Nové rýchlosti zmerané na GeForce RTX 3070: Qwen4 35B (26 tok/s), MiniCPM5 15B (68 tok/s), K2 Horizon MoVA 36B (19 tok/s). Všetky modely v rebríčku teraz majú svoju rýchlosť.",
   "changelog.v0942.title": "Presnejší rebríček",

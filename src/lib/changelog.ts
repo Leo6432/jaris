@@ -12,6 +12,7 @@ import release0940 from '@/assets/changelog/0.94.0.webp'
 import release0941 from '@/assets/changelog/0.94.1.webp'
 import release0942 from '@/assets/changelog/0.94.2.webp'
 import release0943 from '@/assets/changelog/0.94.3.webp'
+import release0944 from '@/assets/changelog/0.94.4.webp'
 
 /**
  * Étape 546 (Léo : « en bas à gauche, ajoute un changelog avec toutes les mises à jour, avec une image, pour présenter, et
@@ -32,6 +33,13 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '0.94.4',
+    date: '2026-12-05',
+    image: release0944,
+    title: 'changelog.v0944.title',
+    items: ['changelog.v0944.codeImage']
+  },
   {
     version: '0.94.3',
     date: '2026-12-05',

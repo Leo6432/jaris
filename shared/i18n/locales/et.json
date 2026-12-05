@@ -204,6 +204,8 @@
   "changelog.title": "Uudised",
   "changelog.version": "Versioon {version}",
   "changelog.latest": "Uus",
+  "changelog.v0944.title": "Lisatud pilt vestluses",
+  "changelog.v0944.codeImage": "Koodirežiim: lisatud pilt kaob väljalt kohe saatmisel ja ilmub vestlusesse, nagu Chatis.",
   "changelog.v0943.title": "Kõik kiirused mõõdetud",
   "changelog.v0943.speeds": "Uued kiirused, mõõdetud GeForce RTX 3070-l: Qwen4 35B (26 tok/s), MiniCPM5 15B (68 tok/s), K2 Horizon MoVA 36B (19 tok/s). Nüüd on kõigil edetabeli mudelitel kiirus olemas.",
   "changelog.v0942.title": "Täpsem edetabel",

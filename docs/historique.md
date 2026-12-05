@@ -14246,3 +14246,19 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
   Choix (grille) : sur le PC de Léo en Équilibré, Élevé/Vision/Code restent Qwen4 35B (26,1 ≥ 10 tok/s), Moyen
   K2 Horizon 3.7B ; 8 Go + 32 Go → Élevé/Code MiniCPM5-15B (68,2). Le test d'écran de la date lit `TABLE_UPDATED.on`
   au lieu d'une date écrite en dur (il cassait à chaque vitesse ajoutée) ; mord si l'écran affiche la date des notes.
+- **Étape 559 (v0.94.4), mode Code : l'image jointe part dans la conversation (capture de Léo : « je mets une image,
+  et l'image reste en bas, et rien sur la conversation »).** Cause : `CodePanel.generate()` ne vidait la pièce jointe
+  qu'APRÈS une génération réussie (jusqu'à plusieurs minutes, et jamais en cas d'échec), et la bulle de la demande
+  n'avait que le texte (« Reproduis l'image jointe. » sans texte). Même défaut sur un dépôt (`runOnRepo`).
+  - `addUserTurn()` : un seul endroit pour les deux chemins (application et dépôt) — la demande entre dans la
+    conversation AVEC la vignette (`ChatTurn` utilisateur : `image?`, data URL), et le texte comme l'image quittent
+    le champ dès l'envoi, comme dans le Chat (ChatPanel.send).
+  - Comme dans le Chat (`ChatMessage.image`), la vignette ne vit que pendant la session : `forDisk()` la retire de ce
+    qui part dans `code-conversations.json` (des centaines de ko par image) ; la conversation en mémoire la garde
+    (rouvrir l'élément la remontre). Après un redémarrage : le texte de la demande, sans vignette.
+  - Tests (vrai panneau, vrai CSS compilé, Chromium) : `test-image-attachment-ui.mjs` — génération qui dure, pendant
+    laquelle le champ est vide et la bulle montre l'image (≤ 260 px, pas plus large que la bulle), puis ce qui est
+    enregistré n'a pas de champ `image` ; mord deux fois (ancien panneau : « l'image reste dans le champ pendant la
+    génération » ; sans `forDisk` : « la vignette part dans code-conversations.json »). `test-github-ui.mjs` : même
+    vérification sur un dépôt pendant le travail de l'agent (mord sur l'ancien panneau). Captures 760 et 1100 px.
+  - « Nouveautés » : entrée 0.94.4, image sans texte (une bulle avec une image, une flèche depuis le champ vide).

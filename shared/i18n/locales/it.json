@@ -204,6 +204,8 @@
   "changelog.title": "Novità",
   "changelog.version": "Versione {version}",
   "changelog.latest": "Nuovo",
+  "changelog.v0944.title": "L’immagine allegata nella conversazione",
+  "changelog.v0944.codeImage": "Modalità Codice: un’immagine allegata lascia il campo appena inviata e compare nella conversazione, come nella Chat.",
   "changelog.v0943.title": "Tutte le velocità misurate",
   "changelog.v0943.speeds": "Nuove velocità misurate su una GeForce RTX 3070: Qwen4 35B (26 tok/s), MiniCPM5 15B (68 tok/s), K2 Horizon MoVA 36B (19 tok/s). Ora ogni modello della classifica ha la sua.",
   "changelog.v0942.title": "Una classifica più precisa",

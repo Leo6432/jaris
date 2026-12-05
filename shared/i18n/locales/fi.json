@@ -204,6 +204,8 @@
   "changelog.title": "Uutta",
   "changelog.version": "Versio {version}",
   "changelog.latest": "Uusi",
+  "changelog.v0944.title": "Liitetty kuva keskustelussa",
+  "changelog.v0944.codeImage": "Koodi-tila: liitetty kuva poistuu kentästä heti lähetettäessä ja näkyy keskustelussa, kuten Chatissa.",
   "changelog.v0943.title": "Kaikki nopeudet mitattu",
   "changelog.v0943.speeds": "Uudet nopeudet mitattu GeForce RTX 3070:llä: Qwen4 35B (26 tok/s), MiniCPM5 15B (68 tok/s), K2 Horizon MoVA 36B (19 tok/s). Nyt kaikilla sijoituksen malleilla on nopeutensa.",
   "changelog.v0942.title": "Tarkempi sijoitus",

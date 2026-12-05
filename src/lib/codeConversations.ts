@@ -37,7 +37,13 @@ export interface ChangedFile {
 }
 
 export type ChatTurn =
-  | { id: number; kind: 'user' | 'reply' | 'note'; text: string }
+  /**
+   * Étape 559 (Léo : « je mets une image, et l'image reste en bas, et rien sur la conversation ») : `image`, l'aperçu
+   * (data URL) d'une image jointe à SA demande. Comme dans le Chat (ChatMessage.image), seulement pour la session en
+   * cours : jamais écrit dans code-conversations.json (voir `forDisk`), où chaque image pèserait des centaines de ko.
+   */
+  | { id: number; kind: 'user'; text: string; image?: string }
+  | { id: number; kind: 'reply' | 'note'; text: string }
   | { id: number; kind: 'activity'; activity: CodeActivity }
   /** Étape 290 : « Travaillé pendant 2 min 10 » (ou « Arrêté après… »), à la place du bandeau vert de fin. */
   | { id: number; kind: 'worked'; durationMs: number; stopped?: boolean }
@@ -236,6 +242,19 @@ export function loadConversation(rawKey: string): ChatTurn[] {
   return ensureStore().conversations.get(normalizeCodeConversationKey(rawKey)) ?? []
 }
 
+/**
+ * Ce qui part sur le disque : les messages sans la vignette d'image jointe (étape 559). En mémoire, la conversation
+ * la garde — rouvrir l'élément pendant la session la remontre, comme dans le Chat. Pure.
+ */
+export function forDisk(turns: ChatTurn[]): ChatTurn[] {
+  if (!turns.some((turn) => turn.kind === 'user' && turn.image !== undefined)) return turns
+  return turns.map((turn) => {
+    if (turn.kind !== 'user' || turn.image === undefined) return turn
+    const { image: _image, ...kept } = turn
+    return kept
+  })
+}
+
 export function saveConversation(rawKey: string, turns: ChatTurn[]): void {
   const key = normalizeCodeConversationKey(rawKey)
   const current = ensureStore()
@@ -244,7 +263,7 @@ export function saveConversation(rawKey: string, turns: ChatTurn[]): void {
   const kept = turns.length > MAX_CODE_TURNS ? turns.slice(-MAX_CODE_TURNS) : turns
   if (kept.length > 0) current.conversations.set(key, kept)
   else current.conversations.delete(key)
-  send((bridge) => bridge.saveCodeConversation(key, kept.length > 0 ? kept : null))
+  send((bridge) => bridge.saveCodeConversation(key, kept.length > 0 ? forDisk(kept) : null))
 }
 
 export function forgetConversation(rawKey: string): void {

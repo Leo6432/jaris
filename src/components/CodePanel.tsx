@@ -431,8 +431,20 @@ export default function CodePanel(): JSX.Element {
     threadRef.current?.scrollTo({ top: threadRef.current.scrollHeight })
   }, [turns, generating, error])
 
-  function addTurn(kind: 'user' | 'reply' | 'note', text: string): void {
+  function addTurn(kind: 'reply' | 'note', text: string): void {
     pushTurn({ kind, text })
+  }
+
+  /**
+   * La demande de Léo, avec l'image qu'il a jointe (étape 559). La pièce jointe quitte le champ dès l'envoi, comme
+   * le texte : elle était vidée seulement à la FIN d'un travail réussi (jusqu'à plusieurs minutes), et restait en bas
+   * pendant que la conversation n'en montrait rien.
+   */
+  function addUserTurn(prompt: string, image: ImageAttachment | null): void {
+    const text = prompt || t('code.reproduceImage.short')
+    pushTurn(image ? { kind: 'user', text, image: image.dataUrl } : { kind: 'user', text })
+    setDescription('')
+    setAttachment(null)
   }
 
   /** Ajoute un message de n'importe quel genre (étape 290 : la durée du travail, la carte des fichiers changés). */
@@ -507,9 +519,8 @@ export default function CodePanel(): JSX.Element {
 
   /** Étape 277 : la demande part à l'agent qui travaille sur le dépôt ouvert, pas au générateur d'application. */
   const runOnRepo = async (current: RepoView, prompt: string, image: ImageAttachment | null): Promise<void> => {
-    addTurn('user', prompt || t('code.reproduceImage.short'))
     // Vidé dès l'envoi, comme ChatGPT : la demande est désormais dans la conversation, pas en double dans le champ.
-    setDescription('')
+    addUserTurn(prompt, image)
     clearGenerationFeedback()
     // Les tours de l'agent repartent de 1 à chaque demande : leurs phrases sont de NOUVEAUX messages.
     narrationTurnsRef.current = new Map()
@@ -521,7 +532,6 @@ export default function CodePanel(): JSX.Element {
     try {
       // Étape 298 : une capture jointe part avec la demande, comme pour une nouvelle application.
       const result = await window.jaris.githubRunAgent(current.fullName, prompt || t('code.reproduceImage'), image?.base64)
-      setAttachment(null)
       setRepo(result.view)
       // Étape 290 (Léo : « à la fin ça doit faire comme ChatGPT ») : la durée, la réponse, puis la carte des fichiers.
       pushTurn({ kind: 'worked', durationMs: Date.now() - startedAt })
@@ -648,8 +658,8 @@ export default function CodePanel(): JSX.Element {
     // Une image seule suffit ("reproduis cette maquette") : le texte n'est plus obligatoire s'il y a une image.
     if ((!prompt && !attachment) || generating) return
 
-    addTurn('user', prompt || t('code.reproduceImage.short'))
-    setDescription('')
+    const image = attachment
+    addUserTurn(prompt, image)
     clearGenerationFeedback()
     setGenerating(true)
     setProgress(null)
@@ -662,12 +672,11 @@ export default function CodePanel(): JSX.Element {
       const result = await window.jaris.generateApp(
         prompt || t('code.reproduceImage'),
         appResult?.html,
-        attachment?.base64
+        image?.base64
       )
       // La conversation suit l'application jusqu'à sa nouvelle version (chaque génération crée son propre dossier).
       conversationOwnerRef.current = appConversationKey(result.path)
       setAppResult(result)
-      setAttachment(null)
       setView('preview')
       // Fin annoncée comme sur ChatGPT (étape 290) : la durée, puis la carte du fichier écrit — et un bip si les sons
       // sont activés : une génération peut durer plusieurs minutes, pendant lesquelles Léo fait autre chose.
@@ -980,6 +989,7 @@ export default function CodePanel(): JSX.Element {
                   <ActivityRow key={turn.id} activity={turn.activity} readPaths={readPaths} />
                 ) : turn.kind === 'user' ? (
                   <div key={turn.id} className="code-chat__user">
+                    {turn.image && <img className="code-chat__user-image" src={turn.image} alt={t('chat.image.sent')} />}
                     {turn.text}
                   </div>
                 ) : turn.kind === 'note' ? (

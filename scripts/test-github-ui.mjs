@@ -332,6 +332,9 @@ test('dépôt ouvert : le bouton « + » permet de joindre une capture, envoyée
     assert.equal(fullName, 'leo/projet')
     assert.match(request, /image jointe/)
     assert.ok(typeof sentImage === 'string' && sentImage.length > 20, 'la capture doit partir avec la demande')
+    // Étape 559 : PENDANT le travail, la capture a déjà quitté le champ et s'affiche dans la bulle de la demande.
+    assert.equal(await page.locator('.composer__attachment').count(), 0, 'la capture reste dans le champ pendant le travail')
+    assert.equal(await page.locator('.code-chat__user').last().locator('img.code-chat__user-image').count(), 1, 'la capture n’apparaît pas dans la conversation')
     await page.evaluate(() => window.__finishAgent())
     await page.waitForSelector('.changes-card')
     assert.equal(await page.locator('.composer__attachment').count(), 0, 'la capture envoyée ne reste pas dans le champ')

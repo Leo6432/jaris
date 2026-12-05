@@ -205,6 +205,8 @@
   "changelog.title": "Naujienos",
   "changelog.version": "Versija {version}",
   "changelog.latest": "Nauja",
+  "changelog.v0944.title": "Pridėtas paveikslėlis pokalbyje",
+  "changelog.v0944.codeImage": "Kodo režimas: pridėtas paveikslėlis vos išsiuntus dingsta iš laukelio ir parodomas pokalbyje, kaip Chat.",
   "changelog.v0943.title": "Visi greičiai išmatuoti",
   "changelog.v0943.speeds": "Nauji greičiai, išmatuoti GeForce RTX 3070: Qwen4 35B (26 tok/s), MiniCPM5 15B (68 tok/s), K2 Horizon MoVA 36B (19 tok/s). Dabar visi reitingo modeliai turi savo greitį.",
   "changelog.v0942.title": "Tikslesnis reitingas",

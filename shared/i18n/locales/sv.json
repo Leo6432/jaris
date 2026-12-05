@@ -204,6 +204,8 @@
   "changelog.title": "Nyheter",
   "changelog.version": "Version {version}",
   "changelog.latest": "Nytt",
+  "changelog.v0944.title": "Bifogad bild i konversationen",
+  "changelog.v0944.codeImage": "Kod-läget: en bifogad bild lämnar fältet så snart den skickas och visas i konversationen, precis som i Chatt.",
   "changelog.v0943.title": "Alla hastigheter uppmätta",
   "changelog.v0943.speeds": "Nya hastigheter uppmätta på ett GeForce RTX 3070: Qwen4 35B (26 tok/s), MiniCPM5 15B (68 tok/s), K2 Horizon MoVA 36B (19 tok/s). Nu har alla modeller i rankningen sin hastighet.",
   "changelog.v0942.title": "En mer exakt rankning",

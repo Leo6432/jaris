@@ -6595,6 +6595,17 @@ a.rail__item {
   overflow-wrap: anywhere;
 }
 
+/* Étape 559 : l'image jointe à la demande, dans la bulle (même vignette que dans le Chat). */
+.code-chat__user-image {
+  display: block;
+  max-width: 100%;
+  max-height: 260px;
+  width: auto;
+  border-radius: 10px;
+  border: 1px solid var(--hud-line);
+  margin-bottom: 8px;
+}
+
 .code-chat__reply {
   margin: 0;
   color: var(--hud-text);

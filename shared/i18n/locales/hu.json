@@ -204,6 +204,8 @@
   "changelog.title": "Újdonságok",
   "changelog.version": "{version}. verzió",
   "changelog.latest": "Új",
+  "changelog.v0944.title": "A csatolt kép a beszélgetésben",
+  "changelog.v0944.codeImage": "Kód mód: a csatolt kép a küldéskor azonnal eltűnik a mezőből, és megjelenik a beszélgetésben, ahogy a Csevegésben.",
   "changelog.v0943.title": "Minden sebesség megmérve",
   "changelog.v0943.speeds": "Új sebességek GeForce RTX 3070-en mérve: Qwen4 35B (26 tok/s), MiniCPM5 15B (68 tok/s), K2 Horizon MoVA 36B (19 tok/s). Most már a rangsor minden modelljének van sebessége.",
   "changelog.v0942.title": "Pontosabb rangsor",

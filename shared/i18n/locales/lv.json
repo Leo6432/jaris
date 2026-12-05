@@ -205,6 +205,8 @@
   "changelog.title": "Jaunumi",
   "changelog.version": "Versija {version}",
   "changelog.latest": "Jauns",
+  "changelog.v0944.title": "Pievienotais attēls sarunā",
+  "changelog.v0944.codeImage": "Režīms Kods: pievienotais attēls pazūd no lauka, tiklīdz tas nosūtīts, un parādās sarunā, tāpat kā Tērzēšanā.",
   "changelog.v0943.title": "Visi ātrumi izmērīti",
   "changelog.v0943.speeds": "Jauni ātrumi, izmērīti uz GeForce RTX 3070: Qwen4 35B (26 tok/s), MiniCPM5 15B (68 tok/s), K2 Horizon MoVA 36B (19 tok/s). Tagad visiem reitinga modeļiem ir savs ātrums.",
   "changelog.v0942.title": "Precīzāks reitings",

@@ -214,6 +214,8 @@ export const fr = {
   "changelog.title": "Nouveautés",
   "changelog.version": "Version {version}",
   "changelog.latest": "Nouveau",
+  "changelog.v0944.title": "L’image jointe dans la conversation",
+  "changelog.v0944.codeImage": "Mode Code : une image jointe quitte le champ dès l’envoi et s’affiche dans la conversation, comme dans le Chat.",
   "changelog.v0943.title": "Toutes les vitesses mesurées",
   "changelog.v0943.speeds": "Nouvelles vitesses mesurées sur une GeForce RTX 3070 : Qwen4 35B (26 tok/s), MiniCPM5 15B (68 tok/s), K2 Horizon MoVA 36B (19 tok/s). Tous les modèles du Classement ont maintenant la leur.",
   "changelog.v0942.title": "Classement plus exact",
