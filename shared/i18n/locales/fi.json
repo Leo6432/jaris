@@ -204,6 +204,8 @@
   "changelog.title": "Uutta",
   "changelog.version": "Versio {version}",
   "changelog.latest": "Uusi",
+  "changelog.v0945.title": "Yksi sovellus, yksi keskustelu",
+  "changelog.v0945.sameApp": "Koodi-tila: sovelluksen muuttaminen ei enää lisää toista kohtaa luetteloon ”Viimeisimmät”. Se säilyttää nimensä ja nousee kärkeen; edellinen versio säilyy sen kansiossa.",
   "changelog.v0944.title": "Liitetty kuva keskustelussa",
   "changelog.v0944.codeImage": "Koodi-tila: liitetty kuva poistuu kentästä heti lähetettäessä ja näkyy keskustelussa, kuten Chatissa.",
   "changelog.v0943.title": "Kaikki nopeudet mitattu",

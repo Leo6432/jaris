@@ -192,7 +192,8 @@ declare global {
       deleteGeneratedVideo: (fileName: string) => Promise<void>
       saveGeneratedVideo: (fileName: string) => Promise<SaveImageResult>
       openGeneratedVideos: (fileName?: string) => Promise<void>
-      generateApp: (description: string, currentHtml?: string, imageBase64?: string) => Promise<GeneratedApp>
+      /** `appFolder` : nom du dossier de l'application modifiée (étape 560) — la nouvelle version y reste. */
+      generateApp: (description: string, currentHtml?: string, imageBase64?: string, appFolder?: string) => Promise<GeneratedApp>
       onCodeGenStatus: (cb: (message: string) => void) => () => void
       // Étape 99 : avancement en direct pendant une génération (l'étape en cours, les caractères déjà
       // écrits, le temps depuis le dernier signe de vie) et arrêt d'une génération déjà partie.

@@ -205,6 +205,8 @@
   "changelog.title": "Novosti",
   "changelog.version": "Verzija {version}",
   "changelog.latest": "Novo",
+  "changelog.v0945.title": "Jedna aplikacija, jedan razgovor",
+  "changelog.v0945.sameApp": "Način Kod: izmjena aplikacije više ne stvara drugi unos u „Nedavno”. Zadržava svoje ime i penje se na vrh; prethodna verzija ostaje spremljena u njezinoj mapi.",
   "changelog.v0944.title": "Priložena slika u razgovoru",
   "changelog.v0944.codeImage": "Način Kod: priložena slika napušta polje čim se pošalje i prikazuje se u razgovoru, kao u Chatu.",
   "changelog.v0943.title": "Sve brzine izmjerene",

@@ -34,6 +34,7 @@ import {
 } from '@/lib/codeConversations'
 import type { RepoFileContent, RepoPreview, RepoView } from '../../shared/ipc'
 import { diffLines } from '../../shared/lineDiff'
+import { lastPathSegment } from '../../shared/codeConversations'
 import { t, tn } from '@/lib/i18n'
 import type { MessageKey } from '../../shared/i18n'
 
@@ -672,9 +673,10 @@ export default function CodePanel(): JSX.Element {
       const result = await window.jaris.generateApp(
         prompt || t('code.reproduceImage'),
         appResult?.html,
-        image?.base64
+        image?.base64,
+        // Étape 560 : une modification reste dans le dossier de l'application (une seule entrée dans « Récents »).
+        appResult ? lastPathSegment(appResult.path) : undefined
       )
-      // La conversation suit l'application jusqu'à sa nouvelle version (chaque génération crée son propre dossier).
       conversationOwnerRef.current = appConversationKey(result.path)
       setAppResult(result)
       setView('preview')

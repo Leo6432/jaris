@@ -206,6 +206,8 @@
   "changelog.title": "Nowości",
   "changelog.version": "Wersja {version}",
   "changelog.latest": "Nowe",
+  "changelog.v0945.title": "Jedna aplikacja, jedna rozmowa",
+  "changelog.v0945.sameApp": "Tryb Kod: zmiana aplikacji nie tworzy już drugiej pozycji w „Ostatnie”. Zachowuje swoją nazwę i trafia na górę; poprzednia wersja zostaje zapisana w jej folderze.",
   "changelog.v0944.title": "Załączony obraz w rozmowie",
   "changelog.v0944.codeImage": "Tryb Kod: załączony obraz znika z pola zaraz po wysłaniu i pojawia się w rozmowie, tak jak w Czacie.",
   "changelog.v0943.title": "Wszystkie prędkości zmierzone",

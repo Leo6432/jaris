@@ -204,6 +204,8 @@
   "changelog.title": "Nyheter",
   "changelog.version": "Version {version}",
   "changelog.latest": "Nytt",
+  "changelog.v0945.title": "En app, ett samtal",
+  "changelog.v0945.sameApp": "Kod-läget: att ändra en app skapar inte längre en andra post under ”Senaste”. Den behåller sitt namn och hamnar överst; den tidigare versionen sparas i dess mapp.",
   "changelog.v0944.title": "Bifogad bild i konversationen",
   "changelog.v0944.codeImage": "Kod-läget: en bifogad bild lämnar fältet så snart den skickas och visas i konversationen, precis som i Chatt.",
   "changelog.v0943.title": "Alla hastigheter uppmätta",

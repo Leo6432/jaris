@@ -205,6 +205,8 @@
   "changelog.title": "Naujienos",
   "changelog.version": "Versija {version}",
   "changelog.latest": "Nauja",
+  "changelog.v0945.title": "Viena programa, vienas pokalbis",
+  "changelog.v0945.sameApp": "Kodo režimas: pakeitus programą, sąraše „Naujausi“ nebeatsiranda antras įrašas. Ji išlaiko pavadinimą ir pakyla į viršų; ankstesnė versija lieka išsaugota jos aplanke.",
   "changelog.v0944.title": "Pridėtas paveikslėlis pokalbyje",
   "changelog.v0944.codeImage": "Kodo režimas: pridėtas paveikslėlis vos išsiuntus dingsta iš laukelio ir parodomas pokalbyje, kaip Chat.",
   "changelog.v0943.title": "Visi greičiai išmatuoti",

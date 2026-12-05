@@ -205,6 +205,8 @@
   "changelog.title": "Jaunumi",
   "changelog.version": "Versija {version}",
   "changelog.latest": "Jauns",
+  "changelog.v0945.title": "Viena lietotne, viena saruna",
+  "changelog.v0945.sameApp": "Režīms Kods: lietotnes maiņa vairs neizveido otru ierakstu sadaļā “Nesenie”. Tā saglabā savu nosaukumu un pārvietojas uz augšu; iepriekšējā versija paliek saglabāta tās mapē.",
   "changelog.v0944.title": "Pievienotais attēls sarunā",
   "changelog.v0944.codeImage": "Režīms Kods: pievienotais attēls pazūd no lauka, tiklīdz tas nosūtīts, un parādās sarunā, tāpat kā Tērzēšanā.",
   "changelog.v0943.title": "Visi ātrumi izmērīti",

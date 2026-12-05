@@ -14262,3 +14262,26 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
     génération » ; sans `forDisk` : « la vignette part dans code-conversations.json »). `test-github-ui.mjs` : même
     vérification sur un dépôt pendant le travail de l'agent (mord sur l'ancien panneau). Captures 760 et 1100 px.
   - « Nouveautés » : entrée 0.94.4, image sans texte (une bulle avec une image, une flèche depuis le champ vide).
+- **Étape 560 (v0.94.5), mode Code : une application modifiée reste UNE entrée de « Récents » (Léo, deux captures :
+  « une conversation, a en fait 2 »).** Cause : chaque génération écrivait dans un NOUVEAU dossier
+  `<horodatage>-<demande>`, modification comprise ; la conversation suivait la nouvelle version (sa clé = le nom du
+  dossier), et l'ancien dossier gardait le début de la conversation → « Reproduit slither io » ET « Il ya un bug ».
+  - Une modification part maintenant avec le NOM du dossier de son application (`generateApp(…, appFolder)`, 4e
+    argument ; jamais un chemin, donc juste après un « Déplacer » aussi). Le main le revérifie AVANT de générer
+    (`assertGeneratedAppDir` : un enfant direct de generated-apps, rien d'autre). `replaceAppVersion` copie l'ancien
+    index.html dans `versions/<horodatage>.html` (jamais perdu), puis écrit le nouveau d'un seul tenant
+    (`writeFileAtomic`). L'application garde son nom (sa première demande, comme un titre du Chat) et sa conversation.
+  - « Récents » : date du DERNIER changement (`lastAppChange` : le plus récent `versions/<horodatage>.html`, sinon la
+    création) — une application modifiée remonte en tête, comme une conversation du Chat. Les horodatages sont dans les
+    noms de fichiers : ils survivent à « Déplacer » (une copie ne garde pas forcément les dates des fichiers).
+  - Les doublons déjà créés chez Léo ne sont pas fusionnés automatiquement (effacer un dossier sur une ressemblance de
+    conversations, non) : l'entrée la plus ANCIENNE (ici « Reproduit slither io ») ne garde que la première version et
+    le début de la conversation ; la plus récente a tout.
+  - Tests : `test-codegen-same-app.mjs` (vrais fichiers dans un dossier temporaire, vrai atomicFile) — un seul dossier
+    après une modification, ancienne version dans versions/, aucun fichier temporaire laissé, l'application modifiée
+    remonte en tête avec son nom, une nouvelle application a toujours son dossier, index.html effacé à la main recréé ;
+    3 des 4 tests mordent sur l'ancien codeGenerator. `test-code-panel-ui.mjs` : la 2e demande part avec
+    « 2026-09-14-liste-de-courses », la 1re sans (mord : envoyé `undefined`). Faux modules mis à jour
+    (`test-codegen-context.mjs` : `./atomicFile`, `copyFile`) ; `test-codegen-recents.mjs` compare en texte (le tableau
+    vient maintenant du « royaume » du module : deepEqual échouait sur un contenu identique).
+  - « Nouveautés » : entrée 0.94.5, image sans texte (deux lignes qui n'en font plus qu'une, ses versions empilées).

@@ -205,6 +205,8 @@
   "changelog.title": "Novinky",
   "changelog.version": "Verzia {version}",
   "changelog.latest": "Nové",
+  "changelog.v0945.title": "Jedna aplikácia, jedna konverzácia",
+  "changelog.v0945.sameApp": "Režim Kód: úprava aplikácie už nevytvára druhú položku v „Nedávne“. Aplikácia si ponechá názov a presunie sa navrch; predchádzajúca verzia zostane uložená v jej priečinku.",
   "changelog.v0944.title": "Priložený obrázok v konverzácii",
   "changelog.v0944.codeImage": "Režim Kód: priložený obrázok zmizne z poľa hneď po odoslaní a zobrazí sa v konverzácii, rovnako ako v Chate.",
   "changelog.v0943.title": "Všetky rýchlosti zmerané",

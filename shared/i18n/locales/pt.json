@@ -204,6 +204,8 @@
   "changelog.title": "Novidades",
   "changelog.version": "Versão {version}",
   "changelog.latest": "Novo",
+  "changelog.v0945.title": "Um aplicativo, uma só conversa",
+  "changelog.v0945.sameApp": "Modo Código: modificar um aplicativo não cria mais uma segunda entrada em “Recentes”. Ele mantém o nome e sobe para o topo; a versão anterior fica guardada na pasta dele.",
   "changelog.v0944.title": "A imagem anexada na conversa",
   "changelog.v0944.codeImage": "Modo Código: uma imagem anexada sai do campo assim que é enviada e aparece na conversa, como no Chat.",
   "changelog.v0943.title": "Todas as velocidades medidas",

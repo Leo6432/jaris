@@ -933,7 +933,10 @@ export interface CodeGenProgress {
 export interface GeneratedAppSummary {
   path: string
   label: string
-  /** Date de génération (Date.now() au moment de l'enregistrement, voir codeGenerator.ts). */
+  /**
+   * Date du dernier changement (Date.now()) : sa création, ou sa dernière modification depuis l'étape 560 (une
+   * modification reste dans le même dossier, voir codeGenerator.ts).
+   */
   timestamp: number
 }
 

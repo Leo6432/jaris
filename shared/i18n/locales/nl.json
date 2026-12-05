@@ -204,6 +204,8 @@
   "changelog.title": "Nieuw",
   "changelog.version": "Versie {version}",
   "changelog.latest": "Nieuw",
+  "changelog.v0945.title": "Eén app, één gesprek",
+  "changelog.v0945.sameApp": "Code-modus: een app wijzigen maakt geen tweede item meer aan onder ‘Recent’. Hij houdt zijn naam en komt bovenaan; de vorige versie blijft bewaard in zijn map.",
   "changelog.v0944.title": "Bijgevoegde afbeelding in het gesprek",
   "changelog.v0944.codeImage": "Code-modus: een bijgevoegde afbeelding verdwijnt uit het invoerveld zodra je verstuurt en verschijnt in het gesprek, net als in Chat.",
   "changelog.v0943.title": "Alle snelheden gemeten",

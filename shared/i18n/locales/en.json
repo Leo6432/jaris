@@ -204,6 +204,8 @@
   "changelog.title": "What's new",
   "changelog.version": "Version {version}",
   "changelog.latest": "New",
+  "changelog.v0945.title": "One app, one conversation",
+  "changelog.v0945.sameApp": "Code mode: changing an app no longer adds a second entry under “Recent”. It keeps its name and moves to the top; the previous version stays saved in its folder.",
   "changelog.v0944.title": "Attached image in the conversation",
   "changelog.v0944.codeImage": "Code mode: an attached image leaves the input box as soon as you send it and shows up in the conversation, just like in Chat.",
   "changelog.v0943.title": "Every speed measured",

@@ -204,6 +204,8 @@
   "changelog.title": "Nyheder",
   "changelog.version": "Version {version}",
   "changelog.latest": "Ny",
+  "changelog.v0945.title": "Én app, én samtale",
+  "changelog.v0945.sameApp": "Kode-tilstand: at ændre en app tilføjer ikke længere en ekstra post under “Seneste”. Den beholder sit navn og rykker op øverst; den tidligere version gemmes i dens mappe.",
   "changelog.v0944.title": "Vedhæftet billede i samtalen",
   "changelog.v0944.codeImage": "Kode-tilstand: et vedhæftet billede forlader feltet, så snart det sendes, og vises i samtalen, ligesom i Chat.",
   "changelog.v0943.title": "Alle hastigheder målt",

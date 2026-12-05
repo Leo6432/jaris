@@ -204,6 +204,8 @@
   "changelog.title": "Uudised",
   "changelog.version": "Versioon {version}",
   "changelog.latest": "Uus",
+  "changelog.v0945.title": "Üks rakendus, üks vestlus",
+  "changelog.v0945.sameApp": "Koodirežiim: rakenduse muutmine ei lisa enam teist kirjet loendisse „Hiljutised“. Rakendus säilitab nime ja tõuseb esimeseks; eelmine versioon jääb selle kausta alles.",
   "changelog.v0944.title": "Lisatud pilt vestluses",
   "changelog.v0944.codeImage": "Koodirežiim: lisatud pilt kaob väljalt kohe saatmisel ja ilmub vestlusesse, nagu Chatis.",
   "changelog.v0943.title": "Kõik kiirused mõõdetud",

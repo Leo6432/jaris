@@ -214,6 +214,8 @@ export const fr = {
   "changelog.title": "Nouveautés",
   "changelog.version": "Version {version}",
   "changelog.latest": "Nouveau",
+  "changelog.v0945.title": "Une application, une seule conversation",
+  "changelog.v0945.sameApp": "Mode Code : modifier une application ne crée plus une deuxième entrée dans « Récents ». Elle garde son nom et remonte en tête ; l’ancienne version reste gardée dans son dossier.",
   "changelog.v0944.title": "L’image jointe dans la conversation",
   "changelog.v0944.codeImage": "Mode Code : une image jointe quitte le champ dès l’envoi et s’affiche dans la conversation, comme dans le Chat.",
   "changelog.v0943.title": "Toutes les vitesses mesurées",

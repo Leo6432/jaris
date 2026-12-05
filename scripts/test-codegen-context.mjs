@@ -143,7 +143,9 @@ function setupCodegen(answer, { modelMax = 262144 } = {}) {
     '../../shared/effort': sharedEffort,
     '../../shared/lineDiff': sharedLineDiff,
     './scriptSyntax': load('../electron/services/scriptSyntax.ts', { vm }),
-    'fs/promises': { mkdir: async () => {}, writeFile: async () => {}, readdir: async () => [], readFile: async () => '', rm: async () => {} },
+    'fs/promises': { mkdir: async () => {}, writeFile: async () => {}, copyFile: async () => {}, readdir: async () => [], readFile: async () => '', rm: async () => {} },
+    // Étape 560 : une modification réécrit index.html d'un seul tenant (non utilisé ici : rien n'est écrit sur le disque).
+    './atomicFile': { writeFileAtomic: async () => {} },
     path: { join: (...parts) => parts.join('/'), isAbsolute: () => true, relative: () => '', resolve: (p) => p, sep: '/' },
     './ollama': {
       // Étape 291 : le modèle est-il déjà chargé ? (« Charge le modèle… » avant le premier mot)

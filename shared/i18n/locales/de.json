@@ -204,6 +204,8 @@
   "changelog.title": "Neuigkeiten",
   "changelog.version": "Version {version}",
   "changelog.latest": "Neu",
+  "changelog.v0945.title": "Eine App, ein Gespräch",
+  "changelog.v0945.sameApp": "Code-Modus: Eine App zu ändern erzeugt keinen zweiten Eintrag mehr unter „Zuletzt“. Sie behält ihren Namen und rückt nach oben; die vorherige Version bleibt in ihrem Ordner gespeichert.",
   "changelog.v0944.title": "Angehängtes Bild im Gespräch",
   "changelog.v0944.codeImage": "Code-Modus: Ein angehängtes Bild verlässt das Eingabefeld gleich beim Senden und erscheint im Gespräch, wie im Chat.",
   "changelog.v0943.title": "Alle Geschwindigkeiten gemessen",

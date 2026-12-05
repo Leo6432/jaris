@@ -206,6 +206,8 @@
   "changelog.title": "Novosti",
   "changelog.version": "Različica {version}",
   "changelog.latest": "Novo",
+  "changelog.v0945.title": "Ena aplikacija, en pogovor",
+  "changelog.v0945.sameApp": "Način Koda: sprememba aplikacije ne ustvari več drugega vnosa v »Nedavno«. Ohrani svoje ime in se pomakne na vrh; prejšnja različica ostane shranjena v njeni mapi.",
   "changelog.v0944.title": "Priložena slika v pogovoru",
   "changelog.v0944.codeImage": "Način Koda: priložena slika zapusti polje takoj ob pošiljanju in se prikaže v pogovoru, kot v Klepetu.",
   "changelog.v0943.title": "Vse hitrosti izmerjene",

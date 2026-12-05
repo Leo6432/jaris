@@ -69,14 +69,9 @@ test('liste les applications générées, les plus récentes en premier', async 
   })
   const apps = await listGeneratedApps()
   assert.equal(apps.length, 3)
-  assert.deepEqual(
-    apps.map((a) => a.label),
-    ['todo list', 'calculatrice', 'jeu snake']
-  )
-  assert.deepEqual(
-    apps.map((a) => a.timestamp),
-    [3000, 2000, 1000]
-  )
+  // Comparé en texte : depuis l'étape 560 (Promise.all), le tableau vient du « royaume » du module (deepEqual échouerait).
+  assert.equal(apps.map((a) => a.label).join(' | '), 'todo list | calculatrice | jeu snake')
+  assert.equal(apps.map((a) => a.timestamp).join(' '), '3000 2000 1000')
 })
 
 test('un dossier au nom inattendu (pas "horodatage-slug") est ignoré sans planter', async () => {
@@ -92,7 +87,7 @@ test('respecte la limite demandée', async () => {
   })
   const apps = await listGeneratedApps(2)
   assert.equal(apps.length, 2)
-  assert.deepEqual(apps.map((a) => a.timestamp), [4, 3])
+  assert.equal(apps.map((a) => a.timestamp).join(' '), '4 3')
 })
 
 // deepEqual évité pour les tableaux/objets renvoyés par le module transpilé : vm.runInNewContext leur donne

@@ -204,6 +204,8 @@
   "changelog.title": "Novità",
   "changelog.version": "Versione {version}",
   "changelog.latest": "Nuovo",
+  "changelog.v0945.title": "Un’app, una sola conversazione",
+  "changelog.v0945.sameApp": "Modalità Codice: modificare un’app non crea più una seconda voce in «Recenti». Mantiene il suo nome e sale in cima; la versione precedente resta salvata nella sua cartella.",
   "changelog.v0944.title": "L’immagine allegata nella conversazione",
   "changelog.v0944.codeImage": "Modalità Codice: un’immagine allegata lascia il campo appena inviata e compare nella conversazione, come nella Chat.",
   "changelog.v0943.title": "Tutte le velocità misurate",

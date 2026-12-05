@@ -228,8 +228,8 @@ const api = {
   deleteGeneratedVideo: (fileName: string): Promise<void> => invoke(IPC_CHANNELS.deleteGeneratedVideo, fileName),
   saveGeneratedVideo: (fileName: string): Promise<SaveImageResult> => invoke(IPC_CHANNELS.saveGeneratedVideo, fileName),
   openGeneratedVideos: (fileName?: string): Promise<void> => invoke(IPC_CHANNELS.openGeneratedVideos, fileName),
-  generateApp: (description: string, currentHtml?: string, imageBase64?: string): Promise<GeneratedApp> =>
-    invoke(IPC_CHANNELS.generateApp, description, currentHtml, imageBase64),
+  generateApp: (description: string, currentHtml?: string, imageBase64?: string, appFolder?: string): Promise<GeneratedApp> =>
+    invoke(IPC_CHANNELS.generateApp, description, currentHtml, imageBase64, appFolder),
   onCodeGenStatus: (cb: (message: string) => void) => subscribe(IPC_CHANNELS.codeGenStatus, cb),
   // Étape 99 : avancement en direct de l'étape en cours, et arrêt d'une génération partie.
   onCodeGenProgress: (cb: (progress: CodeGenProgress) => void) => subscribe(IPC_CHANNELS.codeGenProgress, cb),

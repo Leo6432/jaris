@@ -1,4 +1,4 @@
-import { mkdir, readdir, readFile, rm, writeFile } from 'fs/promises'
+import { copyFile, mkdir, readdir, readFile, rm, writeFile } from 'fs/promises'
 import { isAbsolute, join, relative, resolve, sep } from 'path'
 import { config } from '../config'
 import { chatWithOllama, getModelInfo, getModelThinking, isModelLoaded, listInstalledModels, pullModelIfMissing, ModelTooLargeError, DiskFullError, type OllamaMessage, type OllamaTool, type ThinkLevel } from './ollama'
@@ -9,6 +9,7 @@ import { IMAGE_FOR_CODE_SYSTEM_PROMPT, describeImage } from './vision'
 import type { CodeActivity, CodeGenProgress, CodeLiveWrite, GeneratedApp, GeneratedAppSummary, Profile } from '../../shared/ipc'
 import { diffLines } from '../../shared/lineDiff'
 import { getDataRoot } from './dataLocation'
+import { writeFileAtomic } from './atomicFile'
 import { findInlineScriptSyntaxErrors, type InlineScriptProblem } from './scriptSyntax'
 import { formatDecimal, t } from '../../shared/i18n'
 
@@ -130,6 +131,13 @@ export interface GenerateAppOptions {
   minNumCtx?: number
   /** Étape 416 : « Écrire le code maintenant » (voir ModelStepRunnerOptions.writeNow). */
   writeNow?: AbortSignal
+  /**
+   * Étape 560 (Léo : « une conversation, a en fait 2 ») : le dossier de l'application MODIFIÉE (déjà vérifié par
+   * assertGeneratedAppDir). La nouvelle version y remplace index.html — une application garde un seul dossier, donc
+   * une seule entrée dans « Récents » — et l'ancienne est gardée dans `versions/` (jamais perdue). Absent : nouvelle
+   * application, dans un nouveau dossier.
+   */
+  appDir?: string
 }
 
 /** Levée quand l'utilisateur arrête lui-même la génération : ce n'est pas une panne, juste un arrêt. */
@@ -800,6 +808,40 @@ export function slugify(description: string): string {
   return slug || 'app'
 }
 
+/** Sous-dossier d'une application où ses versions précédentes sont gardées (`<horodatage>.html`, étape 560). */
+export const APP_VERSIONS_DIR = 'versions'
+
+/**
+ * Étape 560 : une modification remplace index.html DANS le dossier de l'application. L'ancienne version est d'abord
+ * copiée dans `versions/<horodatage>.html` (l'horodatage dit aussi quand l'application a changé, voir
+ * listGeneratedApps), puis la nouvelle est écrite d'un seul tenant (fichier temporaire + renommage). Avant, chaque
+ * modification créait un NOUVEAU dossier : une conversation apparaissait deux fois dans « Récents ».
+ */
+async function replaceAppVersion(appDir: string, html: string): Promise<void> {
+  await mkdir(join(appDir, APP_VERSIONS_DIR), { recursive: true })
+  try {
+    await copyFile(join(appDir, 'index.html'), join(appDir, APP_VERSIONS_DIR, `${Date.now()}.html`))
+  } catch (err) {
+    // Plus de index.html (effacé à la main) : rien à garder, la nouvelle version le recrée.
+    if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err
+  }
+  await writeFileAtomic(join(appDir, 'index.html'), html)
+}
+
+/** Dernière modification d'une application : le plus récent `versions/<horodatage>.html`, sinon sa création. */
+async function lastAppChange(appDir: string, createdAt: number): Promise<number> {
+  let names: string[]
+  try {
+    names = await readdir(join(appDir, APP_VERSIONS_DIR))
+  } catch {
+    return createdAt
+  }
+  return names.reduce((latest, name) => {
+    const match = name.match(/^(\d+)\.html$/)
+    return match ? Math.max(latest, Number(match[1])) : latest
+  }, createdAt)
+}
+
 /** Dossier où toutes les applications générées sont enregistrées (une par sous-dossier horodaté). */
 export function getGeneratedAppsDir(): string {
   return join(getDataRoot(), 'generated-apps')
@@ -820,15 +862,16 @@ export async function listGeneratedApps(limit = 20): Promise<GeneratedAppSummary
     return []
   }
 
-  return entries
+  const apps = entries
     .map((name): GeneratedAppSummary | null => {
       const match = name.match(/^(\d+)-(.+)$/)
       if (!match) return null
       return { path: join(getGeneratedAppsDir(), name), label: match[2].replace(/-/g, ' '), timestamp: Number(match[1]) }
     })
     .filter((summary): summary is GeneratedAppSummary => summary !== null)
-    .sort((a, b) => b.timestamp - a.timestamp)
-    .slice(0, limit)
+  // Étape 560 : une application modifiée remonte en tête, comme une conversation du Chat (date de son dernier changement).
+  const dated = await Promise.all(apps.map(async (app) => ({ ...app, timestamp: await lastAppChange(app.path, app.timestamp) })))
+  return dated.sort((a, b) => b.timestamp - a.timestamp).slice(0, limit)
 }
 
 /**
@@ -912,7 +955,7 @@ export async function generateApp(
   imageBase64?: string,
   options: GenerateAppOptions = {}
 ): Promise<GeneratedApp> {
-  const { onProgress, onActivity, onLive, signal, persist = true } = options
+  const { onProgress, onActivity, onLive, signal, persist = true, appDir } = options
 
   /**
    * Étape 288 (Léo : « mets ce qu'il fait en direct, par exemple code index.html plus 20 lignes ») : chaque ligne du
@@ -1120,8 +1163,9 @@ export async function generateApp(
   }
 
   // Étape 355 (Duel) : l'application d'un duel n'est que montrée, jamais rangée parmi celles de Léo.
-  const dir = persist ? join(getGeneratedAppsDir(), `${Date.now()}-${slugify(description)}`) : ''
-  if (persist) {
+  const dir = !persist ? '' : appDir ?? join(getGeneratedAppsDir(), `${Date.now()}-${slugify(description)}`)
+  if (persist && appDir) await replaceAppVersion(appDir, final)
+  else if (persist) {
     await mkdir(dir, { recursive: true })
     await writeFile(join(dir, 'index.html'), final, 'utf-8')
   }

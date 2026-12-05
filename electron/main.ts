@@ -2552,7 +2552,10 @@ app.whenReady().then(async () => {
   // génération + relecture peut prendre plusieurs minutes sur un modèle local).
   ipcMain.handle(
     IPC_CHANNELS.generateApp,
-    async (event, description: string, currentHtml?: string, imageBase64?: string): Promise<GeneratedApp> => {
+    async (event, description: string, currentHtml?: string, imageBase64?: string, appFolder?: string): Promise<GeneratedApp> => {
+      // Étape 560 : une modification reste dans le dossier de son application. Le nom vient de l'écran : revérifié ici
+      // (un enfant DIRECT de generated-apps, jamais un chemin), et AVANT de générer — pas après plusieurs minutes.
+      const appDir = typeof appFolder === 'string' && appFolder ? assertGeneratedAppDir(join(getGeneratedAppsDir(), appFolder)) : undefined
       // Une seule génération à la fois (le bouton est désactivé pendant) : ce contrôleur est donc celui de
       // la génération en cours, et c'est lui que le bouton "Arrêter" déclenche (étape 99). Remis à null à
       // la fin pour qu'un clic tardif n'annule pas la génération SUIVANTE.
@@ -2575,7 +2578,8 @@ app.whenReady().then(async () => {
             onActivity: (activity) => event.sender.send(IPC_CHANNELS.codeGenActivity, activity),
             onLive: (live) => event.sender.send(IPC_CHANNELS.codeGenLive, live),
             signal: controller.signal,
-            writeNow: hurry.signal
+            writeNow: hurry.signal,
+            appDir
           }
         )
         return { ...generated, previewUrl: createGeneratedAppPreview(generated.html) }

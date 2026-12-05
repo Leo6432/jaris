@@ -118,8 +118,10 @@ window.jaris = {
   loadGeneratedApp: (path) => Promise.resolve({ ...APP, ...(window.__loadExtra ?? {}), path }),
   // Génération pilotée par le test (étape 99) : elle reste EN COURS tant que le test ne la termine pas,
   // seule façon d'observer le bandeau d'avancement, qui n'existe que pendant ce temps-là.
-  generateApp: () =>
+  // Étape 560 : le 4e argument (dossier de l'application modifiée) est gardé pour être vérifié.
+  generateApp: (description, currentHtml, imageBase64, appFolder) =>
     new Promise((resolve, reject) => {
+      ;(window.__genCalls ??= []).push({ description, modifying: typeof currentHtml === 'string', appFolder: appFolder ?? null })
       window.__finishGen = () => resolve({ ...APP, ...(window.__genExtra ?? {}) })
       window.__failGen = (err) => reject(err)
     }),
@@ -321,6 +323,13 @@ test('la conversation garde les demandes ; la fin de la précédente y reste, sa
     assert.deepEqual(thread.slice(0, 4), ['code-chat__user', 'code-chat__worked', 'changes-card', 'code-chat__user'])
     assert.match(await page.textContent('.code-chat__worked'), /^Travaillé pendant \d+ s$/)
     assert.equal(await page.locator('.changes-card__actions button').count(), 0, 'une carte ancienne garde ses boutons')
+    // Étape 560 (Léo : « une conversation, a en fait 2 ») : la modification part avec le NOM du dossier de son
+    // application (jamais un chemin), pour y rester ; une nouvelle application, sans.
+    const calls = await page.evaluate(() => window.__genCalls)
+    assert.equal(calls.length, 2)
+    assert.equal(calls[0].appFolder, null)
+    assert.equal(calls[1].modifying, true)
+    assert.equal(calls[1].appFolder, '2026-09-14-liste-de-courses')
   })
 })
 
