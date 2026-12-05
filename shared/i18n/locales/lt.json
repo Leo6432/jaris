@@ -205,6 +205,8 @@
   "changelog.title": "Naujienos",
   "changelog.version": "Versija {version}",
   "changelog.latest": "Nauja",
+  "changelog.v0943.title": "Visi greičiai išmatuoti",
+  "changelog.v0943.speeds": "Nauji greičiai, išmatuoti GeForce RTX 3070: Qwen4 35B (26 tok/s), MiniCPM5 15B (68 tok/s), K2 Horizon MoVA 36B (19 tok/s). Dabar visi reitingo modeliai turi savo greitį.",
   "changelog.v0942.title": "Tikslesnis reitingas",
   "changelog.v0942.memory": "Kiekvieno modelio reikalinga atmintis iš naujo išmatuota su naujausia Ollama (Inkling 2 Mini: 19,8 GB vietoj 23,1), o jo glaudinimas patikrintas faile.",
   "changelog.v0942.display": "Greičiai rodomi su vienetu (tok/s), stulpelių pavadinimai sulygiuoti, o lentelės data keičiasi tik pasikeitus balui ar greičiui.",

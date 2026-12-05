@@ -204,6 +204,8 @@
   "changelog.title": "Újdonságok",
   "changelog.version": "{version}. verzió",
   "changelog.latest": "Új",
+  "changelog.v0943.title": "Minden sebesség megmérve",
+  "changelog.v0943.speeds": "Új sebességek GeForce RTX 3070-en mérve: Qwen4 35B (26 tok/s), MiniCPM5 15B (68 tok/s), K2 Horizon MoVA 36B (19 tok/s). Most már a rangsor minden modelljének van sebessége.",
   "changelog.v0942.title": "Pontosabb rangsor",
   "changelog.v0942.memory": "Minden modell memóriaigényét újramértük a legújabb Ollamával (Inkling 2 Mini: 19,8 GB 23,1 helyett), a tömörítését pedig a fájljában ellenőriztük.",
   "changelog.v0942.display": "A sebességek mértékegységgel (tok/s) jelennek meg, az oszlopcímek egy vonalban vannak, a táblázat dátuma pedig csak akkor változik, ha egy pontszám vagy sebesség változik.",

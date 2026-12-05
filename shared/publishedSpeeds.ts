@@ -16,11 +16,13 @@ export const PUBLISHED_SPEED_REFERENCE = {
   vramGb: 8,
   ramGb: 63,
   // 41 premiers modèles : Ollama 0.40.16, Jaris 0.76.1, le 23/11 ; les 13 suivants : Ollama 0.40.18, Jaris 0.84.2 ;
-  // étape 556 : LFM3-VL 2B et Nemotron 3 Nano 4B, Ollama 0.40.18, Jaris 0.94.1, le 04/12 (jaris-vitesses-2026-12-04.json).
-  ollama: '0.40.18',
+  // étape 556 : LFM3-VL 2B et Nemotron 3 Nano 4B, Ollama 0.40.18, Jaris 0.94.1, le 04/12 (jaris-vitesses-2026-12-04.json) ;
+  // étape 558 : MiniCPM5-15B, K2 Horizon MoVA et Qwen4 35B, Ollama 0.40.21, Jaris 0.94.1, les 04-05/12
+  // (jaris-vitesses-2026-12-05.json).
+  ollama: '0.40.21',
   jaris: '0.94.1',
   testVersion: 1,
-  measuredAt: '2026-12-04'
+  measuredAt: '2026-12-05'
 } as const
 
 export const PUBLISHED_SPEEDS: Record<string, number> = {
@@ -41,7 +43,11 @@ export const PUBLISHED_SPEEDS: Record<string, number> = {
   'gemma4:31b': 5.0,
   'hf.co/bartowski/Nanbeige_Nanbeige4.3-33B-GGUF:Q4_K_M': 3.3,
   'hf.co/IFM/K2-Horizon-32B-GGUF:Q4_K_M': 3.2,
-  'nemotron-3.5-lightning:30b': 33.4
+  'nemotron-3.5-lightning:30b': 33.4,
+  // Étape 558 : mesurés par Léo après la mise à jour d'Ollama en 0.40.21 (jaris-vitesses-2026-12-05.json).
+  'hf.co/openbmb/MiniCPM5-15B-A2.5B-GGUF:Q4_K_M': 68.2,
+  'hf.co/IFM/K2-Horizon-MoVA-36B-A4B-GGUF:Q4_K_M': 18.7,
+  'qwen4:35b-a3b': 26.1
 }
 
 /**
@@ -49,9 +55,4 @@ export const PUBLISHED_SPEEDS: Record<string, number> = {
  * jusqu'à son prochain fichier du test de vitesse. Sur un PC qui les a mesurés lui-même, leur vitesse s'affiche. Un
  * modèle de Jaris est soit ici, soit dans PUBLISHED_SPEEDS (vérifié par test), jamais oublié sans le dire.
  */
-export const SPEEDS_TO_MEASURE: readonly string[] = [
-  // Étape 556 : pas proposés au test de vitesse de Léo — son Ollama (0.40.18) ne les charge pas (0.40.19 et 0.40.21).
-  'qwen4:35b-a3b',
-  'hf.co/IFM/K2-Horizon-MoVA-36B-A4B-GGUF:Q4_K_M',
-  'hf.co/openbmb/MiniCPM5-15B-A2.5B-GGUF:Q4_K_M'
-]
+export const SPEEDS_TO_MEASURE: readonly string[] = []

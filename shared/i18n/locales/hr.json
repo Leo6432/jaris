@@ -205,6 +205,8 @@
   "changelog.title": "Novosti",
   "changelog.version": "Verzija {version}",
   "changelog.latest": "Novo",
+  "changelog.v0943.title": "Sve brzine izmjerene",
+  "changelog.v0943.speeds": "Nove brzine izmjerene na GeForce RTX 3070: Qwen4 35B (26 tok/s), MiniCPM5 15B (68 tok/s), K2 Horizon MoVA 36B (19 tok/s). Sad svi modeli u poretku imaju svoju brzinu.",
   "changelog.v0942.title": "Točniji poredak",
   "changelog.v0942.memory": "Potrebna memorija svakog modela ponovno je izmjerena najnovijom Ollamom (Inkling 2 Mini: 19,8 GB umjesto 23,1), a njegova kompresija provjerena u datoteci.",
   "changelog.v0942.display": "Brzine se prikazuju s jedinicom (tok/s), naslovi stupaca su poravnati, a datum tablice mijenja se samo kad se promijeni ocjena ili brzina.",

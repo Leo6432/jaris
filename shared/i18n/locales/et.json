@@ -204,6 +204,8 @@
   "changelog.title": "Uudised",
   "changelog.version": "Versioon {version}",
   "changelog.latest": "Uus",
+  "changelog.v0943.title": "Kõik kiirused mõõdetud",
+  "changelog.v0943.speeds": "Uued kiirused, mõõdetud GeForce RTX 3070-l: Qwen4 35B (26 tok/s), MiniCPM5 15B (68 tok/s), K2 Horizon MoVA 36B (19 tok/s). Nüüd on kõigil edetabeli mudelitel kiirus olemas.",
   "changelog.v0942.title": "Täpsem edetabel",
   "changelog.v0942.memory": "Iga mudeli vajalik mälu mõõdeti uusima Ollamaga uuesti (Inkling 2 Mini: 19,8 GB 23,1 asemel) ja selle tihendus kontrolliti failist.",
   "changelog.v0942.display": "Kiirused on ühikuga (tok/s), veergude pealkirjad on joondatud ja tabeli kuupäev muutub ainult siis, kui hinne või kiirus muutub.",

@@ -14240,3 +14240,9 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
     (5,49 Go) 87,9 % même mot, KL 0,14 ; Unsloth Q4_K_M (4,98 Go) 84,8 %, 0,19 ; Unsloth UD-Q4_K_XL (5,13 Go) 85,9 %,
     0,21 ; vrai mot suivant : 41 à 42 % pour tous (référence 41,8 %). Rien ne justifie de passer à Unsloth. Limite : un
     modèle (déjà compressé AVEC matrice chez Ollama), un texte ; Qwen3.8 27B (sans matrice) trop gros pour être mesuré ici.
+- **Étape 558 (v0.94.3), toutes les vitesses mesurées (fichier de Léo jaris-vitesses-2026-12-05.json, après la mise à
+  jour d'Ollama en 0.40.21).** MiniCPM5-15B 68,2 tok/s, K2 Horizon MoVA 36B 18,7, Qwen4 35B 26,1 (RTX 3070, 8 Go +
+  63 Go de RAM) — publiées ; `SPEEDS_TO_MEASURE` est vide ; date du tableau 05/12 (empreinte des vitesses).
+  Choix (grille) : sur le PC de Léo en Équilibré, Élevé/Vision/Code restent Qwen4 35B (26,1 ≥ 10 tok/s), Moyen
+  K2 Horizon 3.7B ; 8 Go + 32 Go → Élevé/Code MiniCPM5-15B (68,2). Le test d'écran de la date lit `TABLE_UPDATED.on`
+  au lieu d'une date écrite en dur (il cassait à chaque vitesse ajoutée) ; mord si l'écran affiche la date des notes.

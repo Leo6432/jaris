@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import test from 'node:test'
+import { loadTsModule } from './load-ts-module.mjs'
 
 /**
  * Refonte des Options (étape 115), demande de Léo : "il ya des categorie dans les options qui peuvent etre
@@ -786,7 +787,11 @@ test('Classement : « Dernière mise à jour du tableau » en haut, avant le tab
     await page.waitForSelector('.options-page--models .options-menu__model-overview')
     const updated = page.locator('.options-page--models .options-menu__table-updated')
     assert.equal(await updated.count(), 1)
-    assert.equal((await updated.textContent()).replace(/[\u00a0\u202f]/g, ' '), 'Dernière mise à jour du tableau : 4 décembre 2026')
+    // La date vient de TABLE_UPDATED (shared/modelScores.ts), qui change à chaque note ou vitesse ajoutée.
+    const { TABLE_UPDATED } = loadTsModule('shared/modelScores.ts')
+    const expected = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(`${TABLE_UPDATED.on}T12:00:00Z`))
+    assert.match(expected, /^\d{1,2} \S+ \d{4}$/)
+    assert.equal((await updated.textContent()).replace(/[\u00a0\u202f]/g, ' '), `Dernière mise à jour du tableau : ${expected}`)
     assert.ok(await updated.isVisible(), 'la date se voit')
     const [updatedBottom, tableTop, size] = await page.evaluate(() => [
       document.querySelector('.options-page--models .options-menu__table-updated').getBoundingClientRect().bottom,

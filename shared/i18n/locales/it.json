@@ -204,6 +204,8 @@
   "changelog.title": "Novità",
   "changelog.version": "Versione {version}",
   "changelog.latest": "Nuovo",
+  "changelog.v0943.title": "Tutte le velocità misurate",
+  "changelog.v0943.speeds": "Nuove velocità misurate su una GeForce RTX 3070: Qwen4 35B (26 tok/s), MiniCPM5 15B (68 tok/s), K2 Horizon MoVA 36B (19 tok/s). Ora ogni modello della classifica ha la sua.",
   "changelog.v0942.title": "Una classifica più precisa",
   "changelog.v0942.memory": "La memoria necessaria di ogni modello è stata rimisurata con l'ultimo Ollama (Inkling 2 Mini: 19,8 GB invece di 23,1) e la sua compressione verificata nel file.",
   "changelog.v0942.display": "Le velocità mostrano la loro unità (tok/s), i titoli delle colonne sono allineati e la data della tabella cambia solo quando cambia un punteggio o una velocità.",
