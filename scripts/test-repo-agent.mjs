@@ -12,7 +12,7 @@ import vm from 'node:vm'
 const lineDiff = loadTsModule('shared/lineDiff.ts')
 /** Le VRAI contrôle de syntaxe (compile sans exécuter) : un « finish » ne passe pas sur un JavaScript qui ne compile pas. */
 const scriptSyntax = loadTsModule('electron/services/scriptSyntax.ts', { vm })
-const agent = loadTsModule('electron/services/repoAgent.ts', { '../../shared/lineDiff': lineDiff, './scriptSyntax': scriptSyntax })
+const agent = loadTsModule('electron/services/repoAgent.ts', { '../../shared/lineDiff': lineDiff, './scriptSyntax': scriptSyntax, './editMatch': loadTsModule('electron/services/editMatch.ts') })
 
 function call(name, args) {
   return { function: { name, arguments: args } }
@@ -151,7 +151,11 @@ test('étape 281 : AUCUN outil déclaré à Ollama, les appels sont demandés en
   assert.match(system, /```action/)
   // Ollama intercepte <tool_call> chez les modèles Qwen même sans outils déclarés, puis coupe la réponse.
   assert.doesNotMatch(system, /<tool_call>/)
-  for (const tool of agent.REPO_TOOLS) assert.ok(system.includes(`- ${tool.function.name}(`), `outil absent des consignes : ${tool.function.name}`)
+  // Étape 561 : les outils du web ne sont proposés que si Jaris peut aller sur le web (ce faux pont ne le peut pas).
+  for (const tool of agent.REPO_TOOLS) {
+    const web = tool.function.name.startsWith('web_')
+    assert.equal(system.includes(`- ${tool.function.name}(`), !web, `outil ${web ? 'proposé à tort' : 'absent des consignes'} : ${tool.function.name}`)
+  }
 })
 
 test('appels en blocs ```action : bloc complet, ouverture manquante (vue avec qwen3.5), sauts de ligne bruts', () => {

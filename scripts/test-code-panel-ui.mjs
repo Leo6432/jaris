@@ -1029,6 +1029,44 @@ test('« Modifié index.html +500 −3 » : chaque action est une ligne de la co
   })
 })
 
+test('étape 561 : recherches et pages web en une ligne ; liste de tâches cochée, seule la DERNIÈRE version reste', options, async () => {
+  await withPage(async (page) => {
+    await startGeneration(page)
+    await page.evaluate(() => {
+      window.__emitActivity({ kind: 'todo', path: '', todos: [{ text: 'Trouver le score', status: 'in_progress' }, { text: 'Le mettre en rouge', status: 'pending' }] })
+      window.__emitActivity({ kind: 'search', path: 'afficherScore', matches: 3 })
+      window.__emitActivity({ kind: 'web', path: 'https://developer.mozilla.org/fr/docs/Web/CSS/color' })
+      window.__emitActivity({ kind: 'todo', path: '', todos: [{ text: 'Trouver le score', status: 'completed' }, { text: 'Le mettre en rouge', status: 'in_progress' }] })
+    })
+    await settle(page)
+    const rows = await page.locator('.code-chat__activity:not(.code-chat__live)').evaluateAll((nodes) =>
+      nodes.map((node) => [...node.querySelectorAll('span')].map((part) => part.textContent).join(' '))
+    )
+    assert.deepEqual(rows, ['Cherché afficherScore · 3', 'Consulté https://developer.mozilla.org/fr/docs/Web/CSS/color'])
+    // Une seule liste (la plus récente), APRÈS ce qui a été fait — pas deux listes qui se contredisent.
+    assert.equal(await page.locator('.code-chat__todo').count(), 1)
+    const order = await page.locator('.code-chat__thread > *').evaluateAll((nodes) => nodes.map((n) => n.className.split(' ')[0]))
+    assert.deepEqual(order, ['code-chat__user', 'code-chat__activity', 'code-chat__activity', 'code-chat__todo', 'code-chat__live'])
+    const items = await page.locator('.code-chat__todo-item').evaluateAll((nodes) =>
+      nodes.map((node) => ({
+        text: node.querySelector('.code-chat__todo-text').textContent,
+        status: node.querySelector('.code-chat__todo-box').getAttribute('aria-label'),
+        struck: getComputedStyle(node.querySelector('.code-chat__todo-text')).textDecorationLine
+      }))
+    )
+    assert.deepEqual(items, [
+      { text: 'Trouver le score', status: 'Fait', struck: 'line-through' },
+      { text: 'Le mettre en rouge', status: 'En cours', struck: 'none' }
+    ])
+    // Une longue tâche passe à la ligne dans la colonne, sans déborder.
+    const overflow = await page.evaluate(() => {
+      const list = document.querySelector('.code-chat__todo')
+      return list.scrollWidth - list.clientWidth
+    })
+    assert.ok(overflow <= 1, `la liste déborde de ${overflow} px`)
+  })
+})
+
 test('l’agent parle comme Claude : sa phrase s’écrit en direct, puis ses actions suivent (étape 286)', options, async () => {
   // Léo : « il peut pas parler comme toi, il dit ce qu'il fait ».
   await withPage(async (page) => {

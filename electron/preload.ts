@@ -77,7 +77,7 @@ import {
   type LanguageState
 } from '../shared/ipc'
 import type { LanguageSetting } from '../shared/i18n/languages'
-import type { CodeConversationsData, CodeRepoEntry } from '../shared/codeConversations'
+import type { CodeConversationsData, CodeHistoryEntry, CodeRepoEntry } from '../shared/codeConversations'
 
 function subscribe<T>(channel: string, callback: (payload: T) => void): () => void {
   const listener = (_event: Electron.IpcRendererEvent, payload: T): void => callback(payload)
@@ -228,8 +228,8 @@ const api = {
   deleteGeneratedVideo: (fileName: string): Promise<void> => invoke(IPC_CHANNELS.deleteGeneratedVideo, fileName),
   saveGeneratedVideo: (fileName: string): Promise<SaveImageResult> => invoke(IPC_CHANNELS.saveGeneratedVideo, fileName),
   openGeneratedVideos: (fileName?: string): Promise<void> => invoke(IPC_CHANNELS.openGeneratedVideos, fileName),
-  generateApp: (description: string, currentHtml?: string, imageBase64?: string, appFolder?: string): Promise<GeneratedApp> =>
-    invoke(IPC_CHANNELS.generateApp, description, currentHtml, imageBase64, appFolder),
+  generateApp: (description: string, currentHtml?: string, imageBase64?: string, appFolder?: string, history?: CodeHistoryEntry[]): Promise<GeneratedApp> =>
+    invoke(IPC_CHANNELS.generateApp, description, currentHtml, imageBase64, appFolder, history),
   onCodeGenStatus: (cb: (message: string) => void) => subscribe(IPC_CHANNELS.codeGenStatus, cb),
   // Étape 99 : avancement en direct de l'étape en cours, et arrêt d'une génération partie.
   onCodeGenProgress: (cb: (progress: CodeGenProgress) => void) => subscribe(IPC_CHANNELS.codeGenProgress, cb),
@@ -247,8 +247,8 @@ const api = {
   githubListRepos: (): Promise<GithubRepoSummary[]> => invoke(IPC_CHANNELS.githubListRepos),
   githubListBranches: (fullName: string): Promise<string[]> => invoke(IPC_CHANNELS.githubListBranches, fullName),
   githubOpenRepo: (fullName: string, branch?: string): Promise<RepoView> => invoke(IPC_CHANNELS.githubOpenRepo, fullName, branch),
-  githubRunAgent: (fullName: string, request: string, imageBase64?: string): Promise<RepoAgentResult> =>
-    invoke(IPC_CHANNELS.githubRunAgent, fullName, request, imageBase64),
+  githubRunAgent: (fullName: string, request: string, imageBase64?: string, history?: CodeHistoryEntry[]): Promise<RepoAgentResult> =>
+    invoke(IPC_CHANNELS.githubRunAgent, fullName, request, imageBase64, history),
   githubDiscardChanges: (fullName: string, path?: string): Promise<RepoView> =>
     invoke(IPC_CHANNELS.githubDiscardChanges, fullName, path),
   githubPreview: (fullName: string): Promise<RepoPreview> => invoke(IPC_CHANNELS.githubPreview, fullName),

@@ -14285,3 +14285,49 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
     (`test-codegen-context.mjs` : `./atomicFile`, `copyFile`) ; `test-codegen-recents.mjs` compare en texte (le tableau
     vient maintenant du « royaume » du module : deepEqual échouait sur un contenu identique).
   - « Nouveautés » : entrée 0.94.5, image sans texte (deux lignes qui n'en font plus qu'une, ses versions empilées).
+- **Étape 561 (v0.95.0), harness du mode Code au niveau d'OpenCode et de pi (Léo : « il doit être aussi fort que
+  OpenCode et pi, et les mêmes options » ; benchmark montré par Léo : le MÊME Qwen4-35B-A3B à 0,41 sous OpenCode et
+  0,31 sous pi).** Audit du harness de Jaris (lecture du code) et des concurrents dans LEUR code source (OpenCode
+  1.19.6/dev, pi 1.8.0, Aider, Codex CLI, mini-swe-agent, Qwen Code, Cline ; docs de Claude Code ; article SWE-agent).
+  Livré en deux fois ; ce premier lot :
+  - **Défaut trouvé en lisant le code** : la relecture d'une MODIFICATION d'application recevait la modification
+    (« il y a un bug ») comme « demande initiale », avec la consigne de SUPPRIMER tout ce qui n'avait pas été demandé.
+    Elle a maintenant ses consignes (`CRITIQUE_EDIT_SYSTEM_PROMPT` : garder tout ce qui existe) et les demandes
+    précédentes de l'application ; et une relecture qui ferait disparaître un identifiant ou une fonction présents
+    avant ET après la modification est refusée (`featuresLostInReview`, ligne « La relecture retirait des éléments »).
+  - **Modifications tolérantes** (`editMatch.ts`, comme les 9 stratégies d'OpenCode ; Aider : « 9X increase in editing
+    errors » sans) : exact, fichier CRLF, numéros de ligne recopiés, bords, lignes sans leurs espaces, indentation
+    (le remplacement est ré-indenté : Python), espaces, guillemets typographiques, échappements, début+fin d'un bloc
+    (milieu ressemblant ≥ 75 %). Un passage trouvé plusieurs fois n'est JAMAIS deviné (même par une stratégie souple :
+    deux blocs distincts = ambigu) ; `replace_all`. Un échec montre les lignes les plus proches, numérotées, et dit si
+    le nouveau texte est déjà dans le fichier (Aider, OpenCode 2).
+  - **Nouveaux outils de l'agent** : `grep` (motif, dossier, type de fichiers ; lus 8 par 8 sur GitHub, 400 fichiers au
+    plus, images jamais lues), `glob` (sans « / » : le nom à n'importe quelle profondeur, comme ripgrep), `read_file`
+    par fenêtre numérotée (300 lignes, `offset`/`limit`, lignes géantes coupées — SWE-agent : 18,0 % avec une fenêtre
+    contre 12,7 % avec le fichier entier), `todo_write` (liste affichée et cochée dans la conversation ; un « finish »
+    avec des tâches pas faites refusé UNE fois), `web_search`/`web_fetch` (proposés seulement si Jaris a le web).
+    AGENTS.md ou CLAUDE.md du dépôt lus d'office (comme OpenCode et Claude Code). Liste de fichiers des consignes : 300.
+  - **Arrêt d'une boucle** (« doom loop » d'OpenCode) : le même appel RÉUSSI 3 fois de suite n'est plus exécuté (le
+    modèle est prévenu), arrêt à 5 ; un appel identique qui échoue garde sa propre règle (arrêt à 3). Tours : 60.
+  - **Mémoire de l'agent FIXE** (`AGENT_NUM_CTX` = 32 768 via `minNumCtx`) : elle grandissait avec l'historique (16 k →
+    64 k par paliers de 4 096) et chaque palier RECHARGEAIT le modèle dans Ollama. Budget de l'historique calé dessus.
+  - **Historique allégé correctement** : sous le protocole en texte (étape 281), un fichier écrit est dans le TEXTE de
+    la réponse — jamais retiré avant ; ses blocs de contenu (> 400 caractères) sont vidés, les blocs « action » restent.
+  - **Mémoire de la conversation** : les 6 derniers échanges (demande + réponse de Jaris ou fichiers changés) partent
+    avec la nouvelle demande, à l'agent comme à une modification d'application (`historyOf` côté écran,
+    `sanitizeCodeHistory` côté main : forme, nombre, longueur revérifiés).
+  - **Application lancée en cachette** (`appRuntimeCheck.ts`) : même protocole et même CSP que l'aperçu, fenêtre sans
+    Node ; chaque bouton cliqué (25 au plus), flèches/Espace/Entrée pressées, les erreurs de la console renvoyées à la
+    réparation, la version réparée relancée pour vérifier ; erreur restante dite à Léo (`codegen.issue.runtime`). Ses
+    liens n'ouvrent jamais le navigateur (`isAppCheckContents` dans la garde de main.ts). **Vérifié dans un vrai
+    Electron (Xvfb)** : bouton qui appelle une fonction absente, élément introuvable au chargement, touche ↑ cassée,
+    image d'Internet → chacun relevé, ~1,7 s par vérification ; page saine → rien. Piège vu en le faisant tourner :
+    sans fenêtre principale, fermer la fenêtre cachée quitte Electron (« window-all-closed ») — pas dans Jaris.
+  - Écran : « Cherché afficherScore · 3 », « Consulté https://… » ; la liste de tâches (cases, tâche faite barrée) —
+    seule sa DERNIÈRE version d'un travail reste affichée. Capture 760 px.
+  - Tests : `test-edit-match.mjs` (14), `test-repo-agent-tools.mjs` (11), `test-codegen-review.mjs` (7, dont 5 mordent sur
+    l'ancien générateur), `test-code-history.mjs`, `test-github-session.mjs` (fenêtre fixe : mord sans `minNumCtx`),
+    `test-code-panel-ui.mjs` (recherche, web, liste de tâches). Faux modules mis à jour (`./editMatch`).
+  - **Pas encore vérifié avec un vrai modèle** (Léo seul a la carte graphique) : comparer Jaris et OpenCode sur les
+    mêmes tâches avec le même modèle reste à faire. Lot 2 (0.96.0) : commandes (tests, build) avec autorisation de
+    Léo, travail sur un dossier du PC, sous-agent d'exploration.

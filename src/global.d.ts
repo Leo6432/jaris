@@ -6,7 +6,7 @@ import type { ScheduledTasksView, TaskDraft } from '../shared/scheduledTasks'
 import type { ShortcutKind } from '../shared/shortcuts'
 import type { McpServerView } from '../shared/mcp'
 import type { LanguageSetting } from '../shared/i18n/languages'
-import type { CodeConversationsData, CodeRepoEntry } from '../shared/codeConversations'
+import type { CodeConversationsData, CodeHistoryEntry, CodeRepoEntry } from '../shared/codeConversations'
 import type {
   LanguageState,
   AppMode,
@@ -193,7 +193,7 @@ declare global {
       saveGeneratedVideo: (fileName: string) => Promise<SaveImageResult>
       openGeneratedVideos: (fileName?: string) => Promise<void>
       /** `appFolder` : nom du dossier de l'application modifiée (étape 560) — la nouvelle version y reste. */
-      generateApp: (description: string, currentHtml?: string, imageBase64?: string, appFolder?: string) => Promise<GeneratedApp>
+      generateApp: (description: string, currentHtml?: string, imageBase64?: string, appFolder?: string, history?: CodeHistoryEntry[]) => Promise<GeneratedApp>
       onCodeGenStatus: (cb: (message: string) => void) => () => void
       // Étape 99 : avancement en direct pendant une génération (l'étape en cours, les caractères déjà
       // écrits, le temps depuis le dernier signe de vie) et arrêt d'une génération déjà partie.
@@ -213,7 +213,8 @@ declare global {
       githubListRepos: () => Promise<GithubRepoSummary[]>
       githubListBranches: (fullName: string) => Promise<string[]>
       githubOpenRepo: (fullName: string, branch?: string) => Promise<RepoView>
-      githubRunAgent: (fullName: string, request: string, imageBase64?: string) => Promise<RepoAgentResult>
+      /** `history` (étape 561) : les échanges précédents de la conversation, pour le contexte. */
+      githubRunAgent: (fullName: string, request: string, imageBase64?: string, history?: CodeHistoryEntry[]) => Promise<RepoAgentResult>
       githubDiscardChanges: (fullName: string, path?: string) => Promise<RepoView>
       githubPreview: (fullName: string) => Promise<RepoPreview>
       githubListFiles: (fullName: string) => Promise<string[]>

@@ -196,3 +196,27 @@ export function combineCodeConversations(older: CodeConversationsData, newer: Co
   for (const [key, turns] of Object.entries(newer.conversations)) addCodeConversation(conversations, key, turns)
   return { repos: mergeRepos(older.repos, newer.repos), conversations }
 }
+
+/** Un échange précédent du mode Code, donné au modèle pour le contexte (étape 561). */
+export interface CodeHistoryEntry {
+  request: string
+  reply: string
+}
+
+/** Assez pour « corrige-le » ou « comme avant », sans charger la mémoire du modèle. */
+export const MAX_CODE_HISTORY = 6
+const MAX_CODE_HISTORY_CHARS = 1000
+
+/**
+ * Les échanges précédents reçus de l'écran, revérifiés côté main (étape 561) : la forme, le nombre et la longueur — ce
+ * texte part au modèle. Tout ce qui n'a pas la bonne forme est ignoré, jamais une erreur.
+ */
+export function sanitizeCodeHistory(value: unknown): CodeHistoryEntry[] {
+  if (!Array.isArray(value)) return []
+  const clip = (text: unknown): string => (typeof text === 'string' ? text.slice(0, MAX_CODE_HISTORY_CHARS) : '')
+  return value
+    .filter((entry): entry is Record<string, unknown> => Boolean(entry) && typeof entry === 'object' && !Array.isArray(entry))
+    .map((entry) => ({ request: clip(entry.request), reply: clip(entry.reply) }))
+    .filter((entry) => entry.request.trim() !== '')
+    .slice(-MAX_CODE_HISTORY)
+}

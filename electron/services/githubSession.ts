@@ -464,7 +464,21 @@ export interface RunGithubAgentOptions {
   signal?: AbortSignal
   /** Étape 298 (Léo : « en plein chat, on n'a pas le bouton image ») : une capture jointe, comme pour une nouvelle application. */
   imageBase64?: string
+  /** Étape 561 : les échanges précédents de la conversation (voir RepoAgentDeps.history). */
+  history?: { request: string; reply: string }[]
+  /** Étape 561 : lire une page web et chercher sur le web (voir RepoAgentDeps). */
+  webFetch?: (url: string) => Promise<string>
+  webSearch?: (query: string) => Promise<string>
 }
+
+/**
+ * Étape 561 : la fenêtre de contexte de l'agent, FIXE pendant tout le travail. Avant, elle grandissait avec l'historique
+ * (16 k → 64 k, par paliers de 4 096) : chaque palier rechargeait le modèle dans Ollama (règle de CLAUDE.md « toutes les
+ * demandes au même modèle doivent avoir la même fenêtre de contexte »), des dizaines de secondes pour un gros modèle
+ * débordant sur la RAM. 32 768 : l'historique tient dans son budget (historyBudgetChars), la réponse et la réflexion
+ * dans le reste. Le filet « fenêtre pleine → une fois le double » de createModelStepRunner reste là.
+ */
+export const AGENT_NUM_CTX = 32768
 
 /**
  * Un fichier préparé (pas encore enregistré) dont le JavaScript ne compile pas, et que la version de GitHub ne
@@ -504,6 +518,7 @@ export async function runGithubAgent(fullName: string, request: string, options:
       model,
       think: await agentThink(model),
       modelMaxContext: modelMax,
+      minNumCtx: AGENT_NUM_CTX,
       // Nombre d'étapes inconnu d'avance : « Étape 3 », sans « sur N » (voir formatCodeGenProgress).
       steps: { index: 0, count: 0 },
       onStatus: options.onStatus,
@@ -529,7 +544,11 @@ export async function runGithubAgent(fullName: string, request: string, options:
       onNarration: options.onNarration,
       onLive: options.onLive,
       signal: options.signal,
-      maxHistoryChars: historyBudgetChars(modelMax)
+      // Le budget de l'historique suit la fenêtre FIXE (étape 561), pas la limite du modèle.
+      maxHistoryChars: historyBudgetChars(Math.min(AGENT_NUM_CTX, modelMax && modelMax > 0 ? modelMax : AGENT_NUM_CTX)),
+      history: options.history,
+      webFetch: options.webFetch,
+      webSearch: options.webSearch
     })
     let limitReached = outcome.limitReached
     let finalSummary = outcome.summary

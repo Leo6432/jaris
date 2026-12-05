@@ -23,6 +23,7 @@ import {
   forgetConversation,
   attachCommit,
   forgetRepo,
+  historyOf,
   loadConversation,
   loadRecentRepos,
   rememberRepo,
@@ -59,7 +60,38 @@ const ACTIVITY_VERB: Record<CodeActivity['kind'], MessageKey> = {
   edit: 'code.activity.edit',
   create: 'code.activity.create',
   rewrite: 'code.activity.rewrite',
-  delete: 'code.activity.delete'
+  delete: 'code.activity.delete',
+  search: 'code.activity.search',
+  web: 'code.activity.web',
+  todo: 'code.activity.todo'
+}
+
+const TODO_STATUS: Record<NonNullable<CodeActivity['todos']>[number]['status'], MessageKey> = {
+  pending: 'code.todo.pending',
+  in_progress: 'code.todo.in_progress',
+  completed: 'code.todo.completed'
+}
+
+/**
+ * Étape 561 : la liste de tâches de l'agent (todo_write), comme celle que Claude Code affiche — une case par tâche,
+ * cochée quand elle est faite, la tâche en cours en clair. Seule la DERNIÈRE version d'un travail est montrée.
+ */
+function TodoList({ todos }: { todos: NonNullable<CodeActivity['todos']> }): JSX.Element {
+  return (
+    <div className="code-chat__todo" role="group" aria-label={t('code.activity.todo')}>
+      <div className="code-chat__todo-title">{t('code.activity.todo')}</div>
+      <ul>
+        {todos.map((todo, index) => (
+          <li key={index} className={`code-chat__todo-item code-chat__todo-item--${todo.status}`}>
+            <span className="code-chat__todo-box" role="img" aria-label={t(TODO_STATUS[todo.status])} title={t(TODO_STATUS[todo.status])}>
+              {todo.status === 'completed' ? '✓' : todo.status === 'in_progress' ? '•' : ''}
+            </span>
+            <span className="code-chat__todo-text">{todo.text}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
 }
 
 /** « 500 lignes ajoutées, 3 retirées » : l'explication en toutes lettres, au survol de « +500 −3 ». */
@@ -76,6 +108,7 @@ function statsLabel(added: number, removed: number): string {
 function ActivityRow({ activity, readPaths }: { activity: CodeActivity; readPaths?: string[] }): JSX.Element {
   const added = activity.added ?? 0
   const removed = activity.removed ?? 0
+  if (activity.kind === 'todo') return <TodoList todos={activity.todos ?? []} />
   if (readPaths && readPaths.length > 1) {
     return (
       <div className="code-chat__activity code-chat__activity--read">
@@ -94,6 +127,10 @@ function ActivityRow({ activity, readPaths }: { activity: CodeActivity; readPath
       <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         {activity.kind === 'read' ? (
           <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Zm0 0v5h5M9 13h6M9 17h4" />
+        ) : activity.kind === 'search' ? (
+          <path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14Zm9 16-4-4" />
+        ) : activity.kind === 'web' ? (
+          <path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm-9 9h18M12 3c2.5 2.5 3.5 5.5 3.5 9s-1 6.5-3.5 9c-2.5-2.5-3.5-5.5-3.5-9s1-6.5 3.5-9Z" />
         ) : activity.kind === 'delete' ? (
           <path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" />
         ) : (
@@ -104,6 +141,9 @@ function ActivityRow({ activity, readPaths }: { activity: CodeActivity; readPath
       <span className="code-chat__activity-path" title={activity.path}>
         {activity.path}
       </span>
+      {activity.matches !== undefined && (activity.kind === 'search' || activity.kind === 'web') && (
+        <span className="code-chat__activity-stats">· {activity.matches}</span>
+      )}
       {(added > 0 || removed > 0) && (
         <span className="code-chat__activity-stats" title={statsLabel(added, removed)}>
           {added > 0 && <span className="repo-change__added">+{added}</span>}
@@ -227,6 +267,17 @@ function threadItems(turns: ChatTurn[]): ThreadItem[] {
   const items: ThreadItem[] = []
   for (const turn of turns) {
     const previous = items[items.length - 1]
+    // Étape 561 : l'agent réécrit sa liste de tâches à chaque tâche finie — seule la dernière version d'un travail reste
+    // (à la place de la précédente, depuis la dernière demande de Léo).
+    if (turn.kind === 'activity' && turn.activity.kind === 'todo') {
+      let index = items.length - 1
+      while (index >= 0 && items[index].turn.kind !== 'user' && !(items[index].turn.kind === 'activity' && (items[index].turn as { activity: CodeActivity }).activity.kind === 'todo')) index -= 1
+      if (index >= 0 && items[index].turn.kind === 'activity') {
+        items.splice(index, 1)
+        items.push({ turn })
+        continue
+      }
+    }
     if (turn.kind === 'activity' && turn.activity.kind === 'read' && previous?.readPaths) {
       if (!previous.readPaths.includes(turn.activity.path)) previous.readPaths.push(turn.activity.path)
       continue
@@ -520,6 +571,8 @@ export default function CodePanel(): JSX.Element {
 
   /** Étape 277 : la demande part à l'agent qui travaille sur le dépôt ouvert, pas au générateur d'application. */
   const runOnRepo = async (current: RepoView, prompt: string, image: ImageAttachment | null): Promise<void> => {
+    // Étape 561 : les échanges d'avant, lus AVANT d'ajouter la nouvelle demande.
+    const history = historyOf(turns)
     // Vidé dès l'envoi, comme ChatGPT : la demande est désormais dans la conversation, pas en double dans le champ.
     addUserTurn(prompt, image)
     clearGenerationFeedback()
@@ -532,7 +585,7 @@ export default function CodePanel(): JSX.Element {
     const startedAt = Date.now()
     try {
       // Étape 298 : une capture jointe part avec la demande, comme pour une nouvelle application.
-      const result = await window.jaris.githubRunAgent(current.fullName, prompt || t('code.reproduceImage'), image?.base64)
+      const result = await window.jaris.githubRunAgent(current.fullName, prompt || t('code.reproduceImage'), image?.base64, history)
       setRepo(result.view)
       // Étape 290 (Léo : « à la fin ça doit faire comme ChatGPT ») : la durée, la réponse, puis la carte des fichiers.
       pushTurn({ kind: 'worked', durationMs: Date.now() - startedAt })
@@ -660,6 +713,8 @@ export default function CodePanel(): JSX.Element {
     if ((!prompt && !attachment) || generating) return
 
     const image = attachment
+    // Étape 561 : pour une modification, ce qui avait été demandé avant (la relecture ne doit rien retirer de tout ça).
+    const history = appResult ? historyOf(turns) : []
     addUserTurn(prompt, image)
     clearGenerationFeedback()
     setGenerating(true)
@@ -675,7 +730,8 @@ export default function CodePanel(): JSX.Element {
         appResult?.html,
         image?.base64,
         // Étape 560 : une modification reste dans le dossier de l'application (une seule entrée dans « Récents »).
-        appResult ? lastPathSegment(appResult.path) : undefined
+        appResult ? lastPathSegment(appResult.path) : undefined,
+        history
       )
       conversationOwnerRef.current = appConversationKey(result.path)
       setAppResult(result)

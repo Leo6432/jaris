@@ -31,8 +31,8 @@ dépôt GitHub), Image (Z-Image-Turbo, niveaux Q2 à Q8 selon la carte), Vidéo 
 - Outils MCP (serveurs de Léo, Options → Outils MCP) : `mcpHub.ts`, `shared/mcp.ts`, `McpSettings.tsx` ; branchés à
   `converse()` par `setExtraToolSource` (jamais depuis le téléphone).
 - Pilotage d'écran : `computerUse.ts`, `uiAutomation.ts`, `backgroundControl.ts`, viseur MAI-UI (`maiUi.ts`).
-- Code : `codeGenerator.ts`, `generatedAppPreview.ts` (protocole `jaris-preview:`), GitHub `github.ts`,
-  `githubSession.ts`, `repoAgent.ts`. Image/Vidéo : `imageGenerator.ts`, `videoGenerator.ts` (stable-diffusion.cpp).
+- Code : `codeGenerator.ts`, `generatedAppPreview.ts` (protocole `jaris-preview:`), appli lancée en cachette
+  `appRuntimeCheck.ts`, GitHub `github.ts`, `githubSession.ts`, `repoAgent.ts` (outils de l'agent), `editMatch.ts`. Image/Vidéo : `imageGenerator.ts`, `videoGenerator.ts` (stable-diffusion.cpp).
 - Téléphone : `phoneServer.ts` + `phoneTunnel.ts` (Tailscale Funnel, `tunnel/` en Go), page `phone/`.
 - Données : `storageRoot.ts` (racine, `OWNED_ENTRIES`), « Déplacer » `relocation.ts`/`modelsLocation.ts`,
   écritures `atomicFile.ts`, nettoyage des anciennes fonctions `legacyCleanup.ts`.

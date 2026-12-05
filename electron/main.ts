@@ -115,7 +115,7 @@ import {
   loadGeneratedApp
 } from './services/codeGenerator'
 import { CodeConversationsStore } from './services/codeConversationsStore'
-import { CODE_CONVERSATIONS_FILE } from '../shared/codeConversations'
+import { CODE_CONVERSATIONS_FILE, sanitizeCodeHistory } from '../shared/codeConversations'
 import {
   cancelGithubLogin,
   commitGithubChanges,
@@ -174,7 +174,9 @@ import {
 import { STORE_UPDATES_URL, checkAppFreshness, checkForUpdate, getAppVersionStatus, getInstalledVersion, updateApp } from './services/appUpdater'
 import { isPermissionAllowed } from './services/permissions'
 import { isSameDocument, isWebUrl } from './services/navigationGuard'
-import { isSearchContents } from './services/webSearch'
+import { isSearchContents, searchWebDetailed } from './services/webSearch'
+import { readWebPage } from './services/webPage'
+import { checkAppRuntime, isAppCheckContents } from './services/appRuntimeCheck'
 import {
   IPC_CHANNELS,
   IMAGE_TYPES_BY_EXTENSION,
@@ -1762,6 +1764,12 @@ app.on('browser-window-blur', syncWakeShortcutSoon)
 // Ici pour TOUTES les fenêtres (principale, widget, démarrage), y compris celles créées plus tard.
 app.on('web-contents-created', (_event, contents) => {
   contents.on('will-navigate', (event, url) => {
+    // Étape 561 : la page d'une application vérifiée en cachette (appRuntimeCheck.ts) ne sort jamais, même vers le
+    // navigateur de Léo — un clic de la vérification sur un lien ne doit rien ouvrir.
+    if (isAppCheckContents(contents.id)) {
+      event.preventDefault()
+      return
+    }
     // Étape 337 : les pages de recherche cachées (webSearch.ts) suivent leurs propres règles, restreintes au moteur.
     if (isSearchContents(contents.id)) return
     if (isSameDocument(url, contents.getURL())) return
@@ -1770,7 +1778,7 @@ app.on('web-contents-created', (_event, contents) => {
   })
   contents.setWindowOpenHandler(({ url }) => {
     // Une page de recherche cachée n'ouvre jamais rien dans le navigateur de Windows (fenêtre surgissante, publicité).
-    if (!isSearchContents(contents.id) && isWebUrl(url)) void shell.openExternal(url)
+    if (!isSearchContents(contents.id) && !isAppCheckContents(contents.id) && isWebUrl(url)) void shell.openExternal(url)
     return { action: 'deny' }
   })
 })
@@ -2552,7 +2560,7 @@ app.whenReady().then(async () => {
   // génération + relecture peut prendre plusieurs minutes sur un modèle local).
   ipcMain.handle(
     IPC_CHANNELS.generateApp,
-    async (event, description: string, currentHtml?: string, imageBase64?: string, appFolder?: string): Promise<GeneratedApp> => {
+    async (event, description: string, currentHtml?: string, imageBase64?: string, appFolder?: string, history?: unknown): Promise<GeneratedApp> => {
       // Étape 560 : une modification reste dans le dossier de son application. Le nom vient de l'écran : revérifié ici
       // (un enfant DIRECT de generated-apps, jamais un chemin), et AVANT de générer — pas après plusieurs minutes.
       const appDir = typeof appFolder === 'string' && appFolder ? assertGeneratedAppDir(join(getGeneratedAppsDir(), appFolder)) : undefined
@@ -2579,7 +2587,11 @@ app.whenReady().then(async () => {
             onLive: (live) => event.sender.send(IPC_CHANNELS.codeGenLive, live),
             signal: controller.signal,
             writeNow: hurry.signal,
-            appDir
+            appDir,
+            // Étape 561 : les demandes précédentes de cette application (revérifiées : elles partent au modèle).
+            history: sanitizeCodeHistory(history),
+            // Étape 561 : l'application lancée en cachette, ses erreurs réelles renvoyées au modèle.
+            runtimeCheck: checkAppRuntime
           }
         )
         return { ...generated, previewUrl: createGeneratedAppPreview(generated.html) }
@@ -2609,7 +2621,7 @@ app.whenReady().then(async () => {
   ipcMain.handle(IPC_CHANNELS.githubListRepos, () => listGithubRepos())
   ipcMain.handle(IPC_CHANNELS.githubListBranches, (_event, fullName: string) => listGithubBranches(fullName))
   ipcMain.handle(IPC_CHANNELS.githubOpenRepo, (_event, fullName: string, branch?: string) => openGithubRepo(fullName, branch))
-  ipcMain.handle(IPC_CHANNELS.githubRunAgent, async (event, fullName: string, request: string, imageBase64?: string) => {
+  ipcMain.handle(IPC_CHANNELS.githubRunAgent, async (event, fullName: string, request: string, imageBase64?: string, history?: unknown) => {
     codeGenAbort?.abort()
     cancelMemoryExtraction()
     const controller = new AbortController()
@@ -2617,6 +2629,10 @@ app.whenReady().then(async () => {
     try {
       return await runGithubAgent(fullName, request, {
         imageBase64,
+        // Étape 561 : les échanges précédents viennent de l'écran — revérifiés (forme, taille) avant d'aller au modèle.
+        history: sanitizeCodeHistory(history),
+        webFetch: (url) => readWebPage(url),
+        webSearch: async (query) => (await searchWebDetailed(query, undefined, controller.signal)).text,
         onStatus: (message) => event.sender.send(IPC_CHANNELS.codeGenStatus, message),
         onActivity: (activity) => event.sender.send(IPC_CHANNELS.codeGenActivity, activity),
         onNarration: (narration) => event.sender.send(IPC_CHANNELS.codeGenNarration, narration),

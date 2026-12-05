@@ -1,5 +1,6 @@
 import type { CodeActivity } from '../../shared/ipc'
 import {
+  MAX_CODE_HISTORY,
   MAX_CODE_REPOS,
   MAX_CODE_TURNS,
   addCodeConversation,
@@ -9,6 +10,7 @@ import {
   normalizeCodeConversationKey,
   sanitizeCodeConversations,
   type CodeConversationsData,
+  type CodeHistoryEntry,
   type CodeRepoEntry
 } from '../../shared/codeConversations'
 
@@ -67,6 +69,25 @@ export function attachCommit(turns: ChatTurn[], commit: { url: string; sha: stri
     return next
   }
   return turns
+}
+
+/**
+ * Étape 561 : les échanges précédents d'une conversation, à donner au modèle (« corrige-le » doit savoir de quoi on
+ * parle). Chaque demande de Léo, avec la réponse de Jaris — ou, sans réponse écrite, les fichiers qu'il a changés.
+ * Pure.
+ */
+export function historyOf(turns: ChatTurn[], max = MAX_CODE_HISTORY): CodeHistoryEntry[] {
+  const entries: CodeHistoryEntry[] = []
+  for (const turn of turns) {
+    const current = entries[entries.length - 1]
+    if (turn.kind === 'user') entries.push({ request: turn.text, reply: '' })
+    else if (!current) continue
+    else if (turn.kind === 'reply') current.reply = current.reply ? `${current.reply}\n${turn.text}` : turn.text
+    else if (turn.kind === 'changes' && !current.reply) {
+      current.reply = turn.files.map((file) => `${file.path} (${file.kind === 'added' ? 'créé' : file.kind === 'deleted' ? 'supprimé' : 'modifié'})`).join(', ')
+    } else if (turn.kind === 'worked' && turn.stopped && !current.reply) current.reply = '(arrêté avant la fin)'
+  }
+  return entries.slice(-max)
 }
 
 /** Un dépôt de la liste ; `at` : dernière ouverture ou dernier travail de Jaris dessus (ms), la liste est triée par là. */

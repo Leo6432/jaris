@@ -6659,6 +6659,66 @@ a.rail__item {
   font-variant-numeric: tabular-nums;
 }
 
+/* Étape 561 : la liste de tâches de l'agent (todo_write), comme dans Claude Code — une case par tâche, discrète. */
+.code-chat__todo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--hud-text-dim);
+}
+
+.code-chat__todo-title {
+  color: var(--hud-text-faint);
+  font-size: 12px;
+}
+
+.code-chat__todo ul {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.code-chat__todo-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.code-chat__todo-box {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  margin-top: 2px;
+  border: 1px solid var(--hud-line);
+  border-radius: 4px;
+  font-size: 10px;
+  line-height: 1;
+  color: var(--hud-text);
+}
+
+.code-chat__todo-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.code-chat__todo-item--in_progress .code-chat__todo-text {
+  color: var(--hud-text);
+}
+
+.code-chat__todo-item--completed .code-chat__todo-text {
+  text-decoration: line-through;
+  color: var(--hud-text-faint);
+}
+
 /* Étape 288 : ce que Jaris fait EN CE MOMENT — même allure qu'une action terminée, avec un point qui pulse et un
    verbe au présent (« Écrit index.html +20 lignes »). Remplace le bandeau « Étape · caractères · Arrêter ». */
 .code-chat__live {

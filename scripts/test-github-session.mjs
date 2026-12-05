@@ -24,7 +24,7 @@ const realGithub = loadTsModule('electron/services/github.ts', {
 const lineDiff = loadTsModule('shared/lineDiff.ts')
 /** Le VRAI contrôle de syntaxe (compile sans exécuter) : un « finish » ne passe pas sur un JavaScript qui ne compile pas. */
 const scriptSyntax = loadTsModule('electron/services/scriptSyntax.ts', { vm })
-const repoAgent = loadTsModule('electron/services/repoAgent.ts', { '../../shared/lineDiff': lineDiff, './scriptSyntax': scriptSyntax })
+const repoAgent = loadTsModule('electron/services/repoAgent.ts', { '../../shared/lineDiff': lineDiff, './scriptSyntax': scriptSyntax, './editMatch': loadTsModule('electron/services/editMatch.ts') })
 
 class GenerationStoppedError extends Error {}
 
@@ -112,7 +112,10 @@ function setup({ clientId = 'cid', token = null, files = { 'README.md': '# Proje
         return 'DESCRIPTION DE LA CAPTURE'
       },
       withImageDescription: (base, description) => (description ? `${base}\n\n${description}` : base),
-      createModelStepRunner: ({ signal }) => async (_label, messages, _chars, tools) => {
+      createModelStepRunner: (runnerOptions) => async (_label, messages, _chars, tools) => {
+        const { signal } = runnerOptions
+        // Étape 561 : les réglages de l'appel, pour vérifier la fenêtre de contexte FIXE de l'agent.
+        state.runnerOptions = runnerOptions
         state.prompts = [...(state.prompts ?? []), messages]
         // Étape 281 : jamais d'outils déclarés à Ollama (ils rendaient l'écriture muette pendant des minutes).
         if (tools !== undefined) throw new Error('des outils ont été déclarés à Ollama')
@@ -245,6 +248,23 @@ test('l’agent prépare des changements ; un fichier remis à l’identique dis
   assert.equal(readme.after, '# Projet\nSalut\n')
   assert.equal(result.view.fileCount, 3)
   assert.equal(state.commits.length, 0, 'rien ne doit partir sur GitHub sans le clic « Enregistrer »')
+})
+
+test('étape 561 : fenêtre de contexte FIXE pendant tout le travail, historique et web transmis à l’agent', async () => {
+  const { session, state } = setup({ token: 't', replies: [reply(call('finish', { summary: 'ok' }))] })
+  await session.openGithubRepo('leo/projet')
+  await session.runGithubAgent('leo/projet', 'corrige-le', {
+    onStatus: () => {},
+    history: [{ request: 'ajoute un score', reply: 'Fait.' }],
+    webFetch: async () => 'page'
+  })
+  // Sans plancher, la fenêtre grandissait avec l'historique et Ollama rechargeait le modèle à chaque palier.
+  assert.equal(state.runnerOptions.minNumCtx, 32768)
+  assert.equal(session.AGENT_NUM_CTX, 32768)
+  const [system, request] = state.prompts[0]
+  assert.match(request.content, /1\. Demande : ajoute un score\n {3}Ta réponse : Fait\./)
+  assert.match(system.content, /- web_fetch\(url\)/)
+  assert.doesNotMatch(system.content, /- web_search\(/, 'recherche web proposée sans moteur')
 })
 
 test('des changements en attente ne sont jamais jetés : réouverture identique, changement de branche refusé', async () => {

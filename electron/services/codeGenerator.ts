@@ -10,6 +10,7 @@ import type { CodeActivity, CodeGenProgress, CodeLiveWrite, GeneratedApp, Genera
 import { diffLines } from '../../shared/lineDiff'
 import { getDataRoot } from './dataLocation'
 import { writeFileAtomic } from './atomicFile'
+import type { CodeHistoryEntry } from '../../shared/codeConversations'
 import { findInlineScriptSyntaxErrors, type InlineScriptProblem } from './scriptSyntax'
 import { formatDecimal, t } from '../../shared/i18n'
 
@@ -138,6 +139,17 @@ export interface GenerateAppOptions {
    * application, dans un nouveau dossier.
    */
   appDir?: string
+  /**
+   * Étape 561 : les demandes précédentes de CETTE application (la plus ancienne = sa demande d'origine). Sans elles,
+   * la relecture d'une modification prenait « il y a un bug » pour la demande initiale — et sa consigne de SUPPRIMER
+   * tout ce qui n'a pas été demandé pouvait effacer des fonctionnalités de l'application.
+   */
+  history?: CodeHistoryEntry[]
+  /**
+   * Étape 561 : lance l'application (cachée) et rend ses erreurs réelles d'exécution (appRuntimeCheck.ts), renvoyées
+   * au modèle avec les défauts détectés par le texte. Absent (tests, ou hors d'Electron) : pas de vérification.
+   */
+  runtimeCheck?: (html: string) => Promise<string[]>
 }
 
 /** Levée quand l'utilisateur arrête lui-même la génération : ce n'est pas une panne, juste un arrêt. */
@@ -491,6 +503,53 @@ const CRITIQUE_SYSTEM_PROMPT =
   "Réponds UNIQUEMENT avec le fichier complet corrigé, dans un bloc ```html. Aucune explication, aucun " +
   "commentaire de relecture, aucun résumé des changements."
 
+/**
+ * Étape 561 : la relecture d'une MODIFICATION. Celle d'une nouvelle application retire ce qui n'a pas été demandé ;
+ * ici, l'application existait déjà avec ses fonctionnalités — rien ne doit disparaître sans avoir été demandé.
+ */
+const CRITIQUE_EDIT_SYSTEM_PROMPT =
+  "Tu es un relecteur de code front-end exigeant. On te donne une application web EXISTANTE qui vient d'être " +
+  "MODIFIÉE à la demande de l'utilisateur, ce qu'il avait demandé avant, et sa dernière demande. Ton travail est " +
+  "de livrer une version corrigée de ce fichier.\n\n" +
+  "Vérifie et corrige en priorité :\n" +
+  "- que la dernière demande est entièrement faite ;\n" +
+  "- les erreurs de syntaxe HTML/CSS/JavaScript, les balises non fermées, les fonctions appelées mais jamais " +
+  "définies, les identifiants référencés dans le JavaScript mais absents du HTML ;\n" +
+  "- toute ressource externe (CDN, police distante, image distante, appel réseau) : remplace-la par un équivalent " +
+  "écrit en dur dans le fichier.\n\n" +
+  "GARDE toutes les fonctionnalités, tous les textes et tous les éléments existants : ne supprime RIEN que la " +
+  "dernière demande ne vise pas. Ne réécris pas ce qui fonctionne.\n\n" +
+  `Le fichier corrigé doit toujours respecter ces règles :\n${APP_RULES.map((r) => `- ${r}`).join('\n')}\n\n` +
+  "Réponds UNIQUEMENT avec le fichier complet corrigé, dans un bloc ```html. Aucune explication, aucun " +
+  "commentaire de relecture, aucun résumé des changements."
+
+/**
+ * Ce qu'une application « contient » de reconnaissable : ses identifiants (`id="score"`) et ses fonctions nommées. Sert
+ * à refuser une relecture qui en ferait disparaître (étape 561). Pur.
+ */
+export function appFeatures(html: string): Set<string> {
+  const features = new Set<string>()
+  for (const match of html.matchAll(/\bid\s*=\s*["']([^"']+)["']/g)) features.add(`#${match[1]}`)
+  for (const match of html.matchAll(/\bfunction\s+([A-Za-z_$][\w$]*)\s*\(/g)) features.add(`${match[1]}()`)
+  for (const match of html.matchAll(/\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:async\s*)?(?:function\b|\([^)]*\)\s*=>|[A-Za-z_$][\w$]*\s*=>)/g)) features.add(`${match[1]}()`)
+  return features
+}
+
+/**
+ * Ce que la relecture d'une modification ferait disparaître : présent AVANT la modification ET dans sa version
+ * modifiée (donc pas retiré à la demande), mais absent de la version relue. Vide : la relecture peut être gardée.
+ */
+export function featuresLostInReview(before: string, modified: string, reviewed: string): string[] {
+  const kept = appFeatures(reviewed)
+  const modifiedFeatures = appFeatures(modified)
+  return [...appFeatures(before)].filter((feature) => modifiedFeatures.has(feature) && !kept.has(feature))
+}
+
+/** Les demandes précédentes, en liste numérotée (la première = la demande d'origine de l'application). */
+function earlierRequests(history: CodeHistoryEntry[] | undefined): string {
+  return (history ?? []).map((entry, index) => `${index + 1}. ${entry.request.trim()}`).join('\n')
+}
+
 const REPAIR_SYSTEM_PROMPT =
   "Tu répares un fichier HTML autonome dont les défauts ont déjà été identifiés. On te donne le fichier et " +
   "la liste précise des problèmes détectés automatiquement. Corrige EXACTEMENT ces problèmes, sans " +
@@ -686,6 +745,11 @@ function syntaxIssueForModel(problem: InlineScriptProblem): string {
     "une seule erreur de syntaxe empêche TOUT ce script de s'exécuter (aucun bouton ne marche) : corrige-la sans " +
     "rien changer d'autre"
   )
+}
+
+/** Étape 561 : une erreur relevée en lançant l'application (appRuntimeCheck.ts), formulée pour la réparation. */
+function runtimeIssueForModel(message: string): string {
+  return `erreur à l'exécution (relevée en lançant la page, en cliquant ses boutons et en pressant des touches) : « ${message} » — corrige sa cause`
 }
 
 function syntaxIssueForUser(problem: InlineScriptProblem): string {
@@ -1019,9 +1083,11 @@ export async function generateApp(
 
   const withImage = (base: string): string => withImageDescription(base, imageDescription)
 
+  const earlier = earlierRequests(options.history)
   const userPrompt = currentHtml
     ? withImage(
         `Voici le fichier actuel de l'application :\n\n\`\`\`html\n${currentHtml}\n\`\`\`\n\n` +
+          (earlier ? `Demandes précédentes pour cette application (déjà faites) :\n${earlier}\n\n` : '') +
           `Modification demandée : ${description}\n\n` +
           "Renvoie le fichier complet modifié, pas seulement les parties changées."
       )
@@ -1091,16 +1157,31 @@ export async function generateApp(
 
   let final = draft
   try {
-    const critiqueMessages: OllamaMessage[] = [
-      { role: 'system', content: CRITIQUE_SYSTEM_PROMPT },
-      {
-        role: 'user',
-        content: `Demande initiale de l'utilisateur : ${description}\n\nCode à relire :\n\n\`\`\`html\n${draft}\n\`\`\``
-      }
-    ]
+    const critiqueMessages: OllamaMessage[] = currentHtml
+      ? [
+          { role: 'system', content: CRITIQUE_EDIT_SYSTEM_PROMPT },
+          {
+            role: 'user',
+            content:
+              (earlier ? `Ce qui avait été demandé pour cette application (déjà fait) :\n${earlier}\n\n` : '') +
+              `Dernière demande (la modification) : ${description}\n\nCode à relire :\n\n\`\`\`html\n${draft}\n\`\`\``
+          }
+        ]
+      : [
+          { role: 'system', content: CRITIQUE_SYSTEM_PROMPT },
+          {
+            role: 'user',
+            content: `Demande initiale de l'utilisateur : ${description}\n\nCode à relire :\n\n\`\`\`html\n${draft}\n\`\`\``
+          }
+        ]
     const reviewed = await liveStep(() => runModelStep('Relecture du code', critiqueMessages, draft.length, undefined, countLines('review')))
     const reviewedHtml = extractHtml(reviewed.content)
-    if (reviewedHtml) {
+    // Étape 561 : une relecture qui ferait disparaître ce que l'application avait déjà (et que la modification a
+    // gardé) n'est pas une correction : la version modifiée reste.
+    const lost = currentHtml && reviewedHtml ? featuresLostInReview(currentHtml, draft, reviewedHtml) : []
+    if (reviewedHtml && lost.length > 0) {
+      onStatus(t('codegen.reviewDropped', { features: lost.slice(0, 5).join(', ') }))
+    } else if (reviewedHtml) {
       final = reviewedHtml
     } else {
       onStatus(t('codegen.reviewUnusable'))
@@ -1117,8 +1198,19 @@ export async function generateApp(
   // régulièrement passer des défauts pourtant mécaniquement détectables (code hors <script>, balises non
   // appariées, CDN oublié). Ici on les détecte pour de vrai, et on les renvoie au modèle avec la liste
   // exacte de ce qui ne va pas — beaucoup plus efficace qu'une nouvelle demande de relecture générique.
+  // Étape 561 : en plus de ce que le texte révèle, ce que l'application fait VRAIMENT quand on la lance (une page dont
+  // un script ne compile pas n'a pas besoin d'être lancée : la syntaxe dit déjà tout).
+  const runtimeIssues = async (html: string, inspection: HtmlInspection): Promise<string[]> => {
+    if (!options.runtimeCheck || inspection.syntax.length > 0) return []
+    try {
+      return await options.runtimeCheck(html)
+    } catch {
+      return []
+    }
+  }
   let found = inspectGeneratedHtml(final)
-  let issues = issuesForModel(found)
+  let runtime = await runtimeIssues(final, found)
+  let issues = [...issuesForModel(found), ...runtime.map(runtimeIssueForModel)]
   if (issues.length) {
     const detected = issues.length
     try {
@@ -1138,13 +1230,15 @@ export async function generateApp(
       // renvoyer une version differemment cassée, auquel cas on garde la précédente.
       if (repairedHtml) {
         const after = inspectGeneratedHtml(repairedHtml)
-        const remaining = issuesForModel(after)
+        const afterRuntime = runtime.length > 0 || after.syntax.length === 0 ? await runtimeIssues(repairedHtml, after) : []
+        const remaining = [...issuesForModel(after), ...afterRuntime.map(runtimeIssueForModel)]
         // Une erreur de syntaxe tue TOUT le script : une réparation qui en retire une est gardée même si elle laisse
         // autant de défauts au total (un défaut mineur à la place d'une page dont aucun bouton ne marche).
         const fewerFatal = after.syntax.length < found.syntax.length && remaining.length <= issues.length
         if (remaining.length < issues.length || fewerFatal) {
           final = repairedHtml
           found = after
+          runtime = afterRuntime
           issues = remaining
         }
       }
@@ -1172,5 +1266,5 @@ export async function generateApp(
   const written = diffLines(currentHtml ?? null, final)
   onActivity?.({ kind: currentHtml ? 'edit' : 'create', path: 'index.html', added: written.added, removed: written.removed })
 
-  return { html: final, path: dir, issues: issuesForUser(found), scriptErrors: found.syntax.length }
+  return { html: final, path: dir, issues: [...issuesForUser(found), ...runtime.map((message) => t('codegen.issue.runtime', { message }))], scriptErrors: found.syntax.length }
 }

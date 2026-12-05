@@ -855,11 +855,19 @@ export interface GeneratedVideoSummary {
  * ligne de la conversation (« Modifié index.html +500 −3 »), au lieu d'une ligne de texte brut dans un journal.
  */
 export interface CodeActivity {
-  kind: 'read' | 'edit' | 'create' | 'rewrite' | 'delete'
+  /**
+   * Étape 561 : `search` (grep ou glob : `path` = le motif), `web` (recherche ou page lue : `path` = la recherche ou
+   * l'adresse) et `todo` (la liste de tâches de l'agent, dans `todos`) en plus des actions sur un fichier.
+   */
+  kind: 'read' | 'edit' | 'create' | 'rewrite' | 'delete' | 'search' | 'web' | 'todo'
   path: string
   /** Lignes ajoutées et retirées (absentes pour une lecture ou une suppression). */
   added?: number
   removed?: number
+  /** Étape 561 : nombre de résultats d'une recherche (`search`, `web`). */
+  matches?: number
+  /** Étape 561 : la liste de tâches de l'agent (`todo`), telle qu'il vient de l'écrire. */
+  todos?: { text: string; status: 'pending' | 'in_progress' | 'completed' }[]
 }
 
 /**

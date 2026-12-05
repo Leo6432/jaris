@@ -153,7 +153,7 @@ test('main.ts : une page de recherche suit ses propres règles et n’ouvre JAMA
   const start = main.indexOf("app.on('web-contents-created'")
   const block = main.slice(start, main.indexOf('\n})', start))
   assert.match(block, /will-navigate[\s\S]*?if \(isSearchContents\(contents\.id\)\) return/)
-  assert.match(block, /setWindowOpenHandler\([\s\S]*?if \(!isSearchContents\(contents\.id\) && isWebUrl\(url\)\) void shell\.openExternal\(url\)/)
+  assert.match(block, /setWindowOpenHandler\([\s\S]*?if \(!isSearchContents\(contents\.id\) && !isAppCheckContents\(contents\.id\) && isWebUrl\(url\)\) void shell\.openExternal\(url\)/)
   // Docker et SearXNG ne sont plus lancés au démarrage.
   assert.doesNotMatch(main, /ensureSearxngRunning|installDockerDesktop/)
 })
