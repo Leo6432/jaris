@@ -456,7 +456,8 @@ test('Code, Image, Vidéo (écran et téléphone) arrêtent aussi la mémoire ; 
   }
   for (const [start, call] of [
     ['IPC_CHANNELS.generateApp,', 'await generateApp('],
-    ['IPC_CHANNELS.githubRunAgent,', 'await runGithubAgent('],
+    // Étape 563 : l'agent d'un dépôt GitHub OU d'un dossier du PC (aiguillé par le nom), la même règle avant les deux.
+    ['IPC_CHANNELS.githubRunAgent,', 'await (isLocalFolderName(fullName) ? runLocalFolderAgent : runGithubAgent)('],
     ['IPC_CHANNELS.generateStudioImage,', 'await generateImage('],
     ['IPC_CHANNELS.generateStudioVideo,', 'await generateVideo('],
     ['generateImage: async (prompt, onStatus, signal) => {', 'await generateImage('],

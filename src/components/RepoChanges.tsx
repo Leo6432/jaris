@@ -129,6 +129,10 @@ export default function RepoChanges({ repo, busy, committed, defaultMessage, onC
           {repo.changes.map((change) => (
             <ChangeCard key={change.path} change={change} busy={busy} onDiscard={() => void onDiscard(change.path)} />
           ))}
+          {/* Étape 563 : un dossier du PC n'a rien à envoyer — ses changements sont déjà dans ses fichiers. */}
+          {repo.local ? (
+            <p className="repo-panel__local-note">{t('code.folder.applied')}</p>
+          ) : (
           <div className="repo-panel__commit">
             <input
               className="repo-panel__message"
@@ -142,6 +146,7 @@ export default function RepoChanges({ repo, busy, committed, defaultMessage, onC
               {t('repo.commit')}
             </button>
           </div>
+          )}
         </>
       )}
     </div>

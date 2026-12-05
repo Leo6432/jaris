@@ -178,6 +178,17 @@ import { isSearchContents, searchWebDetailed } from './services/webSearch'
 import { readWebPage } from './services/webPage'
 import { checkAppRuntime, isAppCheckContents } from './services/appRuntimeCheck'
 import {
+  listLocalFolderFiles,
+  localFolderPreviewEntry,
+  openLocalFolder,
+  readLocalFolderFile,
+  readLocalFolderPreviewFile,
+  rememberChosenFolder,
+  runLocalFolderAgent,
+  undoLocalFolderChanges
+} from './services/folderSession'
+import { isLocalFolderName, localFolderName } from '../shared/localFolderName'
+import {
   IPC_CHANNELS,
   IMAGE_TYPES_BY_EXTENSION,
   type WindowChrome,
@@ -2632,14 +2643,32 @@ app.whenReady().then(async () => {
   ipcMain.handle(IPC_CHANNELS.githubLogout, () => logoutGithub())
   ipcMain.handle(IPC_CHANNELS.githubListRepos, () => listGithubRepos())
   ipcMain.handle(IPC_CHANNELS.githubListBranches, (_event, fullName: string) => listGithubBranches(fullName))
-  ipcMain.handle(IPC_CHANNELS.githubOpenRepo, (_event, fullName: string, branch?: string) => openGithubRepo(fullName, branch))
+  // Étape 563 : un nom `local:<chemin>` est un DOSSIER du PC (folderSession.ts), aiguillé ici vers le disque.
+  ipcMain.handle(IPC_CHANNELS.githubOpenRepo, (_event, fullName: string, branch?: string) =>
+    isLocalFolderName(fullName) ? openLocalFolder(fullName) : openGithubRepo(fullName, branch)
+  )
+  // Étape 563 : choisir le dossier d'un projet (dialogue natif, même garde dialogOpen que les autres).
+  ipcMain.handle(IPC_CHANNELS.pickCodeFolder, async (): Promise<string | null> => {
+    const dialogOptions = { properties: ['openDirectory' as const], title: t('code.folder.pickTitle') }
+    dialogOpen = true
+    try {
+      const result = fullWindow ? await dialog.showOpenDialog(fullWindow, dialogOptions) : await dialog.showOpenDialog(dialogOptions)
+      if (result.canceled || !result.filePaths[0]) return null
+      // Le dossier choisi ici devient le seul chemin que l'agent peut ouvrir (folderSession.ts) ; un disque entier ou
+      // tout le dossier personnel est refusé avec la raison.
+      await rememberChosenFolder(result.filePaths[0])
+      return localFolderName(result.filePaths[0])
+    } finally {
+      dialogOpen = false
+    }
+  })
   ipcMain.handle(IPC_CHANNELS.githubRunAgent, async (event, fullName: string, request: string, imageBase64?: string, history?: unknown) => {
     codeGenAbort?.abort()
     cancelMemoryExtraction()
     const controller = new AbortController()
     codeGenAbort = controller
     try {
-      return await runGithubAgent(fullName, request, {
+      return await (isLocalFolderName(fullName) ? runLocalFolderAgent : runGithubAgent)(fullName, request, {
         imageBase64,
         // Étape 562 : rien ne tourne sur le PC de Léo sans son accord. La question part à l'écran qui a lancé le travail ;
         // « Arrêter », ou cet écran fermé, vaut un refus (jamais une commande lancée faute de réponse).
@@ -2657,7 +2686,7 @@ app.whenReady().then(async () => {
             pendingCommandAnswers.set(id, settle)
             controller.signal.addEventListener('abort', () => settle('deny'), { once: true })
             event.sender.once('destroyed', () => settle('deny'))
-            event.sender.send(IPC_CHANNELS.codeCommandRequest, { id, command, repo: fullName } satisfies CodeCommandRequest)
+            event.sender.send(IPC_CHANNELS.codeCommandRequest, { id, command, repo: fullName, local: isLocalFolderName(fullName) } satisfies CodeCommandRequest)
           }),
         // Étape 561 : les échanges précédents viennent de l'écran — revérifiés (forme, taille) avant d'aller au modèle.
         history: sanitizeCodeHistory(history),
@@ -2674,18 +2703,28 @@ app.whenReady().then(async () => {
       if (codeGenAbort === controller) codeGenAbort = null
     }
   })
-  ipcMain.handle(IPC_CHANNELS.githubDiscardChanges, (_event, fullName: string, path?: string) => discardGithubChanges(fullName, path))
+  ipcMain.handle(IPC_CHANNELS.githubDiscardChanges, (_event, fullName: string, path?: string) =>
+    isLocalFolderName(fullName) ? undoLocalFolderChanges(fullName, path) : discardGithubChanges(fullName, path)
+  )
   // Étape 287 : le site du dépôt, jouable dans l'aperçu, avec les changements préparés par Jaris (pas encore enregistrés).
   ipcMain.handle(IPC_CHANNELS.githubPreview, (_event, fullName: string): RepoPreview => {
-    const entry = githubPreviewEntry(fullName)
-    return { entry, url: entry ? createFilesPreview(entry, (path) => readGithubPreviewFile(fullName, path)) : null }
+    const local = isLocalFolderName(fullName)
+    const entry = local ? localFolderPreviewEntry(fullName) : githubPreviewEntry(fullName)
+    const read = (path: string): Promise<Buffer | string | undefined> => (local ? readLocalFolderPreviewFile(fullName, path) : readGithubPreviewFile(fullName, path))
+    return { entry, url: entry ? createFilesPreview(entry, read) : null }
   })
   // Étape 327 : la vue « Code » d'un dépôt — la liste de ses fichiers, puis le texte de celui qu'on ouvre.
-  ipcMain.handle(IPC_CHANNELS.githubListFiles, (_event, fullName: string): string[] => listGithubFiles(fullName))
-  ipcMain.handle(IPC_CHANNELS.githubReadFile, (_event, fullName: string, path: string): Promise<RepoFileContent> =>
-    readGithubFile(fullName, path)
+  ipcMain.handle(IPC_CHANNELS.githubListFiles, (_event, fullName: string): string[] =>
+    isLocalFolderName(fullName) ? listLocalFolderFiles(fullName) : listGithubFiles(fullName)
   )
-  ipcMain.handle(IPC_CHANNELS.githubCommit, (_event, fullName: string, message: string) => commitGithubChanges(fullName, message))
+  ipcMain.handle(IPC_CHANNELS.githubReadFile, (_event, fullName: string, path: string): Promise<RepoFileContent> =>
+    isLocalFolderName(fullName) ? readLocalFolderFile(fullName, path) : readGithubFile(fullName, path)
+  )
+  ipcMain.handle(IPC_CHANNELS.githubCommit, (_event, fullName: string, message: string) => {
+    // Un dossier du PC n'a rien à envoyer : ses changements sont déjà dans ses fichiers.
+    if (isLocalFolderName(fullName)) throw new Error(t('folder.err.noGithub'))
+    return commitGithubChanges(fullName, message)
+  })
 
   // Mode Image (étape 200, remplace le Montage) : le moteur de dessin de l'étape 173 a sa propre page. Seuls des
   // NOMS de fichiers PNG voyagent entre l'écran et ici, revérifiés à chaque fois (generatedImagePath).

@@ -145,7 +145,9 @@ export const OWNED_ENTRIES = [
   'duel-pilotes',
   PHONE_TUNNEL_DIR,
   // Copies de secours d'un profil, d'une conversation, des rappels ou de la langue abîmés (atomicFile.ts, étape 325).
-  UNREADABLE_DATA_DIR
+  UNREADABLE_DATA_DIR,
+  // Étape 563 : les dossiers du PC que Léo a choisis pour le mode Code (folderSession.ts) — les seuls que Jaris ouvre.
+  'code-folders.json'
 ]
 
 /**
@@ -244,6 +246,8 @@ export const REBRANCH_RULES: Record<string, RebranchRule> = {
   // Le rapport d'une fonctionnalité retirée : aucune session ne le réécrit, mais rien n'y est jamais écrasé.
   'duel-pilotes': 'keep-both',
   [UNREADABLE_DATA_DIR]: 'keep-both',
+  // Une liste perdue ne coûte qu'un nouveau choix du dossier : celle de la racine gagne.
+  'code-folders.json': 'destination-wins',
   ...Object.fromEntries(KEPT_AT_DESTINATION_ENTRIES.map((entry) => [entry, 'keep-destination' as const]))
 }
 

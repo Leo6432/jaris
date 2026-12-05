@@ -101,8 +101,12 @@ window.jaris = {
   githubOpenRepo: (fullName, branch) => {
     window.__calls.open.push([fullName, branch])
     if (window.__emptyRepo) return Promise.resolve({ ...VIEW, fileCount: 0 })
+    // Étape 563 : un dossier du PC (« local:<chemin> ») passe par le même canal, aiguillé par le main.
+    if (fullName.startsWith('local:')) return Promise.resolve({ ...(window.__agentDone ? CHANGED : VIEW), fullName, branch: '', htmlUrl: '', local: true })
     return Promise.resolve({ ...(window.__agentDone ? CHANGED : VIEW), branch: branch ?? 'main' })
   },
+  // Étape 563 : la fenêtre de choix d'un dossier (null = annulée).
+  pickCodeFolder: () => Promise.resolve(window.__nextFolder ?? null),
   pickImageFile: () => Promise.resolve(window.__nextPickedFile ?? null),
   githubRunAgent: (fullName, request, imageBase64) => {
     window.__calls.run.push(imageBase64 ? [fullName, request, imageBase64] : [fullName, request])
@@ -111,9 +115,10 @@ window.jaris = {
         window.__agentDone = true
         // Étape 303 : « finished » comme le vrai main ; __agentUnfinished simule un travail interrompu en route
         // (limite d'étapes), qui reste en attente au lieu d'être enregistré tout seul.
+        const local = fullName.startsWith('local:') ? { fullName, branch: '', htmlUrl: '', local: true } : {}
         resolve({
           summary: 'Faute corrigée dans le README.',
-          view: window.__manyChanges ? { ...CHANGED, changes: window.__manyChanges } : CHANGED,
+          view: { ...(window.__manyChanges ? { ...CHANGED, changes: window.__manyChanges } : CHANGED), ...local },
           finished: !window.__agentUnfinished
         })
       }
@@ -299,6 +304,43 @@ test('déconnecté par GitHub : la raison s’affiche, habillée, au-dessus de �
 
 // Étape 298 (Léo : « on peut ajouter une image pour une nouvelle conversation, mais en plein chat on n'a pas le
 // bouton à gauche ») : avec un dépôt ouvert, le « + » et l'image restent là, et la capture part avec la demande.
+test('étape 563 : « Ouvrir un dossier » du PC — son nom, pas de branche, rien envoyé sur GitHub, « Annuler » reste', options, async () => {
+  await withPage(async (page) => {
+    await page.evaluate(() => {
+      window.__nextFolder = 'local:C:\\Users\\leo\\Projets\\mon-site'
+    })
+    await page.click('.composer__plus')
+    await page.click('.composer__menu-item:has-text("Ouvrir un dossier")')
+    await page.waitForSelector('.code-folder-chip')
+    assert.deepEqual(await page.evaluate(() => window.__calls.open.at(-1)), ['local:C:\\Users\\leo\\Projets\\mon-site', undefined])
+    assert.match(await page.textContent('.code-folder-chip'), /mon-site/)
+    assert.equal(await page.getAttribute('.code-folder-chip', 'title'), 'C:\\Users\\leo\\Projets\\mon-site')
+    // Pas de branche (un dossier n'en a pas), et le champ parle du dossier par son nom.
+    assert.equal(await page.locator('.code-preview__meta').count(), 0)
+    assert.match(await page.getAttribute('.composer textarea', 'placeholder'), /mon-site/)
+    assert.ok((await page.textContent('.code-chat')).includes('Que doit faire Jaris dans ce dossier ?'))
+    await page.fill('.composer textarea', 'corrige la faute')
+    await page.click('.composer__send')
+    await page.waitForFunction(() => window.__calls.run.length === 1)
+    assert.equal(await page.evaluate(() => window.__calls.run[0][0]), 'local:C:\\Users\\leo\\Projets\\mon-site')
+    await page.evaluate(() => window.__finishAgent())
+    await page.waitForSelector('.changes-card')
+    // Les changements sont déjà dans les fichiers : jamais d'envoi sur GitHub, la conversation le dit.
+    assert.equal(await page.evaluate(() => window.__calls.commit.length), 0)
+    assert.ok((await page.locator('.code-chat__note').allTextContents()).some((text) => /directement dans tes fichiers/.test(text)))
+    // Onglet des changements : « Annuler » oui, formulaire « Enregistrer sur GitHub » non.
+    await page.click('.changes-card button:has-text("Afficher les modifications")')
+    await page.waitForSelector('.repo-panel__local-note')
+    assert.equal(await page.locator('.repo-panel__commit').count(), 0)
+    await page.click('.repo-change__discard')
+    await page.waitForFunction(() => (window.__calls.discard ?? []).length === 1)
+    assert.deepEqual(await page.evaluate(() => window.__calls.discard[0]), ['local:C:\\Users\\leo\\Projets\\mon-site', null])
+    // La liste à gauche montre le dossier par son nom, sans « GitHub ».
+    const item = await page.locator('.workspace__item:has-text("mon-site")').first().textContent()
+    assert.doesNotMatch(item, /GitHub/)
+  })
+})
+
 test('étape 562 : une commande attend l’accord de Léo — montrée en entier, trois choix, puis la ligne « Lancé »', options, async () => {
   await withPage(async (page) => {
     await connectAndOpen(page)

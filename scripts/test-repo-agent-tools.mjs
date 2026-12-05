@@ -39,6 +39,8 @@ function setup(files, replies, extra = {}) {
       reads.push(path)
       return staged.has(path) ? (staged.get(path) ?? undefined) : repo.get(path)
     },
+    // La version d'origine (comme GitHub, githubSession.ts) : une erreur qui y était déjà n'est jamais reprochée.
+    readOriginalFile: async (path) => repo.get(path),
     writeFile: (path, content) => staged.set(path, content),
     pendingSummary: () => [],
     chat: async (messages) => {
@@ -282,4 +284,49 @@ test('étape 562 : run_command proposé seulement avec l’accord possible ; jam
   assert.deepEqual(runs, ['npm test'])
   assert.match(results(app.seen[4]).at(-1), /^Résultat de run_command :\nCode de retour : 0\n1 test réussi$/)
   assert.deepEqual(app.activity.filter((item) => item.kind === 'command'), [{ kind: 'command', path: 'npm test', exitCode: 0 }])
+})
+
+test('étape 563 : vérifié TOUT DE SUITE après chaque écriture (JavaScript, JSON) ; une erreur déjà là n’est pas reprochée', async () => {
+  const app = setup({ ...FILES, 'config.json': '{"a": 1}\n', 'old.js': 'function (\n' }, [
+    reply(call('read_file', { path: 'jeu.js' })),
+    reply(call('edit_file', { path: 'jeu.js', old_text: 'function gagner() {', new_text: 'function gagner( {' })),
+    reply(call('read_file', { path: 'config.json' })),
+    reply(call('write_file', { path: 'config.json', content: '{"a": 1,}\n' })),
+    reply(call('read_file', { path: 'old.js' })),
+    reply(call('edit_file', { path: 'old.js', old_text: 'function (', new_text: 'function  (' })),
+    reply(call('finish', { summary: 'ok' })),
+    reply(call('finish', { summary: 'ok' })),
+    reply(call('finish', { summary: 'ok' }))
+  ])
+  await agent.runRepoAgent('change', app.deps)
+  const all = results(app.seen.at(-1))
+  assert.match(all.find((r) => r.startsWith('Résultat de edit_file') && r.includes('jeu.js')), /Modifié : jeu\.js\.\nAttention : le JavaScript de jeu\.js ne compile plus, ligne \d+ : « Unexpected token/)
+  assert.match(all.find((r) => r.startsWith('Résultat de write_file')), /Attention : ce JSON est invalide/)
+  assert.equal(all.find((r) => r.includes('old.js') && r.startsWith('Résultat de edit_file')), 'Résultat de edit_file :\nModifié : old.js.')
+})
+
+test('étape 563 : mémoire presque pleine → le modèle résume, et le résumé remplace les vieux échanges', async () => {
+  const big = 'x'.repeat(3000)
+  const files = Object.fromEntries(Array.from({ length: 6 }, (_, index) => [`f${index}.txt`, big]))
+  const summaryAsked = []
+  const app = setup(files, [], { maxHistoryChars: 12_000 })
+  let step = 0
+  app.deps.chat = async (messages) => {
+    app.seen.push(messages.map((message) => ({ ...message })))
+    if (messages.at(-1).content.startsWith('Pause : ta mémoire est presque pleine')) {
+      summaryAsked.push(messages.length)
+      return { role: 'assistant', content: 'Résumé : f0 à f3 lus, ils ne contiennent que des x ; rien modifié ; reste à lire f4 et f5.' }
+    }
+    step += 1
+    return step <= 4 ? reply(call('read_file', { path: `f${step - 1}.txt` })) : reply(call('finish', { summary: 'fini' }))
+  }
+  const outcome = await agent.runRepoAgent('lis tout', app.deps)
+  assert.equal(outcome.summary, 'fini')
+  assert.ok(summaryAsked.length >= 1, 'aucun résumé demandé')
+  const after = app.seen.at(-1)
+  assert.match(after[2].content, /^Résumé du travail fait jusqu'ici .*\nRésumé : f0 à f3 lus/s)
+  // Les vieilles lectures (3 000 caractères chacune) ne sont plus là : seul le résumé, puis la suite du travail.
+  const heavy = after.filter((message) => message.content.includes('x'.repeat(3000))).length
+  assert.ok(heavy <= 2, `${heavy} vieilles lectures encore en mémoire`)
+  assert.equal(after[1].content, 'lis tout', 'la demande a disparu')
 })

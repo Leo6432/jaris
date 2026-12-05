@@ -878,6 +878,8 @@ export interface CodeCommandRequest {
   id: string
   command: string
   repo: string
+  /** Étape 563 : la commande tourne dans le dossier du PC lui-même (pas dans une copie d'un dépôt GitHub). */
+  local?: boolean
 }
 
 export type CodeCommandAnswer = 'once' | 'always' | 'deny'
@@ -1041,6 +1043,11 @@ export interface RepoView {
   /** Vrai si GitHub n'a pas donné la liste complète des fichiers (dépôt géant). */
   truncated: boolean
   changes: RepoChange[]
+  /**
+   * Étape 563 : un DOSSIER du PC (fullName `local:<chemin>`, shared/localFolderName.ts), pas un dépôt GitHub : les
+   * changements sont déjà dans ses fichiers (rien à « enregistrer sur GitHub »), « Annuler » les défait.
+   */
+  local?: boolean
 }
 
 export interface RepoAgentResult {
@@ -1238,6 +1245,8 @@ export const IPC_CHANNELS = {
   // Étape 562 : une commande de l'agent attend l'accord de Léo (main → écran), et sa réponse (écran → main).
   codeCommandRequest: 'jaris:code-command-request',
   codeCommandAnswer: 'jaris:code-command-answer',
+  // Étape 563 : choisir un dossier du PC pour le mode Code (dialogue natif, ouvert par le main).
+  pickCodeFolder: 'jaris:pick-code-folder',
   /** main -> renderer : avancement EN DIRECT de l'étape en cours (étape 99) — voir CodeGenProgress. */
   codeGenProgress: 'jaris:code-gen-progress',
   /** renderer -> main : arrête la génération en cours (bouton "Arrêter", étape 99). */

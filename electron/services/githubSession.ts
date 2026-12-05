@@ -458,7 +458,7 @@ export async function openGithubRepo(fullName: string, branch?: string): Promise
 }
 
 /** Réflexion choisie pour le modèle Code s'il y en a une, sinon « medium » : l'agent enchaîne des dizaines d'appels. */
-async function agentThink(model: string): Promise<ThinkLevel | ThinkValue> {
+export async function agentThink(model: string): Promise<ThinkLevel | ThinkValue> {
   const choice = (await getProfile())?.thinkChoices?.code
   if (!choice) return 'medium'
   return chosenThink(choice, model, await getModelThinking(model)) ?? 'medium'

@@ -36,6 +36,7 @@ import {
 import type { RepoFileContent, RepoPreview, RepoView } from '../../shared/ipc'
 import { diffLines } from '../../shared/lineDiff'
 import { lastPathSegment } from '../../shared/codeConversations'
+import { isLocalFolderName, localFolderPath, repoDisplayName } from '../../shared/localFolderName'
 import { t, tn } from '@/lib/i18n'
 import type { MessageKey } from '../../shared/i18n'
 
@@ -74,7 +75,7 @@ const ACTIVITY_VERB: Record<CodeActivity['kind'], MessageKey> = {
 function CommandRequestCard({ request, onAnswer }: { request: CodeCommandRequest; onAnswer: (answer: CodeCommandAnswer) => void }): JSX.Element {
   return (
     <div className="code-chat__command-request" role="group" aria-label={t('code.command.ask')}>
-      <p className="code-chat__command-question">{t('code.command.ask')}</p>
+      <p className="code-chat__command-question">{t(request.local ? 'code.command.askLocal' : 'code.command.ask')}</p>
       <pre className="code-chat__command-text">{request.command}</pre>
       <div className="code-chat__command-actions">
         <button type="button" className="code-chat__command-allow" onClick={() => onAnswer('once')}>
@@ -342,7 +343,7 @@ function WorkedLine({ durationMs, stopped }: { durationMs: number; stopped?: boo
   )
 }
 
-/** Icônes de la barre de l'aperçu (étape 284), propres à cet endroit. */
+/** Icônes de la barre de l'aperçu (étape 284) ; le dossier sert aussi au menu « + » et à la puce d'un dossier du PC (étape 563). */
 function FolderIcon(): JSX.Element {
   return (
     <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -646,7 +647,9 @@ export default function CodePanel(): JSX.Element {
         // un bouton ») : un travail terminé est enregistré tout seul. Interrompu en route (limite d'étapes, échec
         // répété), il reste en attente avec « Enregistrer sur GitHub » — on n'envoie pas un travail à moitié fait.
         // Sans son ici : le bip de fin du travail, juste après, suffit (deux bips d'affilée pour une seule demande).
-        if (result.finished) await commitRepo(message, current.fullName, false)
+        // Étape 563 : un dossier du PC a déjà ses changements dans ses fichiers — rien à envoyer, « Annuler » les défait.
+        if (result.view.local) addTurn('note', t('code.folder.applied'))
+        else if (result.finished) await commitRepo(message, current.fullName, false)
       } else {
         addTurn('note', t('code.noFileChanged'))
       }
@@ -678,6 +681,17 @@ export default function CodePanel(): JSX.Element {
     setAttachment(null)
     setRepoTab('preview')
     setRepo(view)
+  }
+
+  /** Étape 563 : un dossier du PC, choisi dans la fenêtre de Windows, s'ouvre comme un dépôt. */
+  const openFolder = async (): Promise<void> => {
+    if (generating) return
+    try {
+      const name = await window.jaris.pickCodeFolder()
+      if (name) await openRepo(name)
+    } catch (err) {
+      setError(ipcErrorMessage(err))
+    }
   }
 
   const closeRepo = (): void => {
@@ -885,10 +899,10 @@ export default function CodePanel(): JSX.Element {
       at: recent.at,
       item: {
         id: repoConversationKey(recent.fullName),
-        title: recent.fullName,
+        title: repoDisplayName(recent.fullName),
         exactTitle: true,
-        meta: `GitHub · ${formatRecentDate(recent.at)}`,
-        removeLabel: { action: t('code.repo.remove'), question: t('code.repo.removeQuestion', { name: recent.fullName }) }
+        meta: isLocalFolderName(recent.fullName) ? formatRecentDate(recent.at) : `GitHub · ${formatRecentDate(recent.at)}`,
+        removeLabel: { action: t('code.repo.remove'), question: t('code.repo.removeQuestion', { name: repoDisplayName(recent.fullName) }) }
       }
     }))
   ]
@@ -1012,7 +1026,7 @@ export default function CodePanel(): JSX.Element {
   const previewTitle = appResult
     ? (recentApps.find((recent) => recent.path === appResult.path)?.label ?? t('code.yourApp'))
     : repo
-      ? repo.fullName
+      ? repoDisplayName(repo.fullName)
       : t('code.preview')
 
   // Plus rien à montrer (nouvelle application, application supprimée, dépôt refermé) : l'aperçu agrandi se referme,
@@ -1080,7 +1094,7 @@ export default function CodePanel(): JSX.Element {
                     repo
                       ? repo.fileCount === 0
                         ? t('code.empty.repoEmpty')
-                        : t('code.empty.repo')
+                        : t(repo?.local ? 'code.empty.folder' : 'code.empty.repo')
                       : appResult
                         ? t('code.empty.app')
                         : t('code.empty.new')
@@ -1178,7 +1192,7 @@ export default function CodePanel(): JSX.Element {
               onSubmit={() => void generate()}
               placeholder={
                 repo
-                  ? t('code.placeholder.repo', { name: repo.fullName })
+                  ? t('code.placeholder.repo', { name: repoDisplayName(repo.fullName) })
                   : appResult
                     ? t('code.placeholder.app')
                     : t('code.placeholder.new')
@@ -1189,20 +1203,29 @@ export default function CodePanel(): JSX.Element {
               onStop={stop}
               extraActions={
                 <>
+                  {repo?.local && (
+                    <button type="button" className="effort-picker__trigger code-folder-chip" onClick={closeRepo} disabled={generating} title={localFolderPath(repo.fullName)} aria-label={t('code.folder.close', { name: repoDisplayName(repo.fullName) })}>
+                      <FolderIcon />
+                      <span className="effort-picker__model">{repoDisplayName(repo.fullName)}</span>
+                      <span aria-hidden="true">✕</span>
+                    </button>
+                  )}
                   <GithubPicker
-                    repo={repo}
+                    repo={repo?.local ? null : repo}
                     onOpenRepo={(fullName) => openRepo(fullName)}
                     onCloseRepo={closeRepo}
                     disabled={generating || committing}
                     loginRequest={githubLoginRequest}
                   />
-                  {repo && <BranchPicker repo={repo} onChange={changeBranch} disabled={generating || committing} />}
+                  {repo && !repo.local && <BranchPicker repo={repo} onChange={changeBranch} disabled={generating || committing} />}
                   <ModelEffortPicker mode="code" disabled={generating} />
                 </>
               }
               attachment={attachment}
               onAttachmentChange={setAttachment}
               onError={setError}
+              // Étape 563 : travailler sur un dossier du PC, comme OpenCode et pi.
+              addItems={[{ id: 'folder', label: t('code.folder.open'), icon: <FolderIcon />, onSelect: () => void openFolder() }]}
               rows={3}
               inline
             />
@@ -1250,7 +1273,7 @@ export default function CodePanel(): JSX.Element {
                 <span className={`code-preview__title${appResult ? ' code-preview__title--app' : ''}`} title={previewTitle}>
                   {previewTitle}
                 </span>
-                {repo && !appResult && <span className="code-preview__meta">{repo.branch}</span>}
+                {repo && !appResult && !repo.local && <span className="code-preview__meta">{repo.branch}</span>}
                 {/* Aperçu agrandi : la conversation est repliée, donc son bandeau d'avancement aussi. Sans ce rappel,
                     une génération en cours serait invisible jusqu'à la fin. */}
                 {generating && previewExpanded && (
@@ -1345,7 +1368,7 @@ export default function CodePanel(): JSX.Element {
                   <iframe
                     key={repoPreview.url}
                     className="code-panel__preview"
-                    title={t('code.preview.of', { name: repo.fullName })}
+                    title={t('code.preview.of', { name: repoDisplayName(repo.fullName) })}
                     sandbox="allow-scripts allow-forms"
                     src={repoPreview.url}
                   />

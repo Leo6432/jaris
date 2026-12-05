@@ -14364,3 +14364,41 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
     run_command jamais pour l'assistant), `test-github-ui.mjs` (carte, réponses, lignes, fenêtre étroite).
   - **Pas encore fait** : travailler sur un dossier du PC (le mode principal d'OpenCode et pi) — question posée à Léo.
     Pas vérifié sur Windows réel (PowerShell, taskkill) : la CI Windows lance les tests de commandes avec `node -e`.
+- **Étape 563 (v0.97.0), les trois fonctions qui manquaient face à OpenCode et pi, et un vrai match (Léo : « C » —
+  les deux).**
+  - **Dossier du PC** (le mode principal d'OpenCode et pi) : « Ouvrir un dossier » dans le menu « + » du mode Code.
+    Le dossier passe par les mêmes écrans et canaux qu'un dépôt GitHub sous le nom `local:<chemin>`
+    (`shared/localFolderName.ts`), aiguillé par main.ts vers `folderSession.ts`/`localFolder.ts`. Les changements vont
+    dans les fichiers TOUT DE SUITE ; la version d'avant de chaque fichier touché est gardée : « Annuler » (un fichier
+    ou tout) la remet. Rien à « enregistrer sur GitHub » (formulaire remplacé par une phrase, envoi refusé par le main),
+    pas de branche ; les commandes tournent dans le dossier lui-même, toujours après l'accord de Léo. Jamais hors du
+    dossier, jamais `.git`/`node_modules`. **Sécurité** : le nom vient de l'écran (liste « Récents ») — le main n'ouvre
+    QUE les dossiers choisis dans la fenêtre de Windows, gardés dans `code-folders.json` (OWNED_ENTRIES, règle
+    destination-wins), et refuse un disque entier ou tout le dossier personnel.
+  - **Résumé de la mémoire** (compaction d'OpenCode et pi) : à 80 % du budget, le modèle résume le travail (demande,
+    fichiers utiles, changements, commandes, reste à faire) et ce résumé remplace les vieux échanges ; échec → vidage
+    des vieilles lectures comme avant. Pas deux résumés à moins de 4 tours.
+  - **Vérification à chaque écriture** (diagnostics d'OpenCode ; SWE-agent : 18,0 % contre 15,0 %) : JavaScript (et
+    scripts d'une page) compilé, JSON relu, juste après chaque edit_file/write_file — l'erreur suit le résultat, au lieu
+    d'attendre « finish ». Une erreur déjà dans la version d'origine n'est pas reprochée.
+  - **Match Jaris contre OpenCode** (ici, sans carte graphique) : même modèle qwen3.5:4b (Ollama 0.40.21, CPU 4 cœurs,
+    ~6,5 tok/s), sans réflexion des deux côtés (OpenCode : `reasoning_effort: "none"`, vérifié par un relais qui note ses
+    requêtes, et vérifié qu'Ollama le respecte), même fenêtre 32 768 ; OpenCode 1.19.3 (la version du benchmark montré
+    par Léo), commandes autorisées ; Jaris = son vrai agent (repoAgent + createModelStepRunner) sur un dossier, piloté
+    hors de l'application. 4 petites tâches JavaScript, notées par des tests CACHÉS plus complets que ceux du projet :
+    | tâche | Jaris | OpenCode |
+    |---|---|---|
+    | somme (boucle qui oublie le dernier) | ✓ 204 s | ✓ 480 s |
+    | slug (accents) | ✓ 546 s | ✓ 1 335 s |
+    | panier (2 fichiers, quantités) | ✓ 115 s | ✓ 535 s |
+    | texte (ajouter titleCase, garder les espaces) | ✗ 690 s (espaces doubles collés) | ✗ 428 s (tous les espaces retirés) |
+    Égalité 3/4 ; Jaris ~1,8× plus rapide au total (1 555 s contre 2 778 s), surtout parce que les consignes
+    d'OpenCode font ~29 600 caractères et 9 outils (contre ~5 000 pour Jaris), relus lentement sur CPU, plus une requête
+    « titre » à chaque travail. Limites dites à Léo : une seule partie par tâche, 4 petites tâches, un modèle de 4 Md
+    sur CPU (le benchmark de Léo : 35 Md sur carte graphique) ; une partie des temps des premières tâches a pu être
+    ralentie par d'autres calculs lancés en même temps ici. Pilote, tâches et relais : dans le scratchpad (pas dans le
+    dépôt : il faut OpenCode installé).
+  - Tests : `test-local-folder.mjs` (vrais fichiers : liste, chemins refusés, écriture immédiate, Annuler, liste des
+    dossiers choisis, disque entier refusé, agent sur un dossier), `test-repo-agent-tools.mjs` (vérification à chaque
+    écriture, résumé de la mémoire — mordent tous deux), `test-github-ui.mjs` (Ouvrir un dossier : nom, pas de branche,
+    rien envoyé sur GitHub, Annuler, titre « dans ce dossier »). Capture 760 px.
