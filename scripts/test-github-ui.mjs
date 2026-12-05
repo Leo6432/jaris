@@ -54,6 +54,9 @@ window.jaris = {
   onCodeGenNarration: (cb) => { window.__emitNarration = cb; return () => {} },
   // Étape 288 : le fichier en cours d'écriture, en direct dans la conversation.
   onCodeGenLive: (cb) => { window.__emitLive = cb; return () => {} },
+  // Étape 562 : une commande de l'agent qui attend l'accord de Léo (canal écouté au montage du mode Code).
+  onCodeCommandRequest: (cb) => { window.__emitCommandRequest = cb; return () => {} },
+  answerCodeCommand: (id, answer) => { (window.__commandAnswers ??= []).push([id, answer]) },
   getGeneratedApps: () => Promise.resolve([{ path: 'C:/apps/liste', label: 'liste de courses', timestamp: Date.now() }]),
   // Conversations du mode Code (code-conversations.json, tenu par le main) : un fichier vide au départ, et l'écran
   // garde ses changements en mémoire le temps de la page.
@@ -296,6 +299,52 @@ test('déconnecté par GitHub : la raison s’affiche, habillée, au-dessus de �
 
 // Étape 298 (Léo : « on peut ajouter une image pour une nouvelle conversation, mais en plein chat on n'a pas le
 // bouton à gauche ») : avec un dépôt ouvert, le « + » et l'image restent là, et la capture part avec la demande.
+test('étape 562 : une commande attend l’accord de Léo — montrée en entier, trois choix, puis la ligne « Lancé »', options, async () => {
+  await withPage(async (page) => {
+    await connectAndOpen(page)
+    await page.fill('.composer textarea', 'lance les tests')
+    await page.click('.composer__send')
+    await page.waitForFunction(() => window.__calls.run.length === 1)
+    await page.evaluate(() => window.__emitCommandRequest({ id: 'c1', command: 'npm test -- --reporter dot', repo: 'leo/projet' }))
+    await page.waitForSelector('.code-chat__command-request')
+    assert.equal(await page.textContent('.code-chat__command-text'), 'npm test -- --reporter dot')
+    const buttons = await page.locator('.code-chat__command-actions button').allTextContents()
+    assert.deepEqual(buttons, ['Autoriser', 'Toujours pour ce dépôt', 'Refuser'])
+    // Mesuré : la carte tient dans la colonne et ses boutons sont cliquables (pas masqués par la ligne en direct).
+    const box = await page.evaluate(() => {
+      const card = document.querySelector('.code-chat__command-request').getBoundingClientRect()
+      const thread = document.querySelector('.code-chat__thread').getBoundingClientRect()
+      return { inside: card.left >= thread.left - 1 && card.right <= thread.right + 1, width: Math.round(card.width) }
+    })
+    assert.ok(box.inside, JSON.stringify(box))
+    // Fenêtre étroite (aperçu au-dessus) : le fil défile pour montrer la question ENTIÈRE, boutons compris.
+    await page.setViewportSize({ width: 760, height: 700 })
+    await page.evaluate(() => window.__emitCommandRequest({ id: 'c1', command: 'npm test -- --reporter dot', repo: 'leo/projet' }))
+    await page.waitForTimeout(150)
+    const visible = await page.evaluate(() => {
+      const buttons = document.querySelector('.code-chat__command-actions').getBoundingClientRect()
+      const thread = document.querySelector('.code-chat__thread').getBoundingClientRect()
+      return { buttonsBottom: Math.round(buttons.bottom), threadBottom: Math.round(thread.bottom) }
+    })
+    assert.ok(visible.buttonsBottom <= visible.threadBottom + 1, `boutons coupés : ${JSON.stringify(visible)}`)
+    await page.click('.code-chat__command-actions button:has-text("Toujours pour ce dépôt")')
+    assert.deepEqual(await page.evaluate(() => window.__commandAnswers), [['c1', 'always']])
+    assert.equal(await page.locator('.code-chat__command-request').count(), 0, 'la question reste affichée après la réponse')
+    await page.evaluate(() => {
+      window.__emitActivity({ kind: 'command', path: 'npm test -- --reporter dot', exitCode: 1 })
+      window.__emitActivity({ kind: 'command', path: 'rm -rf build', refused: true })
+    })
+    await page.waitForFunction(() => document.querySelectorAll('.code-chat__activity--command').length === 2)
+    const rows = await page.locator('.code-chat__activity--command').evaluateAll((nodes) => nodes.map((node) => node.textContent))
+    assert.deepEqual(rows, ['Lancénpm test -- --reporter dot· ✗ 1', 'Lancérm -rf build· refusée'])
+    // Une question encore ouverte quand le travail s'arrête disparaît (le main l'a déjà comptée comme un refus).
+    await page.evaluate(() => window.__emitCommandRequest({ id: 'c2', command: 'npm run build', repo: 'leo/projet' }))
+    await page.waitForSelector('.code-chat__command-request')
+    await page.evaluate(() => window.__finishAgent())
+    await page.waitForFunction(() => !document.querySelector('.code-chat__command-request'))
+  })
+})
+
 test('dépôt ouvert : le bouton « + » permet de joindre une capture, envoyée avec la demande', options, async () => {
   await withPage(async (page) => {
     await connectAndOpen(page)

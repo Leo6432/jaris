@@ -233,3 +233,53 @@ test('historique allégé : le contenu d’un fichier écrit (protocole en texte
   // Un petit bloc (un passage court) reste tel quel : il est utile et ne pèse rien.
   assert.equal(agent.shrinkWrittenBlocks('```action\n{}\n```\n```js\nlet a = 1\n```'), '```action\n{}\n```\n```js\nlet a = 1\n```')
 })
+
+test('étape 562 : explore confie une recherche à un assistant qui lit seulement, et ne rend que ses conclusions', async () => {
+  const app = setup(FILES, [
+    reply(call('explore', { task: 'Où le score est-il affiché ?' })),
+    // L'assistant d'exploration : il cherche, tente (en vain) de modifier, puis conclut.
+    reply(call('grep', { pattern: 'afficherScore' })),
+    reply(call('edit_file', { path: 'jeu.js', old_text: 'score', new_text: 'x' })),
+    reply(call('finish', { summary: 'Le score est affiché par afficherScore (src/ui/score.js:1), appelée par gagner (jeu.js:4).' })),
+    reply(call('finish', { summary: 'ok' }))
+  ])
+  await agent.runRepoAgent('mets le score en rouge', app.deps)
+  const explorer = app.seen[1]
+  assert.match(explorer[0].content, /Tu es l'assistant d'exploration/)
+  assert.match(explorer[0].content, /- grep\(/)
+  assert.doesNotMatch(explorer[0].content, /- (edit_file|write_file|delete_file|explore|todo_write)\(/)
+  assert.equal(explorer[1].content, 'Où le score est-il affiché ?')
+  // Une modification tentée par l'assistant n'est jamais faite.
+  assert.match(results(app.seen[3]).at(-1), /Outil inconnu : edit_file/)
+  assert.equal(app.staged.size, 0)
+  // L'agent ne voit que les conclusions, pas les fichiers lus par l'assistant.
+  const main = app.seen[4]
+  assert.equal(main.length, 4)
+  assert.match(main[3].content, /^Résultat de explore :\nConclusions de l'exploration :\nLe score est affiché par afficherScore \(src\/ui\/score\.js:1\)/)
+  assert.ok(app.activity.some((item) => item.kind === 'search' && item.path === 'Où le score est-il affiché ?'))
+})
+
+test('étape 562 : run_command proposé seulement avec l’accord possible ; jamais à l’assistant d’exploration', async () => {
+  const runs = []
+  const app = setup(FILES, [
+    reply(call('explore', { task: 'Lance les tests' })),
+    reply(call('run_command', { command: 'npm test' })),
+    reply(call('finish', { summary: 'pas de commandes ici' })),
+    reply(call('run_command', { command: 'npm test' })),
+    reply(call('finish', { summary: 'ok' }))
+  ], {
+    commandShell: 'PowerShell',
+    runCommand: async (command) => {
+      runs.push(command)
+      return { output: '1 test réussi', exitCode: 0, timedOut: false }
+    }
+  })
+  await agent.runRepoAgent('teste', app.deps)
+  assert.match(app.seen[0][0].content, /- run_command\(command\)/)
+  assert.match(app.seen[0][0].content, /Les commandes passent par PowerShell/)
+  assert.doesNotMatch(app.seen[1][0].content, /run_command/)
+  assert.match(results(app.seen[2]).at(-1), /Outil inconnu : run_command/)
+  assert.deepEqual(runs, ['npm test'])
+  assert.match(results(app.seen[4]).at(-1), /^Résultat de run_command :\nCode de retour : 0\n1 test réussi$/)
+  assert.deepEqual(app.activity.filter((item) => item.kind === 'command'), [{ kind: 'command', path: 'npm test', exitCode: 0 }])
+})

@@ -859,7 +859,7 @@ export interface CodeActivity {
    * Étape 561 : `search` (grep ou glob : `path` = le motif), `web` (recherche ou page lue : `path` = la recherche ou
    * l'adresse) et `todo` (la liste de tâches de l'agent, dans `todos`) en plus des actions sur un fichier.
    */
-  kind: 'read' | 'edit' | 'create' | 'rewrite' | 'delete' | 'search' | 'web' | 'todo'
+  kind: 'read' | 'edit' | 'create' | 'rewrite' | 'delete' | 'search' | 'web' | 'todo' | 'command'
   path: string
   /** Lignes ajoutées et retirées (absentes pour une lecture ou une suppression). */
   added?: number
@@ -868,7 +868,19 @@ export interface CodeActivity {
   matches?: number
   /** Étape 561 : la liste de tâches de l'agent (`todo`), telle qu'il vient de l'écrire. */
   todos?: { text: string; status: 'pending' | 'in_progress' | 'completed' }[]
+  /** Étape 562 : une commande lancée (`command`, `path` = la commande) — son code de retour, ou refusée par Léo. */
+  exitCode?: number | null
+  refused?: boolean
 }
+
+/** Étape 562 : l'agent demande à Léo s'il peut lancer une commande sur son PC (dans une copie du dépôt). */
+export interface CodeCommandRequest {
+  id: string
+  command: string
+  repo: string
+}
+
+export type CodeCommandAnswer = 'once' | 'always' | 'deny'
 
 /**
  * Ce que l'agent du mode Code dit à l'utilisateur pendant un tour (étape 286) : « Je lis index.html pour trouver le
@@ -1223,6 +1235,9 @@ export const IPC_CHANNELS = {
   codeGenActivity: 'jaris:code-gen-activity',
   codeGenNarration: 'jaris:code-gen-narration',
   codeGenLive: 'jaris:code-gen-live',
+  // Étape 562 : une commande de l'agent attend l'accord de Léo (main → écran), et sa réponse (écran → main).
+  codeCommandRequest: 'jaris:code-command-request',
+  codeCommandAnswer: 'jaris:code-command-answer',
   /** main -> renderer : avancement EN DIRECT de l'étape en cours (étape 99) — voir CodeGenProgress. */
   codeGenProgress: 'jaris:code-gen-progress',
   /** renderer -> main : arrête la génération en cours (bouton "Arrêter", étape 99). */

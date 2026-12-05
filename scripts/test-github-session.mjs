@@ -66,6 +66,11 @@ function setup({ clientId = 'cid', token = null, files = { 'README.md': '# Proje
         truncated: false
       }
     }
+    // Étape 562 : l'archive de la version ouverte, pour la copie où l'agent lance ses commandes.
+    async downloadArchive(snapshot) {
+      state.archives = [...(state.archives ?? []), snapshot.commitSha]
+      return Buffer.from('ARCHIVE')
+    }
     async readText(_snapshot, file) {
       // Étape 308 : un refus isolé (le jeton marche encore) ou un jeton vraiment retiré.
       if (refused(this.token)) throw new realGithub.GithubError(401, 'Reconnecte-toi', 'auth')
@@ -94,7 +99,31 @@ function setup({ clientId = 'cid', token = null, files = { 'README.md': '# Proje
     }
   }
   const config = { config: { github: { clientId }, ollama: { visionModel: 'vision-model' } } }
+  // Étape 562 : la copie de travail et les commandes, simulées (testées pour de vrai dans test-code-workspace.mjs).
+  const workspace = { marker: null, files: new Map(), commands: [] }
+  state.workspace = workspace
   const session = loadTsModule('electron/services/githubSession.ts', {
+    'fs/promises': { rm: async () => { workspace.files.clear() } },
+    './codeWorkspace': {
+      MAX_ARCHIVE_BYTES: 1000,
+      commandShell: () => ({ label: 'sh' }),
+      workspaceDir: (fullName) => `/ws/${fullName}`,
+      readWorkspaceMarker: async () => workspace.marker,
+      writeWorkspaceMarker: async (_dir, commit, branch) => {
+        workspace.marker = { commit, branch }
+      },
+      extractRepoArchive: async () => {
+        workspace.files = new Map(Object.entries(state.files))
+        workspace.extracted = (workspace.extracted ?? 0) + 1
+      },
+      syncWorkspaceFiles: async (_dir, wanted) => {
+        for (const [path, content] of wanted) content === undefined ? workspace.files.delete(path) : workspace.files.set(path, content)
+      },
+      runCommand: async (command, dir) => {
+        workspace.commands.push([command, dir, Object.fromEntries(workspace.files)])
+        return { output: `sortie de ${command}`, exitCode: 0, timedOut: false }
+      }
+    },
     '../config': config,
     '../../shared/effort': { chosenThink: () => undefined },
     './codeGenerator': {
@@ -265,6 +294,50 @@ test('étape 561 : fenêtre de contexte FIXE pendant tout le travail, historique
   assert.match(request.content, /1\. Demande : ajoute un score\n {3}Ta réponse : Fait\./)
   assert.match(system.content, /- web_fetch\(url\)/)
   assert.doesNotMatch(system.content, /- web_search\(/, 'recherche web proposée sans moteur')
+})
+
+test('étape 562 : une commande ne part qu’avec l’accord de Léo ; elle tourne sur la copie à jour (changements compris)', async () => {
+  const asked = []
+  const answers = ['deny', 'once', 'always']
+  const { session, state } = setup({
+    token: 't',
+    replies: [
+      reply(call('run_command', { command: 'npm test' })),
+      reply(call('read_file', { path: 'src/a.js' })),
+      reply(call('edit_file', { path: 'src/a.js', old_text: 'let a = 1', new_text: 'let a = 2' })),
+      reply(call('run_command', { command: 'npm test' })),
+      reply(call('run_command', { command: 'npm run build' })),
+      reply(call('run_command', { command: 'npm run lint' })),
+      reply(call('finish', { summary: 'ok' }))
+    ]
+  })
+  await session.openGithubRepo('leo/projet')
+  await session.runGithubAgent('leo/projet', 'teste', {
+    onStatus: () => {},
+    confirmCommand: async (command) => {
+      asked.push(command)
+      return answers.shift()
+    }
+  })
+  // Refusée, puis « une fois », puis « toujours » : la 4e commande part sans redemander.
+  assert.deepEqual(asked, ['npm test', 'npm test', 'npm run build'])
+  const ran = state.workspace.commands
+  assert.deepEqual(ran.map(([command]) => command), ['npm test', 'npm run build', 'npm run lint'])
+  // La copie = l'archive de la version ouverte + le changement préparé (pas encore sur GitHub).
+  assert.equal(ran[0][2]['src/a.js'], 'let a = 2\n')
+  assert.equal(state.workspace.extracted, 1, 'l’archive est retéléchargée à chaque commande')
+  const prompt = state.prompts.at(-1)
+  assert.match(prompt.find((m) => m.content.startsWith('Résultat de run_command') && /refusé/.test(m.content)).content, /L'utilisateur a refusé cette commande/)
+  assert.ok(prompt.some((m) => /^Résultat de run_command :\nCode de retour : 0\nsortie de npm run lint/.test(m.content)))
+})
+
+test('étape 562 : sans accord possible (pas de confirmCommand), aucune commande n’est proposée au modèle', async () => {
+  const { session, state } = setup({ token: 't', replies: [reply(call('run_command', { command: 'rm -rf /' })), reply(call('finish', { summary: 'ok' }))] })
+  await session.openGithubRepo('leo/projet')
+  await session.runGithubAgent('leo/projet', 'x', { onStatus: () => {} })
+  assert.doesNotMatch(state.prompts[0][0].content, /run_command/)
+  assert.ok(state.prompts.at(-1).some((m) => /^Résultat de run_command :\nErreur : Outil inconnu : run_command/.test(m.content)))
+  assert.equal(state.workspace.commands.length, 0)
 })
 
 test('des changements en attente ne sont jamais jetés : réouverture identique, changement de branche refusé', async () => {

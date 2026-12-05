@@ -7,7 +7,7 @@ import { formatCodeLive, formatDuration } from '@/lib/formatCodeGenProgress'
 import { formatRecentDate } from '@/lib/formatRecentDate'
 import { playSoundCueIfEnabled } from '@/lib/soundDesign'
 import type { ImageAttachment } from '@/lib/imageAttachment'
-import type { CodeActivity, CodeGenProgress, CodeLiveWrite, CodeNarration, GeneratedApp, GeneratedAppSummary } from '../../shared/ipc'
+import type { CodeActivity, CodeCommandAnswer, CodeCommandRequest, CodeGenProgress, CodeLiveWrite, CodeNarration, GeneratedApp, GeneratedAppSummary } from '../../shared/ipc'
 import ModelEffortPicker from './ModelEffortPicker'
 import GithubPicker from './GithubPicker'
 import BranchPicker from './BranchPicker'
@@ -63,7 +63,32 @@ const ACTIVITY_VERB: Record<CodeActivity['kind'], MessageKey> = {
   delete: 'code.activity.delete',
   search: 'code.activity.search',
   web: 'code.activity.web',
-  todo: 'code.activity.todo'
+  todo: 'code.activity.todo',
+  command: 'code.activity.command'
+}
+
+/**
+ * Étape 562 : l'agent veut lancer une commande sur le PC de Léo (dans une copie du dépôt) — rien ne part sans son
+ * accord. La commande est montrée telle quelle, en entier : c'est elle qu'il autorise.
+ */
+function CommandRequestCard({ request, onAnswer }: { request: CodeCommandRequest; onAnswer: (answer: CodeCommandAnswer) => void }): JSX.Element {
+  return (
+    <div className="code-chat__command-request" role="group" aria-label={t('code.command.ask')}>
+      <p className="code-chat__command-question">{t('code.command.ask')}</p>
+      <pre className="code-chat__command-text">{request.command}</pre>
+      <div className="code-chat__command-actions">
+        <button type="button" className="code-chat__command-allow" onClick={() => onAnswer('once')}>
+          {t('code.command.allow')}
+        </button>
+        <button type="button" onClick={() => onAnswer('always')}>
+          {t('code.command.always')}
+        </button>
+        <button type="button" onClick={() => onAnswer('deny')}>
+          {t('code.command.deny')}
+        </button>
+      </div>
+    </div>
+  )
 }
 
 const TODO_STATUS: Record<NonNullable<CodeActivity['todos']>[number]['status'], MessageKey> = {
@@ -129,6 +154,8 @@ function ActivityRow({ activity, readPaths }: { activity: CodeActivity; readPath
           <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Zm0 0v5h5M9 13h6M9 17h4" />
         ) : activity.kind === 'search' ? (
           <path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14Zm9 16-4-4" />
+        ) : activity.kind === 'command' ? (
+          <path d="M4 5h16v14H4Zm3 4 3 3-3 3m5 0h5" />
         ) : activity.kind === 'web' ? (
           <path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm-9 9h18M12 3c2.5 2.5 3.5 5.5 3.5 9s-1 6.5-3.5 9c-2.5-2.5-3.5-5.5-3.5-9s1-6.5 3.5-9Z" />
         ) : activity.kind === 'delete' ? (
@@ -141,6 +168,11 @@ function ActivityRow({ activity, readPaths }: { activity: CodeActivity; readPath
       <span className="code-chat__activity-path" title={activity.path}>
         {activity.path}
       </span>
+      {activity.kind === 'command' && (activity.refused || activity.exitCode !== undefined) && (
+        <span className={`code-chat__activity-stats ${activity.refused || activity.exitCode !== 0 ? 'repo-change__removed' : 'repo-change__added'}`}>
+          {activity.refused ? `· ${t('code.command.refused')}` : activity.exitCode === 0 ? '· ✓' : `· ✗ ${activity.exitCode ?? '?'}`}
+        </span>
+      )}
       {activity.matches !== undefined && (activity.kind === 'search' || activity.kind === 'web') && (
         <span className="code-chat__activity-stats">· {activity.matches}</span>
       )}
@@ -363,6 +395,8 @@ function CollapseIcon(): JSX.Element {
 export default function CodePanel(): JSX.Element {
   const [description, setDescription] = useState('')
   const [generating, setGenerating] = useState(false)
+  /** Étape 562 : une commande de l'agent qui attend l'accord de Léo (une seule à la fois : l'agent attend sa réponse). */
+  const [commandRequest, setCommandRequest] = useState<CodeCommandRequest | null>(null)
   useReportActivity('code', generating ? 'thinking' : null)
   const [appResult, setAppResult] = useState<GeneratedApp | null>(null)
   const [view, setView] = useState<View>('preview')
@@ -467,21 +501,33 @@ export default function CodePanel(): JSX.Element {
   useEffect(() => {
     const offProgress = window.jaris.onCodeGenProgress(setProgress)
     const offLive = window.jaris.onCodeGenLive(setLive)
+    const offCommand = window.jaris.onCodeCommandRequest(setCommandRequest)
     return () => {
       offProgress()
       offLive()
+      offCommand()
     }
   }, [])
 
-  // Rien ne s'écrit plus une fois le travail fini (ou arrêté) : la ligne en direct ne doit pas rester figée.
+  // Rien ne s'écrit plus une fois le travail fini (ou arrêté) : la ligne en direct ne doit pas rester figée — ni une
+  // question de commande à laquelle plus personne n'attend de réponse (le main l'a déjà comptée comme un refus).
   useEffect(() => {
-    if (!generating) setLive(null)
+    if (!generating) {
+      setLive(null)
+      setCommandRequest(null)
+    }
   }, [generating])
 
-  // Le dernier message reste visible, comme dans le Chat.
+  const answerCommand = (answer: CodeCommandAnswer): void => {
+    if (!commandRequest) return
+    window.jaris.answerCodeCommand(commandRequest.id, answer)
+    setCommandRequest(null)
+  }
+
+  // Le dernier message reste visible, comme dans le Chat — et la question d'une commande (étape 562) en entier.
   useEffect(() => {
     threadRef.current?.scrollTo({ top: threadRef.current.scrollHeight })
-  }, [turns, generating, error])
+  }, [turns, generating, error, commandRequest])
 
   function addTurn(kind: 'reply' | 'note', text: string): void {
     pushTurn({ kind, text })
@@ -1086,6 +1132,7 @@ export default function CodePanel(): JSX.Element {
               {/* Étape 288 (Léo : « enlève ça [le bandeau Étape · caractères · Arrêter], on peut arrêter comme dans le
                   Chat, mais mets ce qu'il fait en direct, par exemple code index.html plus 20 lignes ») : une seule ligne,
                   à la suite de la conversation, qui dit ce que Jaris fait. L'arrêt passe par le bouton du champ. */}
+              {generating && commandRequest && <CommandRequestCard request={commandRequest} onAnswer={answerCommand} />}
               {generating && (
                 <LiveLine
                   text={formatCodeLive(live, progress)}

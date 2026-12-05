@@ -33,6 +33,8 @@ import {
   type CodeActivity,
   type CodeGenProgress,
   type CodeLiveWrite,
+  type CodeCommandAnswer,
+  type CodeCommandRequest,
   type CodeNarration,
   type GeneratedApp,
   type GeneratedAppSummary,
@@ -236,6 +238,9 @@ const api = {
   onCodeGenActivity: (cb: (activity: CodeActivity) => void) => subscribe(IPC_CHANNELS.codeGenActivity, cb),
   onCodeGenNarration: (cb: (narration: CodeNarration) => void) => subscribe(IPC_CHANNELS.codeGenNarration, cb),
   onCodeGenLive: (cb: (live: CodeLiveWrite | null) => void) => subscribe(IPC_CHANNELS.codeGenLive, cb),
+  // Étape 562 : une commande de l'agent attend l'accord de Léo ; sa réponse repart au main.
+  onCodeCommandRequest: (cb: (request: CodeCommandRequest) => void) => subscribe(IPC_CHANNELS.codeCommandRequest, cb),
+  answerCodeCommand: (id: string, answer: CodeCommandAnswer): void => ipcRenderer.send(IPC_CHANNELS.codeCommandAnswer, id, answer),
   cancelCodeGen: (): void => ipcRenderer.send(IPC_CHANNELS.cancelCodeGen),
   codeGenWriteNow: (): void => ipcRenderer.send(IPC_CHANNELS.codeGenWriteNow),
   // Étape 277 : GitHub dans le mode Code. L'arrêt d'un travail en cours passe par cancelCodeGen.

@@ -14331,3 +14331,36 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
   - **Pas encore vérifié avec un vrai modèle** (Léo seul a la carte graphique) : comparer Jaris et OpenCode sur les
     mêmes tâches avec le même modèle reste à faire. Lot 2 (0.96.0) : commandes (tests, build) avec autorisation de
     Léo, travail sur un dossier du PC, sous-agent d'exploration.
+- **Étape 562 (v0.96.0), harness du mode Code, lot 2 : commandes avec l'accord de Léo, assistant d'exploration.**
+  - **Commandes** (comme le « bash » d'OpenCode et de pi ; SWE-agent et Aider mesurent le gain du retour des tests) :
+    outil `run_command`, proposé seulement si l'écran peut demander l'accord. RIEN ne tourne sans Léo : une carte dans
+    la conversation montre la commande EN ENTIER, « Autoriser » / « Toujours pour ce dépôt » (jusqu'à la fermeture
+    de Jaris, jamais enregistré) / « Refuser ». « Arrêter », ou l'écran fermé, vaut un refus (jamais une commande
+    lancée faute de réponse : `pendingCommandAnswers` dans main.ts). Ligne « Lancé npm test · ✓ / ✗ 1 / refusée ».
+  - **Copie de travail** (`codeWorkspace.ts`) : un dépôt GitHub n'existe qu'en mémoire — la commande tourne dans une
+    copie : l'archive tar.gz de la version OUVERTE (son commit ; redirection vers codeload suivie, sans l'en-tête
+    Authorization), plus les changements préparés ; un fichier préparé puis annulé y retrouve sa version de GitHub ;
+    ce que les commandes produisent (node_modules, dist) reste. Dossier TEMPORAIRE du PC (un cache retéléchargeable :
+    pas dans les données, ne suit pas « Déplacer »). Après « Enregistrer sur GitHub », la copie suit la nouvelle version
+    sans retéléchargement. Lecteur tar maison (ustar + chemins longs pax/GNU) ; jamais hors de la copie (`..`, absolu,
+    `:`), jamais `.git`, liens symboliques non recréés ; 300 Mo au plus. Les fichiers changés par une commande ne
+    partent PAS sur GitHub (dit au modèle).
+  - **Exécution** : PowerShell sous Windows (sortie forcée en UTF-8), sh ailleurs ; surveillée par INACTIVITÉ (2 min
+    sans rien écrire → arrêtée, arbre de processus tué : taskkill /T sous Windows) ; « Arrêter » l'interrompt ; sortie
+    bornée (début + fin, couleurs retirées) ; variables d'environnement qui ressemblent à un secret jamais transmises ;
+    CI=1 et pas de couleurs. Exception assumée à « jamais de shell avec une donnée » : la commande EST l'outil, écrite
+    par le modèle et approuvée par Léo, passée en UN argument.
+  - **Assistant d'exploration** (outil `explore`, comme « task » d'OpenCode et l'agent Explore de Claude Code) : même
+    modèle, même fenêtre de contexte (aucun rechargement), SA propre mémoire ; il cherche et lit seulement (glob, grep,
+    list_files, read_file, web) et ne rend que ses conclusions (6 000 caractères au plus). Ses actions s'affichent, ses
+    phrases non.
+  - **Trou trouvé par un test** : un outil NON proposé (modification pour l'assistant d'exploration, web sans moteur,
+    commande sans accord possible) était quand même exécuté si le modèle l'appelait. Refusé à l'entrée maintenant.
+  - La carte de commande était coupée en bas en fenêtre étroite (le fil ne défilait pas à son arrivée) : vu sur la
+    capture 760 px, corrigé, test qui mord.
+  - Tests : `test-code-workspace.mjs` (vraie archive tar avec chemin long pax, vrais fichiers, vrais processus :
+    sortie, code de retour, arrêt par inactivité, « Arrêter »), `test-github-session.mjs` (refus, une fois, toujours ;
+    copie = archive + changements ; mord sans « toujours » et sans « refus »), `test-repo-agent-tools.mjs` (explore,
+    run_command jamais pour l'assistant), `test-github-ui.mjs` (carte, réponses, lignes, fenêtre étroite).
+  - **Pas encore fait** : travailler sur un dossier du PC (le mode principal d'OpenCode et pi) — question posée à Léo.
+    Pas vérifié sur Windows réel (PowerShell, taskkill) : la CI Windows lance les tests de commandes avec `node -e`.

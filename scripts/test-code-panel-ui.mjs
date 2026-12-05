@@ -91,6 +91,14 @@ window.jaris = {
     return () => {}
   },
   // Étape 288 : le fichier que Jaris écrit en ce moment, et ses lignes (« Écrit index.html +20 lignes »).
+  // Étape 562 : une commande de l'agent qui attend l'accord de Léo, et ses réponses.
+  onCodeCommandRequest: (cb) => {
+    window.__emitCommandRequest = settled(cb)
+    return () => {}
+  },
+  answerCodeCommand: (id, answer) => {
+    ;(window.__commandAnswers ??= []).push([id, answer])
+  },
   onCodeGenLive: (cb) => {
     window.__emitLive = settled(cb)
     return () => {}

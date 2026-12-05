@@ -32,6 +32,8 @@ import type {
   CodeActivity,
   CodeGenProgress,
   CodeLiveWrite,
+  CodeCommandAnswer,
+  CodeCommandRequest,
   CodeNarration,
   GeneratedApp,
   GeneratedAppSummary,
@@ -201,6 +203,9 @@ declare global {
       onCodeGenActivity: (cb: (activity: CodeActivity) => void) => () => void
       onCodeGenNarration: (cb: (narration: CodeNarration) => void) => () => void
       onCodeGenLive: (cb: (live: CodeLiveWrite | null) => void) => () => void
+      /** Étape 562 : une commande de l'agent attend l'accord de Léo. */
+      onCodeCommandRequest: (cb: (request: CodeCommandRequest) => void) => () => void
+      answerCodeCommand: (id: string, answer: CodeCommandAnswer) => void
       cancelCodeGen: () => void
       codeGenWriteNow: () => void
       // Étape 277 : GitHub dans le mode Code (le jeton ne quitte jamais le main).

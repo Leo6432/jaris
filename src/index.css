@@ -6659,6 +6659,58 @@ a.rail__item {
   font-variant-numeric: tabular-nums;
 }
 
+/* Étape 562 : l'agent demande l'accord de Léo avant de lancer une commande sur son PC. */
+.code-chat__command-request {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--hud-line);
+  border-radius: 14px;
+  background: var(--jv-bubble);
+  font-size: 13px;
+  color: var(--hud-text);
+}
+
+.code-chat__command-question {
+  margin: 0;
+}
+
+.code-chat__command-text {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--hud-bg, rgba(0, 0, 0, 0.25));
+  font-family: var(--hud-font-mono);
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 160px;
+  overflow: auto;
+}
+
+.code-chat__command-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.code-chat__command-actions button {
+  padding: 6px 12px;
+  border: 1px solid var(--hud-line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--hud-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.code-chat__command-actions .code-chat__command-allow {
+  border-color: transparent;
+  background: var(--hud-text);
+  color: var(--hud-bg, #000);
+}
+
 /* Étape 561 : la liste de tâches de l'agent (todo_write), comme dans Claude Code — une case par tâche, discrète. */
 .code-chat__todo {
   display: flex;

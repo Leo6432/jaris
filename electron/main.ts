@@ -216,7 +216,9 @@ import {
   type ImageStudioStatus,
   type VideoStudioStatus,
   type VoiceTestStartResult,
-  type WidgetMode
+  type WidgetMode,
+  type CodeCommandAnswer,
+  type CodeCommandRequest
 } from '../shared/ipc'
 
 /**
@@ -299,6 +301,8 @@ let onboardingDone = false
  * (étape 99) — `null` quand rien ne tourne. Avant, une génération partie ne pouvait plus être arrêtée
  * autrement qu'en fermant Jaris. */
 let codeGenAbort: AbortController | null = null
+/** Étape 562 : les commandes de l'agent qui attendent la réponse de Léo (id → réponse). */
+const pendingCommandAnswers = new Map<string, (answer: CodeCommandAnswer) => void>()
 /** Étape 416 : « Écrire le code maintenant » de la génération du mode Code en cours (`null` sinon). */
 let codeGenWriteNow: AbortController | null = null
 /** Même rôle pour le mode Image (étape 200) : le dessin en cours, que « Arrêter » interrompt. */
@@ -2603,6 +2607,14 @@ app.whenReady().then(async () => {
   )
   ipcMain.on(IPC_CHANNELS.cancelCodeGen, () => codeGenAbort?.abort())
   ipcMain.on(IPC_CHANNELS.codeGenWriteNow, () => codeGenWriteNow?.abort())
+  // Étape 562 : la réponse de Léo à une commande que l'agent veut lancer (« une fois », « toujours pour ce dépôt », non).
+  ipcMain.on(IPC_CHANNELS.codeCommandAnswer, (_event, id: unknown, answer: unknown) => {
+    if (typeof id !== 'string') return
+    const resolve = pendingCommandAnswers.get(id)
+    if (!resolve) return
+    pendingCommandAnswers.delete(id)
+    resolve(answer === 'once' || answer === 'always' ? answer : 'deny')
+  })
 
   // Étape 277 : GitHub dans le mode Code. Le jeton reste ici (githubSession.ts) ; l'écran ne reçoit que des
   // descriptions. Le travail de l'agent partage le contrôleur d'arrêt et l'avancement d'une génération : un seul
@@ -2629,6 +2641,24 @@ app.whenReady().then(async () => {
     try {
       return await runGithubAgent(fullName, request, {
         imageBase64,
+        // Étape 562 : rien ne tourne sur le PC de Léo sans son accord. La question part à l'écran qui a lancé le travail ;
+        // « Arrêter », ou cet écran fermé, vaut un refus (jamais une commande lancée faute de réponse).
+        confirmCommand: (command) =>
+          new Promise<CodeCommandAnswer>((resolve) => {
+            if (controller.signal.aborted || event.sender.isDestroyed()) {
+              resolve('deny')
+              return
+            }
+            const id = randomUUID()
+            const settle = (answer: CodeCommandAnswer): void => {
+              pendingCommandAnswers.delete(id)
+              resolve(answer)
+            }
+            pendingCommandAnswers.set(id, settle)
+            controller.signal.addEventListener('abort', () => settle('deny'), { once: true })
+            event.sender.once('destroyed', () => settle('deny'))
+            event.sender.send(IPC_CHANNELS.codeCommandRequest, { id, command, repo: fullName } satisfies CodeCommandRequest)
+          }),
         // Étape 561 : les échanges précédents viennent de l'écran — revérifiés (forme, taille) avant d'aller au modèle.
         history: sanitizeCodeHistory(history),
         webFetch: (url) => readWebPage(url),

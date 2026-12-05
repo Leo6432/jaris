@@ -21,6 +21,17 @@ import {
 import { getModelThinking, type ThinkLevel } from './ollama'
 import { getProfile } from './profileStore'
 import { runRepoAgent } from './repoAgent'
+import {
+  MAX_ARCHIVE_BYTES,
+  commandShell,
+  extractRepoArchive,
+  readWorkspaceMarker,
+  runCommand,
+  syncWorkspaceFiles,
+  workspaceDir,
+  writeWorkspaceMarker
+} from './codeWorkspace'
+import { rm } from 'fs/promises'
 import { brokenScriptAfterChange, isSyntaxCheckedFile } from './scriptSyntax'
 import type { ThinkValue } from '../../shared/effort'
 import { t } from '../../shared/i18n'
@@ -46,6 +57,10 @@ interface RepoSession {
    */
   previewFiles: Map<string, Buffer | null>
   busy: boolean
+  /** Étape 562 : « Toujours pour ce dépôt » — les commandes de l'agent partent sans redemander (jusqu'à la fermeture de Jaris). */
+  alwaysAllowCommands?: boolean
+  /** Étape 562 : chemins écrits dans la copie de travail (codeWorkspace.ts), pour les y remettre à jour. */
+  workspaceSynced?: Set<string>
 }
 
 let client: GithubClient | null = null
@@ -469,6 +484,55 @@ export interface RunGithubAgentOptions {
   /** Étape 561 : lire une page web et chercher sur le web (voir RepoAgentDeps). */
   webFetch?: (url: string) => Promise<string>
   webSearch?: (query: string) => Promise<string>
+  /**
+   * Étape 562 : demande à Léo s'il autorise une commande de l'agent (« une fois », « toujours pour ce dépôt », ou non).
+   * Absent : l'agent ne peut lancer aucune commande.
+   */
+  confirmCommand?: (command: string) => Promise<CommandAnswer>
+}
+
+export type CommandAnswer = 'once' | 'always' | 'deny'
+
+/**
+ * Étape 562 : la copie de travail du dépôt, à jour — l'archive de la version ouverte (téléchargée une fois par
+ * version), plus les changements préparés ; un fichier préparé puis annulé y retrouve sa version de GitHub. Ce que les
+ * commandes ont produit (node_modules, dist…) reste.
+ */
+async function prepareWorkspace(session: RepoSession, onStatus: (message: string) => void, signal?: AbortSignal): Promise<string> {
+  const { snapshot } = session
+  const dir = workspaceDir(snapshot.fullName)
+  const marker = await readWorkspaceMarker(dir)
+  if (!marker || marker.commit !== snapshot.commitSha || marker.branch !== snapshot.branch) {
+    onStatus(t('repo.workspace'))
+    if (snapshot.commitSha) {
+      const archive = await withClient((github) => github.downloadArchive(snapshot, MAX_ARCHIVE_BYTES, signal))
+      await extractRepoArchive(archive, dir)
+    } else {
+      // Dépôt tout neuf, sans commit (étape 279) : une copie vide, que les changements préparés remplissent.
+      await rm(dir, { recursive: true, force: true })
+    }
+    await writeWorkspaceMarker(dir, snapshot.commitSha, snapshot.branch)
+    session.workspaceSynced = new Set()
+  }
+  const wanted = new Map<string, string | undefined>()
+  for (const path of new Set([...(session.workspaceSynced ?? []), ...session.staged.keys()])) {
+    const content = await currentText(session, path)
+    // Binaire ou trop lourd : la version de l'archive reste telle quelle.
+    if (content !== null) wanted.set(path, content)
+  }
+  await syncWorkspaceFiles(dir, wanted)
+  session.workspaceSynced = new Set(session.staged.keys())
+  return dir
+}
+
+/**
+ * Après un enregistrement sur GitHub, la copie contient déjà exactement la nouvelle version (archive + changements
+ * préparés) : elle la suit, sans retéléchargement — et sans perdre ce que les commandes ont installé (node_modules).
+ */
+async function followWorkspace(previousCommit: string | null, snapshot: RepoSnapshot): Promise<void> {
+  const dir = workspaceDir(snapshot.fullName)
+  const marker = await readWorkspaceMarker(dir)
+  if (marker && marker.commit === previousCommit && marker.branch === snapshot.branch) await writeWorkspaceMarker(dir, snapshot.commitSha, snapshot.branch)
 }
 
 /**
@@ -548,7 +612,18 @@ export async function runGithubAgent(fullName: string, request: string, options:
       maxHistoryChars: historyBudgetChars(Math.min(AGENT_NUM_CTX, modelMax && modelMax > 0 ? modelMax : AGENT_NUM_CTX)),
       history: options.history,
       webFetch: options.webFetch,
-      webSearch: options.webSearch
+      webSearch: options.webSearch,
+      commandShell: commandShell('').label,
+      runCommand: options.confirmCommand
+        ? async (command) => {
+            // Étape 562 : rien ne tourne sur le PC de Léo sans son accord — chaque fois, ou « toujours pour ce dépôt ».
+            const answer: CommandAnswer = session.alwaysAllowCommands ? 'once' : await (options.confirmCommand as (command: string) => Promise<CommandAnswer>)(command)
+            if (answer === 'deny') return { refused: true }
+            if (answer === 'always') session.alwaysAllowCommands = true
+            const dir = await prepareWorkspace(session, options.onStatus, options.signal)
+            return runCommand(command, dir, { signal: options.signal })
+          }
+        : undefined
     })
     let limitReached = outcome.limitReached
     let finalSummary = outcome.summary
@@ -649,12 +724,18 @@ export async function commitGithubChanges(fullName: string, message: string): Pr
     session.busy = false
   }
   // Le commit est fait : on repart de la nouvelle version de la branche pour la demande suivante.
+  const previousCommit = session.snapshot.commitSha
   session.staged.clear()
   session.originals.clear()
   // Plus rien à y reprendre : la nouvelle version n'a plus les mêmes empreintes (et la mémoire ne grossit pas).
   session.previewFiles.clear()
   try {
     session.snapshot = await withClient((github) => github.openRepo(session.snapshot.fullName, session.snapshot.branch))
+    // Étape 562 : la copie de travail suit (ses fichiers sont déjà ceux de la nouvelle version).
+    if (session.workspaceSynced) {
+      await followWorkspace(previousCommit, session.snapshot).catch(() => {})
+      session.workspaceSynced = new Set()
+    }
   } catch {
     // Relecture impossible (réseau) : le dépôt sera rouvert depuis GitHub à la prochaine demande, jamais réutilisé
     // avec l'ancienne base, qui ferait refuser le commit suivant.

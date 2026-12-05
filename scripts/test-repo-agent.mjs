@@ -151,10 +151,11 @@ test('étape 281 : AUCUN outil déclaré à Ollama, les appels sont demandés en
   assert.match(system, /```action/)
   // Ollama intercepte <tool_call> chez les modèles Qwen même sans outils déclarés, puis coupe la réponse.
   assert.doesNotMatch(system, /<tool_call>/)
-  // Étape 561 : les outils du web ne sont proposés que si Jaris peut aller sur le web (ce faux pont ne le peut pas).
+  // Étape 561 : les outils du web ne sont proposés que si Jaris peut aller sur le web ; étape 562 : les commandes, que si
+  // Léo peut donner son accord (ce faux pont ne peut ni l'un ni l'autre).
   for (const tool of agent.REPO_TOOLS) {
-    const web = tool.function.name.startsWith('web_')
-    assert.equal(system.includes(`- ${tool.function.name}(`), !web, `outil ${web ? 'proposé à tort' : 'absent des consignes'} : ${tool.function.name}`)
+    const optional = tool.function.name.startsWith('web_') || tool.function.name === 'run_command'
+    assert.equal(system.includes(`- ${tool.function.name}(`), !optional, `outil ${optional ? 'proposé à tort' : 'absent des consignes'} : ${tool.function.name}`)
   }
 })
 

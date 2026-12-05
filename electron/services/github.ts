@@ -599,6 +599,43 @@ export class GithubClient {
     }
   }
 
+  /**
+   * Étape 562 : l'archive (tar.gz) de la version OUVERTE (son commit, pas la branche qui a pu bouger depuis), pour la
+   * copie de travail où l'agent lance ses commandes (codeWorkspace.ts). GitHub répond par une redirection vers
+   * codeload.github.com, suivie par fetch — qui n'y envoie pas l'en-tête Authorization (autre origine) : l'adresse
+   * de redirection porte elle-même un accès temporaire.
+   */
+  async downloadArchive(snapshot: RepoSnapshot, maxBytes: number, signal?: AbortSignal): Promise<Buffer> {
+    if (!snapshot.commitSha) throw new GithubError(409, t('github.err.emptyRepo'))
+    let response: Response
+    try {
+      response = await this.fetchImpl(`${API}/repos/${snapshot.owner}/${snapshot.repo}/tarball/${snapshot.commitSha}`, {
+        headers: { Accept: 'application/vnd.github+json', Authorization: `Bearer ${this.token}`, 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'Jaris' },
+        redirect: 'follow',
+        signal
+      })
+    } catch (err) {
+      if (isAbort(err)) throw err
+      throw new GithubError(0, t('github.err.offline'))
+    }
+    if (!response.ok) {
+      const text = await response.text().catch(() => '')
+      let apiMessage: string | undefined
+      try {
+        const parsed = JSON.parse(text) as { message?: unknown }
+        apiMessage = typeof parsed.message === 'string' ? parsed.message : undefined
+      } catch {
+        apiMessage = undefined
+      }
+      throw githubHttpError(response.status, apiMessage, response.headers.get('x-ratelimit-remaining'))
+    }
+    const length = Number(response.headers.get('content-length') ?? 0)
+    if (length > maxBytes) throw new GithubError(0, t('github.err.archiveTooBig'))
+    const bytes = Buffer.from(await response.arrayBuffer())
+    if (bytes.length > maxBytes) throw new GithubError(0, t('github.err.archiveTooBig'))
+    return bytes
+  }
+
   /** Contenu brut d'un fichier pour l'aperçu (étape 287) : images, polices, sons compris. `null` s'il est trop lourd. */
   async readBytes(snapshot: RepoSnapshot, file: RepoFile): Promise<Buffer | null> {
     if (file.size > MAX_PREVIEW_FILE_BYTES) return null

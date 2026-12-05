@@ -57,6 +57,9 @@ window.jaris = {
   onCodeGenActivity: () => () => {},
   onCodeGenNarration: () => () => {},
   onCodeGenLive: () => () => {},
+  // Étape 562 : une commande de l'agent qui attend l'accord de Léo (canal écouté au montage du mode Code).
+  onCodeCommandRequest: (cb) => { window.__emitCommandRequest = cb; return () => {} },
+  answerCodeCommand: (id, answer) => { (window.__commandAnswers ??= []).push([id, answer]) },
   cancelCodeGen: () => {},
   getGeneratedApps: () => Promise.resolve([]),
   // Conversations du mode Code (code-conversations.json, tenu par le main) : un fichier vide au départ, et l'écran
