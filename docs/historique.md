@@ -14440,3 +14440,43 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
     démarrage → réinstallation → choix des modèles). Les deux premiers mordent (ancien comportement remis : ils
     échouent). Faux module partagé `scripts/unpack-space-fake.mjs` pour les tests qui chargent ollamaEngine.ts ou
     imageGenerator.ts.
+
+- **Étape 565 (v0.97.2), écran noir après des clics partout (Léo : « quand je clique de partout, ça bloque ou ça fait
+  écran noir », capture de l'Agent vocal vide, puis un rapport Sentry de SA machine : niveau fatal, `event.process =
+  renderer`, `exit.reason = crashed`, version Store, RTX 3070 + Radeon intégrée)** :
+  - Cause du noir **mesurée** : la page de Jaris (processus « renderer » de Chromium) plante, et rien ne la relançait :
+    aucun `render-process-gone` n'était écouté pour les fenêtres de Jaris (seulement pour l'appli vérifiée en cachette).
+    Reproduit dans le VRAI Jaris (Electron sous Xvfb, profil neuf, téléchargements coupés par un faux proxy, plantage
+    forcé par `Page.crash` via le protocole de débogage) : avant, la page restait morte ; après, elle revient seule.
+  - Cause du PLANTAGE lui-même : **inconnue** — le rapport Sentry n'a pas de pile, parce que l'extrait de mémoire
+    (minidump) n'est jamais envoyé (étape 527, il peut contenir une conversation). Pas de correctif deviné (règle) :
+    l'outil qui la rend visible à la place.
+  - `rendererRecovery.ts` (posé UNE fois dans `app.on('web-contents-created')`, pour toutes les fenêtres de Jaris ;
+    jamais pour une page de recherche cachée ni une appli vérifiée) : page plantée → rechargée ; plus de 3 plantages en
+    une minute → plus de rechargement (pas de boucle) et une notification « L'affichage de Jaris a planté plusieurs fois
+    de suite… ». Chaque plantage est noté dans le journal et, avec l'accord, envoyé (`reportRendererGone`) avec la raison
+    de Chromium, le **code de sortie de Windows en hexadécimal** (0xC0000005 = accès mémoire interdit, 0xE0000008 =
+    mémoire épuisée, 0xC0000409 = arrêt volontaire de Chromium…), la fenêtre et l'écran ouvert. Rien de privé.
+  - Non vérifié sur Windows : le plantage réel de Léo (carte graphique, pilote) ne se reproduit pas sur l'écran virtuel.
+    Prochaine étape quand Sentry recevra « Page de Jaris plantée (crashed, 0x…) » : le code dira de quel côté chercher.
+  - Tests : `test-renderer-recovery.mjs` (rechargement, code hexadécimal, limite de 3 par minute, prévenu une fois,
+    garde dans main.ts ; mord : rechargement retiré → échec), `test-error-reports.mjs` (rien sans accord).
+
+- **Étape 566 (v0.97.2), la question des rapports d'erreurs dès le premier écran (Léo : « la popup pour Sentry, ça se met
+  quand c'est installé, mais les bugs sont souvent pendant l'installation, tu peux la mettre le plus tôt possible »)** :
+  - Avant : une petite case décochée sous le choix de la langue (facile à rater ; ne pas la voir = « non »), et la carte
+    « Aider à améliorer Jaris ? » seulement après l'installation (anciennes installations). Et même avec « oui », un échec
+    d'installation n'arrivait JAMAIS dans Sentry : Jaris le montre puis le rattrape (le disque plein de l'étape 564 n'y
+    est pas arrivé).
+  - Maintenant : la carte (Oui / Non) est là dès l'écran de bienvenue et sur tous les écrans de l'installation, tant
+    qu'il n'y a pas de réponse ; la case est retirée (une seule question, une seule source de vérité). Pendant
+    l'installation, la carte est dans une bande en bas de la colonne (elle prend sa place, l'écran défile au-dessus) :
+    posée par-dessus, elle cachait « Commencer » à 760 px. Le lien « Support » reste dans la marge du bas, cliquable.
+  - Avec l'accord : un échec d'installation (Ollama, Python, préparation des modèles) part aussi
+    (`reportSetupFailure`, regroupé par étape, message nettoyé comme le reste : dossier personnel, nom d'utilisateur,
+    nom du PC, mails).
+  - Inchangé : un « oui » démarre tout de suite le main (installation, plantages de page) ; les erreurs JavaScript de
+    l'écran, au démarrage suivant.
+  - Tests : `test-error-reports-ui.mjs` (vrai App.tsx + CSS compilé, 760 et 1280 px : carte sur l'écran de bienvenue,
+    ne cache ni le formulaire, ni « Commencer », ni « Continuer », ni « Support » ; prénom donné sans répondre = rien de
+    noté, la carte reste à l'écran suivant), `test-error-reports.mjs`, `test-main-guards.mjs`. Captures 760/1280.

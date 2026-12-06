@@ -102,6 +102,49 @@ export async function setErrorReports(enabled: boolean): Promise<ErrorReportsSta
   return readErrorReportsState()
 }
 
+/**
+ * Étape 565 : une page de Jaris qui plante (rendererRecovery.ts). Sentry signale déjà le plantage, mais sans rien pour
+ * en trouver la cause (l'extrait de mémoire n'est jamais envoyé) : ici, la raison de Chromium, le code de sortie de
+ * Windows, l'écran ouvert et ce que Jaris a fait (rechargée ou abandon). Rien de privé. Seulement avec l'accord.
+ */
+export function reportRendererGone(info: { reason: string; exitCode: string; screen: string; page: string; outcome: string }): void {
+  if (!started) return
+  try {
+    Sentry.captureMessage(`Page de Jaris plantée (${info.reason}, ${info.exitCode})`, {
+      level: 'error',
+      tags: {
+        'renderer.reason': info.reason,
+        'renderer.exit_code': info.exitCode,
+        'renderer.recovery': info.outcome,
+        'jaris.page': info.page,
+        'jaris.screen': info.screen
+      }
+    })
+  } catch {
+    /* un rapport qui ne part pas ne doit rien casser */
+  }
+}
+
+/**
+ * Étape 566 (Léo : « les bugs sont souvent pendant l'installation ») : un échec de l'installation (Ollama, Python, modèles)
+ * est montré à Léo puis rattrapé par Jaris — Sentry ne le voyait donc jamais (le disque plein d'un utilisateur du Store,
+ * étape 564, n'y est pas arrivé). Avec l'accord, il part aussi : l'étape et le message, nettoyés comme tout le reste
+ * (scrubErrorEvent : dossier personnel, nom d'utilisateur, nom du PC, adresses mail). Un même problème est regroupé par
+ * étape dans Sentry.
+ */
+export function reportSetupFailure(step: string, message: string): void {
+  if (!started) return
+  try {
+    Sentry.captureMessage(`Installation (${step}) : ${message.slice(0, 500)}`, {
+      level: 'error',
+      tags: { 'jaris.setup_step': step },
+      fingerprint: ['jaris-setup-failure', step]
+    })
+  } catch {
+    /* un rapport qui ne part pas ne doit rien casser */
+  }
+}
+
 export function errorReportsRunning(): boolean {
   return started
 }

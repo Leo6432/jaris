@@ -159,10 +159,19 @@ test('étape 554 : une note du Bloc-notes s’écrit dans un dossier temporaire 
 test('étape 564 : l’écran des modèles réinstalle Ollama manquant, APRÈS avoir tenté de démarrer celui de Windows', () => {
   const at = main.indexOf('ipcMain.handle(IPC_CHANNELS.runQuickSetup')
   assert.ok(at > -1, 'handler absent')
-  const handler = main.slice(at, main.indexOf('\n  })\n', at))
+  // Étape 566 : le handler rapporte l'échec puis délègue à prepareModels (juste en dessous).
+  assert.match(main.slice(at, at + 1500), /try \{\s*return await prepareModels\(onLine, event\)\s*\} catch \(err\) \{\s*reportSetupFailure\('models'/)
+  const helper = main.indexOf('async function prepareModels(', at)
+  const handler = main.slice(helper, main.indexOf('\n  }\n', helper))
   const running = handler.indexOf('await ensureOllamaRunning(onLine)')
   const installed = handler.indexOf('await ensureOllamaInstalled(onLine)')
   assert.ok(running > -1 && installed > -1, 'les deux étapes doivent être là')
   assert.ok(running < installed, 'un Ollama de Windows éteint est relancé, jamais remplacé par 1,7 Go de téléchargement')
   assert.ok(installed < handler.indexOf('runQuickSetup('), 'Ollama installé avant de choisir et télécharger les modèles')
+})
+
+test('étape 566 : un échec d’installation (Ollama, Python) part aussi dans les rapports d’erreurs', () => {
+  const at = main.indexOf('ipcMain.handle(IPC_CHANNELS.runRuntimeSetup')
+  const handler = main.slice(at, main.indexOf('\n  })\n', at))
+  assert.match(handler, /runFirstRunSetup\(\(progress\) => \{\s*[^]*?if \(progress\.failed\) reportSetupFailure\(progress\.step, progress\.message\)/)
 })

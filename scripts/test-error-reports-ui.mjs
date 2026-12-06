@@ -7,9 +7,8 @@ import { fileURLToPath } from 'node:url'
 import test from 'node:test'
 
 /**
- * Étape 527, côté écran : la question des rapports d'erreurs est posée UNE fois — case de l'écran de bienvenue (décochée
- * par défaut) pour une nouvelle installation, petite carte pour une installation déjà faite — et se change dans
- * Options → Général. Vrai App.tsx et vrai OptionsMenu avec le CSS compilé (`npm run build` avant ce test).
+ * Étape 527, côté écran : la question des rapports d'erreurs est posée UNE fois, sur une petite carte, et se change dans
+ * Options → Général. Étape 566 : la carte est là dès l'écran de bienvenue et pendant toute l'installation (plus de case). Vrai App.tsx et vrai OptionsMenu avec le CSS compilé (`npm run build` avant ce test).
  * JARIS_SHOTS=<dossier> : enregistre aussi les captures montrées à Léo.
  */
 let chromium = null
@@ -101,31 +100,46 @@ async function shot(page, name) {
 const options = { skip: chromium ? false : 'Playwright indisponible dans cet environnement' }
 
 for (const width of [760, 1280]) {
-  test(`étape 527 : écran de bienvenue (${width} px) — case décochée par défaut, la réponse est notée dans les deux cas`, options, async () => {
-    for (const check of [false, true]) {
-      await withPage("window.__noProfile = true; window.__reportsState = { asked: false, enabled: false }", width, async (page) => {
-        const box = page.locator('.app__onboarding-reports input[type="checkbox"]')
-        await box.waitFor()
-        assert.equal(await box.isChecked(), false, 'jamais coché d’office')
-        assert.match(await page.locator('.app__onboarding-reports').innerText(), /rapports d'erreurs anonymes[\s\S]*Politique de confidentialité/)
-        const href = await page.locator('.app__onboarding-reports a').getAttribute('href')
-        assert.match(href ?? '', /docs\/confidentialite\.md$/)
-        // La case ne prend pas le style des champs texte (règle générale des input).
-        const size = await box.evaluate((el) => el.getBoundingClientRect().width)
-        assert.ok(size < 30, `case de ${size} px`)
-        const rect = await page.locator('.app__onboarding-reports').evaluate((el) => {
+  test(`étape 566 : la carte est là dès l’écran de bienvenue (${width} px), sans cacher « Support » ni le formulaire, et reste pendant l’installation`, options, async () => {
+    await withPage("window.__noProfile = true; window.__reportsState = { asked: false, enabled: false }", width, async (page) => {
+      const card = page.locator('.error-reports-prompt')
+      await card.waitFor()
+      assert.equal(await page.locator('.app__onboarding-reports').count(), 0, 'plus de petite case à rater')
+      const box = (selector) =>
+        page.locator(selector).first().evaluate((el) => {
           const r = el.getBoundingClientRect()
-          return { left: r.left, right: r.right, bottom: r.bottom }
+          return { left: r.left, right: r.right, top: r.top, bottom: r.bottom }
         })
-        assert.ok(rect.left >= 0 && rect.right <= width && rect.bottom <= 760, `case visible : ${JSON.stringify(rect)}`)
-        if (check) await box.check()
-        else await shot(page, `bienvenue-${width}.png`)
-        await page.fill('.app__onboarding input:not([type="checkbox"])', 'Léo')
-        await page.click('.app__onboarding button[type="submit"]')
-        await page.waitForFunction(() => window.__reports.length === 1)
-        assert.equal(await page.evaluate(() => window.__reports[0]), check)
-      })
-    }
+      const overlap = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
+      const cardBox = await box('.error-reports-prompt')
+      assert.ok(cardBox.left >= 0 && cardBox.right <= width && cardBox.bottom <= 760, `carte visible : ${JSON.stringify(cardBox)}`)
+      for (const selector of ['.setup-support', '.app__onboarding button[type="submit"]', '.app__onboarding input', '.app__onboarding-language select']) {
+        assert.ok(!overlap(cardBox, await box(selector)), `la carte cache ${selector}`)
+      }
+      // « Support » reste cliquable : c'est bien lui qui est sous le pointeur en son centre.
+      const supportOnTop = async () =>
+        page.locator('.setup-support').evaluate((el) => {
+          const r = el.getBoundingClientRect()
+          const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); window.__hit = `${hit?.className} ${JSON.stringify(r)} ${getComputedStyle(el).position} ${getComputedStyle(el).zIndex}`; return r.width > 0 && el.contains(hit)
+        })
+      assert.equal(await supportOnTop(), true, '« Support » caché ' + await page.evaluate(() => window.__hit))
+      await shot(page, `bienvenue-${width}.png`)
+      // Le prénom donné sans répondre : rien n'est noté, la carte reste sur l'écran suivant (préparation des modèles).
+      await page.fill('.app__onboarding input', 'Léo')
+      await page.click('.app__onboarding button[type="submit"]')
+      await page.waitForSelector('.capacity-scan')
+      assert.equal(JSON.stringify(await page.evaluate(() => window.__reports)), '[]', 'aucun choix supposé')
+      await card.waitFor()
+      const onSetup = await box('.error-reports-prompt')
+      assert.ok(!overlap(onSetup, await box('.setup-support')), 'la carte cache « Support » pendant l’installation')
+      assert.equal(await supportOnTop(), true, '« Support » caché pendant l’installation')
+      const footer = await box('.capacity-scan__footer button')
+      assert.ok(!overlap(onSetup, footer) && footer.bottom <= onSetup.top, `« Continuer » caché : ${JSON.stringify({ footer, onSetup })}`)
+      await shot(page, `installation-${width}.png`)
+      await page.getByRole('button', { name: 'Oui, envoyer' }).click()
+      await card.waitFor({ state: 'detached' })
+      assert.equal(JSON.stringify(await page.evaluate(() => window.__reports)), '[true]')
+    })
   })
 
   test(`étape 527 : installation déjà faite (${width} px) — la carte pose la question une fois, puis disparaît`, options, async () => {

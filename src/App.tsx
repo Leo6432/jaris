@@ -29,7 +29,7 @@ import ChangelogPanel from './components/ChangelogPanel'
 import { LATEST_CHANGELOG_VERSION } from './lib/changelog'
 import { t, tn, useLanguage } from '@/lib/i18n'
 import { ipcErrorMessage } from '@/lib/ipcError'
-import { ICON_SUPPORT, PRIVACY_URL, SUPPORT_URL } from '@/lib/support'
+import { ICON_SUPPORT, SUPPORT_URL } from '@/lib/support'
 import SetupSupport from './components/SetupSupport'
 import ErrorReportsPrompt from './components/ErrorReportsPrompt'
 import type { MessageKey } from '../shared/i18n'
@@ -235,9 +235,6 @@ export default function App(): JSX.Element {
   const [actionError, setActionError] = useState<string | null>(null)
   // Premier écran : prénom ou langue non enregistrés — dit sous le formulaire, au lieu d'un bouton muet.
   const [onboardingError, setOnboardingError] = useState<string | null>(null)
-  // Étape 527 : rapports d'erreurs anonymes — une case sur l'écran de bienvenue, décochée (l'accord se donne, il ne se
-  // suppose pas). Les installations déjà faites ont la question une fois, sur la carte ErrorReportsPrompt.
-  const [reportsChecked, setReportsChecked] = useState(false)
   const [newModels, setNewModels] = useState<string[]>([])
   // Étape 252 : ce que Jaris fait pendant une demande vocale (« Je réfléchis… 12 s »), `null` hors demande.
   const [voiceActivity, setVoiceActivity] = useState<string | null>(null)
@@ -478,8 +475,6 @@ export default function App(): JSX.Element {
     const name = nameInput.trim()
     if (!name) return
     setOnboardingError(null)
-    // Oui comme non : la réponse est notée, la question ne reviendra pas (carte ErrorReportsPrompt).
-    void window.jaris.setErrorReports(reportsChecked).catch(() => {})
     window.jaris
       .saveProfile({ name })
       .then(() => {
@@ -680,11 +675,13 @@ export default function App(): JSX.Element {
           <TitleBar />
           <div className="app-shell__setup">{screen}</div>
           <SetupSupport />
+          <ErrorReportsPrompt setup />
         </div>
       ) : (
         <>
           {screen}
           <SetupSupport />
+          <ErrorReportsPrompt setup />
         </>
       )
 
@@ -726,15 +723,6 @@ export default function App(): JSX.Element {
                   </option>
                 ))}
               </select>
-            </label>
-            <label className="app__onboarding-reports">
-              <input type="checkbox" checked={reportsChecked} onChange={(event) => setReportsChecked(event.target.checked)} />
-              <span>
-                {t('errorReports.onboarding')}{' '}
-                <a href={PRIVACY_URL} target="_blank" rel="noreferrer">
-                  {t('errorReports.privacy')}
-                </a>
-              </span>
             </label>
             {onboardingError && (
               <p className="options-menu__error" role="alert">

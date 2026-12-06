@@ -2,7 +2,7 @@ import { app, clipboard, dialog, ipcMain, nativeImage, nativeTheme, safeStorage,
 // Étape 143 : EN PREMIER — redirige le dossier interne de Chromium et les données vers le dossier de Jaris
 // (installé sur D, ou déplacé) avant que quoi que ce soit ne calcule un chemin ou ne prenne le verrou d'instance.
 import { PHONE_TUNNEL_DIR, cleanupStaleChromiumData, getMissingStorageRoot } from './services/storageRoot'
-import { readErrorReportsState, setErrorReports, startErrorReports } from './services/errorReports'
+import { readErrorReportsState, reportRendererGone, reportSetupFailure, setErrorReports, startErrorReports } from './services/errorReports'
 import { isImageQuality, pickImageModel } from '../shared/imageModel'
 import { PILOT_MODEL, PILOT_MODEL_LABEL, pickPilotModel } from '../shared/pilotModel'
 import {
@@ -178,6 +178,7 @@ import { isSameDocument, isWebUrl } from './services/navigationGuard'
 import { isSearchContents, searchWebDetailed } from './services/webSearch'
 import { readWebPage } from './services/webPage'
 import { checkAppRuntime, isAppCheckContents } from './services/appRuntimeCheck'
+import { createRendererRecovery } from './services/rendererRecovery'
 import {
   listLocalFolderFiles,
   localFolderPreviewEntry,
@@ -1779,6 +1780,27 @@ app.on('browser-window-blur', syncWakeShortcutSoon)
 // l'interface ; un lien ouvert depuis une page partait au système quel que soit son protocole (file:, programme…).
 // Ici pour TOUTES les fenêtres (principale, widget, démarrage), y compris celles créées plus tard.
 app.on('web-contents-created', (_event, contents) => {
+  // Étape 565 (Léo : « ça bloque ou ça fait écran noir », Sentry : renderer « crashed ») : une page de Jaris qui plante
+  // est rechargée au lieu de rester noire, et le plantage est noté (raison, code de Windows, écran ouvert). Jamais une
+  // page de recherche cachée ni une application vérifiée en cachette (elles ont leurs propres règles).
+  const recover = createRendererRecovery({
+    now: () => Date.now(),
+    reload: () => {
+      if (!contents.isDestroyed()) contents.reload()
+    },
+    report: (info) => {
+      const page = /[?&]mode=([a-z-]+)/.exec(contents.getURL())?.[1] ?? 'autre'
+      console.error(`[jaris] La page « ${page} » a planté (${info.reason}, code ${info.exitCode}, écran ${activeMode}) : ${info.outcome}`)
+      reportRendererGone({ ...info, screen: activeMode, page })
+    },
+    giveUp: () => {
+      if (Notification.isSupported()) new Notification({ title: 'Jaris', body: t('main.rendererCrashLoop') }).show()
+    }
+  })
+  contents.on('render-process-gone', (_goneEvent, details) => {
+    if (contents.getType() !== 'window' || isSearchContents(contents.id) || isAppCheckContents(contents.id)) return
+    recover(details)
+  })
   contents.on('will-navigate', (event, url) => {
     // Étape 561 : la page d'une application vérifiée en cachette (appRuntimeCheck.ts) ne sort jamais, même vers le
     // navigateur de Léo — un clic de la vérification sur un lien ne doit rien ouvrir.
@@ -2238,7 +2260,11 @@ app.whenReady().then(async () => {
       broadcast(IPC_CHANNELS.log, message)
       broadcast(IPC_CHANNELS.runtimeSetupProgress, { step: 'ollama', message })
     }, stopOllamaCompletely)
-    const status = await runFirstRunSetup((progress) => broadcast(IPC_CHANNELS.runtimeSetupProgress, progress))
+    const status = await runFirstRunSetup((progress) => {
+      // Étape 566 : un échec d'installation part aussi dans les rapports d'erreurs (avec l'accord de Léo).
+      if (progress.failed) reportSetupFailure(progress.step, progress.message)
+      broadcast(IPC_CHANNELS.runtimeSetupProgress, progress)
+    })
     // Le pipeline vocal a déjà tenté de démarrer au lancement de Jaris (voir plus bas), forcément en
     // échec sur une machine où Python n'était pas encore installé. Sans ce redémarrage, la voix resterait
     // morte jusqu'à ce que l'utilisateur pense à quitter et relancer Jaris — alors qu'il vient
@@ -2391,6 +2417,15 @@ app.whenReady().then(async () => {
     const onLine = (line: string): void => event.sender.send(IPC_CHANNELS.modelBenchmarkLine, line)
     // Ollama peut s'être arrêté depuis le démarrage de Jaris (ou ne pas avoir encore fini de démarrer) : relancé
     // ici plutôt que de télécharger vers un serveur absent (« fetch failed », Léo sur un autre PC).
+    // Étape 566 : un échec de la préparation des modèles part aussi dans les rapports d'erreurs (avec l'accord).
+    try {
+      return await prepareModels(onLine, event)
+    } catch (err) {
+      reportSetupFailure('models', err instanceof Error ? err.message : String(err))
+      throw err
+    }
+  })
+  async function prepareModels(onLine: (line: string) => void, event: Electron.IpcMainInvokeEvent): Promise<CapacityScanResult> {
     await ensureOllamaRunning(onLine)
     // Étape 564 : APRÈS la tentative de démarrage (un Ollama de Windows éteint est relancé, pas remplacé) — un Ollama
     // dont l'installation a échoué au premier lancement (disque plein…) est réinstallé, au lieu de « Ollama n'est pas
@@ -2403,7 +2438,7 @@ app.whenReady().then(async () => {
       // Barre de progression de l'écran de configuration (octets reçus / taille du modèle).
       (progress) => event.sender.send(IPC_CHANNELS.modelPullProgress, progress)
     )
-  })
+  }
 
   // Mode Chat (étape 30) : même Jaris, mêmes outils, sans synthèse vocale. Un rappel programmé par écrit
   // est quand même annoncé à voix haute par le pipeline vocal, comme un rappel programmé à la voix.

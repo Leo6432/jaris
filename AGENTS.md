@@ -18,7 +18,7 @@ conversations, blocs interactifs `jaris-ui`), Code (application HTML générée 
 dépôt GitHub), Image (Z-Image-Turbo, niveaux Q2 à Q8 selon la carte), Vidéo (FastWan 2.2), Classement (notes et vitesses des modèles). Plus : Cerveau
 (notes de mémoire), widget flottant (repli de la fenêtre), Options, accès depuis le téléphone.
 **Où c'est dans le code**
-- Main Electron : `electron/main.ts` (fenêtres, widget, IPC, démarrage) ; canaux et types partagés : `shared/ipc.ts`,
+- Main Electron : `electron/main.ts` (fenêtres, widget, IPC, démarrage ; page plantée rechargée : `rendererRecovery.ts`) ; canaux et types partagés : `shared/ipc.ts`,
   `electron/preload.ts`, `src/global.d.ts` (les trois à garder synchronisés).
 - Conversation (voix, Chat, téléphone) : `assistant.ts` (`converse()`, relances, raccourcis), `tools.ts`
   (outils), `systemPrompt.ts`, `chatSession.ts`, `conversationStore.ts`, `memoryExtractor.ts`, `requestJournal.ts`.

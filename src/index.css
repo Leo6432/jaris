@@ -4274,29 +4274,30 @@ textarea::placeholder {
   font-weight: 500;
 }
 
-/* Étape 527 : la case des rapports d'erreurs anonymes, aussi discrète que le choix de la langue. */
-.app__onboarding-reports {
+/* Étape 566 : pendant l'installation, la carte des rapports d'erreurs est dans une bande en bas de la fenêtre, qui prend sa
+   place dans la colonne (l'écran défile au-dessus) : jamais par-dessus « Commencer » ou « Continuer », jamais sur le lien
+   « Support » (qui reste dans la marge du bas). Sans barre de titre (hors Windows), la bande est posée dans le coin. */
+.error-reports-prompt-bar {
+  position: fixed;
+  right: 0;
+  bottom: 40px;
+  z-index: 60;
   display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  max-width: 360px;
-  margin-top: 4px;
-  font-size: 12px;
-  line-height: 1.4;
-  text-align: left;
-  color: var(--hud-text-dim);
-  cursor: pointer;
+  justify-content: flex-end;
+  padding: 0 20px;
 }
 
-.app__onboarding-reports input {
+.app-shell--setup > .error-reports-prompt-bar {
+  position: static;
+  /* Sous le lien « Support » (fixe, z-index 20), qui reste cliquable dans la marge du bas. */
+  z-index: 0;
   flex: 0 0 auto;
-  margin: 2px 0 0;
-  accent-color: var(--hud-text);
+  padding: 8px 20px 48px;
+  background: var(--hud-bg);
 }
 
-.app__onboarding-reports a {
-  color: var(--hud-text-dim);
-  text-decoration: underline;
+.error-reports-prompt--setup {
+  position: static;
 }
 
 .app__onboarding-language select {

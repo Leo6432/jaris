@@ -54,12 +54,13 @@ test('étape 527 : tout ce que Sentry collecte par défaut est coupé — surtou
 })
 
 function loadMain(dir) {
-  const calls = { init: [], close: 0 }
+  const calls = { init: [], close: 0, messages: [] }
   const atomicFile = loadTsModule('electron/services/atomicFile.ts', { fs: nodeRequire('fs'), 'fs/promises': nodeRequire('fs/promises'), path: nodeRequire('path') })
   const mod = loadTsModule('electron/services/errorReports.ts', {
     electron: { app: { getVersion: () => '0.79.0' } },
     '@sentry/electron/main': {
       init: (options) => calls.init.push(options),
+      captureMessage: (message, context) => calls.messages.push({ message, context }),
       close: async () => {
         calls.close++
         return true
@@ -118,4 +119,26 @@ test('étape 527 : démarré avant les fenêtres, dans la seule instance de Jari
   assert.match(renderer, /hint\.attachments = \[\]/)
   const storage = readFileSync(new URL('../electron/services/storageRoot.ts', import.meta.url), 'utf8')
   assert.ok(storage.includes("'rapports-erreurs.json'"))
+})
+
+test('étapes 565-566 : un échec d’installation et une page plantée partent seulement avec l’accord, avec l’étape et le code', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'jaris-rapports-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const { mod, calls } = loadMain(dir)
+  mod.reportSetupFailure('ollama', 'Pas assez de place sur le disque C:')
+  mod.reportRendererGone({ reason: 'crashed', exitCode: '0xC0000005', screen: 'voice', page: 'full', outcome: 'reloaded' })
+  assert.equal(calls.messages.length, 0, 'sans « oui », rien ne part')
+  await mod.setErrorReports(true)
+  mod.reportSetupFailure('ollama', 'Pas assez de place sur le disque C: pour installer Ollama : il faut 2,6 Go de libre, il reste 1,5 Go.')
+  mod.reportRendererGone({ reason: 'crashed', exitCode: '0xC0000005', screen: 'voice', page: 'full', outcome: 'reloaded' })
+  assert.equal(calls.messages.length, 2)
+  const [setup, gone] = calls.messages
+  assert.match(setup.message, /^Installation \(ollama\) : Pas assez de place/)
+  assert.equal(setup.context.tags['jaris.setup_step'], 'ollama')
+  assert.equal(JSON.stringify(setup.context.fingerprint), JSON.stringify(['jaris-setup-failure', 'ollama']), 'regroupé par étape')
+  assert.equal(gone.context.tags['renderer.exit_code'], '0xC0000005')
+  assert.equal(gone.context.tags['jaris.screen'], 'voice')
+  // Le message passe par le même nettoyage que le reste (beforeSend) : jamais le nom d'utilisateur.
+  const cleaned = calls.init[0].beforeSend({ message: 'Installation (ollama) : C:\\Users\\Léo\\Jaris plein' }, { attachments: [] })
+  assert.doesNotMatch(cleaned.message, /Léo/)
 })
