@@ -7,6 +7,7 @@ import { join } from 'path'
 import { downloadToFile, type DownloadProgress } from './download'
 import { countOllamaModels } from './ollamaModelsVariable'
 import { jarisLocalDir } from './jarisLocalDir'
+import { checkRoomToUnpack, describeUnpackFailure, type UnpackMessages } from './unpackSpace'
 import { t } from '../../shared/i18n'
 
 /**
@@ -212,6 +213,15 @@ export interface EngineInstallDeps {
   /** Tests : le renommage final et ses délais d'essai (antivirus), voir renameWithRetries. */
   move?: (from: string, to: string) => Promise<void>
   renameDelays?: number[]
+  /** Tests : place libre du disque et taille décompressée du paquet (étape 564, voir unpackSpace.ts). */
+  freeBytes?: (path: string) => Promise<number | null>
+  unpackedBytes?: (zip: string) => Promise<number | null>
+}
+
+const OLLAMA_UNPACK: UnpackMessages = {
+  diskFull: 'ollamaEngine.diskFull',
+  writeRefused: 'ollamaEngine.writeRefused',
+  failed: 'ollamaEngine.unzipFailed'
 }
 
 const defaultInstallDeps: EngineInstallDeps = {
@@ -260,10 +270,13 @@ export async function installEngineVersion(
     onProgress({ phase: 'extract' })
     await rm(staging, { recursive: true, force: true })
     await mkdir(staging, { recursive: true })
+    // Étape 564 : la place est mesurée AVANT (2,4 Go décompressés pour 1,7 Go de paquet) ; un échec de tar.exe est dit
+    // en une phrase (disque plein, antivirus), jamais par son mur d'erreurs.
+    const room = await checkRoomToUnpack(zip, staging, OLLAMA_UNPACK, { free: deps.freeBytes, unpacked: deps.unpackedBytes })
     try {
       await deps.extract(zip, staging)
     } catch (err) {
-      throw new Error(t('ollamaEngine.unzipFailed', { error: err instanceof Error ? err.message : String(err) }))
+      throw await describeUnpackFailure(err, staging, room, OLLAMA_UNPACK, { free: deps.freeBytes, folder: root })
     }
     const exeDir = await findExeDir(staging)
     if (!exeDir) throw new Error(t('ollamaEngine.noExe'))

@@ -24,7 +24,8 @@ dépôt GitHub), Image (Z-Image-Turbo, niveaux Q2 à Q8 selon la carte), Vidéo 
   (outils), `systemPrompt.ts`, `chatSession.ts`, `conversationStore.ts`, `memoryExtractor.ts`, `requestJournal.ts`.
 - Voix : `voicePipeline.ts` + sidecars Python `python/voice_server.py` (Parakeet v3 en RAM, mot « Jaris » confirmé
   par la transcription, `wake_confirmation.py`) et `tts_server.py` (Supertonic) ; `transcriptCorrector.ts`.
-- Ollama : Jaris a SON Ollama (`ollamaEngine.ts`, port 11435) ; appels dans `ollama.ts`. Choix des modèles par rôle
+- Ollama : Jaris a SON Ollama (`ollamaEngine.ts`, port 11435 ; place vérifiée avant décompression : `unpackSpace.ts`) ;
+  appels dans `ollama.ts`. Choix des modèles par rôle
   (Faible/Moyen/Élevé, Vision, Code, Image, Vidéo, pilotage) : `hardwareScan.ts`, scores dans
   `shared/modelScores.ts` (notes d'Artificial Analysis), vitesses `shared/publishedSpeeds.ts`, tests des modèles `scripts/benchmark-*.mjs`.
 - Web : `webSearch.ts` (DuckDuckGo puis Startpage dans une fenêtre cachée, plus de Docker), `webPage.ts`.

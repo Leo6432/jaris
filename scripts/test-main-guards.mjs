@@ -155,3 +155,14 @@ test('étape 554 : une note du Bloc-notes s’écrit dans un dossier temporaire 
   assert.match(notepad, /flag: 'wx', mode: 0o600/)
   assert.doesNotMatch(notepad, /'jaris-notes'/)
 })
+
+test('étape 564 : l’écran des modèles réinstalle Ollama manquant, APRÈS avoir tenté de démarrer celui de Windows', () => {
+  const at = main.indexOf('ipcMain.handle(IPC_CHANNELS.runQuickSetup')
+  assert.ok(at > -1, 'handler absent')
+  const handler = main.slice(at, main.indexOf('\n  })\n', at))
+  const running = handler.indexOf('await ensureOllamaRunning(onLine)')
+  const installed = handler.indexOf('await ensureOllamaInstalled(onLine)')
+  assert.ok(running > -1 && installed > -1, 'les deux étapes doivent être là')
+  assert.ok(running < installed, 'un Ollama de Windows éteint est relancé, jamais remplacé par 1,7 Go de téléchargement')
+  assert.ok(installed < handler.indexOf('runQuickSetup('), 'Ollama installé avant de choisir et télécharger les modèles')
+})

@@ -258,6 +258,24 @@ export async function installOllamaSilently(onProgress: (message: string, percen
   }
 }
 
+/**
+ * Étape 564 : l'installation d'Ollama a échoué au premier lancement (disque plein chez un utilisateur du Store), puis
+ * « Passer » mène à l'écran des modèles, dont « Continuer » disait « Ollama n'est pas lancé : redémarre ton PC » — faux,
+ * il n'est pas installé. Ici, sous Windows, sans l'Ollama de Jaris ni un Ollama de Windows qui répond, l'installation est
+ * relancée ; son échec remonte avec sa vraie raison.
+ */
+export async function ensureOllamaInstalled(onLine: (line: string) => void): Promise<void> {
+  if (process.platform !== 'win32') return
+  if (await isOllamaInstalled()) return
+  if (await isUp(`${WINDOWS_OLLAMA_HOST}/api/tags`)) return
+  let last = ''
+  const installed = await installOllamaSilently((message) => {
+    last = message
+    onLine(message)
+  })
+  if (!installed) throw new Error(t('setup.run.ollamaFailed', { detail: last || t('setup.run.ollamaRetry') }))
+}
+
 /** Résultat du bouton « Mettre à jour » / « Installer » d'Options. */
 export interface OllamaUpdateResult {
   success: boolean

@@ -11,6 +11,7 @@ import test from 'node:test'
 import vm from 'node:vm'
 import ts from 'typescript'
 import { jarisLocalDirFor } from './jaris-local-dir-fake.mjs'
+import { unpackSpaceFor } from './unpack-space-fake.mjs'
 
 /**
  * Mode Vidéo (étape 203 : Wan 2.2 TI2V 5B avec le même moteur que les images, stable-diffusion.cpp).
@@ -107,6 +108,7 @@ function loadVideo({ vramGb = 8, ramGb = 32, platform = 'win32', holdEngine = fa
   const contents = new Map()
   const common = {
     child_process: fakeChildProcess,
+    './unpackSpace': unpackSpaceFor(),
     './dataLocation': { getDataRoot: () => dataRoot },
     '../config': { runWithLocalOllama: (fn) => fn() }, './ollama': {
       unloadOllamaModels: async () => {

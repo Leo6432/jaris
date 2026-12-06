@@ -42,6 +42,7 @@ import { basename, extname, join } from 'path'
 import { copyFile, mkdtemp, readFile, rm, writeFile } from 'fs/promises'
 import { decodePngDataUrl, defaultImageFileName, withPngExtension } from './services/imageSave'
 import {
+  ensureOllamaInstalled,
   ensureOllamaRunning,
   getOllamaVersionStatus,
   getLocalOllamaVersion,
@@ -2391,6 +2392,10 @@ app.whenReady().then(async () => {
     // Ollama peut s'être arrêté depuis le démarrage de Jaris (ou ne pas avoir encore fini de démarrer) : relancé
     // ici plutôt que de télécharger vers un serveur absent (« fetch failed », Léo sur un autre PC).
     await ensureOllamaRunning(onLine)
+    // Étape 564 : APRÈS la tentative de démarrage (un Ollama de Windows éteint est relancé, pas remplacé) — un Ollama
+    // dont l'installation a échoué au premier lancement (disque plein…) est réinstallé, au lieu de « Ollama n'est pas
+    // lancé : redémarre ton PC ».
+    await ensureOllamaInstalled(onLine)
     // Étape 346 : la version d'Ollama compte dans le choix (étape 312) — relue AVANT de choisir, jamais devinée.
     await refreshLocalOllamaVersion()
     return runQuickSetup(

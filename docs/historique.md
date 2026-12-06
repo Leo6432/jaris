@@ -14402,3 +14402,41 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
     dossiers choisis, disque entier refusé, agent sur un dossier), `test-repo-agent-tools.mjs` (vérification à chaque
     écriture, résumé de la mémoire — mordent tous deux), `test-github-ui.mjs` (Ouvrir un dossier : nom, pas de branche,
     rien envoyé sur GitHub, Annuler, titre « dans ce dossier »). Capture 760 px.
+  - **2ᵉ manche du match (5-6/12, machine laissée tranquille pendant la partie)** : Jaris 3/4 (somme 231 s, slug 826 s,
+    panier 101 s ; texte raté, mêmes espaces doubles collés), OpenCode 2/4 (somme 356 s, panier 465 s ; slug raté :
+    « école » devient « acole », texte raté). Sur les deux manches : Jaris 6/8, OpenCode 5/8 (égalité, à une tâche près),
+    Jaris ~1,7× plus rapide à chaque tâche.
+
+- **Étape 564 (v0.97.1), installation d'Ollama sur un disque plein (Léo : « une personne m'envoie ça », deux photos
+  d'écran d'un utilisateur de la version Microsoft Store)** :
+  - Symptôme : à l'installation, un mur de texte rouge, une ligne par fichier (`lib/ollama/cuda_v13/nvrtc64_130_0.dll:
+    Can't create '\\?\C:\Users\…\ollama-engine\versions\0.40.21.partial\…'`, `ggml-base.dll: Write failed`…), puis, après
+    « Passer », à l'écran des modèles : « Jaris n'arrive pas à joindre Ollama (http://127.0.0.1:11434) : il n'est pas
+    lancé. Redémarre Jaris ; si ça continue, redémarre ton PC. » — conseil faux : Ollama n'était pas installé.
+  - **Cause mesurée, pas devinée** : le répertoire central du paquet `ollama-windows-amd64.zip` 0.40.21 (lu à distance par
+    requêtes partielles, sans télécharger 1,7 Go) donne 80 fichiers et 2,4 Go décompressés, dans l'ordre : cuda_v12
+    (1,28 Go) puis cuda_v13 (0,99 Go), puis les petites bibliothèques. Les erreurs commencent au milieu de cuda_v13, après
+    ~2 Go écrits, et touchent TOUS les fichiers suivants, même un texte (`GO_LICENSE`) : un disque plein (le paquet de
+    1,7 Go reste à côté pendant la décompression : ~4,2 Go nécessaires en tout). Un antivirus bloquerait des fichiers
+    précis dès le début. Non vérifié sur le PC de l'utilisateur (Léo peut lui demander la place libre sur C:).
+  - **Correctif** (`unpackSpace.ts`, utilisé par `ollamaEngine.ts` ET `imageGenerator.ts`, même chemin tar.exe) :
+    - avant de décompresser : taille décompressée lue dans le répertoire central du .zip (zip64 compris ; une « fin
+      d'archive » écrite dans le commentaire n'est pas prise pour la vraie), plus 200 Mo de marge, comparée à la place
+      libre (`freeBytes`) : « Pas assez de place sur le disque C: pour installer Ollama : il faut 2,6 Go de libre, il
+      reste 1,5 Go. Fais de la place (jeux ou programmes inutilisés, corbeille), puis réessaie. » Le paquet vérifié est
+      gardé (pas de nouveau téléchargement après avoir fait de la place). Une mesure impossible ne bloque jamais ;
+    - échec de tar.exe : place relue juste après (les fichiers écrits sont encore là) ; moins de 512 Mo = disque plein
+      (même phrase) ; sinon « Can't create / Write failed / accès refusé » = « Windows a refusé d'écrire les fichiers
+      d'Ollama dans <dossier du moteur>, très souvent à cause de l'antivirus… Détail : <première ligne, sans le chemin
+      complet> » ; sinon la première ligne de l'erreur. Jamais le mur, jamais un chiffre inventé ;
+    - écran des modèles (`runQuickSetup`) : après la tentative de démarrage (un Ollama de Windows éteint est relancé, pas
+      remplacé), `ensureOllamaInstalled` relance l'installation d'Ollama s'il manque, avec son avancement ; son échec
+      remonte avec la vraie raison (« Ollama n'a pas pu s'installer. Pas assez de place… »).
+  - Non traité ici : l'installation de Python (PyTorch, plusieurs Go) sur un disque plein garde ses messages actuels.
+  - Tests : `test-unpack-space.mjs` (vrais .zip construits octet par octet, normal/zip64/commentaire piégé/tronqué ; les
+    deux phrases avec la vraie sortie de tar.exe de la capture ; installation bloquée AVANT tar.exe, paquet gardé),
+    `test-ollama-update-progress.mjs` (refus d'écrire : une phrase courte qui nomme le dossier ; écran des modèles :
+    réinstallation, échec avec sa raison, Ollama de Windows qui répond jamais remplacé), `test-main-guards.mjs` (ordre
+    démarrage → réinstallation → choix des modèles). Les deux premiers mordent (ancien comportement remis : ils
+    échouent). Faux module partagé `scripts/unpack-space-fake.mjs` pour les tests qui chargent ollamaEngine.ts ou
+    imageGenerator.ts.

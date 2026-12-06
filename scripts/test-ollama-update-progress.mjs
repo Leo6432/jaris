@@ -11,6 +11,7 @@ import test from 'node:test'
 import vm from 'node:vm'
 import ts from 'typescript'
 import { jarisLocalDirFor } from './jaris-local-dir-fake.mjs'
+import { unpackSpaceFor } from './unpack-space-fake.mjs'
 
 /**
  * Étape 336 — l'Ollama de Jaris (ollamaEngine.ts) et le bouton d'Options qui l'installe ou le met à jour
@@ -71,7 +72,7 @@ const sha = (text) => createHash('sha256').update(text).digest('hex')
  * La fausse machine : `running` est la version d'Ollama qui répond sur le port de Jaris, `broken` les versions qui
  * ne démarrent jamais, `latest` la dernière publiée sur GitHub.
  */
-function setupMachine({ latest = '0.40.5', installed = null, broken = [], corrupt = false } = {}) {
+function setupMachine({ latest = '0.40.5', installed = null, broken = [], corrupt = false, windowsOllama = false, tarError = null, free = undefined } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'jaris-ollama-engine-'))
   const localAppData = join(root, 'local')
   const machine = { root, localAppData, latest, broken, running: null, downloads: [], spawns: [], host: 'http://127.0.0.1:11434' }
@@ -87,6 +88,8 @@ function setupMachine({ latest = '0.40.5', installed = null, broken = [], corrup
 
   machine.fetch = async (url) => {
     url = String(url)
+    // Étape 564 : un Ollama de Windows qui répond (installé à part, avant celui de Jaris).
+    if (windowsOllama && url.startsWith('http://127.0.0.1:11434')) return { ok: true, json: async () => ({ models: [] }) }
     if (url.startsWith(engineUrl)) {
       if (!machine.running) throw new Error('connexion refusée')
       if (url.endsWith('/api/version')) return { ok: true, json: async () => ({ version: machine.running }) }
@@ -106,6 +109,8 @@ function setupMachine({ latest = '0.40.5', installed = null, broken = [], corrup
 
   const childProcess = {
     execFile: (_file, args, _opts, cb) => {
+      // Étape 564 : tar.exe qui échoue (disque plein, antivirus) avec sa vraie sortie, une ligne par fichier.
+      if (tarError) return cb(new Error(tarError))
       // tar.exe -xf <zip> -C <dossier> : le paquet contient ollama.exe à sa racine.
       const zip = args[1]
       const destination = args[3]
@@ -166,6 +171,7 @@ function setupMachine({ latest = '0.40.5', installed = null, broken = [], corrup
       }
     }
     if (id === './ollamaModelsVariable') return { countOllamaModels: async () => 0 }
+    if (id === './unpackSpace') return unpackSpaceFor(free)
     if (id === 'os') return { homedir: () => join(root, 'home') }
     if (id === 'fs') return nodeFs
     if (id === 'fs/promises') return fsPromises
@@ -308,4 +314,49 @@ test('aucun téléchargement du dépôt ne se fait en silence', () => {
   assert.ok(appels.length >= 3, `motif de détection des téléchargements en panne : ${appels.length} appel(s)`)
   const muets = appels.filter((appel) => !appel.args.includes('onProgress')).map((appel) => appel.fichier)
   assert.deepEqual(muets, [], `téléchargement(s) sans le moindre signe de vie : ${muets.join(', ')}`)
+})
+
+// Étape 564 (Léo, capture d'un utilisateur du Store) : la sortie de tar.exe telle qu'elle s'affichait, une ligne par fichier.
+const TAR_WALL = [
+  'Command failed: C:\\Windows\\System32\\tar.exe -xf C:\\Users\\Vuk\\Jaris\\ollama-engine\\download\\ollama-0.40.5.zip -C C:\\Users\\Vuk\\Jaris\\ollama-engine\\versions\\0.40.5.partial',
+  ...Array.from({ length: 40 }, (_, i) => `tar.exe: lib/ollama/ggml-cpu-${i}.dll: Can't create '\\\\?\\C:\\Users\\Vuk\\Jaris\\ollama-engine\\versions\\0.40.5.partial\\lib\\ollama\\ggml-cpu-${i}.dll'`),
+  'tar.exe: lib/ollama/ggml-base.dll: Write failed',
+  'tar.exe: Error exit delayed from previous errors.'
+].join('\n')
+
+test('étape 564 : Windows refuse d’écrire (place libre) → une phrase qui nomme le dossier et l’antivirus, jamais le mur de tar.exe', async () => {
+  const { machine, services } = setupMachine({ latest: '0.40.5', tarError: TAR_WALL, free: async () => 40 * 1024 ** 3 })
+  const messages = []
+  assert.equal(await services.installOllamaSilently((message) => messages.push(message)), false)
+  const shown = messages.at(-1)
+  assert.match(shown, /Windows a refusé d'écrire les fichiers d'Ollama dans .*ollama-engine, très souvent à cause de l'antivirus/)
+  assert.doesNotMatch(shown, /Command failed|partial/)
+  assert.ok(shown.length < 500, `message trop long (${shown.length} caractères) : ${shown}`)
+  assert.match(shown, /Détail : lib\/ollama\/ggml-cpu-0\.dll: Can't create$/, 'une seule ligne de détail, sans le chemin complet')
+  assert.ok(existsSync(join(machine.engineDir, 'download', 'ollama-0.40.5.zip')), 'le paquet vérifié est gardé pour le prochain essai')
+  assert.deepEqual(machine.versions(), [], 'rien de décompressé à moitié ne reste')
+  machine.cleanup()
+})
+
+test('étape 564 : écran des modèles sans Ollama (installation ratée au premier lancement) → réinstallé, pas « redémarre ton PC »', async () => {
+  const { machine, services } = setupMachine({ latest: '0.40.5' })
+  const lines = []
+  await services.ensureOllamaInstalled((line) => lines.push(line))
+  assert.equal(await services.isOllamaInstalled(), true)
+  assert.equal(machine.running, '0.40.5')
+  assert.ok(lines.some((line) => /1610612736 o/.test(line)), `avancement absent : ${lines.join(' | ')}`)
+  // Déjà installé : rien n'est retéléchargé.
+  await services.ensureOllamaInstalled(() => {})
+  assert.equal(machine.downloads.length, 1)
+  machine.cleanup()
+})
+
+test('étape 564 : la réinstallation qui échoue remonte sa vraie raison ; un Ollama de Windows qui répond n’est pas remplacé', async () => {
+  const broken = setupMachine({ latest: '0.40.5', corrupt: true })
+  await assert.rejects(broken.services.ensureOllamaInstalled(() => {}), /Ollama n'a pas pu s'installer\. Le fichier d'Ollama 0\.40\.5 reçu ne correspond pas/)
+  broken.machine.cleanup()
+  const windows = setupMachine({ latest: '0.40.5', windowsOllama: true })
+  await windows.services.ensureOllamaInstalled(() => {})
+  assert.deepEqual(windows.machine.downloads, [])
+  windows.machine.cleanup()
 })

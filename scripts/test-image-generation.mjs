@@ -13,6 +13,7 @@ import { modelChoiceModule } from './load-model-choice.mjs'
 import { systemPromptModule } from './load-system-prompt.mjs'
 import { withI18n } from './i18n-test-module.mjs'
 import { jarisLocalDirFor } from './jaris-local-dir-fake.mjs'
+import { unpackSpaceFor } from './unpack-space-fake.mjs'
 
 /**
  * Génération d'images en local (étape 173 : stable-diffusion.cpp + FLUX.2 klein 4B ; étape 494 : Z-Image-Turbo, en
@@ -124,6 +125,7 @@ function loadGenerator({ corruptFile = null, engineExitCode = 0, engineOutput = 
   const contents = new Map()
   const modules = {
     child_process: fakeChildProcess,
+    './unpackSpace': unpackSpaceFor(),
     './dataLocation': { getDataRoot: () => dataRoot },
     '../config': { runWithLocalOllama: (fn) => fn() }, './ollama': {
       unloadOllamaModels: async () => {
