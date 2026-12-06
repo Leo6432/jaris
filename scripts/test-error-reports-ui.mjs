@@ -189,6 +189,16 @@ for (const width of [760, 1280]) {
     })
   })
 
+  test(`étape 567 : prénom déjà donné mais installation pas finie (${width} px) — l’écran du disque revient au lancement`, options, async () => {
+    // Le cas de l'utilisateur au disque C: plein : son prénom est enregistré, l'installation d'Ollama a échoué.
+    await withPage("window.__runtimeNotReady = true; window.__reportsState = { asked: true, enabled: false }", width, async (page) => {
+      await page.waitForSelector('.setup-disk')
+      assert.equal(await page.locator('.app__onboarding input').count(), 0, 'pas de nouveau prénom demandé')
+      await page.click('.setup-disk__continue')
+      await page.waitForSelector('.runtime-setup')
+    })
+  })
+
   test(`étape 527 : installation déjà faite (${width} px) — la carte pose la question une fois, puis disparaît`, options, async () => {
     await withPage("window.__reportsState = { asked: false, enabled: false }", width, async (page) => {
       const card = page.locator('.error-reports-prompt')
