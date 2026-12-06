@@ -141,7 +141,8 @@ python scripts/test-wake-confirmation.py   # mot d'activation
   tests existants avant de lancer la suite (sinon expirations muettes).
 - Vérifier qu'un test MORD : réintroduire le défaut, le test doit échouer pour la bonne raison.
 - La CI tourne sous Windows en CRLF : motifs avec `\r?$` (drapeau `m`), chemins via `path.join`, jamais un `/`
-  en dur ; `fileURLToPath`, jamais `.pathname`. Tester sur une copie CRLF (`git -c core.autocrlf=true
+  en dur ; `fileURLToPath`, jamais `.pathname`. Elle a un VRAI disque D: : jamais un chemin `X:\` réel dans un test
+  (simuler `existsSync` du disque). Tester sur une copie CRLF (`git -c core.autocrlf=true
   worktree add`).
 - Ne jamais passer un ElementHandle Playwright à `assert.equal` (bloque sans message) : comparer une valeur
   primitive. `vm.runInNewContext` casse `deepEqual` et `instanceof`.

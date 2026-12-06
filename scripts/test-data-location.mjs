@@ -126,8 +126,12 @@ test('étape 491 : version Microsoft Store — données dans le dossier de l’u
   fillUserData(userData)
   const home = join(root, 'Users', 'leo')
   mkdirSync(home, { recursive: true })
-  // Installé par le Store sur D : sans la règle, le dossier irait À CÔTÉ du programme, dans WindowsApps (lecture seule).
-  const { storageRoot, dataLocation, setPathCalls } = loadStorage(userData, { isPackaged: true, platform: 'win32', windowsStore: true, home, exe: 'D:\\WindowsApps\\Moulard.Jaris_0.69.3.0_x64__5g9va5hqem6jc\\app\\Jaris.exe' })
+  // Installé par le Store sur D : jamais À CÔTÉ du programme, dans WindowsApps (lecture seule). Le disque D: est SIMULÉ
+  // absent : la CI Windows a un vrai D:, où la règle de l'étape 567 créait D:\Jaris pour de vrai (et faussait le test
+  // suivant). La règle « Store sur D: → D:\Jaris » est vérifiée à part, sans toucher au disque (étape 567).
+  const realFs = nodeRequire('node:fs')
+  const noDriveD = { ...realFs, existsSync: (p) => (/^D:\\?$/i.test(p) ? false : realFs.existsSync(p)) }
+  const { storageRoot, dataLocation, setPathCalls } = loadStorage(userData, { isPackaged: true, platform: 'win32', windowsStore: true, home, exe: 'D:\\WindowsApps\\Moulard.Jaris_0.69.3.0_x64__5g9va5hqem6jc\\app\\Jaris.exe', storageModules: { fs: noDriveD } })
   const expected = join(home, 'Jaris')
   assert.equal(storageRoot.getStorageRoot(), expected)
   assert.ok(existsSync(expected), 'créé à la première ouverture')

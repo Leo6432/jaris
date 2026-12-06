@@ -14508,3 +14508,8 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
     `test-relocation.mjs` (Store : données déplacées, aucun installeur ; classique : le programme suit),
     `test-error-reports-ui.mjs` (prénom → écran du disque → installation ; place libre, « Changer de disque… » discret
     lance le Déplacer et affiche son message, « Continuer » jamais caché par la carte des rapports ; 760 et 1280 px).
+  - **CI Windows en échec au premier envoi** (2 tests, seulement sous Windows) : le test de l'étape 491 donnait un faux
+    chemin `D:\WindowsApps\…` ; la machine de la CI a un VRAI disque D:, la nouvelle règle y a donc créé `D:\Jaris` pour
+    de vrai, ce qui a aussi faussé le test suivant (son repère `D:\Jaris` n'était plus « effacé »). Défaut du test, pas de
+    Jaris : le disque D: y est maintenant simulé absent (la règle « D: présent » est vérifiée à part, sans disque réel).
+    Règle ajoutée à CLAUDE.md : jamais un chemin `X:\` réel dans un test.
