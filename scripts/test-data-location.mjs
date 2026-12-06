@@ -146,6 +146,27 @@ test('étape 491 : version Microsoft Store — données dans le dossier de l’u
   rmSync(otherRoot, { recursive: true, force: true })
 })
 
+test('étape 567 : version Store installée par Windows sur D: → tout sur D:\\Jaris ; profil déjà sur C: → gardé ; disque de Windows → dossier de l’utilisateur', () => {
+  const { storageRoot } = loadStorage(setupUserData().userData)
+  const home = 'C:\\Users\\vuk'
+  const exeD = 'D:\\WindowsApps\\Moulard.Jaris_0.98.0.0_x64__5g9va5hqem6jc\\app\\Jaris.exe'
+  const disks = (...present) => (path) => present.includes(path)
+  // Réglage de Windows « nouvelles applications sur D: » : Jaris le suit.
+  assert.equal(storageRoot.storeRootForInstall(home, exeD, 'C:', disks('D:\\')), 'D:\\Jaris')
+  // Réinstallation : un profil est déjà dans le dossier de l'utilisateur → jamais abandonné au profit d'un dossier vide.
+  const homeRoot = storageRoot.storeRootFor(home)
+  const profile = join(homeRoot, 'jaris-data', 'profile.json')
+  assert.equal(storageRoot.storeRootForInstall(home, exeD, 'C:', disks('D:\\', profile)), homeRoot)
+  // Seulement des restes d'un essai raté (pas de profil) : D: quand même.
+  assert.equal(storageRoot.storeRootForInstall(home, exeD, 'C:', disks('D:\\', homeRoot)), 'D:\\Jaris')
+  // Sur le disque de Windows (casse comprise), disque absent, chemin sans lettre : dossier de l'utilisateur.
+  const exeC = 'C:\\Program Files\\WindowsApps\\Moulard.Jaris\\app\\Jaris.exe'
+  assert.equal(storageRoot.storeRootForInstall(home, exeC, 'C:', disks('C:\\', 'D:\\')), homeRoot)
+  assert.equal(storageRoot.storeRootForInstall(home, exeD, 'd:', disks('D:\\')), homeRoot)
+  assert.equal(storageRoot.storeRootForInstall(home, exeD, 'C:', disks()), homeRoot)
+  assert.equal(storageRoot.storeRootForInstall(home, '\\\\serveur\\partage\\Jaris.exe', 'C:', () => true), homeRoot)
+})
+
 // Étape 496 (Léo : ancien Jaris désinstallé, son dossier D:\Jaris effacé, puis la version Store) : le repère resté dans
 // AppData désignait un dossier effacé sur un disque BRANCHÉ, et Jaris annonçait « disque D: débranché ».
 test('étape 496 : dossier effacé sur un disque présent ≠ disque débranché (seul le second bloque)', () => {
@@ -1257,8 +1278,9 @@ test('chaque fichier que Jaris écrit dans ses données suit « Déplacer », sa
   const known = {
     // copyDataTo lit le dossier entier pour le copier : n'y écrit rien à lui.
     'electron/services/dataLocation.ts': { uses: 1, writes: [] },
-    // Vérifie, mesure et affiche le dossier entier pendant « Déplacer » : n'y écrit rien.
-    'electron/services/relocation.ts': { uses: 3, writes: [] },
+    // Vérifie, mesure et affiche le dossier entier pendant « Déplacer » : n'y écrit rien. Étape 567 : mesure aussi la place
+    // libre de son disque (écran de bienvenue), sans rien y écrire.
+    'electron/services/relocation.ts': { uses: 4, writes: [] },
     // getJournalPath(root = getDataRoot()) puis join(root, 'journal-demandes.txt').
     'electron/services/requestJournal.ts': { uses: 1, writes: ['journal-demandes.txt'] },
     // removeLeftoverSearxng(getDataRoot()) et removeLeftoverTerminalBench(getDataRoot()) : effacent les anciens

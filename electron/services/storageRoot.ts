@@ -281,6 +281,23 @@ export function storeRootFor(home: string): string {
   return join(home, STORE_ROOT_NAME)
 }
 
+/**
+ * Étape 567 (Léo : « si l'utilisateur a mis D: dans les paramètres du Store, Jaris doit se fier à ce réglage et tout mettre
+ * sur D: ») : Windows peut installer les applications du Store sur un autre disque (Paramètres → Système → Stockage →
+ * « Emplacement d'enregistrement des nouvelles applications »). La version Store suit alors ce choix : ses données vont
+ * dans `<disque>:\Jaris` — jamais dans WindowsApps (lecture seule). Sur le disque de Windows, rien ne change
+ * (`%USERPROFILE%\Jaris`, étape 491). Un profil déjà présent dans `%USERPROFILE%\Jaris` (réinstallation) est toujours
+ * gardé : jamais des données abandonnées sur C: au profit d'un dossier vide sur D:. Appelé seulement sans repère : une
+ * installation existante garde son dossier.
+ */
+export function storeRootForInstall(home: string, exePath: string, systemDrive: string, exists: (path: string) => boolean = existsSync): string {
+  const homeRoot = storeRootFor(home)
+  if (exists(join(homeRoot, DATA_SUBDIR, 'profile.json'))) return homeRoot
+  const drive = win32.parse(exePath).root.slice(0, 2).toUpperCase()
+  if (!/^[A-Z]:$/.test(drive) || drive === systemDrive.slice(0, 2).toUpperCase() || !exists(`${drive}\\`)) return homeRoot
+  return win32.join(`${drive}\\`, STORE_ROOT_NAME)
+}
+
 export function autoRootForInstall(exePath: string, systemDrive: string): string | null {
   const drive = win32.parse(exePath).root.slice(0, 2).toUpperCase()
   if (!/^[A-Z]:$/.test(drive) || drive === systemDrive.slice(0, 2).toUpperCase()) return null
@@ -828,7 +845,10 @@ function bootstrap(): string | null {
   let isNewAutoRoot = false
   if (!root && process.platform === 'win32' && app.isPackaged) {
     // Version Store : jamais à côté du programme (dossier WindowsApps, en lecture seule), voir storeRootFor.
-    root = process.windowsStore === true ? storeRootFor(app.getPath('home')) : autoRootForInstall(app.getPath('exe'), process.env.SystemDrive ?? 'C:')
+    root =
+      process.windowsStore === true
+        ? storeRootForInstall(app.getPath('home'), app.getPath('exe'), process.env.SystemDrive ?? 'C:')
+        : autoRootForInstall(app.getPath('exe'), process.env.SystemDrive ?? 'C:')
     isNewAutoRoot = root !== null
   }
   if (!root) return null

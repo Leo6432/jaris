@@ -6,7 +6,7 @@ import { createRequire } from 'node:module'
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import * as fsPromises from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import test from 'node:test'
 import vm from 'node:vm'
 import ts from 'typescript'
@@ -45,6 +45,7 @@ function setup({ onSwitch = null, onCleaning = null, dataModules = {} } = {}) {
   const app = { isPackaged: false, getPath: (n) => paths[n], setPath: (n, v) => (paths[n] = v), getVersion: () => '0.15.53' }
   const platform = { value: 'win32' }
   const fakeProcess = { get platform() { return platform.value }, env }
+  const downloads = []
   const spawn = (_cmd, args) => {
     const emitter = new EventEmitter()
     emitter.stderr = new EventEmitter()
@@ -78,9 +79,16 @@ function setup({ onSwitch = null, onCleaning = null, dataModules = {} } = {}) {
     './storageRoot': storageRoot,
     './dataLocation': dataLocation,
     './modelsLocation': modelsLocation,
-    './download': { downloadToFile: async () => 0 }
+    './download': {
+      downloadToFile: async (url, destination) => {
+        downloads.push(url)
+        mkdirSync(dirname(destination), { recursive: true })
+        writeFileSync(destination, 'installeur')
+        return 10
+      }
+    }
   })
-  return { base, env, userData, relocation, platform, onSwitch, onCleaning }
+  return { base, env, userData, relocation, platform, onSwitch, onCleaning, app, fakeProcess, downloads }
 }
 
 // Jaris reste ouvert pendant tout le déplacement : `onSwitch` écrit dans l'ancien dossier juste après la copie des
@@ -399,4 +407,26 @@ test('hors Windows : refus net, rien n’est touché (les chemins Windows y sera
   await assert.rejects(run(t, newRoot), /que sur Windows/)
   assertUntouched(t, newRoot)
   rmSync(t.base, { recursive: true, force: true })
+})
+
+// Étape 567 : la version Store ne déplace jamais son programme (Windows le gère) — avant, « Déplacer » y téléchargeait
+// l'installeur classique, qui installait un DEUXIÈME Jaris à côté de celui du Store.
+test('étape 567 : version Store — seules les données partent, jamais d’installeur du programme ; installeur classique — le programme suit', async () => {
+  for (const windowsStore of [true, false]) {
+    const t = setup()
+    // Après le chargement (la racine de démarrage reste celle des tests) : Jaris installé, Store ou non.
+    t.app.isPackaged = true
+    if (windowsStore) t.fakeProcess.windowsStore = true
+    const newRoot = join(t.base, 'D', 'Jaris')
+    const result = await run(t, newRoot)
+    if (windowsStore) {
+      assert.equal(result.programInstaller, null, 'Store : pas de réinstallation du programme')
+      assert.deepEqual(t.downloads, [], 'Store : rien de téléchargé')
+    } else {
+      assert.ok(result.programInstaller, 'installeur classique : le programme suit')
+      assert.equal(t.downloads.length, 1)
+    }
+    assert.equal(readFileSync(join(newRoot, 'jaris-data', 'profile.json'), 'utf8'), '{"name":"Léo"}', 'les données partent dans les deux cas')
+    rmSync(t.base, { recursive: true, force: true })
+  }
 })

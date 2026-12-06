@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import CapacityScan from '@/components/CapacityScan'
 import ChatPanel from '@/components/ChatPanel'
 import ChatWidget from '@/components/ChatWidget'
@@ -32,6 +32,7 @@ import { ipcErrorMessage } from '@/lib/ipcError'
 import { ICON_SUPPORT, SUPPORT_URL } from '@/lib/support'
 import SetupSupport from './components/SetupSupport'
 import ErrorReportsPrompt from './components/ErrorReportsPrompt'
+import SetupDiskChoice from './components/SetupDiskChoice'
 import type { MessageKey } from '../shared/i18n'
 import { LANGUAGES, languageInfo, type LanguageSetting } from '../shared/i18n/languages'
 
@@ -235,6 +236,9 @@ export default function App(): JSX.Element {
   const [actionError, setActionError] = useState<string | null>(null)
   // Premier écran : prénom ou langue non enregistrés — dit sous le formulaire, au lieu d'un bouton muet.
   const [onboardingError, setOnboardingError] = useState<string | null>(null)
+  // Étape 567 : le disque choisi (ou gardé) sur l'écran du disque, avant l'installation — une fois par lancement.
+  const [diskConfirmed, setDiskConfirmed] = useState(false)
+  const confirmDisk = useCallback(() => setDiskConfirmed(true), [])
   const [newModels, setNewModels] = useState<string[]>([])
   // Étape 252 : ce que Jaris fait pendant une demande vocale (« Je réfléchis… 12 s »), `null` hors demande.
   const [voiceActivity, setVoiceActivity] = useState<string | null>(null)
@@ -737,6 +741,11 @@ export default function App(): JSX.Element {
     // Avant tout le reste : sans Python ni Ollama installés, ni la voix ni la conversation ne peuvent
     // fonctionner. `undefined` = on ne sait pas encore (statut en cours de lecture), surtout pas "à
     // installer" : ça ferait clignoter cet écran à chaque démarrage sur une machine déjà prête.
+    // Étape 567 : juste après le prénom, AVANT toute installation, l'écran du disque (où tout va être rangé).
+    if (runtimeReady === false && !diskConfirmed) {
+      return setupShell(<SetupDiskChoice onContinue={confirmDisk} />)
+    }
+
     if (runtimeReady === false) {
       return setupShell(<RuntimeSetup onDone={() => setRuntimeReady(true)} />)
     }

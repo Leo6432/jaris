@@ -328,6 +328,9 @@ export interface ConversationEntry {
 export interface ModelsLocationStatus {
   root: string | null
   items: { label: string; path: string }[]
+  /** Étape 567 : le dossier de Jaris (racine, sinon le dossier des données) et la place libre de son disque. */
+  dir?: string
+  freeBytes?: number | null
 }
 
 /** Un micro détecté par PortAudio (sounddevice --list-devices), pour le sélecteur d'Options → Voix. */

@@ -38,7 +38,19 @@ const known = {
     window.__reportsState = { asked: true, enabled }
     return window.__reportsState
   },
-  getRuntimeSetupStatus: async () => ({ ready: true, missing: [] }),
+  getRuntimeSetupStatus: async () => ({ ready: !window.__runtimeNotReady, missing: [] }),
+  runRuntimeSetup: () => new Promise(() => {}),
+  // Étape 567 : le disque de Jaris sur l'écran de bienvenue.
+  getModelsLocationStatus: async () => ({ root: 'C:\\Users\\Vuk\\Jaris', items: [], dir: 'C:\\Users\\Vuk\\Jaris', freeBytes: 1.5 * 1024 ** 3 }),
+  chooseModelsLocation: async () => {
+    window.__moves = (window.__moves ?? 0) + 1
+    window.__progress?.('Copie des modèles…')
+    return { success: true, message: 'Tout est déplacé dans D:\\Jaris. Jaris redémarre…' }
+  },
+  onModelsLocationProgress: (cb) => {
+    window.__progress = cb
+    return () => {}
+  },
   getSetupStatus: async () => ({ ready: true, missing: [] }),
   getWindowChrome: async () => ({ titleBar: true }),
   getWidgetMode: async () => 'voice',
@@ -139,6 +151,41 @@ for (const width of [760, 1280]) {
       await page.getByRole('button', { name: 'Oui, envoyer' }).click()
       await card.waitFor({ state: 'detached' })
       assert.equal(JSON.stringify(await page.evaluate(() => window.__reports)), '[true]')
+    })
+  })
+
+  test(`étape 567 : après le prénom, un écran à lui pour le disque (${width} px) — place libre, « Changer de disque… » discret, puis l’installation`, options, async () => {
+    // La carte des rapports encore sans réponse : elle ne doit pas cacher « Continuer » non plus.
+    await withPage("window.__noProfile = true; window.__runtimeNotReady = true; window.__reportsState = { asked: false, enabled: false }", width, async (page) => {
+      await page.waitForSelector('.app__onboarding input')
+      assert.equal(await page.locator('.setup-disk').count(), 0, 'le disque n’est plus sur l’écran du prénom')
+      await page.fill('.app__onboarding input', 'Léo')
+      await page.click('.app__onboarding button[type="submit"]')
+      const screen = page.locator('.setup-disk')
+      await screen.waitFor()
+      assert.equal(await page.locator('.setup-disk h1').innerText(), 'Où installer Jaris ?')
+      assert.match(await page.locator('.setup-disk__card').innerText(), /Disque C:[\s\S]*1,5 Go libres[\s\S]*Changer de disque…/)
+      const box = (selector) =>
+        page.locator(selector).evaluate((el) => {
+          const r = el.getBoundingClientRect()
+          const c = getComputedStyle(el)
+          return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, height: r.height, bg: c.backgroundColor }
+        })
+      const overlap = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
+      const change = await box('.setup-disk__change')
+      const next = await box('.setup-disk__continue')
+      assert.match(change.bg, /rgba\(0, 0, 0, 0\)|transparent/, `« Changer de disque… » plein : ${change.bg}`)
+      assert.ok(change.height < next.height, '« Continuer » reste l’action principale')
+      for (const b of [change, next]) assert.ok(b.left >= 0 && b.right <= width && b.bottom <= 760, `bouton visible : ${JSON.stringify(b)}`)
+      assert.ok(!overlap(next, await box('.error-reports-prompt')), 'la carte des rapports cache « Continuer »')
+      await shot(page, `disque-${width}.png`)
+      await page.click('.setup-disk__change')
+      await page.waitForFunction(() => window.__moves === 1)
+      await page.waitForSelector('.setup-disk__message')
+      assert.match(await page.locator('.setup-disk__message').innerText(), /Tout est déplacé dans D:.?Jaris\. Jaris redémarre/)
+      await page.click('.setup-disk__continue')
+      await page.waitForSelector('.runtime-setup')
+      assert.equal(await page.locator('.setup-disk').count(), 0)
     })
   })
 

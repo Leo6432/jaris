@@ -137,7 +137,10 @@ export async function relocateEverything(newRoot: string, deps: RelocationDeps):
   // --- 1. Vérifications, sans rien modifier ---
   onProgress(t('move.checking'))
   const plans = await planMoves(newRoot)
-  const programTarget = app.isPackaged && !isInside(exePath, newRoot) ? join(newRoot, PROGRAM_SUBDIR) : null
+  // Étape 567 : la version Store ne déplace jamais son programme — Windows le gère (Paramètres → Applications →
+  // Déplacer). Sinon l'installeur classique téléchargé ici installait un DEUXIÈME Jaris à côté de celui du Store.
+  const programTarget =
+    app.isPackaged && process.windowsStore !== true && !isInside(exePath, newRoot) ? join(newRoot, PROGRAM_SUBDIR) : null
 
   const needed =
     (await bytesToCopy(plans)) + (await folderSize(getDataRoot())) + (programTarget ? PROGRAM_INSTALLER_BYTES : 0)
@@ -291,10 +294,14 @@ export function reconcileStorage(log: (message: string) => void, stopOllama: () 
 }
 
 /** Où vit réellement chaque partie de Jaris, lu sur le disque (Options → Modèles). */
-export async function getStorageStatus(): Promise<{ root: string | null; items: { label: string; path: string }[] }> {
+export async function getStorageStatus(): Promise<{ root: string | null; items: { label: string; path: string }[]; dir: string; freeBytes: number | null }> {
   const items: { label: string; path: string }[] = []
   if (app.isPackaged) items.push({ label: t('brick.program'), path: win32.dirname(app.getPath('exe')) })
   items.push({ label: t('brick.data'), path: getDataRoot() })
   for (const brick of bricks()) items.push({ label: brick.label, path: (await currentRealDir(brick.link)) ?? brick.link })
-  return { root: getStorageRoot(), items }
+  // Étape 567 : le dossier de Jaris et la place libre de son disque, pour l'écran de bienvenue (« Jaris s'installe sur le
+  // disque C: — 12 Go libres »).
+  const root = getStorageRoot()
+  const dir = root ?? getDataRoot()
+  return { root, items, dir, freeBytes: await freeBytes(dir) }
 }

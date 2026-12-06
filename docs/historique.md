@@ -14480,3 +14480,31 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
   - Tests : `test-error-reports-ui.mjs` (vrai App.tsx + CSS compilé, 760 et 1280 px : carte sur l'écran de bienvenue,
     ne cache ni le formulaire, ni « Commencer », ni « Continuer », ni « Support » ; prénom donné sans répondre = rien de
     noté, la carte reste à l'écran suivant), `test-error-reports.mjs`, `test-main-guards.mjs`. Captures 760/1280.
+
+- **Étape 567 (v0.98.0), choisir le disque dès le début (Léo, après l'utilisateur au disque C: plein : « on peut pas
+  ajouter ça dès le début ? » ; « si on met sur le D dans les paramètres du Store, Jaris doit se fier au réglage du Store
+  et tout mettre sur le D »)** :
+  - **Demande explicite de Léo qui remplace l'étape 491** (données de la version Store toujours dans
+    `%USERPROFILE%\Jaris`) : quand Windows installe l'application du Store sur un autre disque (Paramètres → Système →
+    Stockage → « Emplacement d'enregistrement des nouvelles applications »), ses données vont dans `<disque>:\Jaris`
+    (`storeRootForInstall`, storageRoot.ts ; jamais dans WindowsApps, en lecture seule). Seulement sans repère (une
+    installation existante garde son dossier), et jamais si un profil existe déjà dans `%USERPROFILE%\Jaris`
+    (réinstallation : pas de données abandonnées sur C: pour un dossier vide sur D:). Des restes sans profil (essai
+    raté, comme le paquet d'Ollama de 1,7 Go de l'étape 564) n'empêchent pas D:.
+  - **Un écran à lui, entre le prénom et l'installation** (`SetupDiskChoice.tsx` ; d'abord une ligne sous le prénom, puis
+    Léo : « c'est moche, la page fait une page nom et après disque » — captures validées par Léo avant publication) :
+    « Où installer Jaris ? », une carte « Disque C: · 12,4 Go libres » avec « Changer de disque… » (bouton discret), puis
+    « Continuer », la seule action principale, qui lance l'installation. Montré à chaque lancement tant que
+    l'installation n'est pas faite (après un essai raté, on peut encore changer de disque). C'est le même « Déplacer »
+    qu'Options → Général (tout ou rien, place vérifiée, puis Jaris redémarre) : à ce moment il n'y a presque rien à
+    copier. La place libre vient de `getStorageStatus` (champs `dir` + `freeBytes`, pas de nouveau canal) ; illisible,
+    l'écran se passe tout seul.
+  - **Défaut trouvé en lisant le code** : dans la version Store, « Déplacer » téléchargeait l'installeur classique pour
+    « déplacer le programme » — il aurait installé un DEUXIÈME Jaris à côté de celui du Store. La version Store ne
+    déplace plus jamais son programme (Windows le gère : Paramètres → Applications → Déplacer), seulement ses données.
+  - **Non vérifié** : la relance automatique après « Déplacer » dans la version Store (`app.relaunch()` dans un paquet
+    MSIX) — aucune source primaire trouvée ; au pire, Jaris se ferme et il faut le rouvrir.
+  - Tests : `test-data-location.mjs` (règle du disque, profil gardé, disque de Windows, disque absent, chemin réseau),
+    `test-relocation.mjs` (Store : données déplacées, aucun installeur ; classique : le programme suit),
+    `test-error-reports-ui.mjs` (prénom → écran du disque → installation ; place libre, « Changer de disque… » discret
+    lance le Déplacer et affiche son message, « Continuer » jamais caché par la carte des rapports ; 760 et 1280 px).

@@ -4202,6 +4202,49 @@ textarea::placeholder {
 
 /* Étape 293 : le choix de la langue dès le premier écran — discret, sous le bouton, la langue de Windows étant
    déjà appliquée ; un menu natif, qui affiche chaque langue dans son propre alphabet. */
+/* Étape 567 : l'écran du disque, entre le prénom et l'installation — une carte « Disque C: · 12 Go libres » avec
+   « Changer de disque… » à droite, puis « Continuer », la seule action principale. */
+.setup-disk__card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  max-width: 420px;
+  box-sizing: border-box;
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 1px solid var(--hud-line-strong);
+  background: var(--hud-panel-raised);
+  color: var(--hud-text);
+  text-align: left;
+}
+
+.setup-disk__info {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.setup-disk__info strong {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.setup-disk__info span {
+  font-size: 13px;
+  color: var(--hud-text-dim);
+}
+
+.setup-disk__message {
+  max-width: 420px;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--hud-text-dim);
+}
+
 .app__onboarding-language {
   display: inline-flex;
   align-items: center;
@@ -8244,6 +8287,27 @@ ul.reply-list--nested {
 }
 
 .app__onboarding button.capacity-scan__calc-toggle:hover {
+  opacity: 1;
+  color: var(--hud-text);
+  background: var(--jv-hover);
+}
+
+/* Étape 567 : « Changer de disque… » est secondaire — jamais le gros bouton plein (règle générale
+   .app__onboarding button), réservé à « Continuer ». */
+.app__onboarding button.setup-disk__change {
+  flex: 0 0 auto;
+  height: auto;
+  min-width: 0;
+  padding: 6px 14px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--hud-text);
+  background: transparent;
+  border: 1px solid var(--hud-line-strong);
+  box-shadow: none;
+}
+
+.app__onboarding button.setup-disk__change:hover:not(:disabled) {
   opacity: 1;
   color: var(--hud-text);
   background: var(--jv-hover);
