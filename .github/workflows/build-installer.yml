@@ -113,6 +113,35 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python scripts/check-packaged-voice.py release/win-unpacked/resources/python
 
+      # Étape 569 : le Python OFFICIEL que Jaris installe (paquet NuGet de python.org, URL et empreinte lues dans
+      # pythonRuntime.ts) s'installe et fait tourner les modules de la voix sous Windows, et Windows le voit SIGNÉ —
+      # ce que regarde le Contrôle intelligent des applications de Windows 11 (étape 568 : select.pyd bloqué).
+      - name: Vérifie le Python officiel (signé) et les modules de la voix
+        shell: pwsh
+        run: |
+          $src = Get-Content electron/services/pythonRuntime.ts -Raw
+          $url = [regex]::Match($src, "url: '(https://api\.nuget\.org/[^']+)'").Groups[1].Value
+          $sha = [regex]::Match($src, "sha256: '([0-9a-f]{64})'").Groups[1].Value
+          if (-not $url -or -not $sha) { throw "URL ou empreinte de Python introuvable dans pythonRuntime.ts" }
+          $dir = "$env:RUNNER_TEMP\jaris-python"
+          New-Item -ItemType Directory -Force $dir | Out-Null
+          $zip = "$dir\python.zip"
+          Invoke-WebRequest -Uri $url -OutFile $zip
+          $got = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+          if ($got -ne $sha) { throw "Empreinte du paquet Python différente : $got (attendu $sha)" }
+          & "$env:SystemRoot\System32\tar.exe" -xf $zip -C $dir
+          if ($LASTEXITCODE) { throw "tar.exe n'a pas décompressé le paquet Python (code $LASTEXITCODE)" }
+          $python = "$dir\tools\python.exe"
+          foreach ($f in @($python, "$dir\tools\python312.dll", "$dir\tools\DLLs\select.pyd")) {
+            $sig = Get-AuthenticodeSignature $f
+            Write-Host "$($sig.Status) | $($sig.SignerCertificate.Subject) | $f"
+            if ($sig.Status -ne 'Valid') { throw "Signature non valide : $f ($($sig.Status))" }
+          }
+          & $python -m pip install --no-cache-dir -r python/requirements.txt
+          if ($LASTEXITCODE) { throw "pip install -r python/requirements.txt a échoué (code $LASTEXITCODE)" }
+          & $python -c "import select, numpy, scipy, soundfile, onnxruntime, onnx_asr, supertonic, sounddevice; print('Modules de la voix chargés')"
+          if ($LASTEXITCODE) { throw "Les modules de la voix ne se chargent pas avec le Python officiel" }
+
       # Étape 45 : lance vraiment l'appli packagée (pas l'unpacked, avant l'installeur NSIS) pour attraper un
       # plantage au démarrage AVANT de publier une Release — sans ce test, une régression qui empêche Jaris
       # de s'ouvrir (dépendance native manquante, exception non rattrapée dans app.whenReady()...) n'était

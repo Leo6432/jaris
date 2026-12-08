@@ -8,7 +8,7 @@ import ts from 'typescript'
 
 /**
  * Étape 234 (bêta de Jaris) : l'installation de Python passe par le téléchargeur commun (délai d'inactivité,
- * contrôle de taille) et explique un refus de GitHub au lieu d'afficher « HTTP 403 ».
+ * contrôle de taille). Étape 569 : depuis le paquet officiel de python.org (NuGet, signé), empreinte figée.
  */
 const source = readFileSync(new URL('../electron/services/pythonRuntime.ts', import.meta.url), 'utf8')
 
@@ -22,22 +22,23 @@ function load() {
   return exports
 }
 
-test('un refus de GitHub dit quoi faire (limite atteinte, pare-feu), jamais un simple « HTTP 403 »', () => {
-  const { pythonListError } = load()
-  assert.match(pythonListError(403, '0'), /réessaie dans une heure/)
-  assert.match(pythonListError(429, '0'), /réessaie dans une heure/)
-  assert.match(pythonListError(403, '42'), /pare-feu/)
-  assert.match(pythonListError(500, null), /réessaie plus tard/)
-})
-
-test('Python se télécharge avec le téléchargeur commun (délai d’inactivité, taille vérifiée), plus avec une copie', () => {
-  assert.match(source, /await downloadToFile\(await findPythonArchiveUrl\(\), archivePath, \{\s*onProgress:/)
+// Étape 569 (piste B après le rapport Sentry de l'étape 568 : le Contrôle intelligent des applications de Windows 11
+// bloquait select.pyd de python-build-standalone, non signé) : le Python OFFICIEL de python.org, publié sur NuGet, signé.
+test('étape 569 : Python officiel (NuGet, signé), version et empreinte figées, plus de liste GitHub ni de limite horaire', () => {
+  const unix = source.replace(/\r\n/g, '\n')
+  const { PYTHON_PACKAGE } = load()
+  assert.equal(PYTHON_PACKAGE.version, '3.12.10')
+  assert.equal(PYTHON_PACKAGE.url, 'https://api.nuget.org/v3-flatcontainer/python/3.12.10/python.3.12.10.nupkg')
+  assert.match(PYTHON_PACKAGE.sha256, /^[0-9a-f]{64}$/)
+  assert.ok(!/api\.github\.com|python-build-standalone\/releases/.test(unix.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')), 'plus aucune requête vers GitHub pour Python')
+  const install = unix.slice(unix.indexOf('export async function installPythonRuntime'))
+  // Téléchargeur commun (délai d'inactivité, taille vérifiée), empreinte vérifiée AVANT de décompresser, zip lu par tar.
+  assert.match(install, /await downloadToFile\(PYTHON_PACKAGE\.url, archivePath, \{\s*onProgress:/)
+  const check = install.indexOf('PYTHON_PACKAGE.sha256')
+  const extract = install.indexOf("run('tar', ['-xf', archivePath")
+  assert.ok(check > 0 && extract > check, 'empreinte vérifiée avant la décompression')
+  assert.match(install.slice(check, extract), /rm\(archivePath[\s\S]*py\.badChecksum/, 'fichier faux : effacé, rien installé')
   assert.ok(!/async function download\(/.test(source), 'l’ancienne copie sans délai a disparu')
-})
-
-test('étape 346 : sans internet, la liste des versions de Python dit pourquoi, jamais « fetch failed »', () => {
-  const lookup = source.slice(source.indexOf('async function findPythonArchiveUrl'), source.indexOf('export function pythonListError'))
-  assert.match(lookup, /catch \(err\) \{[\s\S]*describeDownloadFailure\(err/)
 })
 
 // Étape 497 (Léo, version Store : « installation des dépendances Python échouée (code 1) », rien d'autre) : la vraie

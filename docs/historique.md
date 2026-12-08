@@ -14543,3 +14543,31 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
   - Tests : `test-ollama-update-progress.mjs` (Ollama arrêté → échec immédiat avec 0xC0000135 ; tourne sans répondre →
     signes de vie puis raison après 180 s), `test-first-run-setup.mjs` (Python bloqué : vraie erreur + cause + chemin
     quand le contrôle est activé, rien d'inventé quand il est désactivé ; lecture du registre). Mordent tous les deux.
+
+- **Étape 569 (v0.99.0), Python officiel et signé (Léo : « B », après l'étape 568)** :
+  - **Mesuré ici** (signatures Authenticode lues dans les fichiers, sans rien exécuter ; `openssl pkcs7` sur la table des
+    certificats de chaque .exe/.dll/.pyd) :
+    | source | signé | non signé |
+    |---|---|---|
+    | paquet officiel « python » 3.12.10 de NuGet (python.org) | 32 (30 Python Software Foundation, 2 Microsoft) + 1 | 6 modèles de lanceurs de pip (t64.exe…), jamais exécutés par Jaris |
+    | python-build-standalone (l'ancien) | — (non lu ici : GitHub refuse ce dépôt à cette session) | select.pyd bloqué chez l'utilisateur de l'étape 568 |
+    | onnxruntime 1.30.0 | 3 (Microsoft Corporation) | 0 |
+    | numpy 2.4.6 | 1 (Microsoft) | 20 |
+    | scipy 1.17.1 | 0 | 110 |
+    | sounddevice 0.5.6 (PortAudio) | 0 | 6 |
+    | soundfile 0.14.0 (libsndfile) | 0 | 1 |
+    | cffi, protobuf, pyyaml, hf_xet | 0 | 1 chacun |
+  - Python vient maintenant du paquet officiel de python.org publié sur NuGet (`PYTHON_PACKAGE`, pythonRuntime.ts) :
+    version 3.12.10 (la dernière 3.12 publiée avec ses programmes Windows, vérifié dans l'index NuGet) et empreinte
+    SHA-256 figées, vérifiées AVANT la décompression (fichier faux = effacé, rien installé) ; plus de liste des versions
+    sur l'API de GitHub, donc plus de limite de 60 lectures par heure (et ses 4 messages d'erreur retirés). Le paquet
+    contient pip. Les installations déjà faites gardent leur Python (rien n'est réinstallé).
+  - **Ce qui reste non signé** : les modules compilés de numpy, scipy, PortAudio, libsndfile, cffi, protobuf, pyyaml,
+    hf_xet. Le Contrôle intelligent des applications peut encore les bloquer (Microsoft évoque aussi une réputation dans
+    le nuage, impossible à mesurer ici) : l'étape 568 l'explique alors, et le prochain rapport Sentry dira lequel. Pour
+    aller plus loin : signer ces fichiers soi-même (piste C, certificat payant).
+  - **Vérifié sous Windows par la CI** (nouvelle étape « Vérifie le Python officiel (signé) et les modules de la voix ») :
+    le paquet de l'URL figée a bien l'empreinte figée (lues dans pythonRuntime.ts, une seule source), tar.exe le
+    décompresse, `Get-AuthenticodeSignature` voit python.exe, python312.dll et select.pyd « Valid », pip installe
+    requirements.txt, et les modules de la voix se chargent. Non vérifié : un PC avec le Contrôle intelligent ACTIVÉ.
+  - Tests : `test-python-download.mjs` (paquet officiel, empreinte vérifiée avant décompression, plus de GitHub).

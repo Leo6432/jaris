@@ -7,7 +7,7 @@ import { config } from '../config'
 import { pythonScriptsDir } from '../paths'
 import { getStorageRoot } from './storageRoot'
 import { jarisLocalDir } from './jarisLocalDir'
-import { describeDownloadFailure, downloadToFile } from './download'
+import { downloadToFile } from './download'
 import { t } from '../../shared/i18n'
 import { failureDetail } from '../../shared/failureDetail'
 
@@ -19,10 +19,10 @@ import { failureDetail } from '../../shared/failureDetail'
  * pas : l'application télécharge elle-même un Python autonome et y installe ses dépendances au premier
  * lancement, sans jamais ouvrir de terminal.
  *
- * "Autonome" (python-build-standalone, le même que celui utilisé par `uv`) veut dire un Python complet qui
- * se décompresse dans un dossier et fonctionne tel quel : rien à installer sur la machine, rien qui touche
- * au Python que l'utilisateur a peut-être déjà, et donc aucun risque de casser un environnement existant
- * ou d'entrer en conflit avec lui.
+ * "Autonome" veut dire un Python complet qui se décompresse dans un dossier et fonctionne tel quel : rien à installer
+ * sur la machine, rien qui touche au Python que l'utilisateur a peut-être déjà, et donc aucun risque de casser un
+ * environnement existant ou d'entrer en conflit avec lui. Étape 569 : c'est le paquet OFFICIEL de python.org (publié sur
+ * NuGet, signé), plus python-build-standalone (non signé) — voir PYTHON_PACKAGE.
  */
 
 /**
@@ -67,7 +67,7 @@ function findPythonExe(dir: string, depth = 0): string | null {
 
 /** Le Python installé par Jaris, ou `null` s'il n'a pas encore été installé sur cette machine. */
 export function managedPythonExe(): string | null {
-  return findPythonExe(runtimeDir())
+  return pythonExeIn(runtimeDir())
 }
 
 /**
@@ -134,52 +134,32 @@ function run(exe: string, args: string[], onProgress: InstallProgress, output?: 
   })
 }
 
-const PYTHON_RELEASES_API = 'https://api.github.com/repos/astral-sh/python-build-standalone/releases/latest'
-
 /**
- * Version de Python visée. Volontairement pas la toute dernière : les paquets scientifiques (onnxruntime,
- * scipy...) publient leurs versions compilées pour Windows avec plusieurs mois de retard sur une nouvelle
- * version de Python, et `pip install` échouerait faute de version compatible.
+ * Étape 569 (Léo : piste « B » après l'étape 568) : Python vient du paquet OFFICIEL de python.org publié sur NuGet
+ * (« python », celui que Microsoft documente pour installer Python sans installeur). Tous ses programmes et modules sont
+ * signés (mesuré sur ce paquet : 30 fichiers par la Python Software Foundation, 2 par Microsoft ; les 6 non signés sont
+ * les modèles de lanceurs de pip, jamais exécutés par Jaris). Avant : python-build-standalone, non signé — le Contrôle
+ * intelligent des applications de Windows 11 bloquait son module select.pyd (rapport Sentry, étape 568).
+ *
+ * Version et empreinte FIGÉES : plus de recherche sur l'API de GitHub (et plus sa limite de 60 lectures par heure), un
+ * fichier vérifié octet par octet. 3.12.10 est la dernière version 3.12 publiée avec ses programmes Windows (les
+ * suivantes ne corrigent que la sécurité, sans programmes) ; la série 3.12 reste celle des paquets figés de
+ * requirements.txt. Le paquet contient pip (pas de téléchargement en plus).
  */
-const PYTHON_SERIES = '3.12'
+export const PYTHON_PACKAGE = {
+  version: '3.12.10',
+  url: 'https://api.nuget.org/v3-flatcontainer/python/3.12.10/python.3.12.10.nupkg',
+  sha256: '0eb85c2dfccccf1b17352de4c397f69194035b7d37149eacc16f1147d93de3b8'
+} as const
 
-/**
- * L'archive Windows autonome de la dernière publication : son nom contient la date de publication
- * (ex: `cpython-3.12.11+20250630-x86_64-pc-windows-msvc-install_only.tar.gz`), impossible à deviner à
- * l'avance — d'où la recherche dans la liste publiée plutôt qu'une URL écrite en dur, qui deviendrait
- * fausse à la prochaine publication. `install_only` est la variante "prête à l'emploi" (pip inclus, sans
- * les fichiers de compilation dont Jaris n'a aucun usage).
- */
-async function findPythonArchiveUrl(): Promise<string> {
-  let response: Response
-  let release: { assets?: { name: string; browser_download_url: string }[] } = {}
-  try {
-    response = await fetch(PYTHON_RELEASES_API, { headers: { Accept: 'application/vnd.github+json' }, signal: AbortSignal.timeout(30_000) })
-    if (response.ok) release = (await response.json()) as typeof release
-  } catch (err) {
-    // Étape 346 : sans internet, « fetch failed » s'affichait tel quel au premier lancement.
-    throw new Error(describeDownloadFailure(err, { receivedBytes: 0, totalBytes: null, stalledAfterMs: null }))
-  }
-  if (!response.ok) throw new Error(pythonListError(response.status, response.headers.get('x-ratelimit-remaining')))
-  const pattern = new RegExp(`^cpython-${PYTHON_SERIES.replace('.', '\\.')}\\.\\d+\\+.*-x86_64-pc-windows-msvc-install_only\\.tar\\.gz$`)
-  const asset = release.assets?.find((a) => pattern.test(a.name))
-  if (!asset) throw new Error(t('py.noRelease', { series: PYTHON_SERIES }))
-  return asset.browser_download_url
+async function sha256OfFile(path: string): Promise<string> {
+  return createHash('sha256').update(await readFile(path)).digest('hex')
 }
 
-/**
- * Étape 234 (bêta) : GitHub limite cette liste à 60 lectures par heure et par connexion sans compte, et répond
- * alors 403 — « liste des versions de Python inaccessible (HTTP 403) » ne disait pas quoi faire. Exportée pour
- * être testée : ce message est affiché tel quel.
- */
-export function pythonListError(status: number, rateLimitRemaining: string | null): string {
-  if ((status === 403 || status === 429) && rateLimitRemaining === '0') {
-    return t('py.rateLimited')
-  }
-  if (status === 403 || status === 429) {
-    return t('py.refused', { status })
-  }
-  return t('py.listUnavailable', { status })
+/** Le python.exe du paquet NuGet est dans `tools/` ; sinon (ancienne installation), cherché dans l'arborescence. */
+function pythonExeIn(dir: string): string | null {
+  const official = join(dir, 'tools', 'python.exe')
+  return existsSync(official) ? official : findPythonExe(dir)
 }
 
 /**
@@ -239,24 +219,30 @@ export async function installPythonRuntime(onProgress: InstallProgress): Promise
   await mkdir(dir, { recursive: true })
   for (const entry of await readdir(dir)) await rm(join(dir, entry), { recursive: true, force: true })
 
-  onProgress(t('py.searching'), 0)
-  const archivePath = join(dir, 'python.tar.gz')
+  onProgress(t('py.downloading', { percent: 0 }), 0)
+  const archivePath = join(dir, 'python.zip')
   // Étape 234 (bêta) : le téléchargeur commun (download.ts) plutôt qu'une copie sans délai d'inactivité ni
   // contrôle de taille — un téléchargement bloqué laissait l'écran figé sur « 43 % » pour toujours.
-  await downloadToFile(await findPythonArchiveUrl(), archivePath, {
+  // Ses échecs (pas d'internet, coupure, disque plein) arrivent déjà en phrases lisibles (describeDownloadFailure).
+  await downloadToFile(PYTHON_PACKAGE.url, archivePath, {
     onProgress: ({ percent }) => {
       if (percent !== null) onProgress(t('py.downloading', { percent: Math.round(percent) }), percent)
     }
   })
+  // Étape 569 : le fichier reçu est exactement celui de python.org (empreinte figée), sinon rien n'est installé.
+  if ((await sha256OfFile(archivePath)) !== PYTHON_PACKAGE.sha256) {
+    await rm(archivePath, { force: true })
+    throw new Error(t('py.badChecksum', { version: PYTHON_PACKAGE.version }))
+  }
 
   onProgress(t('py.extracting'))
-  // `tar` est fourni avec Windows depuis Windows 10 (build 17063) et sait lire un .tar.gz : évite
-  // d'embarquer une librairie de décompression rien que pour cette étape unique.
-  const extractCode = await run('tar', ['-xzf', archivePath, '-C', dir], onProgress)
+  // `tar` est fourni avec Windows depuis Windows 10 (build 17063) ; c'est bsdtar, qui lit aussi les .zip (un paquet
+  // NuGet en est un) : évite d'embarquer une librairie de décompression rien que pour cette étape unique.
+  const extractCode = await run('tar', ['-xf', archivePath, '-C', dir], onProgress)
   if (extractCode !== 0) throw new Error(t('py.extractFailed', { code: String(extractCode) }))
   await rm(archivePath, { force: true })
 
-  const python = findPythonExe(dir)
+  const python = pythonExeIn(dir)
   if (!python) throw new Error(t('py.noExe'))
 
   await installDependencies(python, onProgress)
