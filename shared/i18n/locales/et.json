@@ -204,6 +204,8 @@
   "changelog.title": "Uudised",
   "changelog.version": "Versioon {version}",
   "changelog.latest": "Uus",
+  "changelog.v0991.title": "Blokeeritud häält selgitatakse",
+  "changelog.v0991.voice": "Kui hääl ei käivitu, sest Windows 11 kaitse blokeerib mõne selle faili, selgitab Jaris seda ja teatab sellest (kui oled veateated lubanud).",
   "changelog.v0990.title": "Ametlik ja allkirjastatud Python",
   "changelog.v0990.python": "Jaris paigaldab nüüd ametliku Pythoni saidilt python.org, mis on allkirjastatud ja mida Windows 11 kaitse (nutikas rakenduste juhtimine) lubab, ning kontrollib, et saab täpselt õige faili.",
   "changelog.v0981.title": "Paigaldus, mis ütleb, mis takistab",

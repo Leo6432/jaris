@@ -127,6 +127,7 @@ test('étapes 565-566 : un échec d’installation et une page plantée partent 
   const { mod, calls } = loadMain(dir)
   mod.reportSetupFailure('ollama', 'Pas assez de place sur le disque C:')
   mod.reportRendererGone({ reason: 'crashed', exitCode: '0xC0000005', screen: 'voice', page: 'full', outcome: 'reloaded' })
+  mod.reportVoiceStartFailure('ImportError: DLL load failed')
   assert.equal(calls.messages.length, 0, 'sans « oui », rien ne part')
   await mod.setErrorReports(true)
   mod.reportSetupFailure('ollama', 'Pas assez de place sur le disque C: pour installer Ollama : il faut 2,6 Go de libre, il reste 1,5 Go.')
@@ -138,6 +139,12 @@ test('étapes 565-566 : un échec d’installation et une page plantée partent 
   assert.equal(JSON.stringify(setup.context.fingerprint), JSON.stringify(['jaris-setup-failure', 'ollama']), 'regroupé par étape')
   assert.equal(gone.context.tags['renderer.exit_code'], '0xC0000005')
   assert.equal(gone.context.tags['jaris.screen'], 'voice')
+  // Étape 570 : la voix qui ne démarre pas (module bloqué…) part aussi, regroupée en un seul problème.
+  mod.reportVoiceStartFailure("ImportError: DLL load failed while importing _multiarray_umath: Une stratégie de contrôle d'application a bloqué ce fichier.")
+  const voice = calls.messages.at(-1)
+  assert.match(voice.message, /^Voix : ImportError: DLL load failed/)
+  assert.equal(voice.context.tags['jaris.voice'], 'start')
+  assert.equal(JSON.stringify(voice.context.fingerprint), JSON.stringify(['jaris-voice-start']))
   // Le message passe par le même nettoyage que le reste (beforeSend) : jamais le nom d'utilisateur.
   const cleaned = calls.init[0].beforeSend({ message: 'Installation (ollama) : C:\\Users\\Léo\\Jaris plein' }, { attachments: [] })
   assert.doesNotMatch(cleaned.message, /Léo/)

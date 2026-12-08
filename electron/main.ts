@@ -2,7 +2,7 @@ import { app, clipboard, dialog, ipcMain, nativeImage, nativeTheme, safeStorage,
 // Étape 143 : EN PREMIER — redirige le dossier interne de Chromium et les données vers le dossier de Jaris
 // (installé sur D, ou déplacé) avant que quoi que ce soit ne calcule un chemin ou ne prenne le verrou d'instance.
 import { PHONE_TUNNEL_DIR, cleanupStaleChromiumData, getMissingStorageRoot } from './services/storageRoot'
-import { readErrorReportsState, reportRendererGone, reportSetupFailure, setErrorReports, startErrorReports } from './services/errorReports'
+import { readErrorReportsState, reportRendererGone, reportSetupFailure, reportVoiceStartFailure, setErrorReports, startErrorReports } from './services/errorReports'
 import { isImageQuality, pickImageModel } from '../shared/imageModel'
 import { PILOT_MODEL, PILOT_MODEL_LABEL, pickPilotModel } from '../shared/pilotModel'
 import {
@@ -94,6 +94,8 @@ import {
 } from './services/hardwareScan'
 import { setModelsDirSource, setVramSource } from './services/systemResources'
 import { getRuntimeSetupStatus, runFirstRunSetup } from './services/firstRunSetup'
+import { isPythonRuntimeReady } from './services/pythonRuntime'
+import { explainIfAppControlBlocks } from './services/smartAppControl'
 import { restoreReminders } from './services/reminders'
 import { buildTestResultsExport, getModelsToTestDetails, isModelTestRunning, runQuickSetup, stopModelTest, stopModelTestByUser, testUnscoredModels, unscoredResultsPath } from './services/benchmarkRunner'
 import { connectMachine, disconnectMachine, loadMachineView, onMachineChanged, setMachineBusySource } from './services/remoteMachine'
@@ -1533,7 +1535,11 @@ async function startVoicePipeline(): Promise<void> {
     broadcast(IPC_CHANNELS.setupStatus, lastSetupStatus)
   } catch (err) {
     if (pipeline !== current) return
-    const message = err instanceof Error ? err.message : String(err)
+    // Étape 570 : la cause probable quand le Contrôle intelligent des applications est activé (un module de la voix non
+    // signé bloqué) ; et, Python bien installé (donc un échec inattendu), signalé dans les rapports d'erreurs.
+    const message = await explainIfAppControlBlocks(err instanceof Error ? err.message : String(err))
+    if (pipeline !== current) return
+    if (await isPythonRuntimeReady().catch(() => false)) reportVoiceStartFailure(message)
     broadcast(IPC_CHANNELS.log, t('voice.pipelineFailed', { message }))
     lastSetupStatus = { ready: false, missing: [message] }
     broadcast(IPC_CHANNELS.setupStatus, lastSetupStatus)

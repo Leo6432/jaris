@@ -205,6 +205,8 @@
   "changelog.title": "Novinky",
   "changelog.version": "Verze {version}",
   "changelog.latest": "Nové",
+  "changelog.v0991.title": "Zablokovaný hlas se vysvětlí",
+  "changelog.v0991.voice": "Když se hlas nespustí, protože ochrana Windows 11 blokuje některý jeho soubor, Jaris to vysvětlí a nahlásí (pokud jsi přijal hlášení chyb).",
   "changelog.v0990.title": "Oficiální a podepsaný Python",
   "changelog.v0990.python": "Jaris teď instaluje oficiální Python z python.org, který je podepsaný a ochrana Windows 11 (Inteligentní řízení aplikací) ho pustí, a ověří, že dostal přesně ten správný soubor.",
   "changelog.v0981.title": "Instalace, která řekne, co brání",

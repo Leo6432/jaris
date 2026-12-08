@@ -204,6 +204,8 @@
   "changelog.title": "What's new",
   "changelog.version": "Version {version}",
   "changelog.latest": "New",
+  "changelog.v0991.title": "A blocked voice is explained",
+  "changelog.v0991.voice": "If the voice won't start because Windows 11 protection blocks one of its files, Jaris explains it and reports it (if you accepted error reports).",
   "changelog.v0990.title": "An official, signed Python",
   "changelog.v0990.python": "Jaris now installs the official Python from python.org, which is signed and allowed by Windows 11 protection (Smart App Control), and checks it receives exactly the right file.",
   "changelog.v0981.title": "An installation that tells you what's blocking",

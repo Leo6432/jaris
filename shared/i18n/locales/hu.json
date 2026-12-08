@@ -204,6 +204,8 @@
   "changelog.title": "Újdonságok",
   "changelog.version": "{version}. verzió",
   "changelog.latest": "Új",
+  "changelog.v0991.title": "A letiltott hangot elmagyarázza",
+  "changelog.v0991.voice": "Ha a hang nem indul el, mert a Windows 11 védelme letiltja valamelyik fájlját, Jaris elmagyarázza és jelenti (ha elfogadtad a hibajelentéseket).",
   "changelog.v0990.title": "Hivatalos, aláírt Python",
   "changelog.v0990.python": "Jaris mostantól a python.org hivatalos, aláírt Pythonját telepíti, amelyet a Windows 11 védelme (Intelligens alkalmazásvezérlés) átenged, és ellenőrzi, hogy pontosan a jó fájlt kapja.",
   "changelog.v0981.title": "Telepítés, amely megmondja, mi akadályozza",

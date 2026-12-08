@@ -14571,3 +14571,18 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
     décompresse, `Get-AuthenticodeSignature` voit python.exe, python312.dll et select.pyd « Valid », pip installe
     requirements.txt, et les modules de la voix se chargent. Non vérifié : un PC avec le Contrôle intelligent ACTIVÉ.
   - Tests : `test-python-download.mjs` (paquet officiel, empreinte vérifiée avant décompression, plus de GitHub).
+
+- **Étape 570 (v0.99.1), la voix bloquée est expliquée ET signalée (Léo : « même si ça bloque, ça explique et on est
+  signalé par Sentry ? »)** :
+  - **Mesuré** (signatures lues dans les fichiers, extraits du paquet d'Ollama 0.40.21 par requêtes partielles) :
+    ollama.exe, llama-server.exe, ggml-base.dll, ggml-cpu-haswell.dll, libllama.dll, ggml-cuda.dll, cudart64_12.dll sont
+    signés par « Ollama Inc. » (certificat DigiCert, organisation vérifiée). Le moteur ne devrait donc pas être bloqué par
+    le Contrôle intelligent des applications ; s'il ne démarre pas, l'étape 568 donne son code de sortie.
+  - Reste à risque : les modules de la voix non signés par leurs auteurs (numpy, scipy, PortAudio, libsndfile…, étape
+    569). Un blocage arriverait au DÉMARRAGE de la voix, pas à l'installation — et ce chemin ne disait ni la cause ni
+    rien à Sentry (erreur rattrapée, seulement affichée). Maintenant : le message de la voix qui ne démarre pas reçoit
+    l'explication du Contrôle intelligent des applications quand il est activé (`explainIfAppControlBlocks`, la même que
+    pour l'installation), et part dans Sentry avec l'accord (`reportVoiceStartFailure`, un seul problème regroupé) —
+    seulement si Python est bien installé (sinon c'est l'installation qui manque, déjà signalée).
+  - Tests : `test-error-reports.mjs` (rien sans accord ; message, étiquette, regroupement), `test-main-guards.mjs`
+    (explication avant l'affichage, signalement seulement Python installé).

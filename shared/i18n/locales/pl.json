@@ -206,6 +206,8 @@
   "changelog.title": "Nowości",
   "changelog.version": "Wersja {version}",
   "changelog.latest": "Nowe",
+  "changelog.v0991.title": "Zablokowany głos jest wyjaśniany",
+  "changelog.v0991.voice": "Gdy głos się nie uruchamia, bo ochrona Windows 11 blokuje któryś z jego plików, Jaris to wyjaśnia i zgłasza (jeśli zgodziłeś się na raporty błędów).",
   "changelog.v0990.title": "Oficjalny, podpisany Python",
   "changelog.v0990.python": "Jaris instaluje teraz oficjalnego Pythona z python.org, podpisanego, którego przepuszcza ochrona Windows 11 (Inteligentna kontrola aplikacji), i sprawdza, że otrzymuje dokładnie właściwy plik.",
   "changelog.v0981.title": "Instalacja, która mówi, co blokuje",

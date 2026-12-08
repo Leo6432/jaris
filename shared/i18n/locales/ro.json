@@ -205,6 +205,8 @@
   "changelog.title": "Noutăți",
   "changelog.version": "Versiunea {version}",
   "changelog.latest": "Nou",
+  "changelog.v0991.title": "Vocea blocată este explicată",
+  "changelog.v0991.voice": "Dacă vocea nu pornește pentru că protecția Windows 11 îi blochează un fișier, Jaris explică și raportează (dacă ai acceptat rapoartele de erori).",
   "changelog.v0990.title": "Un Python oficial și semnat",
   "changelog.v0990.python": "Jaris instalează acum Python-ul oficial de pe python.org, semnat, pe care protecția Windows 11 (Controlul inteligent al aplicațiilor) îl lasă să treacă, și verifică dacă primește exact fișierul corect.",
   "changelog.v0981.title": "O instalare care spune ce blochează",

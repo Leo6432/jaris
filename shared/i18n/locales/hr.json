@@ -205,6 +205,8 @@
   "changelog.title": "Novosti",
   "changelog.version": "Verzija {version}",
   "changelog.latest": "Novo",
+  "changelog.v0991.title": "Blokirani glas se objašnjava",
+  "changelog.v0991.voice": "Ako se glas ne pokrene jer zaštita sustava Windows 11 blokira neku njegovu datoteku, Jaris to objašnjava i prijavljuje (ako si prihvatio izvješća o pogreškama).",
   "changelog.v0990.title": "Službeni, potpisani Python",
   "changelog.v0990.python": "Jaris sada instalira službeni Python s python.org, potpisan, koji zaštita sustava Windows 11 (Pametna kontrola aplikacija) propušta, i provjerava da prima točno pravu datoteku.",
   "changelog.v0981.title": "Instalacija koja kaže što smeta",

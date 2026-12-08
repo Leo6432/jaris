@@ -204,6 +204,8 @@
   "changelog.title": "Nieuw",
   "changelog.version": "Versie {version}",
   "changelog.latest": "Nieuw",
+  "changelog.v0991.title": "Een geblokkeerde stem wordt uitgelegd",
+  "changelog.v0991.voice": "Als de stem niet start omdat de beveiliging van Windows 11 een van haar bestanden blokkeert, legt Jaris dat uit en meldt hij het (als je foutrapporten hebt toegestaan).",
   "changelog.v0990.title": "Een officiële, ondertekende Python",
   "changelog.v0990.python": "Jaris installeert nu de officiële Python van python.org, die ondertekend is en door de beveiliging van Windows 11 (Slim app-beheer) wordt toegelaten, en controleert dat precies het juiste bestand binnenkomt.",
   "changelog.v0981.title": "Een installatie die zegt wat er blokkeert",

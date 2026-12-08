@@ -145,6 +145,25 @@ export function reportSetupFailure(step: string, message: string): void {
   }
 }
 
+/**
+ * Étape 570 (Léo : « même si ça bloque, ça explique et on est signalé par Sentry ? ») : la voix qui ne démarre pas (le
+ * programme Python de l'écoute s'arrête — par exemple un module bloqué par le Contrôle intelligent des applications)
+ * était seulement affichée à l'écran, rattrapée par Jaris : Sentry ne la voyait jamais. Avec l'accord, elle part aussi,
+ * regroupée en un seul problème, message nettoyé comme le reste.
+ */
+export function reportVoiceStartFailure(message: string): void {
+  if (!started) return
+  try {
+    Sentry.captureMessage(`Voix : ${message.slice(0, 500)}`, {
+      level: 'error',
+      tags: { 'jaris.voice': 'start' },
+      fingerprint: ['jaris-voice-start']
+    })
+  } catch {
+    /* un rapport qui ne part pas ne doit rien casser */
+  }
+}
+
 export function errorReportsRunning(): boolean {
   return started
 }

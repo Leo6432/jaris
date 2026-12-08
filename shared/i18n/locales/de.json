@@ -204,6 +204,8 @@
   "changelog.title": "Neuigkeiten",
   "changelog.version": "Version {version}",
   "changelog.latest": "Neu",
+  "changelog.v0991.title": "Eine blockierte Stimme wird erklärt",
+  "changelog.v0991.voice": "Startet die Stimme nicht, weil der Schutz von Windows 11 eine ihrer Dateien blockiert, erklärt Jaris das und meldet es (wenn du Fehlerberichten zugestimmt hast).",
   "changelog.v0990.title": "Ein offizielles, signiertes Python",
   "changelog.v0990.python": "Jaris installiert jetzt das offizielle Python von python.org, das signiert ist und vom Schutz von Windows 11 (intelligente App-Steuerung) zugelassen wird, und prüft, dass genau die richtige Datei ankommt.",
   "changelog.v0981.title": "Eine Installation, die sagt, was blockiert",

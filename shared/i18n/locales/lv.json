@@ -205,6 +205,8 @@
   "changelog.title": "Jaunumi",
   "changelog.version": "Versija {version}",
   "changelog.latest": "Jauns",
+  "changelog.v0991.title": "Bloķētā balss tiek izskaidrota",
+  "changelog.v0991.voice": "Ja balss neiedarbojas, jo Windows 11 aizsardzība bloķē kādu tās failu, Jaris to izskaidro un ziņo (ja esi piekritis kļūdu pārskatiem).",
   "changelog.v0990.title": "Oficiāls, parakstīts Python",
   "changelog.v0990.python": "Jaris tagad instalē oficiālo Python no python.org, kas ir parakstīts un ko Windows 11 aizsardzība (Viedā lietojumprogrammu kontrole) laiž cauri, un pārbauda, ka saņem tieši pareizo failu.",
   "changelog.v0981.title": "Instalēšana, kas pasaka, kas traucē",

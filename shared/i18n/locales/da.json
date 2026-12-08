@@ -204,6 +204,8 @@
   "changelog.title": "Nyheder",
   "changelog.version": "Version {version}",
   "changelog.latest": "Ny",
+  "changelog.v0991.title": "En blokeret stemme bliver forklaret",
+  "changelog.v0991.voice": "Hvis stemmen ikke vil starte, fordi Windows 11-beskyttelsen blokerer en af dens filer, forklarer Jaris det og rapporterer det (hvis du har accepteret fejlrapporter).",
   "changelog.v0990.title": "En officiel, signeret Python",
   "changelog.v0990.python": "Jaris installerer nu den officielle Python fra python.org, som er signeret og tilladt af Windows 11-beskyttelsen (Smart App Control), og tjekker, at den modtager præcis den rigtige fil.",
   "changelog.v0981.title": "En installation, der siger, hvad der blokerer",

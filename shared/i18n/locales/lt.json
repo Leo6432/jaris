@@ -205,6 +205,8 @@
   "changelog.title": "Naujienos",
   "changelog.version": "Versija {version}",
   "changelog.latest": "Nauja",
+  "changelog.v0991.title": "Užblokuotas balsas paaiškinamas",
+  "changelog.v0991.voice": "Jei balsas nepasileidžia, nes „Windows 11“ apsauga blokuoja kurį nors jo failą, Jaris tai paaiškina ir praneša (jei sutikai su klaidų ataskaitomis).",
   "changelog.v0990.title": "Oficialus, pasirašytas Python",
   "changelog.v0990.python": "Jaris dabar įdiegia oficialų Python iš python.org, kuris yra pasirašytas ir „Windows 11“ apsauga (Išmanusis programų valdymas) jį praleidžia, ir patikrina, kad gautų būtent tą failą.",
   "changelog.v0981.title": "Diegimas, kuris pasako, kas trukdo",

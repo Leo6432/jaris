@@ -214,6 +214,8 @@ export const fr = {
   "changelog.title": "Nouveautés",
   "changelog.version": "Version {version}",
   "changelog.latest": "Nouveau",
+  "changelog.v0991.title": "La voix bloquée est expliquée",
+  "changelog.v0991.voice": "Si la voix ne démarre pas parce que la protection de Windows 11 bloque un de ses fichiers, Jaris l'explique et le signale (si tu as accepté les rapports d'erreurs).",
   "changelog.v0990.title": "Un Python officiel et signé",
   "changelog.v0990.python": "Jaris installe maintenant le Python officiel de python.org, signé, que la protection de Windows 11 (Contrôle intelligent des applications) laisse passer, et vérifie qu'il reçoit exactement le bon fichier.",
   "changelog.v0981.title": "Une installation qui dit ce qui bloque",

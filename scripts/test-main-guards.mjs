@@ -175,3 +175,12 @@ test('étape 566 : un échec d’installation (Ollama, Python) part aussi dans l
   const handler = main.slice(at, main.indexOf('\n  })\n', at))
   assert.match(handler, /runFirstRunSetup\(\(progress\) => \{\s*[^]*?if \(progress\.failed\) reportSetupFailure\(progress\.step, progress\.message\)/)
 })
+
+test('étape 570 : la voix qui ne démarre pas — cause expliquée (Contrôle intelligent des applications) et signalée si Python est installé', () => {
+  const at = main.indexOf('async function startVoicePipeline(')
+  const body = main.slice(at, main.indexOf('\n}\n', at))
+  const failure = body.slice(body.lastIndexOf('} catch (err) {'))
+  assert.match(failure, /const message = await explainIfAppControlBlocks\(/)
+  assert.match(failure, /if \(await isPythonRuntimeReady\(\)[^)]*\)[^\n]*\) reportVoiceStartFailure\(message\)/)
+  assert.ok(failure.indexOf('explainIfAppControlBlocks') < failure.indexOf('missing: [message]'), 'l’écran reçoit le message expliqué')
+})

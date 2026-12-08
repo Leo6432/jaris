@@ -204,6 +204,8 @@
   "changelog.title": "Uutta",
   "changelog.version": "Versio {version}",
   "changelog.latest": "Uusi",
+  "changelog.v0991.title": "Estetty ääni selitetään",
+  "changelog.v0991.voice": "Jos ääni ei käynnisty, koska Windows 11:n suojaus estää jonkin sen tiedostoista, Jaris selittää sen ja ilmoittaa siitä (jos olet hyväksynyt virheraportit).",
   "changelog.v0990.title": "Virallinen, allekirjoitettu Python",
   "changelog.v0990.python": "Jaris asentaa nyt virallisen Pythonin python.orgista. Se on allekirjoitettu, joten Windows 11:n suojaus (Älykäs sovellusten hallinta) päästää sen läpi, ja Jaris tarkistaa saavansa juuri oikean tiedoston.",
   "changelog.v0981.title": "Asennus, joka kertoo, mikä estää",
