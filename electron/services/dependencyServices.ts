@@ -19,6 +19,8 @@ import {
   type InstalledEngine
 } from './ollamaEngine'
 import { formatBytes } from '../../shared/formatBytes'
+import { exitCodeLabel } from './rendererRecovery'
+import { explainIfAppControlBlocks } from './smartAppControl'
 import type { OllamaVersionStatus, UpdateProgress } from '../../shared/ipc'
 import { t } from '../../shared/i18n'
 
@@ -188,22 +190,39 @@ async function stopEmbeddedProcess(): Promise<void> {
   await waitUntil(async () => !(await isUp(`${ENGINE_HOST}/api/tags`, 1000)), 10_000, 500)
 }
 
-/** Lance une version du moteur et attend qu'elle réponde. Vrai si elle répond. */
-async function startEmbedded(found: InstalledEngine, log: LogFn): Promise<boolean> {
+/**
+ * Étape 568 (rapport Sentry d'un utilisateur du Store : « L'Ollama de Jaris ne démarre pas », sans rien d'autre) : le
+ * démarrage dit POURQUOI il échoue — Ollama s'est arrêté (avec son code de sortie, en hexadécimal comme Windows :
+ * 0xC0000135 = une bibliothèque manque, 0xC000001D = instruction que le processeur ne connaît pas…), il tourne mais ne
+ * répond pas, ou Windows refuse de le lancer. Avant, ce motif était jeté pendant l'installation (journal vide).
+ * L'attente suit le processus au lieu d'une durée fixe de 30 s : arrêté = échec tout de suite ; encore en vie = il démarre
+ * peut-être lentement (disque lent, antivirus qui inspecte ses 2,4 Go de bibliothèques au premier lancement), attendu
+ * jusqu'à ENGINE_START_LIMIT_MS en disant le temps écoulé.
+ */
+export const ENGINE_START_LIMIT_MS = 180_000
+const ENGINE_START_TICK_MS = 10_000
+
+type StartOutcome = { up: true } | { up: false; reason: string }
+
+/** Lance une version du moteur et attend qu'elle réponde (ou dit pourquoi elle ne répond pas). */
+async function startEmbedded(found: InstalledEngine, log: LogFn): Promise<StartOutcome> {
   embedded = found
   setOllamaHost(ENGINE_HOST)
   // Un serveur répond déjà sur le port. Lancé par ce Jaris et dans la bonne version : gardé. Sinon, c'est un reste
   // d'un lancement précédent (Jaris arrêté brutalement), peut-être avec un ancien dossier de modèles et que Jaris
   // ne pourrait pas arrêter en quittant : il est remplacé.
   if (await isUp(`${ENGINE_HOST}/api/tags`)) {
-    if (ollamaProcessStartedByJaris && (await readLocalOllamaVersion()) === found.version) return true
+    if (ollamaProcessStartedByJaris && (await readLocalOllamaVersion()) === found.version) return { up: true }
     await stopStrayEngines()
     await waitUntil(async () => !(await isUp(`${ENGINE_HOST}/api/tags`, 1000)), 10_000, 500)
   }
   const modelsDir = await engineModelsDir()
   const proc = spawnEngine(found.exe, engineEnv(modelsDir))
   // spawn() signale un échec de façon asynchrone : sans ce listener, toute l'application planterait.
-  proc.on('error', (err) => log(t('dep.ollamaAutoStartFailed', { error: err.message })))
+  let spawnError: string | null = null
+  proc.on('error', (err) => {
+    spawnError = err.message
+  })
   // Un Ollama qui s'arrête tout de suite (fichier retiré par un antivirus, bibliothèque manquante...) ne dit rien
   // de lui-même : son code de sortie est la seule trace qu'on puisse montrer.
   let exitCode: number | null | undefined
@@ -212,9 +231,28 @@ async function startEmbedded(found: InstalledEngine, log: LogFn): Promise<boolea
   })
   proc.unref()
   ollamaProcessStartedByJaris = proc
-  const up = await waitUntil(async () => exitCode === undefined && (await isUp(`${ENGINE_HOST}/api/tags`)), 30_000, 500)
-  if (!up && exitCode !== undefined) log(t('ollamaEngine.exited', { code: String(exitCode) }))
-  return up
+  const startedAt = Date.now()
+  let lastTick = 0
+  for (;;) {
+    if (spawnError !== null) return { up: false, reason: t('dep.ollamaAutoStartFailed', { error: spawnError }) }
+    if (exitCode !== undefined) {
+      return { up: false, reason: t('ollamaEngine.exited', { code: exitCode === null ? '?' : exitCodeLabel(exitCode) }) }
+    }
+    if (await isUp(`${ENGINE_HOST}/api/tags`)) return { up: true }
+    const elapsed = Date.now() - startedAt
+    if (elapsed >= ENGINE_START_LIMIT_MS) return { up: false, reason: t('ollamaEngine.noAnswer', { seconds: Math.round(elapsed / 1000) }) }
+    // Signe de vie : un démarrage lent ne doit pas passer pour un blocage.
+    if (elapsed - lastTick >= ENGINE_START_TICK_MS) {
+      lastTick = elapsed
+      log(t('ollamaEngine.waiting', { seconds: Math.round(elapsed / 1000) }))
+    }
+    await new Promise((resolve) => setTimeout(resolve, 500))
+  }
+}
+
+/** Le message d'échec du démarrage, avec sa vraie raison (étape 568). */
+function startFailedMessage(outcome: StartOutcome): string {
+  return outcome.up ? '' : t('ollamaEngine.startFailedWhy', { reason: outcome.reason })
 }
 
 function engineProgressToUpdate(progress: EngineInstallProgress): Omit<UpdateProgress, 'target'> {
@@ -249,7 +287,9 @@ export async function installOllamaSilently(onProgress: (message: string, percen
     await setCurrentEngine(root, fresh.version)
     await removeOtherEngineVersions(root, fresh.version)
     onProgress(t('dep.ollamaStarting'))
-    if (!(await startEmbedded(fresh, () => {}))) throw new Error(t('ollamaEngine.startFailed'))
+    // Étape 568 : l'attente parle (« Démarrage d'Ollama… 20 s ») et l'échec dit sa vraie raison.
+    const started = await startEmbedded(fresh, (message) => onProgress(message))
+    if (!started.up) throw new Error(startFailedMessage(started))
     void checkOllamaFreshness()
     return true
   } catch (err) {
@@ -273,7 +313,7 @@ export async function ensureOllamaInstalled(onLine: (line: string) => void): Pro
     last = message
     onLine(message)
   })
-  if (!installed) throw new Error(t('setup.run.ollamaFailed', { detail: last || t('setup.run.ollamaRetry') }))
+  if (!installed) throw new Error(await explainIfAppControlBlocks(t('setup.run.ollamaFailed', { detail: last || t('setup.run.ollamaRetry') })))
 }
 
 /** Résultat du bouton « Mettre à jour » / « Installer » d'Options. */
@@ -317,8 +357,9 @@ async function updateOllamaInner(onProgress: OllamaUpdateProgress | undefined, l
   // l'ancienne tourner, au lieu de laisser Jaris sans Ollama.
   await setCurrentEngine(root, fresh.version)
   if (previous) await stopEmbeddedProcess()
-  const started = await startEmbedded(fresh, log).catch(() => false)
-  if (!started || (await readLocalOllamaVersion()) !== fresh.version) {
+  const outcome = await startEmbedded(fresh, log).catch((err): StartOutcome => ({ up: false, reason: err instanceof Error ? err.message : String(err) }))
+  if (!outcome.up) log(startFailedMessage(outcome))
+  if (!outcome.up || (await readLocalOllamaVersion()) !== fresh.version) {
     // La nouvelle version ne démarre pas : retour à ce qui marchait, sans rien avoir effacé.
     await stopEmbeddedProcess()
     if (previous) {
@@ -364,8 +405,8 @@ async function ensureOllamaRunningOnce(log: LogFn): Promise<void> {
       return
     }
     log(t('dep.ollamaAutoStart'))
-    const up = await startEmbedded(found, log)
-    log(up ? t('dep.ollamaStarted') : t('ollamaEngine.startFailed'))
+    const outcome = await startEmbedded(found, log)
+    log(outcome.up ? t('dep.ollamaStarted') : startFailedMessage(outcome))
     void checkOllamaFreshness()
     return
   }

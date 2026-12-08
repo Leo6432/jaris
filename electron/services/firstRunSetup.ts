@@ -1,6 +1,7 @@
 import { installOllamaSilently, isOllamaInstalled } from './dependencyServices'
 import { installPythonRuntime, isPythonRuntimeReady } from './pythonRuntime'
 import { dropDeadJunctions } from './modelsLocation'
+import { explainIfAppControlBlocks } from './smartAppControl'
 import type { RuntimeSetupProgress, RuntimeSetupStatus } from '../../shared/ipc'
 import { t } from '../../shared/i18n'
 
@@ -47,9 +48,10 @@ export async function runFirstRunSetup(onProgress: (progress: RuntimeSetupProgre
       onProgress({ step: 'ollama', message, percent })
     })
     if (!installed) {
+      // Étape 568 : le Contrôle intelligent des applications de Windows, s'il est activé, est dit comme cause probable.
       onProgress({
         step: 'ollama',
-        message: t('setup.run.ollamaFailed', { detail: lastOllamaMessage || t('setup.run.ollamaRetry') }),
+        message: await explainIfAppControlBlocks(t('setup.run.ollamaFailed', { detail: lastOllamaMessage || t('setup.run.ollamaRetry') })),
         failed: true
       })
     }
@@ -62,7 +64,7 @@ export async function runFirstRunSetup(onProgress: (progress: RuntimeSetupProgre
     } catch (err) {
       onProgress({
         step: 'python',
-        message: t('setup.run.pythonFailed', { error: err instanceof Error ? err.message : String(err) }),
+        message: await explainIfAppControlBlocks(t('setup.run.pythonFailed', { error: err instanceof Error ? err.message : String(err) })),
         failed: true
       })
     }

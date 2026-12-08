@@ -14513,3 +14513,33 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
     de vrai, ce qui a aussi faussé le test suivant (son repère `D:\Jaris` n'était plus « effacé »). Défaut du test, pas de
     Jaris : le disque D: y est maintenant simulé absent (la règle « D: présent » est vérifiée à part, sans disque réel).
     Règle ajoutée à CLAUDE.md : jamais un chemin `X:\` réel dans un test.
+
+- **Étape 568 (v0.98.1), installations bloquées par le Contrôle intelligent des applications (deux rapports Sentry du
+  même PC, version Store 0.98.0, Windows 10.0.26300 soit Windows 11, GTX 1660 SUPER, à une minute d'écart)** :
+  - Rapport 1 : « Installation (ollama) : L'Ollama de Jaris ne démarre pas pour l'instant. Redémarre Jaris… » — sans
+    raison. **Défaut trouvé en lisant le code** : pendant l'installation, `startEmbedded` recevait un journal vide
+    (`() => {}`) : le code de sortie d'Ollama, seule trace possible, était jeté. Et l'attente était une durée FIXE de 30 s
+    (contraire à la règle) : un Ollama déjà arrêté faisait attendre 30 s pour rien, un démarrage lent (disque lent,
+    antivirus qui inspecte 2,4 Go de bibliothèques au premier lancement) était abandonné trop tôt.
+  - Rapport 2 : « Installation (python) : … ImportError: DLL load failed while importing select: Une stratégie de
+    contrôle d'application a bloqué ce fichier. » — le **Contrôle intelligent des applications** (Smart App Control) de
+    Windows 11. Vérifié sur les pages de Microsoft (learn.microsoft.com « Test App Signatures with Smart App Control »,
+    support.microsoft.com « Smart App Control has blocked part of this app ») : il évalue les binaires au chargement et
+    bloque ce qui n'est pas correctement signé ; Off ou On est « une opération à sens unique » depuis les Paramètres ;
+    état dans `HKLM\SYSTEM\CurrentControlSet\Control\CI\Policy\VerifiedAndReputablePolicyState` (0 désactivé, 1 activé,
+    2 évaluation) ; aucune exception par application mentionnée. Python (modules .pyd) et le moteur que Jaris télécharge
+    ne sont pas signés par un éditeur reconnu : Jaris ne peut ni les signer ni contourner ce blocage.
+  - Correctifs : `startEmbedded` dit pourquoi il échoue (Ollama arrêté avec son code de sortie en hexadécimal, comme
+    Windows : 0xC0000135 = bibliothèque manquante… ; tourne sans répondre ; Windows refuse de le lancer) ; il suit le
+    processus (arrêté = échec tout de suite ; vivant = attendu jusqu'à 3 min avec « Démarrage d'Ollama… 40 s ») ; le
+    motif part dans le message et dans Sentry. `smartAppControl.ts` lit l'état (reg.exe, lecture seule) ; quand il est
+    ACTIVÉ, un échec d'installation (Ollama, Python, aussi depuis l'écran des modèles) ajoute la cause probable, le chemin
+    pour le désactiver et l'avertissement de Microsoft (pas de retour depuis les Paramètres). Rien n'est modifié par
+    Jaris : la décision reste à l'utilisateur.
+  - Piste pour plus tard (non faite) : livrer les binaires DANS le paquet du Store (signé par Microsoft) au lieu de les
+    télécharger — plusieurs Go, une autre architecture.
+  - Non vérifié sur Windows : la lecture du registre depuis le paquet Store, et si le moteur d'Ollama est lui aussi
+    bloqué sur ce PC (le prochain rapport donnera son code de sortie).
+  - Tests : `test-ollama-update-progress.mjs` (Ollama arrêté → échec immédiat avec 0xC0000135 ; tourne sans répondre →
+    signes de vie puis raison après 180 s), `test-first-run-setup.mjs` (Python bloqué : vraie erreur + cause + chemin
+    quand le contrôle est activé, rien d'inventé quand il est désactivé ; lecture du registre). Mordent tous les deux.

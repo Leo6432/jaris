@@ -12,6 +12,9 @@ import vm from 'node:vm'
 import ts from 'typescript'
 import { jarisLocalDirFor } from './jaris-local-dir-fake.mjs'
 import { unpackSpaceFor } from './unpack-space-fake.mjs'
+import { loadTsModule } from './load-ts-module.mjs'
+
+const rendererRecovery = loadTsModule('electron/services/rendererRecovery.ts')
 
 /**
  * Étape 336 — l'Ollama de Jaris (ollamaEngine.ts) et le bouton d'Options qui l'installe ou le met à jour
@@ -72,7 +75,7 @@ const sha = (text) => createHash('sha256').update(text).digest('hex')
  * La fausse machine : `running` est la version d'Ollama qui répond sur le port de Jaris, `broken` les versions qui
  * ne démarrent jamais, `latest` la dernière publiée sur GitHub.
  */
-function setupMachine({ latest = '0.40.5', installed = null, broken = [], corrupt = false, windowsOllama = false, tarError = null, free = undefined } = {}) {
+function setupMachine({ latest = '0.40.5', installed = null, broken = [], corrupt = false, windowsOllama = false, tarError = null, free = undefined, exitCodes = {} } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'jaris-ollama-engine-'))
   const localAppData = join(root, 'local')
   const machine = { root, localAppData, latest, broken, running: null, downloads: [], spawns: [], host: 'http://127.0.0.1:11434' }
@@ -129,7 +132,9 @@ function setupMachine({ latest = '0.40.5', installed = null, broken = [], corrup
       if (exe) {
         const version = /versions[\\/]([^\\/]+)[\\/]ollama\.exe$/.exec(exe)[1]
         machine.spawns.push({ version, env: options.env })
-        if (!machine.broken.includes(version)) machine.running = version
+        // Étape 568 : un Ollama qui s'arrête tout de suite (bibliothèque bloquée, manquante…) avec son code de sortie.
+        if (version in exitCodes) setImmediate(() => handlers.exit?.(exitCodes[version]))
+        else if (!machine.broken.includes(version)) machine.running = version
       } else if (file === 'powershell.exe') {
         // Arrêt des restes d'un lancement précédent (stopStrayEngines).
         machine.running = null
@@ -197,6 +202,9 @@ function setupMachine({ latest = '0.40.5', installed = null, broken = [], corrup
     if (id.endsWith('/appLauncher')) return { didAppLaunch: () => true, openApp: async () => '' }
     if (id.endsWith('/download')) return { downloadToFile: async () => 0 }
     if (id.endsWith('/formatBytes')) return { formatBytes: (n) => `${n} o` }
+    // Étape 568 : le code de sortie d'Ollama écrit comme Windows (0xC0000135), avec le vrai module.
+    if (id === './rendererRecovery') return rendererRecovery
+    if (id === './smartAppControl') return { explainIfAppControlBlocks: async (message) => message }
     throw new Error(`module non simulé (dependencyServices) : ${id}`)
   })
 
@@ -359,4 +367,25 @@ test('étape 564 : la réinstallation qui échoue remonte sa vraie raison ; un O
   await windows.services.ensureOllamaInstalled(() => {})
   assert.deepEqual(windows.machine.downloads, [])
   windows.machine.cleanup()
+})
+
+test('étape 568 : Ollama qui s’arrête au lancement → échec TOUT DE SUITE, avec son code de sortie écrit comme Windows', async () => {
+  const { machine, services } = setupMachine({ latest: '0.40.5', exitCodes: { '0.40.5': -1073741515 } })
+  const messages = []
+  assert.equal(await services.installOllamaSilently((message) => messages.push(message)), false)
+  const shown = messages.at(-1)
+  assert.match(shown, /L'Ollama de Jaris ne démarre pas\. Ollama s'est arrêté juste après son lancement \(code 0xC0000135\)\./)
+  assert.ok(!messages.some((m) => /Démarrage d'Ollama… \d+ s/.test(m)), 'aucune attente pour un Ollama déjà arrêté')
+  machine.cleanup()
+})
+
+test('étape 568 : Ollama qui tourne sans répondre → attendu en disant le temps écoulé, puis la vraie raison', async () => {
+  const { machine, services } = setupMachine({ latest: '0.40.5', broken: ['0.40.5'] })
+  const messages = []
+  assert.equal(await services.installOllamaSilently((message) => messages.push(message)), false)
+  const ticks = messages.filter((m) => /^Démarrage d'Ollama… \d+ s$/.test(m))
+  assert.ok(ticks.length >= 10, `signes de vie : ${ticks.length}`)
+  assert.equal(ticks[0], "Démarrage d'Ollama… 10 s")
+  assert.match(messages.at(-1), /ne démarre pas\. Il tourne mais ne répond toujours pas après 180 s\./)
+  machine.cleanup()
 })

@@ -27,7 +27,8 @@ const files = (dir) =>
  */
 const { fr } = loadTsModule('shared/i18n/fr.ts')
 const { LANGUAGES } = loadTsModule('shared/i18n/languages.ts')
-const WINDOWS_SETTINGS_KEYS = new Set(['options.startup.blocked', 'options.micTest.silent', 'options.startup.store'])
+// Étape 568 : le chemin du Contrôle intelligent des applications est dans les Paramètres de Windows.
+const WINDOWS_SETTINGS_KEYS = new Set(['options.startup.blocked', 'options.micTest.silent', 'options.startup.store', 'setup.appControlBlocks'])
 const catalogs = [
   ['fr', fr],
   ...LANGUAGES.filter((l) => l.code !== 'fr').map((l) => [l.code, JSON.parse(readFileSync(join(root, `shared/i18n/locales/${l.code}.json`), 'utf8'))])
