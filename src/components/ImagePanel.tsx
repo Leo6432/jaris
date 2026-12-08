@@ -303,6 +303,7 @@ export default function ImagePanel(): JSX.Element {
 
   return (
     <Workspace
+      searchMode="image"
       newLabel={t('image.new')}
       label={t('app.mode.image')}
       onNew={startOver}

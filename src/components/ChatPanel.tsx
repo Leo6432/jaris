@@ -398,6 +398,7 @@ export default function ChatPanel(): JSX.Element {
 
   return (
     <Workspace
+      searchMode="chat"
       newLabel={t('chat.new')}
       label={t('app.mode.chat')}
       onNew={() => void applyConversationChange(window.jaris.createConversation())}

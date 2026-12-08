@@ -1,8 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { DeleteIcon } from '@/components/icons'
-import { matchesSearch } from '../../shared/textSearch'
-import { WORKSPACE_SEARCH_EVENT, useScreenActive, useShellSlots } from '@/lib/shellContext'
+import { SearchRegistryContext, useScreenActive, useShellSlots, type SearchMode } from '@/lib/shellContext'
 import { t } from '@/lib/i18n'
 
 /**
@@ -51,6 +50,8 @@ interface WorkspaceProps {
   onDelete: (id: string) => void
   /** Phrase affichée à la place de la liste quand il n'y a encore rien. */
   emptyLabel: string
+  /** Étape 571 : le mode sous lequel cette liste apparaît dans la recherche de tout Jaris (SearchDialog). */
+  searchMode?: SearchMode
   children: React.ReactNode
 }
 
@@ -64,16 +65,6 @@ function NewIcon(): JSX.Element {
   )
 }
 
-/** Étape 426 : loupe de la recherche dans la liste, comme celle de ChatGPT. */
-function SearchIcon(): JSX.Element {
-  return (
-    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
-      <circle cx="11" cy="11" r="6.5" />
-      <path d="m16 16 4 4" />
-    </svg>
-  )
-}
-
 export default function Workspace({
   newLabel,
   onNew,
@@ -83,6 +74,7 @@ export default function Workspace({
   onSelect,
   onDelete,
   emptyLabel,
+  searchMode,
   children
 }: WorkspaceProps): JSX.Element {
   const { newSlot, recentsSlot, titleSlot } = useShellSlots()
@@ -90,26 +82,22 @@ export default function Workspace({
   /** Élément dont la ligne demande confirmation avant suppression (une seule à la fois). */
   const [pendingDelete, setPendingDelete] = useState<string | null>(null)
   const activeItem = items.find((item) => item.id === activeId)
-  // Étape 426 (Léo, captures de ChatGPT) : chercher une conversation par son titre, sans accents ni majuscules.
-  const [searching, setSearching] = useState(false)
-  const [query, setQuery] = useState('')
-  const shown = searching ? items.filter((item) => matchesSearch(query, [item.title])) : items
-  const closeSearch = (): void => {
-    setSearching(false)
-    setQuery('')
-  }
-  // Étape 540 : la loupe du haut de la colonne (App.tsx, comme ChatGPT) ouvre ou ferme la recherche de la liste affichée.
+  // Étape 571 : la recherche n'est plus dans la liste (étape 426) mais dans une fenêtre pour tout Jaris (SearchDialog) ;
+  // la liste y inscrit ses éléments et sa façon de les ouvrir — les mêmes qu'un clic ici. Réinscrite seulement quand un
+  // identifiant, un titre ou une date change (jamais à chaque rendu : la coque se redessinerait sans fin).
+  const register = useContext(SearchRegistryContext)
+  const selectRef = useRef(onSelect)
+  selectRef.current = onSelect
+  const itemsKey = items.map((item) => `${item.id}\u0000${item.title}\u0000${item.meta ?? ''}`).join('\u0001')
   useEffect(() => {
-    if (!active) return
-    const onSearch = (): void => {
-      setSearching((open) => {
-        if (open) setQuery('')
-        return !open
-      })
-    }
-    window.addEventListener(WORKSPACE_SEARCH_EVENT, onSearch)
-    return () => window.removeEventListener(WORKSPACE_SEARCH_EVENT, onSearch)
-  }, [active])
+    if (!searchMode) return
+    register(searchMode, { items: items.map(({ id, title, meta }) => ({ id, title, meta })), select: (id) => selectRef.current(id) })
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `items` est résumé par itemsKey
+  }, [searchMode, itemsKey, register])
+  useEffect(() => {
+    if (!searchMode) return
+    return () => register(searchMode, null)
+  }, [searchMode, register])
 
   const newButton = (
     // Design v2 : dans la colonne de la coque, seul le crayon est visible (le libellé reste en bulle et pour
@@ -124,43 +112,12 @@ export default function Workspace({
     <div className="workspace__rail">
       <div className="workspace__rail-head">
         <div className="workspace__rail-label">{t('workspace.recents')}</div>
-        {items.length > 0 && (
-          <button
-            type="button"
-            className={`workspace__search-toggle${searching ? ' workspace__search-toggle--on' : ''}`}
-            onClick={() => (searching ? closeSearch() : setSearching(true))}
-            title={t('workspace.search')}
-            aria-label={t('workspace.search')}
-            aria-expanded={searching}
-          >
-            <SearchIcon />
-          </button>
-        )}
       </div>
-      {searching && (
-        <input
-          type="search"
-          className="workspace__search"
-          placeholder={t('workspace.search')}
-          aria-label={t('workspace.search')}
-          value={query}
-          autoFocus
-          onChange={(event) => setQuery(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === 'Escape') {
-              event.stopPropagation()
-              closeSearch()
-            }
-          }}
-        />
-      )}
       {items.length === 0 ? (
         <p className="workspace__empty">{emptyLabel}</p>
-      ) : shown.length === 0 ? (
-        <p className="workspace__empty" role="status">{t('workspace.searchEmpty')}</p>
       ) : (
         <ul className="workspace__list">
-          {shown.map((item) => (
+          {items.map((item) => (
             <li key={item.id}>
               {/* Confirmation DANS la ligne, jamais un dialogue natif : celui-ci ferait perdre le focus
                   à la fenêtre, et Jaris se replierait en widget en plein milieu (piège de l'étape 93). */}

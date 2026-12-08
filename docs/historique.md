@@ -14586,3 +14586,24 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
     seulement si Python est bien installé (sinon c'est l'installation qui manque, déjà signalée).
   - Tests : `test-error-reports.mjs` (rien sans accord ; message, étiquette, regroupement), `test-main-guards.mjs`
     (explication avant l'affichage, signalement seulement Python installé).
+
+- **Étape 571 (v0.100.0), une recherche pour tout Jaris (Léo, capture de ChatGPT : « la barre de recherche doit être
+  toujours présente, peu importe le mode ; ça doit ouvrir une popup qui ne prend pas tout l'écran ; ça prend les
+  conversations, vidéos, images, code, partout » ; captures validées par Léo avant publication, puis « c'est pas
+  centré » → centrée en largeur et en hauteur)** :
+  - La loupe du haut de la colonne est là dans TOUS les modes, et aussi colonne repliée (fenêtre étroite). Elle ouvre
+    `SearchDialog.tsx` : une fenêtre au centre, champ en haut, résultats groupés Chat / Code / Image / Vidéo (les 5 plus
+    récents de chaque sans recherche tapée ; tout ce qui correspond sinon), titres sans accents ni majuscules
+    (`matchesSearch`). Flèches, Entrée, Échap, clic à côté.
+  - Une seule source de vérité : chaque liste (Workspace) inscrit ses éléments et SA façon de les ouvrir dans un registre
+    de la coque (`SearchRegistryContext`, shellContext.ts) ; choisir un résultat = le même clic que dans « Récents », puis
+    l'écran s'affiche (`selectMode`, qui ferme Options, Cerveau…). Pour que les écrans jamais ouverts soient aussi
+    cherchés, la fenêtre les monte (cachés) en s'ouvrant (`KeepAlive preload`). Images et vidéos : seulement quand leur
+    moteur est installé (sinon l'écran n'affiche pas sa liste — et il n'y a pas d'images).
+  - Retiré (ce que la fenêtre remplace) : la recherche dans la liste « Récents » (étape 426), son évènement, son CSS, et
+    le texte « Aucune conversation ne correspond. ». Le champ est exclu de la règle générale des `input` et sans cadre de
+    focus (il est toute la ligne du haut).
+  - Tests : `test-window-chrome-ui.mjs` (760 et 1280 px : loupe visible dans les 6 modes, colonne repliée comprise ;
+    4 groupes depuis le Vocal ; fenêtre ≤ 720 px, centrée à 2 px près en largeur et en hauteur ; sans accents ; aucun
+    résultat dit ; Échap ; une image s'ouvre dans le mode Image, une conversation dans le Chat ; captures claires et
+    sombres), `test-chat-conversations-ui.mjs` (plus de seconde recherche dans la liste).

@@ -353,6 +353,7 @@ export default function VideoPanel(): JSX.Element {
 
   return (
     <Workspace
+      searchMode="video"
       newLabel={t('video.new')}
       label={t('app.mode.video')}
       onNew={startOver}

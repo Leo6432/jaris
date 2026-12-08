@@ -1066,6 +1066,7 @@ export default function CodePanel(): JSX.Element {
 
   return (
     <Workspace
+      searchMode="code"
       newLabel={t('code.new')}
       label={t('app.mode.code')}
       onNew={startOver}

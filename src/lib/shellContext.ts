@@ -28,5 +28,15 @@ export const ScreenActiveContext = createContext(true)
 
 export const useScreenActive = (): boolean => useContext(ScreenActiveContext)
 
-/** Étape 540 : la loupe du haut de la colonne (App.tsx) ouvre ou ferme la recherche de la liste affichée (Workspace). */
-export const WORKSPACE_SEARCH_EVENT = 'jaris:workspace-search'
+/**
+ * Étape 571 : la recherche de TOUT Jaris (SearchDialog.tsx). Chaque liste (Workspace) inscrit ici ses éléments et sa façon
+ * de les ouvrir, sous son mode ; `null` la retire. Ainsi la recherche montre exactement ce que montrent les listes.
+ */
+export type SearchMode = 'chat' | 'code' | 'image' | 'video'
+
+export interface SearchSource {
+  items: { id: string; title: string; meta?: string }[]
+  select: (id: string) => void
+}
+
+export const SearchRegistryContext = createContext<(mode: SearchMode, source: SearchSource | null) => void>(() => {})

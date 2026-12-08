@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { buildSync } from 'esbuild'
-import { globSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { globSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -59,10 +59,15 @@ const known = {
   // Conversations du mode Code (code-conversations.json, tenu par le main), lues de façon SYNCHRONE : un vrai objet
   // ici, pas la promesse que le Proxy renverrait.
   loadCodeConversations: () => ({ repos: [], conversations: {} }),
-  listGeneratedImages: async () => [],
-  listGeneratedVideos: async () => [],
-  getImageStudioStatus: async () => ({ supported: true, capable: true, reason: null, installed: false, qualities: [{ id: 'q4', label: 'Q4', installed: false, downloadLabel: '6,6 Go' }] }),
-  getVideoStudioStatus: async () => ({ supported: true, capable: true, reason: null, qualities: [{ id: 'light', label: 'Légère', installed: false, downloadLabel: '12 Go' }] }),
+  // Étape 571 : des images et des vidéos, pour la recherche de tout Jaris (flags.media).
+  listGeneratedImages: async () => (flags.media ? [{ fileName: 'chat-roux.png', label: 'Un chat roux sur un toit', timestamp: Date.now() }] : []),
+  listGeneratedVideos: async () => (flags.media ? [{ fileName: 'vagues.mp4', label: 'Des vagues au coucher du soleil', timestamp: Date.now() }] : []),
+  selectConversation: async (id) => {
+    window.__selected = id
+    return { conversations: conv, activeId: id }
+  },
+  getImageStudioStatus: async () => ({ supported: true, capable: true, reason: null, installed: !!flags.media, qualities: [{ id: 'q4', label: 'Q4', installed: !!flags.media, downloadLabel: '6,6 Go' }] }),
+  getVideoStudioStatus: async () => ({ supported: true, capable: true, reason: null, installed: !!flags.media, qualities: [{ id: 'light', label: 'Légère', installed: !!flags.media, downloadLabel: '12 Go' }] }),
   getConversationHistory: async () => [],
   // Étape 555 : le Classement, un bouton direct de la barre — une ligne au format réel (ModelOverviewEntry).
   getModelOverview: async () => ({ vramGb: 8, codeModel: 'qwen2.5-coder:7b', entries: [{ model: 'qwen3:1.7b', vramGb: 2, category: 'Rapide', usedIn: [], intelligence: 6, localSpeed: 160, localSpeedKind: 'measured' }] }),
@@ -129,6 +134,13 @@ function buildPage() {
 }
 
 /** try/finally : une assertion qui échoue ne doit pas laisser Chromium ouvert (node --test ne finirait pas). */
+/** JARIS_SHOTS=<dossier> : enregistre aussi les captures montrées à Léo (sinon, un chemin jetable). */
+function shot(name) {
+  const dir = process.env.JARIS_SHOTS || tmpdir()
+  mkdirSync(dir, { recursive: true })
+  return join(dir, name)
+}
+
 async function withPage(run, { width = 1000, height = 760, flags = {} } = {}) {
   const html = buildPage()
   const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL || undefined })
@@ -439,27 +451,80 @@ test('Classement : un bouton direct de la barre (plus de « … » ni de Duel) ;
   })
 })
 
-// Étape 426 (recherche par titre), étape 540 : la loupe est en haut de la colonne, à côté de « Jaris » (comme ChatGPT),
-// et plus à côté de « Récents ».
-test('étape 540 : la loupe du haut de la colonne cherche dans la liste affichée', options, async () => {
-  await withPage(async (page) => {
-    await page.waitForSelector('.rail__item')
-    await page.click('.rail__item:has-text("Chat")')
-    await page.waitForSelector('.app-sidebar .workspace__item')
-    assert.equal(await page.isVisible('.app-sidebar .workspace__search-toggle'), false, 'deux loupes')
-    const head = await page.locator('.side-head').boundingBox()
-    assert.ok(head.y < 40, 'la ligne du haut est dans la barre de titre')
-    const before = await page.locator('.app-sidebar .workspace__item').count()
-    await page.click('.side-head__search')
-    await page.fill('.app-sidebar .workspace__search', 'zzz')
-    assert.equal(await page.locator('.app-sidebar .workspace__item').count(), 0)
-    await page.press('.app-sidebar .workspace__search', 'Escape')
-    assert.equal(await page.locator('.app-sidebar .workspace__item').count(), before)
-    // Pas de loupe là où il n'y a rien à chercher.
-    await page.click('.rail__item:has-text("Vocal")')
-    assert.equal(await page.locator('.side-head__search').count(), 0)
+// Étape 571 (Léo, capture de ChatGPT : « la barre de recherche doit être toujours présente, peu importe le mode ; une
+// popup qui ne prend pas tout l'écran ; ça prend les conversations, vidéos, images, code, partout »).
+for (const width of [760, 1280]) {
+  test(`étape 571 : la loupe, dans TOUS les modes, ouvre la recherche de tout Jaris (${width} px)`, options, async () => {
+    await withPage(
+      async (page) => {
+        await page.waitForSelector('.rail__item')
+        const head = await page.locator('.side-head').boundingBox()
+        assert.ok(head.y < 40, 'la ligne du haut est dans la barre de titre')
+        // Le mode se choisit dans la colonne ; la loupe, elle, est là même colonne repliée (fenêtre étroite).
+        const openSidebar = async () => {
+          if (!(await page.locator('.app-rail--open').count())) await page.click('.app-sidebar__collapse')
+        }
+        const searchVisible = async () => {
+          const b = await page.locator('.side-head__search').boundingBox()
+          return !!b && b.width > 0 && b.x >= 0 && b.x + b.width <= width
+        }
+        if (width < 900) {
+          await page.emulateMedia({ colorScheme: 'dark' })
+          await page.screenshot({ path: shot(`colonne-repliee-${width}-sombre.png`), clip: { x: 0, y: 0, width: 360, height: 200 } }).catch(() => {})
+          await page.emulateMedia({ colorScheme: 'light' })
+        }
+        for (const mode of ['Vocal', 'Chat', 'Code', 'Image', 'Vidéo', 'Classement']) {
+          await openSidebar()
+          await page.click(`.rail__item:has-text("${mode}")`)
+          assert.equal(await searchVisible(), true, `pas de loupe en ${mode}`)
+        }
+        assert.equal(await page.locator('.workspace__search-toggle, .workspace__search').count(), 0, 'l’ancienne recherche de la liste est retirée')
+        // Depuis le Vocal (aucune liste affichée) : la recherche trouve quand même tout.
+        await openSidebar()
+        await page.click('.rail__item:has-text("Vocal")')
+        await page.click('.side-head__search')
+        const dialog = page.locator('.search-dialog')
+        await dialog.waitFor()
+        const field = page.locator('.search-dialog__input')
+        assert.equal(await field.evaluate((el) => el === document.activeElement), true, 'le champ prend le focus')
+        await page.waitForFunction(() => document.querySelectorAll('.search-dialog__section').length === 4)
+        assert.deepEqual(await page.$$eval('.search-dialog__section-title', (els) => els.map((el) => el.textContent)), ['Chat', 'Code', 'Image', 'Vidéo'])
+        // Une fenêtre au milieu, pas tout l'écran.
+        const box = await dialog.boundingBox()
+        assert.ok(box.width <= 720 && box.height < 760 * 0.8 && box.x > 0 && box.x + box.width < width, `taille : ${JSON.stringify(box)}`)
+        // Centrée, en largeur ET en hauteur (Léo : « c'est pas centré »).
+        assert.ok(Math.abs(box.x + box.width / 2 - width / 2) <= 2, `pas centrée en largeur : ${JSON.stringify(box)}`)
+        assert.ok(Math.abs(box.y + box.height / 2 - 760 / 2) <= 2, `pas centrée en hauteur : ${JSON.stringify(box)}`)
+        assert.equal(await field.evaluate((el) => getComputedStyle(el).outlineStyle), 'none', 'pas de cadre de focus autour du champ')
+        await page.screenshot({ path: shot(`recherche-${width}.png`) }).catch(() => {})
+        await page.emulateMedia({ colorScheme: 'dark' })
+        await page.screenshot({ path: shot(`recherche-${width}-sombre.png`) }).catch(() => {})
+        await page.emulateMedia({ colorScheme: 'light' })
+        // Sans accents ni majuscules ; rien = dit.
+        await field.fill('CREPES')
+        assert.deepEqual(await page.$$eval('.search-dialog__item-title', (els) => els.map((el) => el.textContent)), ['Recette de crêpes'])
+        await field.fill('zzz')
+        assert.equal(await page.textContent('.search-dialog__empty'), 'Aucun résultat.')
+        // Échap referme.
+        await field.press('Escape')
+        await dialog.waitFor({ state: 'detached' })
+        // Une image : ouverte dans le mode Image.
+        await page.click('.side-head__search')
+        await page.fill('.search-dialog__input', 'chat roux')
+        await page.press('.search-dialog__input', 'Enter')
+        await dialog.waitFor({ state: 'detached' })
+        await page.waitForFunction(() => document.querySelector('.rail__item[aria-current="page"]')?.textContent.includes('Image'))
+        // Une conversation : sélectionnée, et le Chat s'affiche.
+        await page.click('.side-head__search')
+        await page.fill('.search-dialog__input', 'crêpes')
+        await page.click('.search-dialog__item')
+        await page.waitForFunction(() => window.__selected === 'a')
+        await page.waitForFunction(() => document.querySelector('.rail__item[aria-current="page"]')?.textContent.includes('Chat'))
+      },
+      { width, flags: { media: true } }
+    )
   })
-})
+}
 
 // Étape 437 (Léo : « un bouton à gauche, Machine ») : trouvable dans la barre d'icônes, ouvre sa page, et une pastille
 // verte dit qu'une machine louée fait tourner les modèles.

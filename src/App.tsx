@@ -23,7 +23,8 @@ import { migrateLegacyCodeConversations } from '@/lib/codeConversations'
 import { shownEmotion, useJarisStore, type JarisEmotion } from '@/store/useJarisStore'
 import type { AppVersionStatus, MemoryGraph, OllamaVersionStatus, WidgetMode, WindowChrome } from '../shared/ipc'
 import ModelEffortPicker from '@/components/ModelEffortPicker'
-import { ShellSlotsContext, WORKSPACE_SEARCH_EVENT } from '@/lib/shellContext'
+import { SearchRegistryContext, ShellSlotsContext, type SearchMode, type SearchSource } from '@/lib/shellContext'
+import SearchDialog from '@/components/SearchDialog'
 import logo160 from '@/assets/jaris-logo-160.png'
 import ChangelogPanel from './components/ChangelogPanel'
 import { LATEST_CHANGELOG_VERSION } from './lib/changelog'
@@ -129,20 +130,22 @@ const ICON_SEARCH = 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14ZM20 20l-4-4'
 
 /**
  * Étape 540 (Léo : « en haut à gauche, fais exactement ce que tu m'as montré ») : la ligne du haut de la colonne,
- * comme ChatGPT — l'orbe et « Jaris », puis la loupe (recherche dans la liste affichée) et le bouton qui replie la
- * colonne. Posée dans la barre de titre de Windows quand Jaris la dessine (zone de déplacement ; ses boutons non),
- * sinon en tête de la colonne.
+ * comme ChatGPT — l'orbe et « Jaris », puis la loupe et le bouton qui replie la colonne. Posée dans la barre de titre
+ * de Windows quand Jaris la dessine (zone de déplacement ; ses boutons non), sinon en tête de la colonne.
+ * Étape 571 (Léo : « la barre de recherche doit être toujours présente, peu importe le mode ») : la loupe est là dans
+ * TOUS les modes et ouvre la recherche de tout Jaris (SearchDialog).
  */
-function SideHead({ open, canSearch, onToggle }: { open: boolean; canSearch: boolean; onToggle: () => void }): JSX.Element {
+function SideHead({ open, onSearch, onToggle }: { open: boolean; onSearch: () => void; onToggle: () => void }): JSX.Element {
   return (
     <div className={`side-head${open ? ' side-head--open' : ''}`}>
       <LiveOrb className="titlebar__logo" size={20} />
       <span className="side-head__name">Jaris</span>
       <span className="side-head__actions">
-        {open && canSearch && (
+        {/* Étape 571 : présente aussi colonne repliée (fenêtre étroite) — la recherche est toujours à portée. */}
+        {(
           <button
             className="panel__icon-button side-head__search"
-            onClick={() => window.dispatchEvent(new Event(WORKSPACE_SEARCH_EVENT))}
+            onClick={onSearch}
             title={t('workspace.search')}
             aria-label={t('workspace.search')}
           >
@@ -252,6 +255,17 @@ export default function App(): JSX.Element {
   const [appPopupDismissed, setAppPopupDismissed] = useState(false)
   // Design v2 : colonne de liste repliable (bouton en haut de la colonne, ou en haut à gauche de l'écran une
   // fois repliée), et emplacements qu'elle prête à l'écran affiché (shellContext.ts).
+  // Étape 571 : la recherche de tout Jaris — ouverte ou non, et les listes inscrites par chaque écran (Workspace).
+  const [searchOpen, setSearchOpen] = useState(false)
+  const [searchSources, setSearchSources] = useState<Partial<Record<SearchMode, SearchSource>>>({})
+  const registerSearch = useCallback((mode: SearchMode, source: SearchSource | null) => {
+    setSearchSources((previous) => {
+      const next = { ...previous }
+      if (source) next[mode] = source
+      else delete next[mode]
+      return next
+    })
+  }, [])
   const [panelOpen, setPanelOpen] = useState(
     () => !(typeof window !== 'undefined' && window.matchMedia?.(NARROW_WINDOW).matches)
   )
@@ -796,11 +810,12 @@ export default function App(): JSX.Element {
     }
 
     return (
+      <SearchRegistryContext.Provider value={registerSearch}>
       <ShellSlotsContext.Provider value={{ newSlot, recentsSlot, titleSlot }}>
       <div className={`app-shell${chrome?.titleBar ? ' app-shell--titlebar' : ''}`}>
         {chrome?.titleBar && (
           <TitleBar>
-            <SideHead open={panelOpen} canSearch={hasList && !optionsShown} onToggle={() => setPanelOpen((open) => !open)} />
+            <SideHead open={panelOpen} onSearch={() => setSearchOpen(true)} onToggle={() => setPanelOpen((open) => !open)} />
           </TitleBar>
         )}
 
@@ -816,7 +831,7 @@ export default function App(): JSX.Element {
             {/* Sans barre de titre dessinée par Jaris (hors Windows) : la même ligne en tête de la colonne. */}
             {!chrome?.titleBar && (
               <div className="app-rail__head">
-                <SideHead open={panelOpen} canSearch={hasList && !optionsShown} onToggle={() => setPanelOpen((open) => !open)} />
+                <SideHead open={panelOpen} onSearch={() => setSearchOpen(true)} onToggle={() => setPanelOpen((open) => !open)} />
               </div>
             )}
             {/* Action de création de l'écran de la liste, fournie par Workspace (« Nouvelle conversation »…). Toujours
@@ -1078,22 +1093,22 @@ export default function App(): JSX.Element {
             )}
 
             {/* Étape 202 : cachés, jamais détruits, en changeant d'onglet — une génération en cours reste visible au retour. */}
-            <KeepAlive active={!screenShown && appMode === 'chat'}>
+            <KeepAlive active={!screenShown && appMode === 'chat'} preload={searchOpen}>
               <ErrorBoundary label={t('app.boundary.chat')}>
                 <ChatPanel />
               </ErrorBoundary>
             </KeepAlive>
-            <KeepAlive active={!screenShown && appMode === 'code'}>
+            <KeepAlive active={!screenShown && appMode === 'code'} preload={searchOpen}>
               <ErrorBoundary label={t('app.boundary.code')}>
                 <CodePanel />
               </ErrorBoundary>
             </KeepAlive>
-            <KeepAlive active={!screenShown && appMode === 'image'}>
+            <KeepAlive active={!screenShown && appMode === 'image'} preload={searchOpen}>
               <ErrorBoundary label={t('app.boundary.image')}>
                 <ImagePanel />
               </ErrorBoundary>
             </KeepAlive>
-            <KeepAlive active={!screenShown && appMode === 'video'}>
+            <KeepAlive active={!screenShown && appMode === 'video'} preload={searchOpen}>
               <ErrorBoundary label={t('app.boundary.video')}>
                 <VideoPanel />
               </ErrorBoundary>
@@ -1109,7 +1124,25 @@ export default function App(): JSX.Element {
         {/* Étape 527 : la question des rapports d'erreurs, une seule fois, pour les installations d'avant. */}
         <ErrorReportsPrompt />
       </div>
+        {searchOpen && (
+          <SearchDialog
+            groups={MODES.filter((mode): mode is (typeof MODES)[number] & { id: SearchMode } => mode.id === 'chat' || mode.id === 'code' || mode.id === 'image' || mode.id === 'video').map((mode) => ({
+              mode: mode.id,
+              label: t(mode.label),
+              icon: mode.icon
+            }))}
+            sources={searchSources}
+            onClose={() => setSearchOpen(false)}
+            onPick={(mode, id) => {
+              setSearchOpen(false)
+              // Même ouverture qu'un clic dans la liste de cet écran, puis l'écran s'affiche (Options, Cerveau… fermés).
+              searchSources[mode]?.select(id)
+              selectMode(mode)
+            }}
+          />
+        )}
       </ShellSlotsContext.Provider>
+      </SearchRegistryContext.Provider>
     )
   }
 

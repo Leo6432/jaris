@@ -742,27 +742,12 @@ test('étape 550 : un PDF glissé dans le champ du Chat est joint ; un fichier i
   })
 })
 
-test('étape 426 : chercher une conversation — loupe alignée sur « Récents », sans accents, aucun résultat dit, Échap referme', options, async () => {
+// Étape 426 → 571 : la recherche n'est plus dans la liste « Récents » mais dans une fenêtre pour tout Jaris (la loupe du
+// haut de la colonne) — vérifiée par test-window-chrome-ui.mjs. Ici : plus de seconde recherche dans la liste.
+test('étape 571 : plus de recherche dans la liste « Récents » (remplacée par la fenêtre de recherche de tout Jaris)', options, async () => {
   await withPage(async (page) => {
-    const toggle = page.getByRole('button', { name: 'Rechercher' })
-    const mids = await page.evaluate(() => {
-      const mid = (el) => { const r = el.getBoundingClientRect(); return r.top + r.height / 2 }
-      const range = document.createRange()
-      range.selectNodeContents(document.querySelector('.workspace__rail-label'))
-      return [mid(range), mid(document.querySelector('.workspace__search-toggle'))]
-    })
-    assert.ok(Math.abs(mids[0] - mids[1]) <= 2, `loupe centrée sur « Récents » (${mids.join(' / ')})`)
-    await toggle.click()
-    const field = page.getByRole('searchbox', { name: 'Rechercher' })
-    await field.waitFor()
-    assert.equal(await field.evaluate((el) => el === document.activeElement), true, 'le champ prend le focus')
-    await field.fill('CREPES')
-    assert.deepEqual(await page.$$eval('.workspace__item-title', (els) => els.map((el) => el.textContent)), ['recette de crêpes'])
-    await field.fill('zzz')
-    assert.equal(await page.textContent('.workspace__rail .workspace__empty'), 'Aucune conversation ne correspond.')
-    await field.press('Escape')
-    await field.waitFor({ state: 'detached' })
-    assert.equal(await page.locator('.workspace__item').count(), 2, 'toutes les conversations reviennent')
+    await page.waitForSelector('.workspace__item')
+    assert.equal(await page.locator('.workspace__search-toggle, .workspace__search').count(), 0)
   })
 })
 

@@ -15,9 +15,10 @@ import { ScreenActiveContext } from '@/lib/shellContext'
  * Refonte « design sobre » : l'état actif est aussi transmis par contexte, pour que seul l'écran affiché
  * remplisse la section « Récents » de la barre latérale (voir shellContext.ts, Workspace.tsx).
  */
-export default function KeepAlive({ active, children }: { active: boolean; children: React.ReactNode }): JSX.Element | null {
+export default function KeepAlive({ active, preload = false, children }: { active: boolean; preload?: boolean; children: React.ReactNode }): JSX.Element | null {
   const [visited, setVisited] = useState(active)
-  if (active && !visited) setVisited(true)
+  // Étape 571 : la recherche de tout Jaris monte aussi les écrans jamais ouverts (cachés), pour que leurs listes y soient.
+  if ((active || preload) && !visited) setVisited(true)
   if (!visited && !active) return null
   return (
     <div className="keep-alive" style={{ display: active ? 'contents' : 'none' }} aria-hidden={!active}>
