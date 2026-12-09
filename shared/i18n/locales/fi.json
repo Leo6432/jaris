@@ -204,6 +204,8 @@
   "changelog.title": "Uutta",
   "changelog.version": "Versio {version}",
   "changelog.latest": "Uusi",
+  "changelog.v01002.title": "Nanbeige4.3-3B mukaan Sijoitukseen",
+  "changelog.v01002.model": "Nanbeige4.3-3B:llä on Artificial Analysisin arvosana (15): se on Sijoituksessa, ja Jaris voi valita sen (usein Keskitasolle 8–16 Gt:n näytönohjaimella).",
   "changelog.v01001.title": "Nanbeige4.3-3B nopeustestissä",
   "changelog.v01001.speed": "Uusi pieni malli Nanbeige4.3-3B on tarjolla nopeustestissä (Sijoitus). Jaris valitsee sen, kun sen arvosana tiedetään.",
   "changelog.v01000.title": "Yksi haku koko Jarikseen",

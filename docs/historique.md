@@ -14623,3 +14623,22 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
     Analysis) : le passer dans la liste de son rôle (Moyen ou Faible) et dans `shared/modelScores.ts`.
   - Tests : `test-hardwarescan-tiebreak.mjs` (au test de vitesse, 2,8 Go ; ni catalogue, ni Classement, ni choix, sur 3
     cartes — mord dans les deux sens), `test-hardwarescan-min-ollama.mjs`, `test-local-speed.mjs`.
+
+- **Étape 573 (v0.100.2), Nanbeige4.3-3B entre au catalogue (Léo : « il a une note Artificial Analysis », « 15 »)** :
+  - Note recopiée telle que donnée par Léo (15, `shared/modelScores.ts`) ; `TABLE_UPDATED.on` et `SCORES_SOURCE.readOn`
+    au 09/12. Le modèle quitte `SPEED_TEST_ONLY_CANDIDATES` (gardée, vide) pour FLASH et MEDIUM (comme K2 Horizon
+    3.7B) ; recopié dans benchmark-models.mjs (liste, taille, paliers). Toujours dans `SPEEDS_TO_MEASURE`.
+  - Mémoire réelle à 16 384 mesurée avec measure-model-memory.py et le llama.cpp d'Ollama 0.40.21 : **6,02 Go**
+    (nemotron-3-nano:4b remesuré à côté : 3,53, inchangé). Gros contexte pour sa taille de fichier (2,79 Go).
+  - **Grille de machines types (Ollama 0.40.21, vitesses publiées)**, ce qui change :
+    | machine | Rapide | Moyen | Élevé | Code |
+    |---|---|---|---|---|
+    | 8 Go + 16 Go, vitesse | LFM3 → K2 Horizon 3.7B | K2 3.7B → Nanbeige 3B | K2 3.7B → Nanbeige 3B | K2 3.7B → Nanbeige 3B |
+    | 8 Go + 32 Go, vitesse | LFM3 → K2 Horizon 3.7B | K2 3.7B → Nanbeige 3B | MiniCPM5 → Nanbeige 3B | MiniCPM5 → Nanbeige 3B |
+    | 12 et 16 Go + 32 Go, vitesse | LFM3 → K2 Horizon 3.7B | MiniCPM5 → Nanbeige 3B | inchangé | inchangé |
+    | 8 Go + 32 Go, modèles | inchangé | MoVA 36B → Nanbeige 3B | inchangé | inchangé |
+    Sans carte, 4 et 6 Go, 24 Go, 12 Go « modèles » : inchangés. Rapide change parce que la meilleure note passe à 15 :
+    le seuil de la moitié (7,5) écarte LFM3 (6). Nanbeige 3B n'a pas encore de vitesse : Moyen/Élevé/Code le prennent
+    sur sa note (règle existante) ; sa mesure par Léo dira s'il tient la route en vitesse.
+  - Tests : `test-hardwarescan-tiebreak.mjs` (noté 15, au Classement, au test de vitesse, Moyen sur 8 Go),
+    `test-hardwarescan-single-pool.mjs` (Rapide sur 8 Go), `test-benchmark-cases.mjs` (4 petits modèles testés ensemble).

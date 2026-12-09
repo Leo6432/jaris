@@ -365,7 +365,8 @@ test('étape 314 : une longue réponse donne un signe de vie régulier, puis le 
 })
 
 test('étape 453 : sur une grande machine louée, plusieurs modèles se testent en même temps — mêmes scores, lignes jamais mélangées', async () => {
-  const flash = ['lfm3:1.7b', 'hf.co/IFM/K2-Horizon-0.9B-GGUF:Q4_K_M', 'hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M']
+  // Étape 573 : Nanbeige4.3-3B rejoint les petits modèles.
+  const flash = ['lfm3:1.7b', 'hf.co/IFM/K2-Horizon-0.9B-GGUF:Q4_K_M', 'hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M', 'hf.co/Nanbeige/Nanbeige4.3-3B-GGUF:Q4_K_M']
   const run = async (machine) => {
     const dir = mkdtempSync(join(tmpdir(), 'jaris-bench-'))
     const fake = await startFakeOllama({ installed: [...flash], answer: (_model, prompt) => perfectAnswer(prompt), delay: () => 15 })
@@ -386,12 +387,12 @@ test('étape 453 : sur une grande machine louée, plusieurs modèles se testent 
   const alone = await run(false)
   const together = await run(true)
   assert.equal(alone.maxModels, 1, 'sur ce PC : toujours un modèle à la fois')
-  assert.equal(together.maxModels, 3, 'sur la machine louée (126 Go) : les 3 petits modèles en même temps')
+  assert.equal(together.maxModels, 4, 'sur la machine louée (126 Go) : les 4 petits modèles en même temps')
   // Étape 458 : mais jamais deux CHARGEMENTS en même temps (Ollama dépasse son délai de vérification des cartes).
   assert.deepEqual(together.overlappingLoads, [], 'un chargement à la fois')
   assert.deepEqual(together.scores, alone.scores, 'les mêmes scores, en parallèle ou non')
   assert.ok(together.scores.every((s) => s === `${CONVERSATION_TOTAL}/${CONVERSATION_TOTAL}`), together.scores.join(', '))
-  assert.match(together.out, /^##TESTING_NOW## \S+ \S+ \S+$/m, 'le suivi en direct reçoit la liste des modèles en cours')
+  assert.match(together.out, /^##TESTING_NOW## \S+ \S+ \S+ \S+$/m, 'le suivi en direct reçoit la liste des modèles en cours')
   for (const [name, { out }] of [['seul', alone], ['ensemble', together]]) {
     // Une ligne de suivi (lue par Jaris) commence TOUJOURS la ligne, jamais collée derrière « [1/3] "question" … ».
     const glued = out.split('\n').filter((line) => /\S.*##[A-Z_]+## /.test(line) && !/^##[A-Z_]+##/.test(line) && !line.startsWith('Périmètre'))
@@ -399,14 +400,15 @@ test('étape 453 : sur une grande machine louée, plusieurs modèles se testent 
   }
   // Chaque verdict reste sur la ligne de SA question, préfixée du modèle quand plusieurs tournent.
   const verdicts = together.out.split('\n').filter((line) => /\] "[^"]*" \.\.\. (OK|RATÉ|ERREUR)/.test(line))
-  assert.equal(verdicts.length, 3 * CONVERSATION_TOTAL)
-  assert.ok(verdicts.every((line) => /^\[(lfm3:1\.7b|hf\.co\/IFM\/K2-Horizon-0\.9B-GGUF:Q4_K_M|hf\.co\/IFM\/K2-Horizon-3\.7B-GGUF:Q4_K_M)\] +\[\d\/\d\] "/.test(line)), verdicts.find((line) => !/^\[/.test(line)))
+  assert.equal(verdicts.length, 4 * CONVERSATION_TOTAL)
+  assert.ok(verdicts.every((line) => /^\[(lfm3:1\.7b|hf\.co\/IFM\/K2-Horizon-0\.9B-GGUF:Q4_K_M|hf\.co\/IFM\/K2-Horizon-3\.7B-GGUF:Q4_K_M|hf\.co\/Nanbeige\/Nanbeige4\.3-3B-GGUF:Q4_K_M)\] +\[\d\/\d\] "/.test(line)), verdicts.find((line) => !/^\[/.test(line)))
 })
 
 test('étape 453 : disque de la machine juste — les téléchargements attendent la place libérée par les tests, aucun modèle sauté', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'jaris-bench-'))
   // Étape 555 : dans l'ordre du script, lfm3:1.7b (1,1 Go) et K2 Horizon 0.9B (0,7 Go), puis K2 Horizon 3.7B (3,2 Go).
-  const sizesGb = { 'lfm3:1.7b': 1.1, 'hf.co/IFM/K2-Horizon-0.9B-GGUF:Q4_K_M': 0.7, 'hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M': 3.2 }
+  // Étape 573 : puis Nanbeige4.3-3B (2,8 Go), seul aussi.
+  const sizesGb = { 'lfm3:1.7b': 1.1, 'hf.co/IFM/K2-Horizon-0.9B-GGUF:Q4_K_M': 0.7, 'hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M': 3.2, 'hf.co/Nanbeige/Nanbeige4.3-3B-GGUF:Q4_K_M': 2.8 }
   const fake = await startFakeOllama({ installed: [], sizesGb, answer: (_model, prompt) => perfectAnswer(prompt), delay: () => 5 })
   try {
     const resultsPath = join(dir, 'r.md')

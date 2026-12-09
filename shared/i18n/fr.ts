@@ -214,6 +214,8 @@ export const fr = {
   "changelog.title": "Nouveautés",
   "changelog.version": "Version {version}",
   "changelog.latest": "Nouveau",
+  "changelog.v01002.title": "Nanbeige4.3-3B entre au Classement",
+  "changelog.v01002.model": "Nanbeige4.3-3B a sa note Artificial Analysis (15) : il est au Classement, et Jaris peut le choisir (souvent pour Moyen sur une carte de 8 à 16 Go).",
   "changelog.v01001.title": "Nanbeige4.3-3B à tester en vitesse",
   "changelog.v01001.speed": "Le nouveau petit modèle Nanbeige4.3-3B est proposé dans le test de vitesse (Classement). Il sera choisi par Jaris une fois sa note connue.",
   "changelog.v01000.title": "Une recherche pour tout Jaris",

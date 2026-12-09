@@ -767,7 +767,7 @@ test('étape 533 : plus de « Modèles à tester » dans le Classement, le test 
     assert.equal(await page.locator('.options-page--models .ugi-source').count(), 0, 'plus de source UGI')
     const source = page.locator('.options-page--models .scores-source')
     assert.equal(await source.count(), 1)
-    assert.equal((await source.textContent()).replace(/[\u00a0\u202f]/g, ' '), 'Notes : Artificial Analysis Intelligence Index v5.0.2, relevées le 4 décembre 2026 — artificialanalysis.ai')
+    assert.equal((await source.textContent()).replace(/[\u00a0\u202f]/g, ' '), 'Notes : Artificial Analysis Intelligence Index v5.0.2, relevées le 9 décembre 2026 — artificialanalysis.ai')
     assert.equal(await source.locator('a').getAttribute('href'), 'https://artificialanalysis.ai')
     // Sous le tableau, pas au-dessus : on lit d'abord les notes, puis d'où elles viennent.
     const [tableBottom, sourceTop] = await page.evaluate(() => [

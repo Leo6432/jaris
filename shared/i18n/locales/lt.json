@@ -205,6 +205,8 @@
   "changelog.title": "Naujienos",
   "changelog.version": "Versija {version}",
   "changelog.latest": "Nauja",
+  "changelog.v01002.title": "Nanbeige4.3-3B patenka į Reitingą",
+  "changelog.v01002.model": "Nanbeige4.3-3B turi Artificial Analysis įvertinimą (15): jis yra Reitinge, ir Jaris gali jį pasirinkti (dažnai Vidutiniam su 8–16 GB plokšte).",
   "changelog.v01001.title": "Nanbeige4.3-3B greičio teste",
   "changelog.v01001.speed": "Naujas mažas modelis Nanbeige4.3-3B siūlomas greičio teste (Reitingas). Jaris jį rinksis, kai bus žinomas jo įvertinimas.",
   "changelog.v01000.title": "Viena paieška visam Jaris",

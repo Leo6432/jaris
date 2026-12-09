@@ -204,6 +204,8 @@
   "changelog.title": "Neuigkeiten",
   "changelog.version": "Version {version}",
   "changelog.latest": "Neu",
+  "changelog.v01002.title": "Nanbeige4.3-3B kommt in die Rangliste",
+  "changelog.v01002.model": "Nanbeige4.3-3B hat seine Bewertung von Artificial Analysis (15): Es steht in der Rangliste, und Jaris kann es wählen (oft für Mittel auf einer Karte mit 8 bis 16 GB).",
   "changelog.v01001.title": "Nanbeige4.3-3B im Geschwindigkeitstest",
   "changelog.v01001.speed": "Das neue kleine Modell Nanbeige4.3-3B wird im Geschwindigkeitstest (Rangliste) angeboten. Jaris wählt es, sobald seine Bewertung bekannt ist.",
   "changelog.v01000.title": "Eine Suche für ganz Jaris",

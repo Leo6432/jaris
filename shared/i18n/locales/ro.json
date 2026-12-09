@@ -205,6 +205,8 @@
   "changelog.title": "Noutăți",
   "changelog.version": "Versiunea {version}",
   "changelog.latest": "Nou",
+  "changelog.v01002.title": "Nanbeige4.3-3B intră în Clasament",
+  "changelog.v01002.model": "Nanbeige4.3-3B are nota Artificial Analysis (15): este în Clasament, iar Jaris îl poate alege (adesea pentru Mediu pe o placă de 8–16 GB).",
   "changelog.v01001.title": "Nanbeige4.3-3B în testul de viteză",
   "changelog.v01001.speed": "Noul model mic Nanbeige4.3-3B este propus în testul de viteză (Clasament). Jaris îl va alege când nota lui va fi cunoscută.",
   "changelog.v01000.title": "O căutare pentru tot Jaris",

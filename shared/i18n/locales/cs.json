@@ -205,6 +205,8 @@
   "changelog.title": "Novinky",
   "changelog.version": "Verze {version}",
   "changelog.latest": "Nové",
+  "changelog.v01002.title": "Nanbeige4.3-3B je v Žebříčku",
+  "changelog.v01002.model": "Nanbeige4.3-3B má své hodnocení Artificial Analysis (15): je v Žebříčku a Jaris ho může vybrat (často pro Střední na kartě s 8 až 16 GB).",
   "changelog.v01001.title": "Nanbeige4.3-3B v testu rychlosti",
   "changelog.v01001.speed": "Nový malý model Nanbeige4.3-3B je nabízen v testu rychlosti (Žebříček). Jaris ho začne vybírat, až bude známé jeho hodnocení.",
   "changelog.v01000.title": "Jedno hledání pro celého Jarise",

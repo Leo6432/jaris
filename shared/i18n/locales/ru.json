@@ -206,6 +206,8 @@
   "changelog.title": "Что нового",
   "changelog.version": "Версия {version}",
   "changelog.latest": "Новое",
+  "changelog.v01002.title": "Nanbeige4.3-3B попадает в Рейтинг",
+  "changelog.v01002.model": "У Nanbeige4.3-3B есть оценка Artificial Analysis (15): модель в Рейтинге, и Jaris может её выбрать (часто для Среднего на карте с 8–16 ГБ).",
   "changelog.v01001.title": "Nanbeige4.3-3B в тесте скорости",
   "changelog.v01001.speed": "Новая небольшая модель Nanbeige4.3-3B доступна в тесте скорости (Рейтинг). Jaris начнёт её выбирать, когда станет известна её оценка.",
   "changelog.v01000.title": "Один поиск по всему Jaris",

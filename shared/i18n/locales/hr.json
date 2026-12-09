@@ -205,6 +205,8 @@
   "changelog.title": "Novosti",
   "changelog.version": "Verzija {version}",
   "changelog.latest": "Novo",
+  "changelog.v01002.title": "Nanbeige4.3-3B ulazi u Poredak",
+  "changelog.v01002.model": "Nanbeige4.3-3B ima ocjenu Artificial Analysisa (15): nalazi se u Poretku i Jaris ga može odabrati (često za Srednja na kartici od 8 do 16 GB).",
   "changelog.v01001.title": "Nanbeige4.3-3B u testu brzine",
   "changelog.v01001.speed": "Novi mali model Nanbeige4.3-3B ponuđen je u testu brzine (Poredak). Jaris će ga birati kad njegova ocjena bude poznata.",
   "changelog.v01000.title": "Jedno pretraživanje za cijeli Jaris",

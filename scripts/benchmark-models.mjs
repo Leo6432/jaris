@@ -387,6 +387,8 @@ const MODELS = [
   'lfm3-vl:2b',
   'hf.co/IFM/K2-Horizon-0.9B-GGUF:Q4_K_M',
   'hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M',
+  // Étape 573 : Nanbeige4.3-3B (voir FLASH_CANDIDATES dans hardwareScan.ts).
+  'hf.co/Nanbeige/Nanbeige4.3-3B-GGUF:Q4_K_M',
   'hf.co/IFM/K2-Horizon-7B-GGUF:Q4_K_M',
   'hf.co/IFM/K2-Horizon-32B-GGUF:Q4_K_M',
   'qwen3.8:27b',
@@ -472,6 +474,7 @@ const MODEL_SIZE_HINTS = {
   'lfm3-vl:2b': 1.5,
   'hf.co/IFM/K2-Horizon-0.9B-GGUF:Q4_K_M': 0.7,
   'hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M': 3.2,
+  'hf.co/Nanbeige/Nanbeige4.3-3B-GGUF:Q4_K_M': 2.8,
   'hf.co/IFM/K2-Horizon-7B-GGUF:Q4_K_M': 5.6,
   'hf.co/IFM/K2-Horizon-32B-GGUF:Q4_K_M': 21.1,
   'qwen3.8:27b': 17.7,
@@ -503,13 +506,14 @@ function modelWeightGb(model) {
  * tightDiskMode dans main()) — jamais pour la sélection finale du meilleur modèle de chaque palier, qui reste
  * entièrement décidée par pickBestFrom (hardwareScan.ts) à partir du fichier de résultats.
  */
-const FLASH_TIER_MODELS = new Set(['hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M', 'lfm3:1.7b', 'hf.co/IFM/K2-Horizon-0.9B-GGUF:Q4_K_M'])
+const FLASH_TIER_MODELS = new Set(['hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M', 'hf.co/Nanbeige/Nanbeige4.3-3B-GGUF:Q4_K_M', 'lfm3:1.7b', 'hf.co/IFM/K2-Horizon-0.9B-GGUF:Q4_K_M'])
 const MEDIUM_TIER_MODELS = new Set([
   'hf.co/openbmb/MiniCPM5-15B-A2.5B-GGUF:Q4_K_M',
   'gemma4:e4b',
   'nemotron-3-nano:4b',
   'hf.co/IFM/K2-Horizon-7B-GGUF:Q4_K_M',
   'hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M',
+  'hf.co/Nanbeige/Nanbeige4.3-3B-GGUF:Q4_K_M',
   'lfm3:1.7b',
   'hf.co/IFM/K2-Horizon-0.9B-GGUF:Q4_K_M'
 ])

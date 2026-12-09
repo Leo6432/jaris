@@ -204,6 +204,8 @@
   "changelog.title": "What's new",
   "changelog.version": "Version {version}",
   "changelog.latest": "New",
+  "changelog.v01002.title": "Nanbeige4.3-3B joins the Ranking",
+  "changelog.v01002.model": "Nanbeige4.3-3B has its Artificial Analysis score (15): it is in the Ranking, and Jaris can pick it (often for Medium on an 8 to 16 GB card).",
   "changelog.v01001.title": "Nanbeige4.3-3B in the speed test",
   "changelog.v01001.speed": "The new small model Nanbeige4.3-3B is offered in the speed test (Ranking). Jaris will pick it once its score is known.",
   "changelog.v01000.title": "One search for all of Jaris",

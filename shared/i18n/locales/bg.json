@@ -204,6 +204,8 @@
   "changelog.title": "Новости",
   "changelog.version": "Версия {version}",
   "changelog.latest": "Ново",
+  "changelog.v01002.title": "Nanbeige4.3-3B влиза в Класирането",
+  "changelog.v01002.model": "Nanbeige4.3-3B има своята оценка от Artificial Analysis (15): той е в Класирането и Jaris може да го избира (често за Средно на карта с 8 до 16 GB).",
   "changelog.v01001.title": "Nanbeige4.3-3B в теста за скорост",
   "changelog.v01001.speed": "Новият малък модел Nanbeige4.3-3B е предложен в теста за скорост (Класиране). Jaris ще го избира, след като оценката му е известна.",
   "changelog.v01000.title": "Едно търсене за целия Jaris",

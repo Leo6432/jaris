@@ -204,6 +204,8 @@
   "changelog.title": "Nieuw",
   "changelog.version": "Versie {version}",
   "changelog.latest": "Nieuw",
+  "changelog.v01002.title": "Nanbeige4.3-3B komt in de Ranglijst",
+  "changelog.v01002.model": "Nanbeige4.3-3B heeft zijn score van Artificial Analysis (15): hij staat in de Ranglijst en Jaris kan hem kiezen (vaak voor Gemiddeld op een kaart van 8 tot 16 GB).",
   "changelog.v01001.title": "Nanbeige4.3-3B in de snelheidstest",
   "changelog.v01001.speed": "Het nieuwe kleine model Nanbeige4.3-3B wordt aangeboden in de snelheidstest (Ranglijst). Jaris kiest het zodra de score bekend is.",
   "changelog.v01000.title": "Eén zoekfunctie voor heel Jaris",

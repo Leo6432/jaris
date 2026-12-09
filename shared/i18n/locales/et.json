@@ -204,6 +204,8 @@
   "changelog.title": "Uudised",
   "changelog.version": "Versioon {version}",
   "changelog.latest": "Uus",
+  "changelog.v01002.title": "Nanbeige4.3-3B on Edetabelis",
+  "changelog.v01002.model": "Nanbeige4.3-3B on saanud Artificial Analysise hinde (15): see on Edetabelis ja Jaris saab seda valida (sageli Keskmiseks 8–16 GB kaardil).",
   "changelog.v01001.title": "Nanbeige4.3-3B kiirustestis",
   "changelog.v01001.speed": "Uus väike mudel Nanbeige4.3-3B on pakutud kiirustestis (Edetabel). Jaris hakkab seda valima, kui selle hinne on teada.",
   "changelog.v01000.title": "Üks otsing kogu Jarise jaoks",

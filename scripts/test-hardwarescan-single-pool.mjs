@@ -131,8 +131,12 @@ test('Rapide sur 8 Go, seuil de 50 % (Léo, 04/10/2026) : le plus intelligent pa
   // plus rien du choix (modelsTooNewForChoice) : même choix qu'avec Ollama 0.40.18 — le seuil décide. Référence : LFM3 1.7B (148 tokens/s), seul mesuré parmi ceux qui ont
   // au moins la moitié de la meilleure note ; K2 Horizon 3.7B (8), mieux noté, n'a pas de vitesse mesurée : il ne peut pas
   // prouver qu'il est rapide. LFM3 1.7B (6) passe devant K2 Horizon 0.9B (3).
+  // Étape 573 : avec Ollama 0.40.18, Nanbeige4.3-3B (15, exige 0.40.19) est écarté : rien ne change, LFM3 1.7B.
   assert.equal((await picksFor(8, 32, { ollamaVersion: '0.40.18' })).flash, 'lfm3:1.7b')
-  assert.equal(picks.flash, 'lfm3:1.7b', 'version inconnue : même choix')
+  // Avec lui (version inconnue), la meilleure note passe à 15 : le seuil de la moitié (7,5) écarte LFM3 (6). Ici aucun
+  // modèle restant n'a de vitesse (K2 Horizon 3.7B n'en a pas dans ce test) : la règle retombe sur la meilleure note.
+  // Avec les vitesses publiées, c'est K2 Horizon 3.7B (8, 69,4 tokens/s) — grille de l'étape 573.
+  assert.equal(picks.flash, 'hf.co/Nanbeige/Nanbeige4.3-3B-GGUF:Q4_K_M', 'version inconnue : Nanbeige4.3-3B compte dans le seuil')
 })
 
 // Étape 555 : le test « note UGI et duels en balance » est retiré avec UGI et les duels.

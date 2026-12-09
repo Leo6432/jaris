@@ -19,7 +19,7 @@ export const SCORES_SOURCE = {
   name: 'Artificial Analysis Intelligence Index v5.0.2',
   url: 'https://artificialanalysis.ai',
   /** Date du relevé des notes (« Notes : …, relevées le … » sous les tableaux). */
-  readOn: '2026-12-04'
+  readOn: '2026-12-09'
 } as const
 
 /**
@@ -31,7 +31,7 @@ export const SCORES_SOURCE = {
  * le test échoue, mettre `on` à la date du jour (et SCORES_SOURCE.readOn si ce sont les notes), puis les empreintes
  * qu'il donne.
  */
-export const TABLE_UPDATED = { on: '2026-12-05', scores: '4173b26a751f', speeds: 'edc4d6cef31e' } as const
+export const TABLE_UPDATED = { on: '2026-12-09', scores: '958cfbd8041a', speeds: 'edc4d6cef31e' } as const
 
 export interface ModelScore {
   /** Nom du modèle chez Artificial Analysis (pour relire la note). */
@@ -43,6 +43,8 @@ export const MODEL_SCORES: Readonly<Record<string, ModelScore>> = {
   'qwen3.8:27b': { sourceName: 'Qwen3.8 27B (medium)', intelligence: 18 },
   'inkling-2-mini:26b-a5b-iq4_NL': { sourceName: 'Inkling 2 Mini', intelligence: 20 },
   'hf.co/bartowski/Nanbeige_Nanbeige4.3-33B-GGUF:Q4_K_M': { sourceName: 'Nanbeige4.3-33B', intelligence: 20 },
+  // Étape 573 : note donnée par Léo le 09/12 (« 15 »).
+  'hf.co/Nanbeige/Nanbeige4.3-3B-GGUF:Q4_K_M': { sourceName: 'Nanbeige4.3-3B', intelligence: 15 },
   'hf.co/IFM/K2-Horizon-32B-GGUF:Q4_K_M': { sourceName: 'K2 Horizon 32B', intelligence: 14 },
   'hf.co/IFM/K2-Horizon-7B-GGUF:Q4_K_M': { sourceName: 'K2 Horizon 7B', intelligence: 11 },
   'hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M': { sourceName: 'K2 Horizon 3.7B', intelligence: 8 },

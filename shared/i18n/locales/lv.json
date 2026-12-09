@@ -205,6 +205,8 @@
   "changelog.title": "Jaunumi",
   "changelog.version": "Versija {version}",
   "changelog.latest": "Jauns",
+  "changelog.v01002.title": "Nanbeige4.3-3B iekļūst Reitingā",
+  "changelog.v01002.model": "Nanbeige4.3-3B ir saņēmis Artificial Analysis vērtējumu (15): tas ir Reitingā, un Jaris to var izvēlēties (bieži Vidējam ar 8–16 GB karti).",
   "changelog.v01001.title": "Nanbeige4.3-3B ātruma testā",
   "changelog.v01001.speed": "Jaunais mazais modelis Nanbeige4.3-3B ir piedāvāts ātruma testā (Reitings). Jaris to izvēlēsies, kad būs zināms tā vērtējums.",
   "changelog.v01000.title": "Viena meklēšana visam Jaris",

@@ -204,6 +204,8 @@
   "changelog.title": "Nyheter",
   "changelog.version": "Version {version}",
   "changelog.latest": "Nytt",
+  "changelog.v01002.title": "Nanbeige4.3-3B kommer in i Rankningen",
+  "changelog.v01002.model": "Nanbeige4.3-3B har sitt betyg från Artificial Analysis (15): den finns i Rankningen och Jaris kan välja den (ofta för Medel på ett kort med 8 till 16 GB).",
   "changelog.v01001.title": "Nanbeige4.3-3B i hastighetstestet",
   "changelog.v01001.speed": "Den nya lilla modellen Nanbeige4.3-3B erbjuds i hastighetstestet (Rankning). Jaris väljer den när dess betyg är känt.",
   "changelog.v01000.title": "En sökning för hela Jaris",

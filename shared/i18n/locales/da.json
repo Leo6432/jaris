@@ -204,6 +204,8 @@
   "changelog.title": "Nyheder",
   "changelog.version": "Version {version}",
   "changelog.latest": "Ny",
+  "changelog.v01002.title": "Nanbeige4.3-3B kommer på Ranglisten",
+  "changelog.v01002.model": "Nanbeige4.3-3B har sin Artificial Analysis-karakter (15): den er på Ranglisten, og Jaris kan vælge den (ofte til Middel på et kort med 8 til 16 GB).",
   "changelog.v01001.title": "Nanbeige4.3-3B i hastighedstesten",
   "changelog.v01001.speed": "Den nye lille model Nanbeige4.3-3B tilbydes i hastighedstesten (Rangliste). Jaris vælger den, når dens karakter er kendt.",
   "changelog.v01000.title": "Én søgning i hele Jaris",

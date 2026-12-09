@@ -69,8 +69,12 @@ interface ModelCandidate {
 //   tout), Q4_K_M 36,08 Go + lecteur d'images 0,90 Go, outils + réflexion + images, « requires 0.40.21 ».
 // Modèles hf.co : le modèle de dialogue généré par Hugging Face n'annonce peut-être ni outils ni réflexion à Ollama
 // (lu, pas essayé) — à vérifier en usage réel, comme les autres imports hf.co.
+// Étape 573 (note d'Artificial Analysis 15, donnée par Léo) : Nanbeige4.3-3B (Nanbeige, Apache 2.0, dense, texte,
+// outils + réflexion), GGUF officiel du créateur, Q4_K_M 2,79 Go (sha256:13e6af49c477…), architecture `nanbeige` :
+// chargé et répond avec Ollama 0.40.19 et 0.40.21 (plus ancien non vérifié, étape 572).
 const FLASH_CANDIDATES: ModelCandidate[] = [
   { model: 'hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M', vramGb: 3.2 },
+  { model: 'hf.co/Nanbeige/Nanbeige4.3-3B-GGUF:Q4_K_M', vramGb: 2.8 },
   { model: 'nemotron-3-nano:4b', vramGb: 2.8 },
   { model: 'lfm3:1.7b', vramGb: 1.1 },
   { model: 'hf.co/IFM/K2-Horizon-0.9B-GGUF:Q4_K_M', vramGb: 0.7 }
@@ -82,6 +86,7 @@ const MEDIUM_CANDIDATES: ModelCandidate[] = [
   { model: 'gemma4:e4b', vramGb: 6.6 },
   { model: 'hf.co/IFM/K2-Horizon-7B-GGUF:Q4_K_M', vramGb: 5.6 },
   { model: 'hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M', vramGb: 3.2 },
+  { model: 'hf.co/Nanbeige/Nanbeige4.3-3B-GGUF:Q4_K_M', vramGb: 2.8 },
   { model: 'nemotron-3-nano:4b', vramGb: 2.8 },
   { model: 'lfm3:1.7b', vramGb: 1.1 },
   { model: 'hf.co/IFM/K2-Horizon-0.9B-GGUF:Q4_K_M', vramGb: 0.7 }
@@ -297,14 +302,11 @@ export function getAllCandidateSizes(): { model: string; sizeGb: number }[] {
 }
 
 /**
- * Étape 572 (Léo : « ajoute Nanbeige4.3-3B comme modèle à tester en vitesse ») : modèles proposés au SEUL test de
- * vitesse, jamais choisis pour un rôle ni montrés au Classement — ils n'ont pas encore de note d'Artificial Analysis
- * (étape 555 : pas de note, pas de catalogue). Une fois la note connue, le modèle passe dans la liste de son rôle.
- * - Nanbeige4.3-3B (Apache 2.0, dense, texte, outils + réflexion) : GGUF officiel du créateur, Q4_K_M 2,79 Go
- *   (sha256:13e6af49c477…), architecture `nanbeige` : chargé et répond avec Ollama 0.40.19 et 0.40.21 (plus ancien
- *   non vérifié).
+ * Étape 572 : modèles proposés au SEUL test de vitesse, jamais choisis pour un rôle ni montrés au Classement — sans note
+ * d'Artificial Analysis (étape 555 : pas de note, pas de catalogue). Une fois la note connue, le modèle passe dans la
+ * liste de son rôle (Nanbeige4.3-3B y est passé à l'étape 573). Vide pour l'instant.
  */
-const SPEED_TEST_ONLY_CANDIDATES: ModelCandidate[] = [{ model: 'hf.co/Nanbeige/Nanbeige4.3-3B-GGUF:Q4_K_M', vramGb: 2.8 }]
+const SPEED_TEST_ONLY_CANDIDATES: ModelCandidate[] = []
 
 /** Tout ce que le test de vitesse peut mesurer : le catalogue, plus les modèles à mesurer avant d'y entrer. */
 export function getSpeedTestCandidateSizes(): { model: string; sizeGb: number }[] {
@@ -868,6 +870,7 @@ export const MODEL_QUANTIZATION: Record<string, string> = {
   'gemma4:e4b': 'Q4_K_M',
   'hf.co/IFM/K2-Horizon-7B-GGUF:Q4_K_M': 'Q4_K_M',
   'hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M': 'Q4_K_M',
+  'hf.co/Nanbeige/Nanbeige4.3-3B-GGUF:Q4_K_M': 'Q4_K_M',
   'lfm3:1.7b': 'Q4_K_M',
   'lfm3-vl:2b': 'Q4_K_M',
   'qwen4:35b-a3b': 'Q4_K_M',
@@ -902,6 +905,8 @@ export const MODEL_MEMORY_16K_GB: Record<string, number> = {
   'lfm3-vl:2b': 2.5, // 2,48
   'nemotron-3-nano:4b': 3.5, // 3,53
   'hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M': 5.8, // 5,82
+  // Étape 573 : mesuré le 09/12 avec le llama.cpp d'Ollama 0.40.21 (nemotron-3-nano:4b remesuré à côté : 3,53, inchangé).
+  'hf.co/Nanbeige/Nanbeige4.3-3B-GGUF:Q4_K_M': 6.0, // 6,02
   'gemma4:e4b': 7.8, // 7,81
   'hf.co/IFM/K2-Horizon-7B-GGUF:Q4_K_M': 8.4, // 8,36
   'hf.co/openbmb/MiniCPM5-15B-A2.5B-GGUF:Q4_K_M': 9.9, // 9,91
