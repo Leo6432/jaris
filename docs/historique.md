@@ -14642,3 +14642,16 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
     sur sa note (règle existante) ; sa mesure par Léo dira s'il tient la route en vitesse.
   - Tests : `test-hardwarescan-tiebreak.mjs` (noté 15, au Classement, au test de vitesse, Moyen sur 8 Go),
     `test-hardwarescan-single-pool.mjs` (Rapide sur 8 Go), `test-benchmark-cases.mjs` (4 petits modèles testés ensemble).
+
+- **Étape 574 (v0.100.3), vitesse de Nanbeige4.3-3B publiée (fichier jaris-vitesses-2026-12-09.json de Léo, « oui »)** :
+  - 57,22 tokens/s (Ollama 0.40.21, Jaris 0.100.2, RTX 3070 8 Go) → `PUBLISHED_SPEEDS` 57,2 ; `SPEEDS_TO_MEASURE` vidée ;
+    `PUBLISHED_SPEED_REFERENCE` au 09/12 ; empreinte des vitesses de `TABLE_UPDATED`. Les autres chiffres du fichier
+    sont identiques aux vitesses déjà publiées (modèles hors catalogue ignorés).
+  - Léo demandait si d'autres applications ouvertes faussent la mesure : oui si elles prennent de la mémoire de la
+    carte graphique (le modèle déborde alors sur la RAM). Calcul fait AVANT de lui demander de remesurer : les choix
+    de la grille sont identiques à 40, 50 ou 57 tokens/s — inutile de refaire le test.
+  - Grille de machines types : Nanbeige 3B devient aussi « Faible » sur les cartes de 8 à 24 Go (à la place de K2 Horizon
+    3.7B, ou de MiniCPM5 sur 8 Go « modèles ») ; il garde Moyen là où il l'avait. Le reste est inchangé.
+  - Test instable de la CI Windows corrigé : `test-code-workspace.mjs` (runCommand arrêtée faute de signe de vie) donnait
+    400 ms à PowerShell puis node pour écrire leur premier mot ; parfois trop peu (sortie vide). 3 s maintenant.
+  - Tests : `test-local-speed.mjs` (57,2, plus aucun modèle à mesurer, date du 09/12), `test-model-scores-date.mjs`.

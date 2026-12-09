@@ -136,9 +136,10 @@ test('runCommand : sortie et code de retour ; arrêtée faute de signe de vie ; 
     assert.equal(ok.timedOut, false)
     const failed = await workspace.runCommand('node -e "process.exit(3)"', cwd)
     assert.equal(failed.exitCode, 3)
-    // Un serveur qui ne rend jamais la main : arrêté quand il n'écrit plus rien (ici 400 ms).
+    // Un serveur qui ne rend jamais la main : arrêté quand il n'écrit plus rien (ici 3 s). Étape 574 : 400 ms ne
+    // suffisaient pas toujours à la CI Windows pour lancer PowerShell puis node avant le premier mot (sortie vide).
     const started = Date.now()
-    const idle = await workspace.runCommand('node -e "console.log(\'prêt\'); setInterval(() => {}, 1000)"', cwd, { idleMs: 400 })
+    const idle = await workspace.runCommand('node -e "console.log(\'prêt\'); setInterval(() => {}, 1000)"', cwd, { idleMs: 3_000 })
     assert.equal(idle.timedOut, true)
     assert.match(idle.output, /prêt/)
     assert.ok(Date.now() - started < 10_000)

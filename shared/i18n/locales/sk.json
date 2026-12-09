@@ -205,6 +205,8 @@
   "changelog.title": "Novinky",
   "changelog.version": "Verzia {version}",
   "changelog.latest": "Nové",
+  "changelog.v01003.title": "Rýchlosť Nanbeige4.3-3B",
+  "changelog.v01003.speed": "Nanbeige4.3-3B má zmeranú rýchlosť (57 tokenov/s na GeForce RTX 3070): Jaris ho teraz môže vybrať aj pre „Nízka“.",
   "changelog.v01002.title": "Nanbeige4.3-3B je v Rebríčku",
   "changelog.v01002.model": "Nanbeige4.3-3B má hodnotenie Artificial Analysis (15): je v Rebríčku a Jaris ho môže vybrať (často pre Stredná na karte s 8 až 16 GB).",
   "changelog.v01001.title": "Nanbeige4.3-3B v teste rýchlosti",

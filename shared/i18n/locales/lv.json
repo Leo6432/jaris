@@ -205,6 +205,8 @@
   "changelog.title": "Jaunumi",
   "changelog.version": "Versija {version}",
   "changelog.latest": "Jauns",
+  "changelog.v01003.title": "Nanbeige4.3-3B ātrums",
+  "changelog.v01003.speed": "Nanbeige4.3-3B ātrums ir izmērīts (57 tokeni/s ar GeForce RTX 3070): tagad Jaris to var izvēlēties arī „Zems“.",
   "changelog.v01002.title": "Nanbeige4.3-3B iekļūst Reitingā",
   "changelog.v01002.model": "Nanbeige4.3-3B ir saņēmis Artificial Analysis vērtējumu (15): tas ir Reitingā, un Jaris to var izvēlēties (bieži Vidējam ar 8–16 GB karti).",
   "changelog.v01001.title": "Nanbeige4.3-3B ātruma testā",

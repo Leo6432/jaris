@@ -204,6 +204,8 @@
   "changelog.title": "Uudised",
   "changelog.version": "Versioon {version}",
   "changelog.latest": "Uus",
+  "changelog.v01003.title": "Nanbeige4.3-3B kiirus",
+  "changelog.v01003.speed": "Nanbeige4.3-3B kiirus on mõõdetud (57 tokenit/s GeForce RTX 3070 peal): Jaris saab seda nüüd valida ka „Madal“.",
   "changelog.v01002.title": "Nanbeige4.3-3B on Edetabelis",
   "changelog.v01002.model": "Nanbeige4.3-3B on saanud Artificial Analysise hinde (15): see on Edetabelis ja Jaris saab seda valida (sageli Keskmiseks 8–16 GB kaardil).",
   "changelog.v01001.title": "Nanbeige4.3-3B kiirustestis",

@@ -31,7 +31,7 @@ export const SCORES_SOURCE = {
  * le test échoue, mettre `on` à la date du jour (et SCORES_SOURCE.readOn si ce sont les notes), puis les empreintes
  * qu'il donne.
  */
-export const TABLE_UPDATED = { on: '2026-12-09', scores: '958cfbd8041a', speeds: 'edc4d6cef31e' } as const
+export const TABLE_UPDATED = { on: '2026-12-09', scores: '958cfbd8041a', speeds: '8d9979307c2e' } as const
 
 export interface ModelScore {
   /** Nom du modèle chez Artificial Analysis (pour relire la note). */

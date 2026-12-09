@@ -204,6 +204,8 @@
   "changelog.title": "Újdonságok",
   "changelog.version": "{version}. verzió",
   "changelog.latest": "Új",
+  "changelog.v01003.title": "A Nanbeige4.3-3B sebessége",
+  "changelog.v01003.speed": "A Nanbeige4.3-3B sebességét megmértük (57 token/s egy GeForce RTX 3070-en): Jaris mostantól az „Alacsony” szerepre is választhatja.",
   "changelog.v01002.title": "Nanbeige4.3-3B bekerül a Rangsorba",
   "changelog.v01002.model": "A Nanbeige4.3-3B megkapta az Artificial Analysis pontszámát (15): bekerült a Rangsorba, és Jaris választhatja (gyakran Közepesnek 8–16 GB-os kártyán).",
   "changelog.v01001.title": "Nanbeige4.3-3B a sebességtesztben",

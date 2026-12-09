@@ -204,6 +204,8 @@
   "changelog.title": "Uutta",
   "changelog.version": "Versio {version}",
   "changelog.latest": "Uusi",
+  "changelog.v01003.title": "Nanbeige4.3-3B:n nopeus",
+  "changelog.v01003.speed": "Nanbeige4.3-3B:n nopeus on mitattu (57 tokenia/s GeForce RTX 3070:llä): Jaris voi nyt valita sen myös \"Matala\".",
   "changelog.v01002.title": "Nanbeige4.3-3B mukaan Sijoitukseen",
   "changelog.v01002.model": "Nanbeige4.3-3B:llä on Artificial Analysisin arvosana (15): se on Sijoituksessa, ja Jaris voi valita sen (usein Keskitasolle 8–16 Gt:n näytönohjaimella).",
   "changelog.v01001.title": "Nanbeige4.3-3B nopeustestissä",

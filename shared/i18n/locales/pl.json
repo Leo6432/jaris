@@ -206,6 +206,8 @@
   "changelog.title": "Nowości",
   "changelog.version": "Wersja {version}",
   "changelog.latest": "Nowe",
+  "changelog.v01003.title": "Szybkość Nanbeige4.3-3B",
+  "changelog.v01003.speed": "Nanbeige4.3-3B ma zmierzoną szybkość (57 tokenów/s na GeForce RTX 3070): Jaris może go teraz wybrać także jako \"Niski\".",
   "changelog.v01002.title": "Nanbeige4.3-3B trafia do Rankingu",
   "changelog.v01002.model": "Nanbeige4.3-3B ma ocenę Artificial Analysis (15): jest w Rankingu, a Jaris może go wybrać (często jako Średni na karcie z 8–16 GB).",
   "changelog.v01001.title": "Nanbeige4.3-3B w teście szybkości",

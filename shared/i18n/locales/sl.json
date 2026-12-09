@@ -206,6 +206,8 @@
   "changelog.title": "Novosti",
   "changelog.version": "Različica {version}",
   "changelog.latest": "Novo",
+  "changelog.v01003.title": "Hitrost modela Nanbeige4.3-3B",
+  "changelog.v01003.speed": "Nanbeige4.3-3B ima izmerjeno hitrost (57 žetonov/s na GeForce RTX 3070): Jaris ga lahko zdaj izbere tudi za „Nizka“.",
   "changelog.v01002.title": "Nanbeige4.3-3B je na Lestvici",
   "changelog.v01002.model": "Nanbeige4.3-3B ima oceno Artificial Analysis (15): je na Lestvici in Jaris ga lahko izbere (pogosto za Srednja na kartici z 8 do 16 GB).",
   "changelog.v01001.title": "Nanbeige4.3-3B v preizkusu hitrosti",

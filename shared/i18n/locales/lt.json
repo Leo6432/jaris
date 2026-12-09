@@ -205,6 +205,8 @@
   "changelog.title": "Naujienos",
   "changelog.version": "Versija {version}",
   "changelog.latest": "Nauja",
+  "changelog.v01003.title": "Nanbeige4.3-3B greitis",
+  "changelog.v01003.speed": "Nanbeige4.3-3B greitis išmatuotas (57 žetonai/s su GeForce RTX 3070): dabar Jaris gali jį rinktis ir „Žemas“.",
   "changelog.v01002.title": "Nanbeige4.3-3B patenka į Reitingą",
   "changelog.v01002.model": "Nanbeige4.3-3B turi Artificial Analysis įvertinimą (15): jis yra Reitinge, ir Jaris gali jį pasirinkti (dažnai Vidutiniam su 8–16 GB plokšte).",
   "changelog.v01001.title": "Nanbeige4.3-3B greičio teste",

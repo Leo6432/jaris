@@ -214,6 +214,8 @@ export const fr = {
   "changelog.title": "Nouveautés",
   "changelog.version": "Version {version}",
   "changelog.latest": "Nouveau",
+  "changelog.v01003.title": "Vitesse de Nanbeige4.3-3B",
+  "changelog.v01003.speed": "Nanbeige4.3-3B a sa vitesse mesurée (57 tokens/s sur une GeForce RTX 3070) : Jaris peut maintenant le prendre aussi pour le rôle « Faible ».",
   "changelog.v01002.title": "Nanbeige4.3-3B entre au Classement",
   "changelog.v01002.model": "Nanbeige4.3-3B a sa note Artificial Analysis (15) : il est au Classement, et Jaris peut le choisir (souvent pour Moyen sur une carte de 8 à 16 Go).",
   "changelog.v01001.title": "Nanbeige4.3-3B à tester en vitesse",

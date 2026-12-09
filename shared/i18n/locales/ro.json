@@ -205,6 +205,8 @@
   "changelog.title": "Noutăți",
   "changelog.version": "Versiunea {version}",
   "changelog.latest": "Nou",
+  "changelog.v01003.title": "Viteza Nanbeige4.3-3B",
+  "changelog.v01003.speed": "Nanbeige4.3-3B are viteza măsurată (57 tokeni/s pe o GeForce RTX 3070): acum Jaris îl poate alege și pentru „Scăzut“.",
   "changelog.v01002.title": "Nanbeige4.3-3B intră în Clasament",
   "changelog.v01002.model": "Nanbeige4.3-3B are nota Artificial Analysis (15): este în Clasament, iar Jaris îl poate alege (adesea pentru Mediu pe o placă de 8–16 GB).",
   "changelog.v01001.title": "Nanbeige4.3-3B în testul de viteză",

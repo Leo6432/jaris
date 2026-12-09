@@ -205,6 +205,8 @@
   "changelog.title": "Novosti",
   "changelog.version": "Verzija {version}",
   "changelog.latest": "Novo",
+  "changelog.v01003.title": "Brzina modela Nanbeige4.3-3B",
+  "changelog.v01003.speed": "Nanbeige4.3-3B ima izmjerenu brzinu (57 tokena/s na GeForce RTX 3070): Jaris ga sada može odabrati i za „Niska“.",
   "changelog.v01002.title": "Nanbeige4.3-3B ulazi u Poredak",
   "changelog.v01002.model": "Nanbeige4.3-3B ima ocjenu Artificial Analysisa (15): nalazi se u Poretku i Jaris ga može odabrati (često za Srednja na kartici od 8 do 16 GB).",
   "changelog.v01001.title": "Nanbeige4.3-3B u testu brzine",
