@@ -14607,3 +14607,19 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
     4 groupes depuis le Vocal ; fenêtre ≤ 720 px, centrée à 2 px près en largeur et en hauteur ; sans accents ; aucun
     résultat dit ; Échap ; une image s'ouvre dans le mode Image, une conversation dans le Chat ; captures claires et
     sombres), `test-chat-conversations-ui.mjs` (plus de seconde recherche dans la liste).
+
+- **Étape 572 (v0.100.1), Nanbeige4.3-3B au test de vitesse (Léo : « on va ajouter Nanbeige4.3-3B et ajoute
+  Nanbeige4.3-3B comme modèle à tester en vitesse »)** :
+  - Vérifié à la source : dépôt `Nanbeige/Nanbeige4.3-3B` (Apache 2.0, `NanbeigeForCausalLM`, publié le 08/12/2026) ;
+    GGUF officiel du créateur `Nanbeige/Nanbeige4.3-3B-GGUF`. Le manifeste Ollama du tag `hf.co/…:Q4_K_M` (lu sur
+    huggingface.co/v2) pointe sur `Nanbeige4.3-3B-Q4_K_M.gguf`, 2 793 675 360 octets, sha256:13e6af49c477… — le même
+    fichier, téléchargé et vérifié ici. Architecture GGUF `nanbeige` (pas llama comme le 33B de bartowski).
+  - **Lancé pour de vrai** avec Ollama 0.40.19 et 0.40.21 (Linux) : se charge, répond « Paris », capacités outils +
+    réflexion. Plus ancien non vérifié → `MIN_OLLAMA_VERSION` 0.40.19 (Jaris et benchmark-models.mjs).
+  - **Pas de note d'Artificial Analysis connue** : la règle de l'étape 555 (pas de note = pas au catalogue) est gardée.
+    Le modèle est dans une liste à part, `SPEED_TEST_ONLY_CANDIDATES` (hardwareScan.ts) : proposé par le test de vitesse
+    (`getSpeedTestCandidateSizes`, aussi revérifié par `runSpeedTest`), jamais choisi pour un rôle, absent du Classement.
+    Il est dans `SPEEDS_TO_MEASURE` en attendant la mesure de Léo. Quand Léo donne sa note (capture d'Artificial
+    Analysis) : le passer dans la liste de son rôle (Moyen ou Faible) et dans `shared/modelScores.ts`.
+  - Tests : `test-hardwarescan-tiebreak.mjs` (au test de vitesse, 2,8 Go ; ni catalogue, ni Classement, ni choix, sur 3
+    cartes — mord dans les deux sens), `test-hardwarescan-min-ollama.mjs`, `test-local-speed.mjs`.

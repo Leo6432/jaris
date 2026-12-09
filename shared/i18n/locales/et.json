@@ -204,6 +204,8 @@
   "changelog.title": "Uudised",
   "changelog.version": "Versioon {version}",
   "changelog.latest": "Uus",
+  "changelog.v01001.title": "Nanbeige4.3-3B kiirustestis",
+  "changelog.v01001.speed": "Uus väike mudel Nanbeige4.3-3B on pakutud kiirustestis (Edetabel). Jaris hakkab seda valima, kui selle hinne on teada.",
   "changelog.v01000.title": "Üks otsing kogu Jarise jaoks",
   "changelog.v01000.search": "Vasakus ülanurgas olev luup avab igas režiimis akna, mis otsib sinu vestlustest, rakendustest, piltidest ja videotest.",
   "changelog.v0991.title": "Blokeeritud häält selgitatakse",

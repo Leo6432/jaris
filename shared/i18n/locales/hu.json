@@ -204,6 +204,8 @@
   "changelog.title": "Újdonságok",
   "changelog.version": "{version}. verzió",
   "changelog.latest": "Új",
+  "changelog.v01001.title": "Nanbeige4.3-3B a sebességtesztben",
+  "changelog.v01001.speed": "Az új kis Nanbeige4.3-3B modell megjelent a sebességtesztben (Rangsor). Jaris akkor választja, ha ismert lesz a pontszáma.",
   "changelog.v01000.title": "Egy keresés az egész Jarisban",
   "changelog.v01000.search": "A bal felső nagyító minden módban megnyit egy ablakot, amely a beszélgetéseidben, alkalmazásaidban, képeidben és videóidban keres.",
   "changelog.v0991.title": "A letiltott hangot elmagyarázza",

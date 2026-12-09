@@ -204,6 +204,8 @@
   "changelog.title": "Uutta",
   "changelog.version": "Versio {version}",
   "changelog.latest": "Uusi",
+  "changelog.v01001.title": "Nanbeige4.3-3B nopeustestissä",
+  "changelog.v01001.speed": "Uusi pieni malli Nanbeige4.3-3B on tarjolla nopeustestissä (Sijoitus). Jaris valitsee sen, kun sen arvosana tiedetään.",
   "changelog.v01000.title": "Yksi haku koko Jarikseen",
   "changelog.v01000.search": "Vasemman yläkulman suurennuslasi avaa jokaisessa tilassa ikkunan, joka hakee keskusteluistasi, sovelluksistasi, kuvistasi ja videoistasi.",
   "changelog.v0991.title": "Estetty ääni selitetään",

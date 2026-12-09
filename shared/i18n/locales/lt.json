@@ -205,6 +205,8 @@
   "changelog.title": "Naujienos",
   "changelog.version": "Versija {version}",
   "changelog.latest": "Nauja",
+  "changelog.v01001.title": "Nanbeige4.3-3B greičio teste",
+  "changelog.v01001.speed": "Naujas mažas modelis Nanbeige4.3-3B siūlomas greičio teste (Reitingas). Jaris jį rinksis, kai bus žinomas jo įvertinimas.",
   "changelog.v01000.title": "Viena paieška visam Jaris",
   "changelog.v01000.search": "Didinamasis stiklas viršuje kairėje bet kuriame režime atidaro langą, kuris ieško tavo pokalbiuose, programose, paveikslėliuose ir vaizdo įrašuose.",
   "changelog.v0991.title": "Užblokuotas balsas paaiškinamas",

@@ -101,6 +101,24 @@ test('seule la note d’Artificial Analysis de shared/modelScores.ts (Intelligen
   assert.doesNotMatch(source, /ARTIFICIAL_ANALYSIS_/, 'anciennes tables d’Artificial Analysis retirées')
 })
 
+// Étape 572 (Léo : « ajoute Nanbeige4.3-3B comme modèle à tester en vitesse ») : proposé au test de vitesse, mais sans
+// note d'Artificial Analysis il n'entre ni au catalogue, ni au Classement, ni dans les choix de modèles.
+test('Nanbeige4.3-3B : au test de vitesse seulement, jamais choisi ni au Classement', async () => {
+  const NB3B = 'hf.co/Nanbeige/Nanbeige4.3-3B-GGUF:Q4_K_M'
+  for (const vramMib of [4096, 8192, 24576]) {
+    const scan = setup({ notes: REAL_SCORES_MODULE, vramMib })
+    const speed = scan.getSpeedTestCandidateSizes()
+    assert.equal(speed.filter((c) => c.model === NB3B).map((c) => `${c.model} ${c.sizeGb}`).join(), `${NB3B} 2.8`)
+    assert.equal(new Set(speed.map((c) => c.model)).size, speed.length, 'aucun modèle en double')
+    for (const id of scan.getAllCandidateModelIds()) assert.ok(speed.some((c) => c.model === id), `${id} absent du test de vitesse`)
+    assert.ok(!scan.getAllCandidateModelIds().includes(NB3B), 'pas au catalogue sans note')
+    const overview = await scan.getModelOverview()
+    assert.ok(!overview.entries.some((e) => e.model === NB3B), 'pas au Classement')
+    const picks = await scan.pickBestModelsFromBenchmark()
+    assert.ok(!JSON.stringify(picks).includes(NB3B), `${vramMib} Mio : jamais choisi`)
+  }
+})
+
 // Étape 136, Léo : "Rajoute les 2 model". Une autre IA avait retiré G9v3-3B et GLM-4.6V-Flash (et
 // interdit tout import hf.co/ par un test) à cause d'un bug d'Ollama 0.34.2 sur les redirections Hugging Face.
 // Le risque est désormais traité là où il se produit — runQuickSetup retombe sur le modèle suivant si le

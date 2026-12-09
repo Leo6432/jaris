@@ -214,6 +214,8 @@ export const fr = {
   "changelog.title": "Nouveautés",
   "changelog.version": "Version {version}",
   "changelog.latest": "Nouveau",
+  "changelog.v01001.title": "Nanbeige4.3-3B à tester en vitesse",
+  "changelog.v01001.speed": "Le nouveau petit modèle Nanbeige4.3-3B est proposé dans le test de vitesse (Classement). Il sera choisi par Jaris une fois sa note connue.",
   "changelog.v01000.title": "Une recherche pour tout Jaris",
   "changelog.v01000.search": "La loupe en haut à gauche, dans tous les modes, ouvre une fenêtre qui cherche dans tes conversations, applications, images et vidéos.",
   "changelog.v0991.title": "La voix bloquée est expliquée",

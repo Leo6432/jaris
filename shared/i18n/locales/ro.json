@@ -205,6 +205,8 @@
   "changelog.title": "Noutăți",
   "changelog.version": "Versiunea {version}",
   "changelog.latest": "Nou",
+  "changelog.v01001.title": "Nanbeige4.3-3B în testul de viteză",
+  "changelog.v01001.speed": "Noul model mic Nanbeige4.3-3B este propus în testul de viteză (Clasament). Jaris îl va alege când nota lui va fi cunoscută.",
   "changelog.v01000.title": "O căutare pentru tot Jaris",
   "changelog.v01000.search": "Lupa din stânga sus, în orice mod, deschide o fereastră care caută în conversațiile, aplicațiile, imaginile și videoclipurile tale.",
   "changelog.v0991.title": "Vocea blocată este explicată",

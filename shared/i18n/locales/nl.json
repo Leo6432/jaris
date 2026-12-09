@@ -204,6 +204,8 @@
   "changelog.title": "Nieuw",
   "changelog.version": "Versie {version}",
   "changelog.latest": "Nieuw",
+  "changelog.v01001.title": "Nanbeige4.3-3B in de snelheidstest",
+  "changelog.v01001.speed": "Het nieuwe kleine model Nanbeige4.3-3B wordt aangeboden in de snelheidstest (Ranglijst). Jaris kiest het zodra de score bekend is.",
   "changelog.v01000.title": "Eén zoekfunctie voor heel Jaris",
   "changelog.v01000.search": "Het vergrootglas linksboven opent in elke modus een venster dat zoekt in je gesprekken, apps, afbeeldingen en video's.",
   "changelog.v0991.title": "Een geblokkeerde stem wordt uitgelegd",

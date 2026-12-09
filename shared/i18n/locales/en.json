@@ -204,6 +204,8 @@
   "changelog.title": "What's new",
   "changelog.version": "Version {version}",
   "changelog.latest": "New",
+  "changelog.v01001.title": "Nanbeige4.3-3B in the speed test",
+  "changelog.v01001.speed": "The new small model Nanbeige4.3-3B is offered in the speed test (Ranking). Jaris will pick it once its score is known.",
   "changelog.v01000.title": "One search for all of Jaris",
   "changelog.v01000.search": "The magnifier at the top left, in every mode, opens a window that searches your conversations, apps, images and videos.",
   "changelog.v0991.title": "A blocked voice is explained",

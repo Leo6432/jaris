@@ -205,6 +205,8 @@
   "changelog.title": "Novinky",
   "changelog.version": "Verze {version}",
   "changelog.latest": "Nové",
+  "changelog.v01001.title": "Nanbeige4.3-3B v testu rychlosti",
+  "changelog.v01001.speed": "Nový malý model Nanbeige4.3-3B je nabízen v testu rychlosti (Žebříček). Jaris ho začne vybírat, až bude známé jeho hodnocení.",
   "changelog.v01000.title": "Jedno hledání pro celého Jarise",
   "changelog.v01000.search": "Lupa vlevo nahoře otevře v každém režimu okno, které hledá v tvých konverzacích, aplikacích, obrázcích a videích.",
   "changelog.v0991.title": "Zablokovaný hlas se vysvětlí",

@@ -1,6 +1,6 @@
 import { config, runWithLocalOllama } from '../config'
 import { deleteModel, fetchOllamaVersion, fitToModelContext, listInstalledModels, preloadModel, pullModelIfMissing, unloadOllamaModels } from './ollama'
-import { detectGpu, getAllCandidateSizes, modelsNeedingNewerOllama } from './hardwareScan'
+import { detectGpu, getSpeedTestCandidateSizes, modelsNeedingNewerOllama } from './hardwareScan'
 import { detectRamGb } from './systemResources'
 import { getProfile } from './profileStore'
 import { getSpeedResults, saveSpeedResult } from './speedStore'
@@ -40,7 +40,7 @@ export async function getSpeedTestModels(): Promise<SpeedTestModel[]> {
   // Étape 520 (audit) : jamais proposer un modèle que cet Ollama ne sait pas charger (plusieurs Go téléchargés pour
   // rien, puis « chargement impossible »).
   const tooNew = modelsNeedingNewerOllama()
-  return getAllCandidateSizes()
+  return getSpeedTestCandidateSizes()
     .filter(({ model }) => !tooNew.has(model))
     .map(({ model, sizeGb }) => {
       const result = results[speedKey(model)]
@@ -176,7 +176,7 @@ async function unload(model: string): Promise<void> {
  */
 export async function runSpeedTest(chosen: readonly string[], onEvent: (event: SpeedTestEvent) => void): Promise<{ tested: number; stopped?: boolean }> {
   if (running) throw new Error(t('speed.running'))
-  const known = new Set(getAllCandidateSizes().map((c) => c.model))
+  const known = new Set(getSpeedTestCandidateSizes().map((c) => c.model))
   const models = [...new Set(chosen)].filter((m) => known.has(m))
   const controller = new AbortController()
   running = controller

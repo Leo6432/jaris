@@ -204,6 +204,8 @@
   "changelog.title": "Nyheter",
   "changelog.version": "Version {version}",
   "changelog.latest": "Nytt",
+  "changelog.v01001.title": "Nanbeige4.3-3B i hastighetstestet",
+  "changelog.v01001.speed": "Den nya lilla modellen Nanbeige4.3-3B erbjuds i hastighetstestet (Rankning). Jaris väljer den när dess betyg är känt.",
   "changelog.v01000.title": "En sökning för hela Jaris",
   "changelog.v01000.search": "Förstoringsglaset uppe till vänster öppnar i alla lägen ett fönster som söker i dina konversationer, appar, bilder och videor.",
   "changelog.v0991.title": "En blockerad röst förklaras",

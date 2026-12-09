@@ -223,7 +223,8 @@ test('étape 539 : une vitesse publiée par modèle de Jaris, chaque nom est un 
   assert.equal(PUBLISHED.PUBLISHED_SPEEDS['lfm3:1.7b'], 150, 'mesure du 23/11 inchangée')
   assert.equal(PUBLISHED.PUBLISHED_SPEED_REFERENCE.measuredAt, '2026-12-05')
   assert.equal(PUBLISHED.PUBLISHED_SPEEDS['qwen4:35b-a3b'], 26.1, 'mesure du 05/12 (étape 558)')
-  assert.deepEqual([...PUBLISHED.SPEEDS_TO_MEASURE], [], 'tous les modèles de Jaris ont leur vitesse publiée')
+  // Étape 572 : Nanbeige4.3-3B attend sa première mesure (modèle proposé au seul test de vitesse).
+  assert.deepEqual([...PUBLISHED.SPEEDS_TO_MEASURE], ['hf.co/Nanbeige/Nanbeige4.3-3B-GGUF:Q4_K_M'])
   assert.equal(PUBLISHED.PUBLISHED_SPEEDS['lfm3-vl:2b'], 192.4, 'mesure du 04/12 (étape 556)')
 })
 

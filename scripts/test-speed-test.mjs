@@ -75,7 +75,7 @@ function setup({ installed = ['petit:1b'], tooBig = ['gros:70b'], speeds = {}, r
     '../config': { config: { ollama: { host: 'http://ollama.test' } }, runWithLocalOllama: (fn) => fn() },
     './ollama': ollama,
     './hardwareScan': {
-      getAllCandidateSizes: () => CANDIDATES,
+      getSpeedTestCandidateSizes: () => CANDIDATES,
       modelsNeedingNewerOllama: () => new Set(tooNew),
       detectGpu: async () => ({ name: 'NVIDIA GeForce RTX 3070', vramGb: 8 })
     },

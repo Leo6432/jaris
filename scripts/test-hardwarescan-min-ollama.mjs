@@ -37,6 +37,7 @@ const LFM3_VL = 'lfm3-vl:2b'
 const MOVA = 'hf.co/IFM/K2-Horizon-MoVA-36B-A4B-GGUF:Q4_K_M'
 const MINICPM5 = 'hf.co/openbmb/MiniCPM5-15B-A2.5B-GGUF:Q4_K_M'
 const QWEN4 = 'qwen4:35b-a3b'
+const NANBEIGE3B = 'hf.co/Nanbeige/Nanbeige4.3-3B-GGUF:Q4_K_M'
 const NANBEIGE = 'hf.co/bartowski/Nanbeige_Nanbeige4.3-33B-GGUF:Q4_K_M'
 const onlyK2 = (models) => [...models].filter((m) => ALL_K2.includes(m)).sort()
 
@@ -83,7 +84,8 @@ test('les quatre K2 Horizon exigent Ollama 0.40.4 ; la pré-version rc1 suffit',
 test('versions d’Ollama exigées : LFM3 et LFM3-VL 0.40.13, Inkling 2 Mini 0.40.18, K2 MoVA 0.40.19, MiniCPM5-15B et Qwen4 0.40.21', () => {
   const { modelsNeedingNewerOllama } = setup({ scores: '', vramMib: 8192 })
   const needs = (version) => [...modelsNeedingNewerOllama(version)].sort()
-  const recent = [MOVA, MINICPM5, QWEN4]
+  // Étape 572 : Nanbeige4.3-3B (architecture `nanbeige`) chargé par 0.40.19, plus ancien non vérifié.
+  const recent = [MOVA, MINICPM5, QWEN4, NANBEIGE3B]
   // Étape 501 : LFM3 déclare « requires 0.40.13 » (registre d'Ollama) — le test de Léo s'arrêtait sur « code 1 ».
   // Étape 521 : Inkling 2 Mini (tag GGUF) déclare « requires 0.40.18 ». Étape 555 : LFM3-VL 2B « requires 0.40.13 » ;
   // qwen4 « requires 0.40.21 » ; MiniCPM5-15B planté par le llama.cpp de 0.40.19, chargé par 0.40.21 ; K2 MoVA chargé

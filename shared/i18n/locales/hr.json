@@ -205,6 +205,8 @@
   "changelog.title": "Novosti",
   "changelog.version": "Verzija {version}",
   "changelog.latest": "Novo",
+  "changelog.v01001.title": "Nanbeige4.3-3B u testu brzine",
+  "changelog.v01001.speed": "Novi mali model Nanbeige4.3-3B ponuđen je u testu brzine (Poredak). Jaris će ga birati kad njegova ocjena bude poznata.",
   "changelog.v01000.title": "Jedno pretraživanje za cijeli Jaris",
   "changelog.v01000.search": "Povećalo gore lijevo, u svakom načinu, otvara prozor koji pretražuje tvoje razgovore, aplikacije, slike i videozapise.",
   "changelog.v0991.title": "Blokirani glas se objašnjava",

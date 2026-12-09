@@ -301,6 +301,8 @@ const MIN_OLLAMA_VERSION = {
   'hf.co/openbmb/MiniCPM5-15B-A2.5B-GGUF:Q4_K_M': '0.40.21',
   'hf.co/IFM/K2-Horizon-MoVA-36B-A4B-GGUF:Q4_K_M': '0.40.19',
   'qwen4:35b-a3b': '0.40.21',
+  // Étape 572 : voir MIN_OLLAMA_VERSION dans hardwareScan.ts.
+  'hf.co/Nanbeige/Nanbeige4.3-3B-GGUF:Q4_K_M': '0.40.19',
   // Étape 521 : voir MIN_OLLAMA_VERSION dans hardwareScan.ts.
   'inkling-2-mini:26b-a5b-iq4_NL': '0.40.18'
 }

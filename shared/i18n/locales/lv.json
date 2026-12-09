@@ -205,6 +205,8 @@
   "changelog.title": "Jaunumi",
   "changelog.version": "Versija {version}",
   "changelog.latest": "Jauns",
+  "changelog.v01001.title": "Nanbeige4.3-3B ātruma testā",
+  "changelog.v01001.speed": "Jaunais mazais modelis Nanbeige4.3-3B ir piedāvāts ātruma testā (Reitings). Jaris to izvēlēsies, kad būs zināms tā vērtējums.",
   "changelog.v01000.title": "Viena meklēšana visam Jaris",
   "changelog.v01000.search": "Palielināmais stikls augšā pa kreisi jebkurā režīmā atver logu, kas meklē tavās sarunās, lietotnēs, attēlos un video.",
   "changelog.v0991.title": "Bloķētā balss tiek izskaidrota",

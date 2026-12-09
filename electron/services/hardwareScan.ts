@@ -217,6 +217,8 @@ export const MIN_OLLAMA_VERSION: Record<string, string> = {
   'hf.co/openbmb/MiniCPM5-15B-A2.5B-GGUF:Q4_K_M': '0.40.21',
   'hf.co/IFM/K2-Horizon-MoVA-36B-A4B-GGUF:Q4_K_M': '0.40.19',
   'qwen4:35b-a3b': '0.40.21',
+  // Étape 572 : Nanbeige4.3-3B (architecture `nanbeige`) chargé par 0.40.19 et 0.40.21, plus ancien non vérifié.
+  'hf.co/Nanbeige/Nanbeige4.3-3B-GGUF:Q4_K_M': '0.40.19',
   // Étape 521 : Inkling 2 Mini déclare « requires 0.40.18 » (configuration du tag dans le registre) : son architecture
   // n'est dans llama.cpp d'Ollama que depuis cette version.
   'inkling-2-mini:26b-a5b-iq4_NL': '0.40.18'
@@ -292,6 +294,23 @@ export function modelCategory(vramGb: number): ModelCategory {
 /** Étape 514 : chaque modèle de Jaris et sa taille approximative (poids), pour le test de vitesse. */
 export function getAllCandidateSizes(): { model: string; sizeGb: number }[] {
   return ALL_MODELS.map((c) => ({ model: c.model, sizeGb: c.vramGb }))
+}
+
+/**
+ * Étape 572 (Léo : « ajoute Nanbeige4.3-3B comme modèle à tester en vitesse ») : modèles proposés au SEUL test de
+ * vitesse, jamais choisis pour un rôle ni montrés au Classement — ils n'ont pas encore de note d'Artificial Analysis
+ * (étape 555 : pas de note, pas de catalogue). Une fois la note connue, le modèle passe dans la liste de son rôle.
+ * - Nanbeige4.3-3B (Apache 2.0, dense, texte, outils + réflexion) : GGUF officiel du créateur, Q4_K_M 2,79 Go
+ *   (sha256:13e6af49c477…), architecture `nanbeige` : chargé et répond avec Ollama 0.40.19 et 0.40.21 (plus ancien
+ *   non vérifié).
+ */
+const SPEED_TEST_ONLY_CANDIDATES: ModelCandidate[] = [{ model: 'hf.co/Nanbeige/Nanbeige4.3-3B-GGUF:Q4_K_M', vramGb: 2.8 }]
+
+/** Tout ce que le test de vitesse peut mesurer : le catalogue, plus les modèles à mesurer avant d'y entrer. */
+export function getSpeedTestCandidateSizes(): { model: string; sizeGb: number }[] {
+  const known = new Set(ALL_MODELS.map((c) => c.model))
+  const extra = SPEED_TEST_ONLY_CANDIDATES.filter((c) => !known.has(c.model))
+  return [...ALL_MODELS, ...extra].map((c) => ({ model: c.model, sizeGb: c.vramGb }))
 }
 
 export function getAllCandidateModelIds(): string[] {

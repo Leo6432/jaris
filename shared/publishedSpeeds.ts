@@ -55,4 +55,5 @@ export const PUBLISHED_SPEEDS: Record<string, number> = {
  * jusqu'à son prochain fichier du test de vitesse. Sur un PC qui les a mesurés lui-même, leur vitesse s'affiche. Un
  * modèle de Jaris est soit ici, soit dans PUBLISHED_SPEEDS (vérifié par test), jamais oublié sans le dire.
  */
-export const SPEEDS_TO_MEASURE: readonly string[] = []
+// Étape 572 : Nanbeige4.3-3B, proposé au seul test de vitesse (pas encore de note d'Artificial Analysis).
+export const SPEEDS_TO_MEASURE: readonly string[] = ['hf.co/Nanbeige/Nanbeige4.3-3B-GGUF:Q4_K_M']
