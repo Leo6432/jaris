@@ -12,6 +12,7 @@ import vm from 'node:vm'
 import ts from 'typescript'
 import { jarisLocalDirFor } from './jaris-local-dir-fake.mjs'
 import { unpackSpaceFor } from './unpack-space-fake.mjs'
+import { zipArchiveFor } from './zip-archive-fake.mjs'
 import { loadTsModule } from './load-ts-module.mjs'
 
 const rendererRecovery = loadTsModule('electron/services/rendererRecovery.ts')
@@ -177,6 +178,7 @@ function setupMachine({ latest = '0.40.5', installed = null, broken = [], corrup
     }
     if (id === './ollamaModelsVariable') return { countOllamaModels: async () => 0 }
     if (id === './unpackSpace') return unpackSpaceFor(free)
+    if (id === './zipArchive') return zipArchiveFor(childProcess)
     if (id === 'os') return { homedir: () => join(root, 'home') }
     if (id === 'fs') return nodeFs
     if (id === 'fs/promises') return fsPromises

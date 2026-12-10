@@ -3,6 +3,7 @@ import { createHash } from 'crypto'
 import { existsSync, mkdirSync, readdirSync } from 'fs'
 import { mkdir, readdir, readFile, readlink, rm, unlink, writeFile } from 'fs/promises'
 import { join } from 'path'
+import { unzipTo } from './zipArchive'
 import { config } from '../config'
 import { pythonScriptsDir } from '../paths'
 import { getStorageRoot } from './storageRoot'
@@ -236,10 +237,13 @@ export async function installPythonRuntime(onProgress: InstallProgress): Promise
   }
 
   onProgress(t('py.extracting'))
-  // `tar` est fourni avec Windows depuis Windows 10 (build 17063) ; c'est bsdtar, qui lit aussi les .zip (un paquet
-  // NuGet en est un) : évite d'embarquer une librairie de décompression rien que pour cette étape unique.
-  const extractCode = await run('tar', ['-xf', archivePath, '-C', dir], onProgress)
-  if (extractCode !== 0) throw new Error(t('py.extractFailed', { code: String(extractCode) }))
+  // Un paquet NuGet est un .zip. Étape 575 : `run('tar', …)` cherchait tar dans le PATH et échouait sur un PC sans
+  // tar.exe (« spawn tar ENOENT ») ; la porte commune prend le tar.exe de Windows, ou la décompression de Node.
+  try {
+    await unzipTo(archivePath, dir)
+  } catch (err) {
+    throw new Error(t('py.extractFailed', { error: err instanceof Error ? err.message.split(/\r?\n/).filter(Boolean).slice(-1)[0] ?? err.message : String(err) }))
+  }
   await rm(archivePath, { force: true })
 
   const python = pythonExeIn(dir)

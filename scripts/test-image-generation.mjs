@@ -14,6 +14,7 @@ import { systemPromptModule } from './load-system-prompt.mjs'
 import { withI18n } from './i18n-test-module.mjs'
 import { jarisLocalDirFor } from './jaris-local-dir-fake.mjs'
 import { unpackSpaceFor } from './unpack-space-fake.mjs'
+import { zipArchiveFor } from './zip-archive-fake.mjs'
 
 /**
  * Génération d'images en local (étape 173 : stable-diffusion.cpp + FLUX.2 klein 4B ; étape 494 : Z-Image-Turbo, en
@@ -90,7 +91,7 @@ function loadGenerator({ corruptFile = null, engineExitCode = 0, engineOutput = 
 
   const fakeChildProcess = {
     execFile(file, args, _opts, cb) {
-      if (file.endsWith('tar.exe')) {
+      if (/(^|[\\/])tar(\.exe)?$/.test(file)) {
         events.push('extract')
         const target = args[args.indexOf('-C') + 1]
         writeFileSync(join(target, 'sd-cli.exe'), 'exe')
@@ -126,6 +127,7 @@ function loadGenerator({ corruptFile = null, engineExitCode = 0, engineOutput = 
   const modules = {
     child_process: fakeChildProcess,
     './unpackSpace': unpackSpaceFor(),
+    './zipArchive': zipArchiveFor(fakeChildProcess),
     './dataLocation': { getDataRoot: () => dataRoot },
     '../config': { runWithLocalOllama: (fn) => fn() }, './ollama': {
       unloadOllamaModels: async () => {

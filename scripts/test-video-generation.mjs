@@ -12,6 +12,7 @@ import vm from 'node:vm'
 import ts from 'typescript'
 import { jarisLocalDirFor } from './jaris-local-dir-fake.mjs'
 import { unpackSpaceFor } from './unpack-space-fake.mjs'
+import { zipArchiveFor } from './zip-archive-fake.mjs'
 
 /**
  * Mode Vidéo (étape 203 : Wan 2.2 TI2V 5B avec le même moteur que les images, stable-diffusion.cpp).
@@ -76,7 +77,7 @@ function loadVideo({ vramGb = 8, ramGb = 32, platform = 'win32', holdEngine = fa
 
   const fakeChildProcess = {
     execFile(file, args, _opts, cb) {
-      if (file.endsWith('tar.exe')) {
+      if (/(^|[\\/])tar(\.exe)?$/.test(file)) {
         events.push('extract')
         writeFileSync(join(args[args.indexOf('-C') + 1], 'sd-cli.exe'), 'exe')
         return cb(null)
@@ -109,6 +110,7 @@ function loadVideo({ vramGb = 8, ramGb = 32, platform = 'win32', holdEngine = fa
   const common = {
     child_process: fakeChildProcess,
     './unpackSpace': unpackSpaceFor(),
+    './zipArchive': zipArchiveFor(fakeChildProcess),
     './dataLocation': { getDataRoot: () => dataRoot },
     '../config': { runWithLocalOllama: (fn) => fn() }, './ollama': {
       unloadOllamaModels: async () => {

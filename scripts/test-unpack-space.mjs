@@ -7,6 +7,7 @@ import test from 'node:test'
 import { loadTsModule } from './load-ts-module.mjs'
 import { jarisLocalDirFor } from './jaris-local-dir-fake.mjs'
 import { unpackSpaceFor } from './unpack-space-fake.mjs'
+import { zipArchiveFor } from './zip-archive-fake.mjs'
 
 /**
  * Étape 564 (Léo, capture d'un utilisateur du Microsoft Store) : l'installation d'Ollama s'arrêtait sur un disque plein au
@@ -175,7 +176,8 @@ test('installation d’Ollama : place insuffisante → rien n’est décompress�
       path: nodeRequire('path'),
       './download': { downloadToFile: async () => undefined },
       './ollamaModelsVariable': { countOllamaModels: async () => 0 },
-      './unpackSpace': space
+      './unpackSpace': space,
+      './zipArchive': zipArchiveFor()
     })
     let extracted = 0
     const release = { version: '0.40.21', url: 'https://example.test/ollama.zip', sha256: 'a'.repeat(64) }

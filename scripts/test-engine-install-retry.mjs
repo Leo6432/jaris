@@ -7,6 +7,7 @@ import test from 'node:test'
 import { loadTsModule } from './load-ts-module.mjs'
 import { jarisLocalDirFor } from './jaris-local-dir-fake.mjs'
 import { unpackSpaceFor } from './unpack-space-fake.mjs'
+import { zipArchiveFor } from './zip-archive-fake.mjs'
 
 /**
  * Étape 346 : un antivirus qui inspecte le nouveau moteur d'Ollama le tient ouvert quelques secondes. Le renommage
@@ -25,7 +26,8 @@ const engine = loadTsModule('electron/services/ollamaEngine.ts', {
   path: nodeRequire('path'),
   './download': { downloadToFile: async () => undefined },
   './ollamaModelsVariable': { countOllamaModels: async () => 0 },
-  './unpackSpace': unpackSpaceFor()
+  './unpackSpace': unpackSpaceFor(),
+  './zipArchive': zipArchiveFor()
 })
 
 const refused = (code = 'EPERM') => Object.assign(new Error(`${code}: operation not permitted`), { code })
@@ -121,7 +123,8 @@ test('étape 496 : jonction vers un dossier effacé sur un disque présent → r
       path: nodeRequire('path'),
       './download': { downloadToFile: async () => undefined },
       './ollamaModelsVariable': { countOllamaModels: async () => 0 },
-      './unpackSpace': unpackSpaceFor()
+      './unpackSpace': unpackSpaceFor(),
+      './zipArchive': zipArchiveFor()
     })
     try {
       if (driveHere) {

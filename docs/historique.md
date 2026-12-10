@@ -14655,3 +14655,25 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
   - Test instable de la CI Windows corrigé : `test-code-workspace.mjs` (runCommand arrêtée faute de signe de vie) donnait
     400 ms à PowerShell puis node pour écrire leur premier mot ; parfois trop peu (sortie vide). 3 s maintenant.
   - Tests : `test-local-speed.mjs` (57,2, plus aucun modèle à mesurer, date du 09/12), `test-model-scores-date.mjs`.
+
+- **Étape 575 (v0.100.4), installer sans tar.exe (Sentry, Léo : 7 rapports `reportSetupFailure` du 10/12)** :
+  - Lu dans les rapports : un PC Windows 11 (10.0.26200, AMD Radeon R5 M330, version Store 0.100.3) échoue sur
+    « Couldn't unpack Ollama: spawn C:\Windows\System32\tar.exe ENOENT » puis « The Python installation failed: spawn
+    tar ENOENT ». ENOENT au lancement = le programme n'existe pas : ce Windows n'a PAS tar.exe (livré d'habitude depuis
+    Windows 10 1803 ; absent sur des Windows allégés ou si le composant a été retiré). Ollama, Python et le moteur
+    d'images en dépendaient tous les trois.
+  - Une seule porte, `unzipTo` (nouveau `zipArchive.ts`) : tar.exe s'il démarre (rapide, éprouvé) ; s'il est
+    introuvable (« spawn … ENOENT », jamais une vraie erreur de tar.exe, qui garde son message), la décompression de
+    Node : `extractZip` (stocké + deflate, zip64, morceau par morceau, taille et CRC-32 vérifiées, tout nom qui
+    sortirait du dossier refusé). Aucune dépendance ajoutée. La lecture du format zip est unique (`readZipEntries`) :
+    `zipUnpackedBytes` (place à prévoir, étape 564) s'en sert aussi. Python ne cherchait même pas tar.exe dans
+    System32 (`run('tar')`, par le PATH) : il passe par la même porte ; son message dit maintenant la vraie erreur.
+  - **Vérifié sur les vrais paquets** : le Python officiel (1 329 fichiers) et Ollama 0.40.21 pour Windows décompressés
+    par `extractZip`, comparés fichier par fichier à une décompression de référence (zipfile de Python) : identiques.
+  - Autre rapport (Windows 26300, 5 fois en 3 jours) : téléchargement d'Ollama coupé après 3 Mo, rien reçu pendant 60 s
+    — la connexion de l'utilisateur ; le message le dit déjà. Rien changé.
+  - Tests : nouveau `test-zip-archive.mjs` (zips écrits octet par octet : stocké, deflate, dossiers, vide, accents,
+    zip64 ; nom piégé, fichier abîmé ; tar.exe absent → Node ; tar.exe en échec → sa vraie erreur, pas de second essai ;
+    les trois installations passent par la porte — mord : sans secours ou sans garde de chemin, il échoue). Faux
+    `zip-archive-fake.mjs` branché dans les tests qui chargent ces modules ; les faux tar.exe reconnaissent `tar` et
+    `…\tar.exe`.

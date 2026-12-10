@@ -1,9 +1,10 @@
 import { createHash } from 'crypto'
-import { execFile, spawn, type ChildProcess } from 'child_process'
+import { spawn, type ChildProcess } from 'child_process'
 import { createReadStream, existsSync } from 'fs'
 import { mkdir, readFile, readdir, readlink, realpath, rename, rm, unlink, writeFile } from 'fs/promises'
 import { homedir } from 'os'
 import { join } from 'path'
+import { unzipTo } from './zipArchive'
 import { downloadToFile, type DownloadProgress } from './download'
 import { countOllamaModels } from './ollamaModelsVariable'
 import { jarisLocalDir } from './jarisLocalDir'
@@ -194,13 +195,6 @@ export async function sha256OfFile(path: string): Promise<string> {
   return hash.digest('hex')
 }
 
-/** tar.exe est livré avec Windows 10 et 11 (bsdtar, qui lit les .zip) : deux chemins en arguments, rien d'autre. */
-function extractWithTar(zip: string, destination: string): Promise<void> {
-  const tar = process.platform === 'win32' ? join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe') : 'tar'
-  return new Promise((resolve, reject) => {
-    execFile(tar, ['-xf', zip, '-C', destination], { windowsHide: true, maxBuffer: 16 * 1024 * 1024 }, (err) => (err ? reject(err) : resolve()))
-  })
-}
 
 export type EngineInstallProgress =
   | ({ phase: 'download' } & DownloadProgress)
@@ -227,7 +221,8 @@ const OLLAMA_UNPACK: UnpackMessages = {
 const defaultInstallDeps: EngineInstallDeps = {
   download: (url, destination, onProgress) => downloadToFile(url, destination, { onProgress }),
   hash: sha256OfFile,
-  extract: extractWithTar
+  // Étape 575 : tar.exe s'il existe, sinon la décompression de Node (zipArchive.ts).
+  extract: unzipTo
 }
 
 /** Dossier qui contient ollama.exe : la racine du paquet, ou un sous-dossier unique si le paquet en a un. */

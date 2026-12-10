@@ -3,6 +3,7 @@ import { createHash } from 'crypto'
 import { createReadStream, existsSync } from 'fs'
 import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'fs/promises'
 import { join } from 'path'
+import { unzipTo } from './zipArchive'
 import { getDataRoot } from './dataLocation'
 import { downloadToFile } from './download'
 import { jarisLocalDir } from './jarisLocalDir'
@@ -312,12 +313,6 @@ export async function downloadVerified(
   await rename(temporary, destination)
 }
 
-function runExecFile(file: string, args: string[]): Promise<void> {
-  return new Promise((resolve, reject) => {
-    execFile(file, args, { windowsHide: true }, (err) => (err ? reject(err) : resolve()))
-  })
-}
-
 export function engineExe(): string {
   return join(imageEngineRoot(), 'bin', 'sd-cli.exe')
 }
@@ -377,13 +372,11 @@ export async function ensureEngine(onLog: Log): Promise<string> {
   const staging = `${binDir}.new`
   await rm(staging, { recursive: true, force: true })
   await mkdir(staging, { recursive: true })
-  // tar.exe est livré avec Windows 10 et 11 (bsdtar, qui lit les .zip) : aucun PowerShell, aucun texte à
-  // interpréter, juste deux chemins passés en arguments.
-  const tar = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe')
   // Étape 564 : même garde que pour Ollama (ollamaEngine.ts) — place mesurée avant, échec dit en une phrase.
   const room = await checkRoomToUnpack(zip, staging, IMAGE_ENGINE_UNPACK)
   try {
-    await runExecFile(tar, ['-xf', zip, '-C', staging])
+    // Étape 575 : tar.exe s'il existe, sinon la décompression de Node (zipArchive.ts).
+    await unzipTo(zip, staging)
   } catch (err) {
     throw await describeUnpackFailure(err, staging, room, IMAGE_ENGINE_UNPACK, { folder: imageEngineRoot() })
   }

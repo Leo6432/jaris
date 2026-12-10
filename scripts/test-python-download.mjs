@@ -32,10 +32,11 @@ test('étape 569 : Python officiel (NuGet, signé), version et empreinte figées
   assert.match(PYTHON_PACKAGE.sha256, /^[0-9a-f]{64}$/)
   assert.ok(!/api\.github\.com|python-build-standalone\/releases/.test(unix.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')), 'plus aucune requête vers GitHub pour Python')
   const install = unix.slice(unix.indexOf('export async function installPythonRuntime'))
-  // Téléchargeur commun (délai d'inactivité, taille vérifiée), empreinte vérifiée AVANT de décompresser, zip lu par tar.
+  // Téléchargeur commun (délai d'inactivité, taille vérifiée), empreinte vérifiée AVANT de décompresser, zip décompressé par unzipTo.
   assert.match(install, /await downloadToFile\(PYTHON_PACKAGE\.url, archivePath, \{\s*onProgress:/)
   const check = install.indexOf('PYTHON_PACKAGE.sha256')
-  const extract = install.indexOf("run('tar', ['-xf', archivePath")
+  // Étape 575 : la porte commune (tar.exe s'il existe, sinon la décompression de Node).
+  const extract = install.indexOf('await unzipTo(archivePath, dir)')
   assert.ok(check > 0 && extract > check, 'empreinte vérifiée avant la décompression')
   assert.match(install.slice(check, extract), /rm\(archivePath[\s\S]*py\.badChecksum/, 'fichier faux : effacé, rien installé')
   assert.ok(!/async function download\(/.test(source), 'l’ancienne copie sans délai a disparu')

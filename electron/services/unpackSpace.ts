@@ -1,5 +1,6 @@
 import { open } from 'fs/promises'
 import { freeBytes } from './modelsLocation'
+import { readZipEntries } from './zipArchive'
 import { formatBytes } from '../../shared/formatBytes'
 import { t, type MessageKey } from '../../shared/i18n'
 
@@ -19,78 +20,17 @@ export const UNPACK_MARGIN_BYTES = 200 * 1024 ** 2
 export const DISK_FULL_AFTER_FAILURE_BYTES = 512 * 1024 ** 2
 const MAX_DETAIL_CHARS = 200
 
-const EOCD = 0x06054b50
-const ZIP64_LOCATOR = 0x07064b50
-const ZIP64_EOCD = 0x06064b50
-const CENTRAL_ENTRY = 0x02014b50
-
 /**
  * Taille totale des fichiers d'un .zip une fois décompressés, lue dans son répertoire central (sans rien décompresser).
  * Gère le format zip64 (paquets de plus de 4 Go ou fichiers de plus de 4 Go). `null` si le fichier n'est pas un zip
- * lisible.
+ * lisible. Étape 575 : la lecture du format vit dans zipArchive.ts (aussi utilisée pour décompresser).
  */
 export async function zipUnpackedBytes(zip: string): Promise<number | null> {
   let handle: Awaited<ReturnType<typeof open>> | null = null
   try {
     handle = await open(zip, 'r')
-    const size = (await handle.stat()).size
-    const tailLength = Math.min(size, 65_557)
-    const tail = Buffer.alloc(tailLength)
-    await handle.read(tail, 0, tailLength, size - tailLength)
-    let eocd = -1
-    // La fin d'archive (EOCD) est suivie de son commentaire et de rien d'autre : un « PK\x05\x06 » écrit DANS le
-    // commentaire n'est pas pris pour elle.
-    for (let i = tailLength - 22; i >= 0; i--) {
-      if (tail.readUInt32LE(i) === EOCD && i + 22 + tail.readUInt16LE(i + 20) === tailLength) {
-        eocd = i
-        break
-      }
-    }
-    if (eocd < 0) return null
-    let entries = tail.readUInt16LE(eocd + 10)
-    let centralSize = tail.readUInt32LE(eocd + 12)
-    let centralOffset = tail.readUInt32LE(eocd + 16)
-    if (entries === 0xffff || centralSize === 0xffffffff || centralOffset === 0xffffffff) {
-      const locator = eocd - 20
-      if (locator < 0 || tail.readUInt32LE(locator) !== ZIP64_LOCATOR) return null
-      const record = Buffer.alloc(56)
-      await handle.read(record, 0, 56, Number(tail.readBigUInt64LE(locator + 8)))
-      if (record.readUInt32LE(0) !== ZIP64_EOCD) return null
-      entries = Number(record.readBigUInt64LE(32))
-      centralSize = Number(record.readBigUInt64LE(40))
-      centralOffset = Number(record.readBigUInt64LE(48))
-    }
-    if (centralOffset + centralSize > size || centralSize > 64 * 1024 ** 2) return null
-    const central = Buffer.alloc(centralSize)
-    await handle.read(central, 0, centralSize, centralOffset)
-    let total = 0
-    let at = 0
-    for (let entry = 0; entry < entries; entry++) {
-      if (at + 46 > central.length || central.readUInt32LE(at) !== CENTRAL_ENTRY) return null
-      const nameLength = central.readUInt16LE(at + 28)
-      const extraLength = central.readUInt16LE(at + 30)
-      const commentLength = central.readUInt16LE(at + 32)
-      let unpacked = central.readUInt32LE(at + 24)
-      if (unpacked === 0xffffffff) {
-        // Champ zip64 (identifiant 1) : la vraie taille décompressée est sa première valeur.
-        const extraEnd = at + 46 + nameLength + extraLength
-        let found: number | null = null
-        for (let field = at + 46 + nameLength; field + 4 <= extraEnd; ) {
-          const id = central.readUInt16LE(field)
-          const length = central.readUInt16LE(field + 2)
-          if (id === 1 && length >= 8 && field + 12 <= extraEnd) {
-            found = Number(central.readBigUInt64LE(field + 4))
-            break
-          }
-          field += 4 + length
-        }
-        if (found === null) return null
-        unpacked = found
-      }
-      total += unpacked
-      at += 46 + nameLength + extraLength + commentLength
-    }
-    return total
+    const entries = await readZipEntries(handle)
+    return entries ? entries.reduce((sum, entry) => sum + entry.size, 0) : null
   } catch {
     return null
   } finally {
