@@ -3,6 +3,7 @@ import { createHash } from 'crypto'
 import { existsSync, mkdirSync, readdirSync } from 'fs'
 import { mkdir, readdir, readFile, readlink, rm, unlink, writeFile } from 'fs/promises'
 import { join } from 'path'
+import { stopProgramsIn } from './stopProgramsIn'
 import { unzipTo } from './zipArchive'
 import { config } from '../config'
 import { pythonScriptsDir } from '../paths'
@@ -206,6 +207,39 @@ async function assertJunctionTargetPresent(link: string): Promise<void> {
   throw new Error(t('storage.diskMissing', { drive: drive ?? target }))
 }
 
+/** Étape 576 : attentes entre les essais d'effacement (un antivirus qui lit un fichier le libère en quelques secondes). */
+export const CLEAR_RETRY_DELAYS_MS = [500, 1_000, 2_000, 4_000]
+
+/**
+ * Vide le dossier de Python avant une (ré)installation. Étape 576 (Sentry, PC en Jamaïque : « EPERM: operation not
+ * permitted, unlink '…\\python-runtime\\tools\\python312.dll' » quelques secondes après le lancement de Jaris) : un
+ * fichier de l'ancien Python était encore utilisé — un Python de Jaris resté ouvert (voix d'un lancement précédent),
+ * ou l'antivirus en train de le lire. Les programmes lancés depuis ce dossier sont d'abord arrêtés, puis l'effacement
+ * est réessayé quelques secondes ; s'il reste impossible, le message dit quel fichier et quoi faire.
+ */
+export async function clearRuntimeDir(
+  dir: string,
+  deps: { stop?: (dir: string) => Promise<void>; remove?: (path: string) => Promise<void>; delays?: readonly number[] } = {}
+): Promise<void> {
+  const remove = deps.remove ?? ((path: string) => rm(path, { recursive: true, force: true }))
+  const delays = deps.delays ?? CLEAR_RETRY_DELAYS_MS
+  await (deps.stop ?? stopProgramsIn)(dir)
+  for (let attempt = 0; ; attempt++) {
+    try {
+      for (const entry of await readdir(dir)) await remove(join(dir, entry))
+      return
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException)?.code
+      if (code !== 'EPERM' && code !== 'EBUSY' && code !== 'EACCES') throw err
+      if (attempt >= delays.length) {
+        const path = (err as NodeJS.ErrnoException).path ?? ''
+        throw new Error(t('py.fileLocked', { file: path.split(/[\\/]/).pop() || path }))
+      }
+      await new Promise((resolve) => setTimeout(resolve, delays[attempt]))
+    }
+  }
+}
+
 /**
  * Installe Python et ses dépendances de bout en bout. Rejette avec un message lisible en cas d'échec : il
  * est affiché tel quel à l'utilisateur, qui n'a aucun terminal où aller lire une erreur.
@@ -218,7 +252,7 @@ export async function installPythonRuntime(onProgress: InstallProgress): Promise
   // supprimer le dossier lui-même : quand il est une jonction vers le dossier de Jaris (étape 143, autre
   // disque), l'effacer puis le recréer le remettrait sur C sans prévenir.
   await mkdir(dir, { recursive: true })
-  for (const entry of await readdir(dir)) await rm(join(dir, entry), { recursive: true, force: true })
+  await clearRuntimeDir(dir)
 
   onProgress(t('py.downloading', { percent: 0 }), 0)
   const archivePath = join(dir, 'python.zip')

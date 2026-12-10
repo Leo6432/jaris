@@ -21,6 +21,7 @@ import {
 import { formatBytes } from '../../shared/formatBytes'
 import { exitCodeLabel } from './rendererRecovery'
 import { explainIfAppControlBlocks } from './smartAppControl'
+import { stopProgramsIn } from './stopProgramsIn'
 import type { OllamaVersionStatus, UpdateProgress } from '../../shared/ipc'
 import { t } from '../../shared/i18n'
 
@@ -165,21 +166,7 @@ export async function isOllamaInstalled(): Promise<boolean> {
 async function stopStrayEngines(): Promise<void> {
   if (process.platform !== 'win32') return
   const root = await engineRoot().catch(() => null)
-  if (!root) return
-  await new Promise<void>((resolve) => {
-    const proc = spawn(
-      'powershell.exe',
-      [
-        '-NoProfile',
-        '-NonInteractive',
-        '-Command',
-        "Get-Process | Where-Object { $_.Path -and $_.Path.StartsWith($env:JARIS_ENGINE_ROOT, [StringComparison]::OrdinalIgnoreCase) } | Stop-Process -Force -ErrorAction SilentlyContinue"
-      ],
-      { windowsHide: true, stdio: 'ignore', env: { ...process.env, JARIS_ENGINE_ROOT: root } }
-    )
-    proc.on('error', () => resolve())
-    proc.on('close', () => resolve())
-  })
+  if (root) await stopProgramsIn(root)
 }
 
 /** Arrête l'Ollama de Jaris (tout son arbre) et attend que le port soit libre. */

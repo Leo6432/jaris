@@ -225,9 +225,13 @@ test('machine neuve (rien d’installé) : les jonctions sont posées AVANT, Oll
 test('réinstaller Python vide son dossier au lieu de le supprimer (sinon la jonction disparaîtrait et Python repartirait sur C)', () => {
   const source = readFileSync(new URL('../electron/services/pythonRuntime.ts', import.meta.url), 'utf8')
   const install = source.slice(source.indexOf('export async function installPythonRuntime('))
-  const beforeDownload = install.slice(0, install.indexOf('findPythonArchiveUrl'))
+  const beforeDownload = install.slice(0, install.indexOf('downloadToFile'))
   assert.ok(!/await rm\(dir,/.test(beforeDownload), 'le dossier lui-même ne doit plus être supprimé')
-  assert.match(beforeDownload, /readdir\(dir\)/)
+  // Étape 576 : le vidage vit dans clearRuntimeDir (arrêt des programmes, nouveaux essais) — il vide, sans supprimer.
+  assert.match(beforeDownload, /await clearRuntimeDir\(dir\)/)
+  const clear = source.slice(source.indexOf('export async function clearRuntimeDir('), source.indexOf('export async function installPythonRuntime('))
+  assert.match(clear, /readdir\(dir\)/)
+  assert.ok(!/rm\(dir[,)]/.test(clear), 'clearRuntimeDir ne supprime jamais le dossier lui-même')
 })
 
 test("le bouton \"Mettre à jour\" d'Ollama ne touche JAMAIS au dossier des modèles lui-même", () => {

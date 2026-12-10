@@ -1,5 +1,5 @@
 import { createWriteStream } from 'fs'
-import { mkdir, unlink } from 'fs/promises'
+import { mkdir, stat, unlink } from 'fs/promises'
 import { once } from 'events'
 import { dirname } from 'path'
 import { formatBytes } from '../../shared/formatBytes'
@@ -106,98 +106,170 @@ export function describeDownloadFailure(
 }
 
 /**
+ * Étape 576 (Sentry : « Download interrupted after 3 MB » cinq fois sur un PC en Turquie, « after 210 MB » sur un autre
+ * en Arabie saoudite) : une coupure faisait tout recommencer de zéro à l'essai suivant, à la main. Maintenant, une
+ * coupure (connexion muette, interrompue, fichier arrivé incomplet, serveur en erreur 5xx) relance la demande TOUTE
+ * SEULE, en reprenant là où elle s'était arrêtée (en-tête `Range`). Le nombre d'essais compte les échecs d'affilée SANS
+ * nouvel octet reçu (règle de l'inactivité) : un téléchargement qui avance, même par à-coups, n'est jamais abandonné.
+ */
+export const RETRY_DELAYS_MS = [2_000, 5_000, 10_000, 20_000]
+
+class RetryableFailure extends Error {
+  constructor(readonly original: unknown) {
+    super('retryable')
+  }
+}
+
+const NETWORK_CODES = ['ECONNRESET', 'UND_ERR_SOCKET', 'EPIPE', 'ECONNABORTED', 'ETIMEDOUT', 'UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_HEADERS_TIMEOUT', 'ENOTFOUND', 'EAI_AGAIN', 'ECONNREFUSED']
+
+/** Une coupure de réseau (à réessayer), pas un disque plein ni un accès refusé (inutile de réessayer). */
+function isNetworkFailure(err: unknown): boolean {
+  const message = err instanceof Error ? err.message : String(err)
+  const code = (err as { cause?: { code?: string }; code?: string } | null)?.cause?.code ?? (err as { code?: string } | null)?.code ?? ''
+  const name = (err as { name?: string } | null)?.name
+  return message === 'terminated' || message === 'fetch failed' || name === 'TimeoutError' || NETWORK_CODES.includes(code)
+}
+
+/**
  * Télécharge `url` vers `destination` et renvoie le nombre d'octets réellement écrits. Lève une
  * `DownloadError` (message déjà rédigé pour l'utilisateur) en cas d'échec, après avoir effacé le fichier
  * partiel : l'appelant n'a jamais à se demander si ce qui est sur le disque est complet ou non.
  */
-export async function downloadToFile(url: string, destination: string, options: DownloadOptions = {}): Promise<number> {
-  const { onProgress, connectTimeoutMs = CONNECT_TIMEOUT_MS, stallTimeoutMs = STALL_TIMEOUT_MS } = options
-
-  const controller = new AbortController()
-  let stalledAfterMs: number | null = null
-  let timer: ReturnType<typeof setTimeout> | null = null
-  /** (Ré)arme le chien de garde : chaque paquet reçu repousse l'échéance, un fichier qui avance n'expire jamais. */
-  const arm = (ms: number): void => {
-    if (timer) clearTimeout(timer)
-    timer = setTimeout(() => {
-      stalledAfterMs = ms
-      controller.abort()
-    }, ms)
-  }
+export async function downloadToFile(
+  url: string,
+  destination: string,
+  options: DownloadOptions & { retryDelaysMs?: readonly number[] } = {}
+): Promise<number> {
+  const { onProgress, connectTimeoutMs = CONNECT_TIMEOUT_MS, stallTimeoutMs = STALL_TIMEOUT_MS, retryDelaysMs = RETRY_DELAYS_MS } = options
 
   let receivedBytes = 0
   let totalBytes: number | null = null
+  let stalledAfterMs: number | null = null
+  let lastReport = 0
+
+  const report = (): void => {
+    onProgress?.({
+      receivedBytes,
+      totalBytes,
+      percent: totalBytes === null ? null : Math.min(100, Math.round((receivedBytes / totalBytes) * 100))
+    })
+  }
+
+  /** Un essai : reprend à `receivedBytes` (0 au premier). Lève RetryableFailure pour une coupure. */
+  const attempt = async (): Promise<void> => {
+    const controller = new AbortController()
+    let timer: ReturnType<typeof setTimeout> | null = null
+    stalledAfterMs = null
+    /** (Ré)arme le chien de garde : chaque paquet reçu repousse l'échéance, un fichier qui avance n'expire jamais. */
+    const arm = (ms: number): void => {
+      if (timer) clearTimeout(timer)
+      timer = setTimeout(() => {
+        stalledAfterMs = ms
+        controller.abort()
+      }, ms)
+    }
+    try {
+      arm(connectTimeoutMs)
+      const resumeFrom = receivedBytes
+      let response: Response
+      try {
+        response = await fetch(url, { signal: controller.signal, headers: resumeFrom > 0 ? { Range: `bytes=${resumeFrom}-` } : undefined })
+      } catch (err) {
+        throw stalledAfterMs !== null || isNetworkFailure(err) ? new RetryableFailure(err) : err
+      }
+      // 206 = la suite du fichier ; 200 = le serveur renvoie tout depuis le début (reprise impossible) : on recommence.
+      const resumed = resumeFrom > 0 && response.status === 206
+      if (!response.ok) {
+        const failure = new DownloadError(t('dl.httpStatus', { status: response.status }))
+        throw response.status >= 500 ? new RetryableFailure(failure) : failure
+      }
+      if (!response.body) throw new DownloadError(t('dl.noBody'))
+      if (resumed) {
+        const range = /bytes (\d+)-\d+\/(\d+|\*)/.exec(response.headers.get('content-range') ?? '')
+        if (!range || Number(range[1]) !== resumeFrom) {
+          receivedBytes = 0
+          throw new RetryableFailure(new Error('bad range'))
+        }
+        if (range[2] !== '*') totalBytes = Number(range[2])
+      } else {
+        receivedBytes = 0
+        const announced = Number(response.headers.get('content-length'))
+        totalBytes = Number.isFinite(announced) && announced > 0 ? announced : null
+      }
+      report()
+
+      const file = createWriteStream(destination, { flags: resumed ? 'a' : 'w' })
+      let streamError: Error | null = null
+      file.on('error', (error) => {
+        streamError = error
+        controller.abort()
+      })
+      const reader = response.body.getReader()
+      try {
+        arm(stallTimeoutMs)
+        for (;;) {
+          const { done, value } = await reader.read()
+          if (done) break
+          arm(stallTimeoutMs)
+          receivedBytes += value.byteLength
+          // `write` renvoie false quand le tampon est plein : sans attendre 'drain', un fichier d'1,5 Go
+          // s'accumulerait en mémoire au lieu de partir sur le disque — exactement ce qu'on voulait éviter.
+          if (!file.write(value)) await once(file, 'drain')
+          if (streamError) throw streamError
+          const now = Date.now()
+          if (now - lastReport >= PROGRESS_INTERVAL_MS) {
+            lastReport = now
+            report()
+          }
+        }
+        await new Promise<void>((resolve, reject) => file.end((error?: Error | null) => (error ? reject(error) : resolve())))
+        if (streamError) throw streamError
+      } catch (err) {
+        if (streamError) {
+          file.destroy()
+          throw streamError
+        }
+        // Coupure : ce qui a été reçu est d'abord ÉCRIT (un `destroy` jetterait les derniers morceaux encore en
+        // mémoire), puis la reprise part de la taille réelle du fichier sur le disque — la seule source de vérité.
+        await new Promise<void>((resolve) => file.end(() => resolve()))
+        receivedBytes = await stat(destination).then((info) => info.size).catch(() => 0)
+        throw stalledAfterMs !== null || isNetworkFailure(err) ? new RetryableFailure(err) : err
+      }
+      report()
+      if (totalBytes !== null && receivedBytes !== totalBytes) {
+        const failure = new DownloadError(t('dl.incomplete', { received: formatBytes(receivedBytes), total: formatBytes(totalBytes) }))
+        // Plus d'octets qu'annoncé : recommencer ne changerait rien, et la suite ne collerait pas.
+        if (receivedBytes > totalBytes) throw failure
+        throw new RetryableFailure(failure)
+      }
+    } finally {
+      if (timer) clearTimeout(timer)
+    }
+  }
 
   try {
     // Une nouvelle racine choisie dans « Déplacer » n'a pas encore de dossier downloads.
     // Créer le parent avant la requête évite qu'un WriteStream émette ENOENT sans listener
     // (exception non interceptée dans le processus principal Electron).
     await mkdir(dirname(destination), { recursive: true })
-    arm(connectTimeoutMs)
-    const response = await fetch(url, { signal: controller.signal })
-    if (!response.ok) {
-      throw new DownloadError(t('dl.httpStatus', { status: response.status }))
-    }
-    if (!response.body) throw new DownloadError(t('dl.noBody'))
-
-    const announced = Number(response.headers.get('content-length'))
-    totalBytes = Number.isFinite(announced) && announced > 0 ? announced : null
-
-    const report = (): void => {
-      onProgress?.({
-        receivedBytes,
-        totalBytes,
-        percent: totalBytes === null ? null : Math.min(100, Math.round((receivedBytes / totalBytes) * 100))
-      })
-    }
-    report()
-
-    const file = createWriteStream(destination)
-    let streamError: Error | null = null
-    file.on('error', (error) => {
-      streamError = error
-      controller.abort()
-    })
-    const reader = response.body.getReader()
-    let lastReport = 0
-    try {
-      arm(stallTimeoutMs)
-      for (;;) {
-        const { done, value } = await reader.read()
-        if (done) break
-        arm(stallTimeoutMs)
-        receivedBytes += value.byteLength
-        // `write` renvoie false quand le tampon est plein : sans attendre 'drain', un fichier d'1,5 Go
-        // s'accumulerait en mémoire au lieu de partir sur le disque — exactement ce qu'on voulait éviter.
-        if (!file.write(value)) await once(file, 'drain')
-        if (streamError) throw streamError
-        const now = Date.now()
-        if (now - lastReport >= PROGRESS_INTERVAL_MS) {
-          lastReport = now
-          report()
-        }
+    let failuresWithoutProgress = 0
+    for (;;) {
+      const before = receivedBytes
+      try {
+        await attempt()
+        return receivedBytes
+      } catch (err) {
+        if (!(err instanceof RetryableFailure)) throw err
+        failuresWithoutProgress = receivedBytes > before ? 0 : failuresWithoutProgress + 1
+        if (failuresWithoutProgress >= retryDelaysMs.length) throw err.original
+        await new Promise((resolve) => setTimeout(resolve, retryDelaysMs[failuresWithoutProgress]))
       }
-      await new Promise<void>((resolve, reject) => file.end((error?: Error | null) => (error ? reject(error) : resolve())))
-      if (streamError) throw streamError
-    } catch (err) {
-      file.destroy()
-      throw streamError ?? err
     }
-    report()
-
-    if (totalBytes !== null && receivedBytes !== totalBytes) {
-      throw new DownloadError(
-        t('dl.incomplete', { received: formatBytes(receivedBytes), total: formatBytes(totalBytes) })
-      )
-    }
-    return receivedBytes
   } catch (err) {
     // Jamais laisser un fichier partiel derrière soi : un installeur tronqué se lance sans rien faire.
     await unlink(destination).catch(() => undefined)
     throw err instanceof DownloadError
       ? err
       : new DownloadError(describeDownloadFailure(err, { receivedBytes, totalBytes, stalledAfterMs }))
-  } finally {
-    if (timer) clearTimeout(timer)
   }
 }

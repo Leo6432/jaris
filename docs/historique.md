@@ -14677,3 +14677,27 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
     les trois installations passent par la porte — mord : sans secours ou sans garde de chemin, il échoue). Faux
     `zip-archive-fake.mjs` branché dans les tests qui chargent ces modules ; les faux tar.exe reconnaissent `tar` et
     `…\tar.exe`.
+
+- **Étape 576 (v0.100.5), téléchargements qui reprennent seuls + Python bloqué (Léo, nouvelles captures Sentry : « tu
+  es sûr ? » — non : trois problèmes, pas deux ; « OUI »)** :
+  - Relu dans les captures : « Download interrupted … nothing received for 60 seconds » vient de DEUX PC (Turquie, coupé
+    à 3 Mo, 5 fois ; Arabie saoudite, coupé à 210 Mo) — pas d'un seul utilisateur comme dit d'abord à Léo. Et un
+    événement rangé par Sentry sous « Python » est un autre bug (Jamaïque, Intel N100) : « EPERM … unlink
+    …\python-runtime\tools\python312.dll », quelques secondes après le lancement de Jaris.
+  - **Reprise automatique** (`download.ts`) : une coupure (serveur muet 60 s, connexion coupée, fichier arrivé
+    incomplet, erreur 5xx) relance la demande toute seule avec `Range: bytes=<reçu>-` ; un serveur qui répond 200 au
+    lieu de 206 fait repartir le fichier de zéro, proprement. Les essais comptent les échecs d'affilée SANS nouvel
+    octet (2, 5, 10, 20 s d'attente) : un téléchargement qui avance n'est jamais abandonné. 404, disque plein, accès
+    refusé : jamais réessayés. **Défaut trouvé par le test** : sur une connexion coupée net, `destroy()` jetait les
+    derniers morceaux encore en mémoire, et la reprise repartait au mauvais endroit (fichier recollé faux). Maintenant
+    le fichier est d'abord écrit en entier, puis la reprise part de sa taille réelle sur le disque.
+  - **Python bloqué** : `clearRuntimeDir` (pythonRuntime.ts) arrête d'abord les programmes lancés depuis le dossier de
+    Python (nouveau `stopProgramsIn.ts`, la commande déjà éprouvée pour l'Ollama de Jaris, partagée ; le dossier est
+    résolu pour suivre une jonction), puis réessaie l'effacement (0,5 / 1 / 2 / 4 s, antivirus) ; s'il reste
+    impossible : « Un fichier de Python (python312.dll) est encore utilisé par un autre programme… Redémarre ton PC,
+    puis relance Jaris. » (`py.fileLocked`, 24 langues). Non vérifié sous Windows réel : la commande d'arrêt est la
+    même que celle de l'étape 568.
+  - Tests : `test-download.mjs` (reprise sur les trois sortes de coupure, fichier exact, seule la suite demandée,
+    avancement qui ne recule jamais ; serveur sans reprise ; à-coups jamais abandonnés ; arrêt après les essais sans
+    progrès ; 404 jamais réessayé — mord : sans l'en-tête Range, les trois tests de reprise échouent), nouveau
+    `test-python-clear.mjs` (arrêt avant effacement, antivirus passager, message clair, autre erreur non réessayée).

@@ -186,8 +186,15 @@ function setupMachine({ latest = '0.40.5', installed = null, broken = [], corrup
     throw new Error(`module non simulé (ollamaEngine) : ${id}`)
   })
 
+  // Étape 576 : le vrai stopProgramsIn.ts, avec le faux child_process de la machine simulée.
+  const stopPrograms = wrap('electron/services/stopProgramsIn.ts', (id) => {
+    if (id === 'child_process') return childProcess
+    if (id === 'fs/promises') return fsPromises
+    throw new Error(`module non simulé (stopProgramsIn) : ${id}`)
+  })
   const services = wrap('electron/services/dependencyServices.ts', (id) => {
     if (id === './ollamaEngine') return engine
+    if (id === './stopProgramsIn') return stopPrograms
     if (id === 'child_process') return childProcess
     if (id === 'fs') return { mkdirSync: () => {} }
     if (id === 'fs/promises') return { rm: fsPromises.rm, rmdir: async () => {} }
