@@ -70,7 +70,10 @@ function loadRunEngine() {
     './systemResources': { detectRamGb: () => 32 },
     '../../shared/imageModel': loadTsModule('shared/imageModel.ts'),
     '../../shared/formatBytes': loadTsModule('shared/formatBytes.ts'),
-    '../../shared/imageGallery': imageGallery
+    '../../shared/imageGallery': imageGallery,
+    // Étape 577 : le filtre des demandes interdites (licence de FLUX 3).
+    '../../shared/imageSafety': loadTsModule('shared/imageSafety.ts'),
+    os: nodeRequire('os')
   })
   return generator.runEngine
 }

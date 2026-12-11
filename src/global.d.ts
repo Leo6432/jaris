@@ -60,6 +60,7 @@ import type {
   SaveImageResult,
   TestResultsExportResult,
   GeneratedImageSummary,
+  StudioDrawOptions,
   GeneratedVideoSummary,
   ImageStudioStatus,
   VideoStudioStatus,
@@ -173,7 +174,7 @@ declare global {
       getImageStudioStatus: () => Promise<ImageStudioStatus>
       installImageStudio: (quality: ImageQuality) => Promise<void>
       onImageStudioLog: (cb: (message: string) => void) => () => void
-      generateStudioImage: (prompt: string, quality: ImageQuality) => Promise<GeneratedImageSummary>
+      generateStudioImage: (prompt: string, quality: ImageQuality, options?: StudioDrawOptions) => Promise<GeneratedImageSummary>
       cancelStudioImage: () => void
       listGeneratedImages: () => Promise<GeneratedImageSummary[]>
       readGeneratedImage: (fileName: string) => Promise<string | null>

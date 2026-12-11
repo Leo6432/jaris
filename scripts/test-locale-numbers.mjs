@@ -42,7 +42,7 @@ test('formatDecimal : une décimale au plus, sans zéro inutile, à la façon de
 
 test('carte graphique trop petite : « 4,8 Go » en français, « 4.8 GB » en anglais (image, vidéo, pilotage)', () => {
   // nvidia-smi donne la VRAM au dixième près (hardwareScan.ts) : une carte « 5 Go » est lue 4,8. Étape 494 : le dessin
-  // tourne dès 4 Go (Z-Image Q2) — son message est vérifié avec une carte lue 3,4.
+  // tourne dès 4 Go (Q2 du modèle d'image) — son message est vérifié avec une carte lue 3,4.
   const cases = () => [
     ['3', imageModel.pickImageModel(3.4, 32).reason],
     ['4', pilotModel.pickPilotModel(4.8).reason],

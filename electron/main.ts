@@ -3,7 +3,7 @@ import { app, clipboard, dialog, ipcMain, nativeImage, nativeTheme, safeStorage,
 // (installé sur D, ou déplacé) avant que quoi que ce soit ne calcule un chemin ou ne prenne le verrou d'instance.
 import { PHONE_TUNNEL_DIR, cleanupStaleChromiumData, getMissingStorageRoot } from './services/storageRoot'
 import { readErrorReportsState, reportRendererGone, reportSetupFailure, reportVoiceStartFailure, setErrorReports, startErrorReports } from './services/errorReports'
-import { isImageQuality, pickImageModel } from '../shared/imageModel'
+import { isImageFormat, isImageQuality, pickImageModel } from '../shared/imageModel'
 import { PILOT_MODEL, PILOT_MODEL_LABEL, pickPilotModel } from '../shared/pilotModel'
 import {
   deleteGeneratedImage,
@@ -2782,7 +2782,10 @@ app.whenReady().then(async () => {
       if (!event.sender.isDestroyed()) event.sender.send(IPC_CHANNELS.imageStudioLog, message)
     })
   )
-  ipcMain.handle(IPC_CHANNELS.generateStudioImage, async (event, prompt: string, quality?: unknown): Promise<GeneratedImageSummary> => {
+  ipcMain.handle(IPC_CHANNELS.generateStudioImage, async (event, prompt: string, quality?: unknown, options?: unknown): Promise<GeneratedImageSummary> => {
+    // Étape 577 : le format et l'image de départ viennent de l'écran — revérifiés ici (format connu, base64 relu par
+    // generateImage), jamais un chemin.
+    const draw = (options && typeof options === 'object' ? options : {}) as { format?: unknown; reference?: unknown }
     imageStudioAbort?.abort()
     // Nouvelle demande : la mémoire automatique ne doit pas occuper Ollama (ni la carte graphique) devant le dessin.
     cancelMemoryExtraction()
@@ -2797,7 +2800,11 @@ app.whenReady().then(async () => {
         controller.signal,
         // Étape 292 : « un chat » tapé ici était dessiné comme « a chat » (une conversation).
         toEnglishPrompt,
-        isImageQuality(quality) ? quality : undefined
+        isImageQuality(quality) ? quality : undefined,
+        {
+          format: isImageFormat(draw.format) ? draw.format : undefined,
+          referenceBase64: typeof draw.reference === 'string' ? draw.reference : undefined
+        }
       )
       return { fileName: image.fileName, label: imageLabelFromFileName(image.fileName), timestamp: Date.now() }
     } finally {

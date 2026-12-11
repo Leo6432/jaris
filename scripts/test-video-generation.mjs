@@ -133,6 +133,8 @@ function loadVideo({ vramGb = 8, ramGb = 32, platform = 'win32', holdEngine = fa
     './systemResources': { detectRamGb: () => ramGb },
     '../../shared/imageModel': imageModel,
     '../../shared/imageGallery': imageGallery,
+    // Étape 577 : le filtre des demandes interdites (licence de FLUX 3), importé par imageGenerator.ts.
+    '../../shared/imageSafety': loadPure('shared/imageSafety.ts'),
     '../../shared/videoModel': videoModel
   }
   const fakeProcess = { platform, env }

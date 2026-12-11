@@ -1,7 +1,7 @@
 import type { LanguageCode, LanguageSetting } from './i18n/languages'
 import type { ModelThinkingChoice, StoredThinkChoice } from './effort'
 /** Types partagés entre le process principal (electron/) et le renderer (src/). */
-import type { ImageModelPick, ImageQuality } from './imageModel'
+import type { ImageFormat, ImageModelPick, ImageQuality } from './imageModel'
 import type { VideoModelPick } from './videoModel'
 import type { PilotModelPick } from './pilotModel'
 import type { RemoteMachineSettings } from './machine'
@@ -499,7 +499,7 @@ export interface MyModelPicks {
    */
   sameMemoryModes?: MemoryMode[][]
   /**
-   * Étape 174 : le modèle d'image (étape 494 : Z-Image-Turbo, à son meilleur niveau pour cette machine), ou aucun si
+   * Étape 174 : le modèle d'image (étape 577 : FLUX 3 Image Klein, à son meilleur niveau pour cette machine), ou aucun si
    * la machine n'a pas assez de puissance (pickImageModel, shared/imageModel.ts). Ajouté par le canal IPC (main.ts) à partir du matériel détecté
    * ci-dessus : absent seulement dans les appels internes qui n'en ont pas besoin.
    */
@@ -782,6 +782,14 @@ export interface GeneratedApp {
  * Mode Image (étape 200, Léo : « enlève Montage, on le remplace par Image comme ChatGPT »). Le moteur de dessin
  * local existe depuis l'étape 173 (imageGenerator.ts) ; cet écran lui donne sa propre page.
  */
+/** Étape 577 : ce qui accompagne une demande du mode Image (revérifié par main). */
+export interface StudioDrawOptions {
+  /** Le format choisi (bouton « Format »). */
+  format?: ImageFormat
+  /** Image de départ, en base64 (JPEG ou PNG) : modifier cette image. */
+  reference?: string
+}
+
 export interface ImageStudioStatus {
   /** Windows uniquement : le moteur publié (sd-cli) est un programme Windows. */
   supported: boolean

@@ -3,23 +3,74 @@ import { formatDecimal, t } from './i18n'
  * Le modèle d'image de Jaris. Module pur (aucun import d'Electron) pour être partagé par le main (Options → Modèles,
  * refus avant tout téléchargement), l'écran, et testé sans Electron.
  *
- * Étape 494 (Léo : « tu vas utiliser z image turbo, et tu proposes plusieurs niveaux au niveau du PC, par exemple
- * q2 q3 q4 ») : **Z-Image-Turbo** (Tongyi-MAI, Apache 2.0, 6 milliards de paramètres, 8 étapes) remplace FLUX.2 klein.
- * Chaque niveau est une compression du dessinateur publiée par l'auteur de stable-diffusion.cpp
- * (leejet/Z-Image-Turbo-GGUF) ; le lecteur de description (Qwen3 4B) et le décodeur sont les mêmes pour tous.
+ * Étape 577 (Léo, après un comparatif réel sur 2 images avec du texte : « on remplace, enlève complètement z image
+ * turbo ») : **FLUX 3 Image Klein** (Black Forest Labs, 5,6 milliards de paramètres, 16 étapes, licence FLUX
+ * Kommunity — voir IMAGE_LICENSE) remplace Z-Image-Turbo. Il dessine ET modifie une image donnée. Chaque niveau est
+ * une compression du dessinateur publiée par l'auteur de stable-diffusion.cpp (leejet/flux-3-image-klein-GGUF) ; le
+ * lecteur de description (Qwen3-VL 4B) et le décodeur (celui de FLUX.2) sont les mêmes pour tous.
  *
- * Seuils de carte graphique : MESURÉS ici avec la version épinglée de sd.cpp (processeur, 1024 px, mêmes options que
- * Jaris), pas sur une vraie carte (aucune ici). Avec `--offload-to-cpu`, seul le dessinateur monte sur la carte
- * pendant le dessin : son fichier (Q4_0 : 3 513 Mo mesurés = la taille du fichier) + 690 Mo de calcul en 1024 px
- * (`--diffusion-fa`). Le lecteur Qwen3 4B travaille sur le processeur (`te=cpu`) ; le décodeur par tuiles ne prend
- * ensuite que ~0,5 Go. On ajoute ~0,3 Go pour Vulkan et ~0,5 Go que Windows occupe déjà sur la carte :
- *   Q2 (2,4 Gio) ≈ 3,9 Go → cartes 4 Go · Q3 (2,9) ≈ 4,4 → 5 Go · Q4 (3,6) ≈ 5,1 → 6 Go ·
- *   Q5 (4,2) ≈ 5,7 et Q6 (4,9) ≈ 6,4 → 8 Go (une carte « 6 Go » lue 5,8 n'a plus de marge pour Q5) ·
- *   Q8 (6,1) ≈ 7,6 → 10 Go (sur 8 Go, plus aucune marge).
- * RAM : mesurée à 6,5 Go au plus fort pour Q4 (tous les poids y restent) ; Q8 en ajoute ~2,7. Avec Windows et Jaris,
- * 16 Go pour tous les niveaux.
+ * Seuils de carte graphique : avec `--offload-to-cpu`, seul le dessinateur monte sur la carte pendant le dessin ; le
+ * lecteur travaille sur le processeur (`te=cpu`). Carte = fichier + calcul MESURÉ ici (sd.cpp épinglé, 1024 px, voir
+ * IMAGE_COMPUTE_GB) + ~0,3 Go pour Vulkan + ~0,5 Go que Windows occupe déjà. RAM : tous les poids y restent ; 16 Go
+ * pour tous les niveaux (mesure : voir docs/historique.md, étape 577).
  */
-export const IMAGE_MODEL = 'Z-Image-Turbo'
+export const IMAGE_MODEL = 'FLUX 3 Image Klein'
+
+/**
+ * Étape 577 : la licence FLUX Kommunity v1.0 (Black Forest Labs) DEMANDE, pour qui distribue le modèle, d'afficher
+ * exactement cette mention (section 3.b). Jaris ne redistribue pas les poids (ils viennent de Hugging Face), mais la
+ * montre quand même près du dessin et dans Options → Modèles : c'est ce que la licence attend de nous au plus strict.
+ */
+export const IMAGE_LICENSE = {
+  name: 'FLUX Kommunity License',
+  url: 'https://huggingface.co/black-forest-labs/flux-3-image-klein-base/blob/main/LICENSE.md',
+  notice:
+    'This FLUX Model is licensed by Black Forest Labs Inc. under the FLUX Kommunity License. Copyright Black Forest Labs Inc. IN NO EVENT SHALL BLACK FOREST LABS INC. BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH USE OF THIS MODEL.'
+}
+
+/**
+ * Étape 577 : les formats proposés (bouton « Format », comme Gemini). Environ 1 million de points chacun (la taille
+ * des exemples de FLUX 3) ; côtés multiples de 16, exigé par le dessinateur.
+ */
+export type ImageFormat = 'square' | 'portrait' | 'landscape' | 'tall' | 'wide'
+
+export interface ImageFormatSpec {
+  id: ImageFormat
+  /** Le rapport affiché (le même dans toutes les langues). */
+  ratio: string
+  width: number
+  height: number
+}
+
+export const IMAGE_FORMATS: ImageFormatSpec[] = [
+  { id: 'square', ratio: '1:1', width: 1024, height: 1024 },
+  { id: 'portrait', ratio: '3:4', width: 896, height: 1184 },
+  { id: 'landscape', ratio: '4:3', width: 1184, height: 896 },
+  { id: 'tall', ratio: '9:16', width: 768, height: 1360 },
+  { id: 'wide', ratio: '16:9', width: 1360, height: 768 }
+]
+
+export function isImageFormat(value: unknown): value is ImageFormat {
+  return IMAGE_FORMATS.some((f) => f.id === value)
+}
+
+export function imageFormatSpec(format: ImageFormat): ImageFormatSpec {
+  return IMAGE_FORMATS.find((f) => f.id === format) ?? IMAGE_FORMATS[0]
+}
+
+/**
+ * Le format le plus proche d'une image donnée (modifier une image garde ses proportions). Comparé en logarithme :
+ * 2:1 est aussi loin de 1:1 que 1:2.
+ */
+export function closestImageFormat(width: number, height: number): ImageFormat {
+  if (!(width > 0) || !(height > 0)) return 'square'
+  const target = Math.log(width / height)
+  let best = IMAGE_FORMATS[0]
+  for (const f of IMAGE_FORMATS) {
+    if (Math.abs(Math.log(f.width / f.height) - target) < Math.abs(Math.log(best.width / best.height) - target)) best = f
+  }
+  return best.id
+}
 
 export type ImageQuality = 'q2' | 'q3' | 'q4' | 'q5' | 'q6' | 'q8'
 
@@ -41,7 +92,7 @@ export interface ImageQualityLevel {
 export const IMAGE_QUALITIES: ImageQualityLevel[] = [
   { id: 'q2', label: 'Q2', minVramGb: 3.5, minRamGb: 15, vramLabel: 4, ramLabel: 16, downloadGb: 5 },
   { id: 'q3', label: 'Q3', minVramGb: 4.5, minRamGb: 15, vramLabel: 5, ramLabel: 16, downloadGb: 6 },
-  { id: 'q4', label: 'Q4', minVramGb: 5.5, minRamGb: 15, vramLabel: 6, ramLabel: 16, downloadGb: 7 },
+  { id: 'q4', label: 'Q4', minVramGb: 5.5, minRamGb: 15, vramLabel: 6, ramLabel: 16, downloadGb: 6 },
   { id: 'q5', label: 'Q5', minVramGb: 7.5, minRamGb: 15, vramLabel: 8, ramLabel: 16, downloadGb: 7 },
   { id: 'q6', label: 'Q6', minVramGb: 7.5, minRamGb: 15, vramLabel: 8, ramLabel: 16, downloadGb: 8 },
   { id: 'q8', label: 'Q8', minVramGb: 9.5, minRamGb: 15, vramLabel: 10, ramLabel: 16, downloadGb: 9 }

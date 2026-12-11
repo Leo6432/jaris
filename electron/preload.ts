@@ -59,6 +59,7 @@ import {
   type SaveImageResult,
   type TestResultsExportResult,
   type GeneratedImageSummary,
+  type StudioDrawOptions,
   type GeneratedVideoSummary,
   type ImageStudioStatus,
   type VideoStudioStatus,
@@ -207,8 +208,8 @@ const api = {
   getImageStudioStatus: (): Promise<ImageStudioStatus> => invoke(IPC_CHANNELS.getImageStudioStatus),
   installImageStudio: (quality: ImageQuality): Promise<void> => invoke(IPC_CHANNELS.installImageStudio, quality),
   onImageStudioLog: (cb: (message: string) => void) => subscribe(IPC_CHANNELS.imageStudioLog, cb),
-  generateStudioImage: (prompt: string, quality: ImageQuality): Promise<GeneratedImageSummary> =>
-    invoke(IPC_CHANNELS.generateStudioImage, prompt, quality),
+  generateStudioImage: (prompt: string, quality: ImageQuality, options?: StudioDrawOptions): Promise<GeneratedImageSummary> =>
+    invoke(IPC_CHANNELS.generateStudioImage, prompt, quality, options),
   cancelStudioImage: (): void => ipcRenderer.send(IPC_CHANNELS.cancelStudioImage),
   listGeneratedImages: (): Promise<GeneratedImageSummary[]> => invoke(IPC_CHANNELS.listGeneratedImages),
   readGeneratedImage: (fileName: string): Promise<string | null> => invoke(IPC_CHANNELS.readGeneratedImage, fileName),

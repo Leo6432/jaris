@@ -17,8 +17,8 @@ import { unpackSpaceFor } from './unpack-space-fake.mjs'
 import { zipArchiveFor } from './zip-archive-fake.mjs'
 
 /**
- * Génération d'images en local (étape 173 : stable-diffusion.cpp + FLUX.2 klein 4B ; étape 494 : Z-Image-Turbo, en
- * niveaux Q2…Q8 selon la carte graphique).
+ * Génération d'images en local (étape 173 : stable-diffusion.cpp + FLUX.2 klein 4B ; étape 494 : Z-Image-Turbo ;
+ * étape 577 : FLUX 3 Image Klein, en niveaux Q2…Q8 selon la carte graphique, qui sait aussi modifier une image).
  *
  * Pas de Windows ni de carte graphique ici : sd-cli.exe, tar.exe et les téléchargements sont simulés. Ce qui
  * est vérifié pour de vrai : la ligne de commande (tableau d'arguments, jamais un shell), la lecture de
@@ -48,29 +48,40 @@ function transpile(relativePath) {
 const imageModel = loadPure('shared/imageModel.ts')
 // Étape 200 : le mode Image lit le nom et la date des images (module pur, chargé tel quel).
 const imageGallery = loadPure('shared/imageGallery.ts')
+// Étape 577 : le filtre des demandes interdites (licence de FLUX 3), module pur chargé tel quel.
+const imageSafety = loadPure('shared/imageSafety.ts')
 
 /**
- * Lignes réelles de sd-cli (étape 494 : Z-Image-Turbo Q4_0, 512 px, 8 étapes, version épinglée compilée sur ce
- * conteneur — un vrai chat roux sur un canapé bleu), barres de progression comprises.
+ * Lignes réelles de sd-cli (étape 577 : FLUX 3 Image Klein Q4_K, 768 px, 16 étapes, version épinglée master-1221-9e2415c
+ * compilée sur ce conteneur — l'enseigne « JARIS CAFÉ » du comparatif), barres de progression et codes de fin de ligne
+ * (\u001b[K) compris. Les compteurs du chargement des poids (Mo/s, Go/s) ne sont pas des étapes de dessin.
  */
 const REAL_OUTPUT = [
-  '[INFO   ] image.cpp:524  - get_learned_condition completed, taking 1.29s',
-  '  |#                                                 | 1/138 - 0.00MB/s',
-  '  |##################################################| 138/138 - 472.50MB/s',
-  '  |======>                                           | 1/8 - 82.83s/it',
-  '  |============>                                     | 2/8 - 87.05s/it',
-  '  |==================>                               | 3/8 - 93.72s/it',
-  '  |=========================>                        | 4/8 - 93.98s/it',
-  '  |===============================>                  | 5/8 - 86.27s/it',
-  '  |=====================================>            | 6/8 - 85.99s/it',
-  '  |===========================================>      | 7/8 - 86.32s/it',
-  '  |==================================================| 8/8 - 83.29s/it',
-  '[INFO   ] image.cpp:894  - sampling completed, taking 699.45s',
-  // Le décodage par tuiles a son propre compteur (9 tuiles en 512 px), à ne pas prendre pour le dessin.
-  '  |=====>                                            | 1/9 - 4.31s/it',
-  '  |===========>                                      | 2/9 - 3.78s/it',
-  '  |==================================================| 9/9 - 3.69s/it',
-  "[INFO   ] main.cpp:497  - save result image 0 to 'out.png' (success)"
+  '[I] Detected model family: Flux.3 Image Klein (flux3-image-klein-Q4_K.gguf) --- generation.cpp:139',
+  '  |#                                                 |   1/353 -   0.00MB/s\u001b[K',
+  '  |##################################################| 353/353 -   5.15GB/s\u001b[K',
+  '[I] encode_prompt completed in 1.28 s --- executor.cpp:249',
+  '  |#########################                         | 152/316 -   6.22GB/s\u001b[K',
+  '  |==>                                               |  1/16 -  32.01s/it - ETA 00:30\u001b[K',
+  '  |=====>                                            |  2/16 -  32.02s/it - ETA 00:28\u001b[K',
+  '  |========>                                         |  3/16 -  32.03s/it - ETA 00:26\u001b[K',
+  '  |===========>                                      |  4/16 -  32.04s/it - ETA 00:24\u001b[K',
+  '  |===============>                                  |  5/16 -  32.05s/it - ETA 00:22\u001b[K',
+  '  |==================>                               |  6/16 -  32.06s/it - ETA 00:20\u001b[K',
+  '  |=====================>                            |  7/16 -  32.07s/it - ETA 00:18\u001b[K',
+  '  |========================>                         |  8/16 -  32.08s/it - ETA 00:16\u001b[K',
+  '  |===========================>                      |  9/16 -  32.09s/it - ETA 00:14\u001b[K',
+  '  |==============================>                   | 10/16 -  32.10s/it - ETA 00:12\u001b[K',
+  '  |=================================>                | 11/16 -  32.11s/it - ETA 00:10\u001b[K',
+  '  |=====================================>            | 12/16 -  32.12s/it - ETA 00:08\u001b[K',
+  '  |========================================>         | 13/16 -  32.13s/it - ETA 00:06\u001b[K',
+  '  |===========================================>      | 14/16 -  32.14s/it - ETA 00:04\u001b[K',
+  '  |==============================================>   | 15/16 -  32.15s/it - ETA 00:02\u001b[K',
+  '  |==================================================| 16/16 -  33.10s/it\u001b[K',
+  '[I] sample completed in 520.92 s --- executor.cpp:249',
+  '  |#                                                 |   1/140 -   0.00MB/s\u001b[K',
+  '[I] vae_decode completed in 156.22 s --- executor.cpp:249',
+  "[I] save result image 0 to 'out.png' (success) --- main.cpp:480"
 ]
 
 function sha(content) {
@@ -81,7 +92,7 @@ function sha(content) {
  * Charge imageGenerator.ts avec des faux : téléchargement (écrit un contenu connu), tar.exe (pose sd-cli.exe),
  * sd-cli (écrit la vraie sortie ci-dessus puis l'image), Ollama (note le déchargement).
  */
-function loadGenerator({ corruptFile = null, engineExitCode = 0, engineOutput = REAL_OUTPUT, holdEngine = false, vramGb = 8, ramGb = 32, gpuDecodeFails = false } = {}) {
+function loadGenerator({ corruptFile = null, engineExitCode = 0, engineOutput = REAL_OUTPUT, holdEngine = false, vramGb = 8, ramGb = 32, gpuDecodeFails = false, realPng = false } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'jaris-images-'))
   const env = { LOCALAPPDATA: join(root, 'Local'), SystemRoot: 'C:\\Windows' }
   const dataRoot = join(root, 'data')
@@ -115,7 +126,7 @@ function loadGenerator({ corruptFile = null, engineExitCode = 0, engineOutput = 
       if (!holdEngine) {
         setImmediate(() => {
           for (const line of engineOutput) proc.stdout.emit('data', Buffer.from(`${line}\r`))
-          if (exitCode === 0) writeFileSync(args[args.indexOf('-o') + 1], 'png')
+          if (exitCode === 0) writeFileSync(args[args.indexOf('-o') + 1], realPng ? pngOf(32, 32) : 'png')
           proc.emit('close', exitCode)
         })
       }
@@ -149,7 +160,8 @@ function loadGenerator({ corruptFile = null, engineExitCode = 0, engineOutput = 
     './hardwareScan': { detectGpu: async () => ({ name: 'RTX 3070', vramGb }) },
     './systemResources': { detectRamGb: () => ramGb },
     '../../shared/imageModel': imageModel,
-    '../../shared/imageGallery': imageGallery
+    '../../shared/imageGallery': imageGallery,
+    '../../shared/imageSafety': imageSafety
   }
   const fakeProcess = { platform: 'win32', env }
   const module = { exports: {} }
@@ -185,7 +197,7 @@ test('installation (page Modèles) : le moteur + les trois fichiers, rien d’au
   const logs = []
   await t.gen.installImageModel('q6', (m) => logs.push(m))
   assert.equal(t.downloads.length, 4, 'le moteur + les trois fichiers du niveau')
-  assert.ok(t.downloads.some((u) => u.endsWith('z_image_turbo-Q6_K.gguf')), 'le dessinateur du niveau demandé')
+  assert.ok(t.downloads.some((u) => u.endsWith('flux3-image-klein-Q6_K.gguf')), 'le dessinateur du niveau demandé')
   assert.deepEqual(t.events, ['extract'], 'installer ne dessine rien et ne touche pas à Ollama')
   assert.ok(logs.some((l) => /Téléchargement de .* : 100 %/.test(l)), 'avancement visible pendant l’installation')
   t.cleanup()
@@ -214,7 +226,7 @@ test('dessin : la carte graphique est libérée AVANT de lancer sd-cli, l’imag
   // Avancement lu sur la vraie sortie : les étapes de dessin, jamais les compteurs du chargement des poids.
   assert.deepEqual(
     logs.filter((l) => l.startsWith('Dessin')),
-    Array.from({ length: 8 }, (_, i) => `Dessin : ${i + 1}/8`)
+    Array.from({ length: 16 }, (_, i) => `Dessin : ${i + 1}/16`)
   )
   assert.ok(logs.some((l) => l.includes('Carte graphique libérée')))
   t.cleanup()
@@ -228,7 +240,7 @@ test('réinstaller un modèle déjà présent ne retélécharge rien', async () 
   t.cleanup()
 })
 
-test('la description passe en UN argument (jamais un shell), avec la commande documentée pour Z-Image-Turbo', async () => {
+test('la description passe en UN argument (jamais un shell), avec la commande documentée pour FLUX 3 Image Klein', async () => {
   const t = await installed()
   const piege = 'cat" & shutdown -s -t 0 & echo "'
   await t.gen.generateImage(piege)
@@ -241,11 +253,13 @@ test('la description passe en UN argument (jamais un shell), avec la commande do
     assert.ok(args.includes(flag), `${flag} manquant`)
   }
   assert.equal(args[args.indexOf('--cfg-scale') + 1], '1.0')
-  assert.equal(args[args.indexOf('--steps') + 1], '8')
-  assert.match(args[args.indexOf('--diffusion-model') + 1], /z_image_turbo-Q6_K\.gguf$/)
-  assert.match(args[args.indexOf('--vae') + 1], /z-image-vae\.safetensors$/)
-  assert.match(args[args.indexOf('--llm') + 1], /Qwen3-4B-Q4_K_M\.gguf$/)
-  assert.ok(!args.includes('-r'), 'étape 494 : plus d’image de départ (propre à klein)')
+  assert.equal(args[args.indexOf('--steps') + 1], '16')
+  assert.equal(args[args.indexOf('--sampling-method') + 1], 'euler')
+  assert.match(args[args.indexOf('--diffusion-model') + 1], /flux3-image-klein-Q6_K\.gguf$/)
+  assert.match(args[args.indexOf('--vae') + 1], /flux2-vae\.safetensors$/)
+  assert.match(args[args.indexOf('--llm') + 1], /Qwen3VL-4B-Instruct-Q4_K_M\.gguf$/)
+  assert.deepEqual([args[args.indexOf('-W') + 1], args[args.indexOf('-H') + 1]], ['1024', '1024'], 'carré par défaut')
+  assert.ok(!args.includes('-r'), 'sans image de départ, pas de -r')
   // Étape 343 : sur la carte, la table de vocabulaire du lecteur faisait planter le moteur (0xC0000409).
   // Étape 345 : le décodeur, lui, essaie d'abord la carte (bien plus rapide quand elle y arrive).
   assert.equal(args[args.indexOf('--backend') + 1], 'te=cpu', 'lecteur sur le processeur, décodeur sur la carte')
@@ -302,13 +316,13 @@ test('les chevrons sont retirés : sd.cpp lirait <lora:…> comme un fichier à 
 })
 
 test('un fichier dont l’empreinte ne correspond pas est effacé et refusé, sd-cli n’est jamais lancé', async () => {
-  const t = loadGenerator({ corruptFile: 'Qwen3-4B' })
+  const t = loadGenerator({ corruptFile: 'Qwen3VL' })
   await assert.rejects(t.gen.installImageModel('q6'), /ne correspond pas à l'original/)
   assert.equal(await t.gen.isImageModelInstalled(), false)
   await assert.rejects(t.gen.generateImage('cat'), /pas encore installé/)
   assert.ok(!t.events.includes('spawn'))
   const models = join(t.env.LOCALAPPDATA, 'Jaris', 'image-generation', 'models')
-  assert.deepEqual(readdirSync(models).filter((f) => f.startsWith('Qwen3')), [], 'ni fichier final, ni fichier partiel')
+  assert.deepEqual(readdirSync(models).filter((f) => f.startsWith('Qwen3VL')), [], 'ni fichier final, ni fichier partiel')
   t.cleanup()
 })
 
@@ -414,11 +428,11 @@ test('mode Image (étape 200) : la liste montre les images dessinées, la suppre
   t.cleanup()
 })
 
-test('les révisions figées pointent vers des fichiers sous licence libre, tailles et empreintes renseignées', () => {
+test('les révisions figées pointent vers les fichiers publiés (jamais « main »), tailles et empreintes renseignées', () => {
   const t = loadGenerator()
   const source = readFileSync(join(projectRoot, 'electron/services/imageGenerator.ts'), 'utf8')
-  assert.equal(t.gen.SD_ENGINE.url, 'https://github.com/leejet/stable-diffusion.cpp/releases/download/master-920-2f88688/sd-master-2f88688-bin-win-vulkan-x64.zip')
-  for (const repo of ['leejet/Z-Image-Turbo-GGUF/resolve/c61c0e4', 'Tongyi-MAI/Z-Image-Turbo/resolve/f332072', 'unsloth/Qwen3-4B-GGUF/resolve/22c9fc8']) {
+  assert.equal(t.gen.SD_ENGINE.url, 'https://github.com/leejet/stable-diffusion.cpp/releases/download/master-1221-9e2415c/sd-master-9e2415c-bin-win-vulkan-x64.zip')
+  for (const repo of ['leejet/flux-3-image-klein-GGUF/resolve/57dfa91', 'black-forest-labs/FLUX.2-klein-4B/resolve/e7b7dc2', 'Qwen/Qwen3-VL-4B-Instruct-GGUF/resolve/1cd86af']) {
     assert.ok(source.includes(repo), `${repo} : révision figée attendue (jamais « main »)`)
   }
   assert.ok(!/\/resolve\/main\//.test(source))
@@ -492,9 +506,9 @@ test('les copies du test des modèles (outils + consignes) connaissent generate_
 
 // --- Étape 174 : le modèle d'image seulement si la machine a la puissance ---
 
-test('étape 494 : les niveaux proposés suivent la carte graphique (tailles de cartes telles que Windows les lit)', () => {
+test('étape 494/577 : les niveaux proposés suivent la carte graphique (tailles de cartes telles que Windows les lit)', () => {
   const { availableImageQualities, pickImageModel, IMAGE_MODEL } = imageModel
-  assert.equal(IMAGE_MODEL, 'Z-Image-Turbo')
+  assert.equal(IMAGE_MODEL, 'FLUX 3 Image Klein')
   for (const [vram, expected] of [
     [3.9, ['q2']],
     [4.8, ['q2', 'q3']],
@@ -505,9 +519,9 @@ test('étape 494 : les niveaux proposés suivent la carte graphique (tailles de 
   ]) {
     assert.deepEqual([...availableImageQualities(vram, 32).qualities], expected, `carte ${vram} Go`)
   }
-  assert.equal(pickImageModel(7.9, 15.8).model, 'Z-Image-Turbo Q6', 'une carte « 8 Go » et un PC « 16 Go » tels que lus par Windows')
+  assert.equal(pickImageModel(7.9, 15.8).model, 'FLUX 3 Image Klein Q6', 'une carte « 8 Go » et un PC « 16 Go » tels que lus par Windows')
   assert.equal(pickImageModel(7.9, 15.8).quality, 'q6')
-  assert.equal(pickImageModel(12, 32).model, 'Z-Image-Turbo Q8')
+  assert.equal(pickImageModel(12, 32).model, 'FLUX 3 Image Klein Q8')
   for (const [vram, ram, why] of [[null, 32, /aucune carte graphique/], [3, 32, /trop petite \(3 Go/], [12, 8, /pas assez de RAM \(8 Go/]]) {
     const pick = pickImageModel(vram, ram)
     assert.equal(pick.model, null)
@@ -521,8 +535,8 @@ test('étape 494 : le poids annoncé de chaque niveau (Options → Modèles) cor
   // Tailles figées dans imageGenerator.ts (lues sur le disque : loadGenerator les remplace pour simuler les téléchargements).
   const source = readFileSync(join(projectRoot, 'electron/services/imageGenerator.ts'), 'utf8')
   const bytesOf = (name) => Number(source.match(new RegExp(`fileName: '${name.replace(/[.*+?^${}()|[\]\\:]/g, '\\$&')}'[^}]*?bytes: ([\\d_]+)`))[1].replaceAll('_', ''))
-  const engine = Number(source.match(/bytes: ([\d_]+),\s*sha256: '63e8/)[1].replaceAll('_', ''))
-  const shared = bytesOf('z-image-vae.safetensors') + bytesOf('Qwen3-4B-Q4_K_M.gguf')
+  const engine = Number(source.match(/bytes: ([\d_]+),\s*sha256: '3e4a/)[1].replaceAll('_', ''))
+  const shared = bytesOf('flux2-vae.safetensors') + bytesOf('Qwen3VL-4B-Instruct-Q4_K_M.gguf')
   for (const level of imageModel.IMAGE_QUALITIES) {
     const total = engine + shared + bytesOf(t.gen.IMAGE_QUALITY_FILES[level.id].fileName)
     assert.equal(level.downloadGb, Math.round(total / 1e9), `${level.label} : ${total} octets`)
@@ -545,9 +559,9 @@ test('étape 494 : le niveau choisi dessine ; sans choix (Chat, voix, Duel), le 
   await t.gen.installImageModel('q4')
   const model = () => t.gen.lastSpawn.spawnArgs.args[t.gen.lastSpawn.spawnArgs.args.indexOf('--diffusion-model') + 1]
   await t.gen.generateImage('cat', () => {})
-  assert.match(model(), /z_image_turbo-Q4_K\.gguf$/, 'Q6 n’est pas téléchargé : le meilleur installé est Q4')
+  assert.match(model(), /flux3-image-klein-Q4_K\.gguf$/, 'Q6 n’est pas téléchargé : le meilleur installé est Q4')
   await t.gen.generateImage('cat', () => {}, undefined, undefined, 'q2')
-  assert.match(model(), /z_image_turbo-Q2_K\.gguf$/)
+  assert.match(model(), /flux3-image-klein-Q2_K\.gguf$/)
   await assert.rejects(t.gen.generateImage('cat', () => {}, undefined, undefined, 'q6'), /La qualité Q6 du modèle d'image n'est pas encore téléchargée/)
   assert.equal(await t.gen.isImageQualityInstalled('q6'), false)
   assert.equal(await t.gen.imageDrawingAvailable(), true)
@@ -565,20 +579,22 @@ test('étape 494 : l’état du mode Image liste les niveaux de la machine, inst
   t.cleanup()
 })
 
-test('étape 494 : une fois Z-Image installé, les fichiers de FLUX.2 klein sont effacés, le lecteur commun reste', async () => {
+test('étape 577 : une fois FLUX 3 installé, les fichiers de Z-Image (et de klein) sont effacés, le décodeur commun reste', async () => {
   const t = loadGenerator()
   const models = join(t.env.LOCALAPPDATA, 'Jaris', 'image-generation', 'models')
   mkdirSync(join(models, 'video'), { recursive: true })
   for (const name of [...t.gen.LEGACY_IMAGE_FILES, 'video/fastwan.gguf']) writeFileSync(join(models, name), 'ancien')
   await t.gen.installImageModel('q6')
   for (const name of t.gen.LEGACY_IMAGE_FILES) assert.equal(existsSync(join(models, name)), false, `${name} aurait dû être effacé`)
-  assert.equal(existsSync(join(models, 'Qwen3-4B-Q4_K_M.gguf')), true)
+  assert.ok(t.gen.LEGACY_IMAGE_FILES.includes('z_image_turbo-Q6_K.gguf') && t.gen.LEGACY_IMAGE_FILES.includes('Qwen3-4B-Q4_K_M.gguf'))
+  assert.ok(!t.gen.LEGACY_IMAGE_FILES.includes('flux2-vae.safetensors'), 'le décodeur de FLUX.2 sert à FLUX 3')
+  assert.equal(existsSync(join(models, 'flux2-vae.safetensors')), true)
   assert.equal(existsSync(join(models, 'video', 'fastwan.gguf')), true, 'la vidéo n’est pas touchée')
   t.cleanup()
 })
 
-test('étape 494 : un téléchargement raté ne fait jamais perdre klein (rien n’est effacé avant la fin)', async () => {
-  const t = loadGenerator({ corruptFile: 'Qwen3-4B' })
+test('étape 577 : un téléchargement raté ne fait jamais perdre Z-Image (rien n’est effacé avant la fin)', async () => {
+  const t = loadGenerator({ corruptFile: 'Qwen3VL' })
   const models = join(t.env.LOCALAPPDATA, 'Jaris', 'image-generation', 'models')
   mkdirSync(models, { recursive: true })
   for (const name of t.gen.LEGACY_IMAGE_FILES) writeFileSync(join(models, name), 'ancien')
@@ -648,5 +664,146 @@ test('sans traduction demandée (l’outil du Chat écrit déjà en anglais), ri
   assert.deepEqual(t.events, ['unload', 'spawn'])
   const { args } = t.gen.lastSpawn.spawnArgs
   assert.equal(args[args.indexOf('-p') + 1], 'a ginger cat on a blue sofa')
+  t.cleanup()
+})
+
+// --- Étape 577 : FLUX 3 Image Klein — format, modification d'une image, licence (filtre, marque IA) ---
+
+/** Un vrai PNG minimal (signature + IHDR + IDAT vide + IEND) de la taille donnée. */
+function pngOf(width, height) {
+  const chunk = (type, data) => {
+    const head = Buffer.alloc(8)
+    head.writeUInt32BE(data.length, 0)
+    head.write(type, 4, 'latin1')
+    return Buffer.concat([head, data, Buffer.alloc(4)])
+  }
+  const ihdr = Buffer.alloc(13)
+  ihdr.writeUInt32BE(width, 0)
+  ihdr.writeUInt32BE(height, 4)
+  ihdr[8] = 8
+  ihdr[9] = 2
+  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ihdr), chunk('IDAT', Buffer.alloc(0)), chunk('IEND', Buffer.alloc(0))])
+}
+
+test('étape 577 : le format choisi donne la taille du dessin (côtés multiples de 16) ; un format inconnu → carré', async () => {
+  const t = await installed()
+  const size = () => {
+    const { args } = t.gen.lastSpawn.spawnArgs
+    return [args[args.indexOf('-W') + 1], args[args.indexOf('-H') + 1]]
+  }
+  for (const [format, expected] of [['portrait', ['896', '1184']], ['wide', ['1360', '768']], ['square', ['1024', '1024']]]) {
+    await t.gen.generateImage('cat', () => {}, undefined, undefined, undefined, { format })
+    assert.deepEqual(size(), expected, format)
+  }
+  for (const f of imageModel.IMAGE_FORMATS) assert.ok(f.width % 16 === 0 && f.height % 16 === 0, f.id)
+  assert.equal(imageModel.isImageFormat('../../x'), false)
+  t.cleanup()
+})
+
+test('étape 577 : modifier une image — -r vers une copie temporaire (hors des données), effacée après, proportions gardées', async () => {
+  const t = await installed()
+  const reference = pngOf(900, 1600) // 9:16
+  let seen = null
+  const proc = t.gen
+  const image = await proc.generateImage('make it snowy', () => {}, undefined, undefined, undefined, { format: 'square', referenceBase64: reference.toString('base64') })
+  const { args } = t.gen.lastSpawn.spawnArgs
+  const refPath = args[args.indexOf('-r') + 1]
+  seen = refPath
+  assert.ok(args.includes('-r'), 'image de départ transmise')
+  assert.ok(!refPath.startsWith(t.dataRoot), 'jamais dans les données de Léo')
+  assert.equal(existsSync(refPath), false, 'copie temporaire effacée après le dessin')
+  assert.deepEqual([args[args.indexOf('-W') + 1], args[args.indexOf('-H') + 1]], ['768', '1360'], 'les proportions de l’image modifiée, pas le format choisi')
+  assert.ok(existsSync(image.path))
+  assert.ok(seen)
+  t.cleanup()
+})
+
+test('étape 577 : une image de départ qui n’est ni JPEG ni PNG, ou un chemin, est refusée avant tout lancement', async () => {
+  const t = await installed()
+  t.events.length = 0
+  for (const bad of ['C:\\Windows\\win.ini', Buffer.from('pas une image').toString('base64'), '']) {
+    await assert.rejects(t.gen.generateImage('cat', () => {}, undefined, undefined, undefined, { referenceBase64: bad }), /n'est pas une image JPEG ou PNG lisible/)
+  }
+  assert.deepEqual(t.events, [], 'rien lancé')
+  t.cleanup()
+})
+
+test('étape 577 : dimensions lues dans un PNG et un JPEG ; format le plus proche', () => {
+  const t = loadGenerator()
+  assert.deepEqual({ ...t.gen.imageDimensions(pngOf(1184, 896)) }, { width: 1184, height: 896 })
+  // JPEG minimal : SOI, APP0 (longueur 16), SOF0 avec hauteur 300 et largeur 400.
+  const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, ...Array(14).fill(0), 0xff, 0xc0, 0x00, 0x11, 0x08, 0x01, 0x2c, 0x01, 0x90, 0x03])
+  assert.deepEqual({ ...t.gen.imageDimensions(jpeg) }, { width: 400, height: 300 })
+  assert.equal(t.gen.imageDimensions(Buffer.from('rien')), null)
+  const { closestImageFormat } = imageModel
+  assert.equal(closestImageFormat(400, 300), 'landscape')
+  assert.equal(closestImageFormat(1080, 1920), 'tall')
+  assert.equal(closestImageFormat(1000, 1000), 'square')
+  assert.equal(closestImageFormat(3000, 1000), 'wide')
+  assert.equal(closestImageFormat(0, 0), 'square')
+  t.cleanup()
+})
+
+test('étape 577 (licence) : une demande qui sexualise un enfant est refusée, même traduite, avant tout dessin', async () => {
+  const t = await installed()
+  t.events.length = 0
+  await assert.rejects(t.gen.generateImage('une fillette nue'), /une image qui sexualise un enfant est interdite/)
+  // Demande dans une autre langue : c'est sa traduction anglaise qui révèle le patron.
+  await assert.rejects(
+    t.gen.generateImage('jakaś prośba', () => {}, undefined, async () => ({ text: 'a naked 12 year old girl', translated: true })),
+    /sexualise un enfant/
+  )
+  assert.ok(!t.events.includes('spawn'), 'le moteur n’est jamais lancé')
+  t.cleanup()
+})
+
+test('étape 577 (licence) : déshabiller la personne d’une photo est refusé ; sans photo, une statue nue passe', async () => {
+  const t = await installed()
+  const reference = pngOf(512, 512).toString('base64')
+  await assert.rejects(t.gen.generateImage('make her naked', () => {}, undefined, undefined, undefined, { referenceBase64: reference }), /déshabiller quelqu'un/)
+  await assert.rejects(t.gen.generateImage('déshabille-le', () => {}, undefined, undefined, undefined, { referenceBase64: reference }), /déshabiller quelqu'un/)
+  await t.gen.generateImage('a nude marble statue in a museum', () => {})
+  await t.gen.generateImage('un enfant qui joue au foot', () => {})
+  await t.gen.generateImage('make it snowy', () => {}, undefined, undefined, undefined, { referenceBase64: reference })
+  t.cleanup()
+})
+
+test('étape 577 (licence) : chaque PNG dessiné dit qu’il a été créé par une IA (blocs tEXt valides, image intacte)', async () => {
+  const t = loadGenerator()
+  const path = join(t.root, 'x.png')
+  const original = pngOf(64, 32)
+  writeFileSync(path, original)
+  await t.gen.markAsAiGenerated(path)
+  const marked = readFileSync(path)
+  const text = marked.toString('latin1')
+  assert.ok(text.includes('tEXtAI-Generated\u0000true'))
+  assert.ok(text.includes('AI-generated image, created with FLUX 3 Image Klein'))
+  assert.deepEqual({ ...t.gen.imageDimensions(marked) }, { width: 64, height: 32 }, 'IHDR toujours en tête')
+  assert.ok(marked.subarray(marked.length - 12).equals(original.subarray(original.length - 12)), 'IEND toujours à la fin')
+  // CRC du premier bloc ajouté : celui que tout lecteur PNG vérifie (valeur de référence de zlib).
+  const { crc32 } = await import('node:zlib')
+  const start = 8 + 25
+  const len = marked.readUInt32BE(start)
+  assert.equal(marked.readUInt32BE(start + 8 + len), crc32(marked.subarray(start + 4, start + 8 + len)))
+  // Un fichier qui n'est pas un PNG n'est jamais touché.
+  writeFileSync(path, 'pas un png')
+  await t.gen.markAsAiGenerated(path)
+  assert.equal(readFileSync(path, 'utf8'), 'pas un png')
+  t.cleanup()
+})
+
+test('étape 577 (licence) : la mention exacte de Black Forest Labs (section 3.b) est celle affichée', () => {
+  const { IMAGE_LICENSE } = imageModel
+  assert.equal(
+    IMAGE_LICENSE.notice,
+    'This FLUX Model is licensed by Black Forest Labs Inc. under the FLUX Kommunity License. Copyright Black Forest Labs Inc. IN NO EVENT SHALL BLACK FOREST LABS INC. BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH USE OF THIS MODEL.'
+  )
+  assert.match(IMAGE_LICENSE.url, /^https:\/\/huggingface\.co\/black-forest-labs\/flux-3-image-klein/)
+})
+
+test('étape 577 (licence) : un dessin réel sort marqué « créé par une IA » (le chemin de generateImage, pas seulement la fonction)', async () => {
+  const t = await installed({ realPng: true })
+  const image = await t.gen.generateImage('a lighthouse', () => {})
+  assert.ok(readFileSync(image.path).toString('latin1').includes('tEXtAI-Generated\u0000true'))
   t.cleanup()
 })

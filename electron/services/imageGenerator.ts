@@ -1,7 +1,8 @@
 import { execFile, spawn } from 'child_process'
 import { createHash } from 'crypto'
 import { createReadStream, existsSync } from 'fs'
-import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rename, rm, stat, writeFile } from 'fs/promises'
+import { tmpdir } from 'os'
 import { join } from 'path'
 import { unzipTo } from './zipArchive'
 import { getDataRoot } from './dataLocation'
@@ -12,7 +13,8 @@ import { unloadOllamaModels } from './ollama'
 import { runWithLocalOllama } from '../config'
 import { detectGpu } from './hardwareScan'
 import { detectRamGb } from './systemResources'
-import { availableImageQualities, IMAGE_MODEL, IMAGE_QUALITIES, imageQualityLabel, type ImageQuality } from '../../shared/imageModel'
+import { availableImageQualities, closestImageFormat, IMAGE_MODEL, IMAGE_QUALITIES, imageFormatSpec, imageQualityLabel, type ImageFormat, type ImageQuality } from '../../shared/imageModel'
+import { imageRequestRefusal } from '../../shared/imageSafety'
 import { formatBytes } from '../../shared/formatBytes'
 import { engineStepLine, imageLabelFromFileName, imageTimestampFromFileName, isGeneratedImageFileName } from '../../shared/imageGallery'
 import type { GeneratedImageSummary, ImageStudioStatus } from '../../shared/ipc'
@@ -29,8 +31,11 @@ import { t, type MessageKey } from '../../shared/i18n'
  * - **FLUX.2 [klein] 4B** (licence Apache 2.0, utilisable librement) : 4 étapes de dessin seulement, et avec
  *   `--offload-to-cpu` il tient sur une carte 8 Go. Wan2GP a été écarté pour sa licence (Léo : « il vont
  *   devoir avoir une licence »), Qwen-Image pour une licence réservée à la recherche.
- * - Étape 494 : **Z-Image-Turbo** (Apache 2.0) remplace klein, en six niveaux de compression selon la carte
- *   graphique (shared/imageModel.ts). Le dessin à partir d'une image (étape 478, propre à klein) est retiré.
+ * - Étape 494 : Z-Image-Turbo (Apache 2.0) remplaçait klein, en six niveaux de compression selon la carte graphique.
+ * - Étape 577 : **FLUX 3 Image Klein** (licence FLUX Kommunity) remplace Z-Image après un comparatif réel (texte juste
+ *   dans les images, plus réaliste) ; mêmes six niveaux, et il sait de nouveau MODIFIER une image donnée (`-r`).
+ *   Conditions de sa licence tenues ici : filtre des demandes interdites (shared/imageSafety.ts), marque « créée par
+ *   une IA » dans chaque PNG (markAsAiGenerated), mention de Black Forest Labs à l'écran (IMAGE_LICENSE).
  *
  * Tout est figé : version exacte du programme, révision exacte de chaque fichier de modèle sur Hugging Face,
  * et leur empreinte SHA-256 (lue sur Hugging Face et recalculée ici sur le fichier réellement téléchargé).
@@ -39,14 +44,18 @@ import { t, type MessageKey } from '../../shared/i18n'
  * Installation (5 à 9 Go selon le niveau) : par installImageModel, avec les autres modèles (runQuickSetup), jamais au dessin.
  */
 
-const SD_TAG = 'master-920-2f88688'
+// Étape 577 : version qui contient FLUX 3 Image Klein (ajouté le 16/10/2026, docs/models/flux3.md). C'est
+// EXACTEMENT la version compilée ici pour le comparatif (mêmes options que Jaris, dessin et modification vérifiés).
+// Le zip Windows a été téléchargé et son empreinte recalculée ici. La vidéo (FastWan) partage ce moteur : ses options
+// (-M vid_gen, --backend te=cpu, --diffusion-fa…) sont toujours acceptées par cette version (--help relu).
+const SD_TAG = 'master-1221-9e2415c'
 const SD_BASE_URL = `https://github.com/leejet/stable-diffusion.cpp/releases/download/${SD_TAG}`
 
 export const SD_ENGINE = {
   tag: SD_TAG,
-  url: `${SD_BASE_URL}/sd-master-2f88688-bin-win-vulkan-x64.zip`,
-  bytes: 31_998_883,
-  sha256: '63e84439c20dde75487a933066318ae01353e9e80ee70e031acad48e857e1cb9'
+  url: `${SD_BASE_URL}/sd-master-9e2415c-bin-win-vulkan-x64.zip`,
+  bytes: 32_625_056,
+  sha256: '3e4ae0485222a6e4a74cb2403a33340f69045a01f8e963db44ba76c6e9f55bbe'
 }
 
 export interface ImageModelFile {
@@ -61,84 +70,83 @@ export interface ImageModelFile {
 }
 
 /**
- * Étape 494 : le dessinateur Z-Image-Turbo, un fichier par niveau (shared/imageModel.ts). Publiés par l'auteur de
- * stable-diffusion.cpp, à la révision figée ; tailles et empreintes lues sur l'API Hugging Face, et celle de Q4_0
- * recalculée ici sur le fichier réellement téléchargé. Q4 est Q4_K (meilleur que Q4_0 pour 0,2 Go de plus).
+ * Étape 577 : le dessinateur FLUX 3 Image Klein (Black Forest Labs, licence FLUX Kommunity), un fichier par niveau
+ * (shared/imageModel.ts). Publiés par l'auteur de stable-diffusion.cpp (leejet/flux-3-image-klein-GGUF, sans
+ * barrière de connexion), à la révision figée ; tailles et empreintes lues sur l'API Hugging Face, et celle de Q4_K
+ * recalculée ici sur le fichier réellement téléchargé.
  */
 export const IMAGE_QUALITY_FILES: Record<ImageQuality, ImageModelFile> = {
   q2: {
     role: 'diffusion',
-    fileName: 'z_image_turbo-Q2_K.gguf',
+    fileName: 'flux3-image-klein-Q2_K.gguf',
     label: 'file.image.diffusion',
-    url: 'https://huggingface.co/leejet/Z-Image-Turbo-GGUF/resolve/c61c0e422dc8b541b7548cf33a4ef8302b0f8085/z_image_turbo-Q2_K.gguf',
-    bytes: 2_592_442_304,
-    sha256: 'a9cf1b0368e24c2f9d542d2951c01f6f7fc85ed8c9ed39b5b37b15375508d58a'
+    url: 'https://huggingface.co/leejet/flux-3-image-klein-GGUF/resolve/57dfa91df2284f4985a4107c399d05d12e0f9b63/flux3-image-klein-Q2_K.gguf',
+    bytes: 2_277_604_544,
+    sha256: 'c017e7385478008f3b9ea7cbd8ba3449096830cad67a917e133af2d2821e6da3'
   },
   q3: {
     role: 'diffusion',
-    fileName: 'z_image_turbo-Q3_K.gguf',
+    fileName: 'flux3-image-klein-Q3_K.gguf',
     label: 'file.image.diffusion',
-    url: 'https://huggingface.co/leejet/Z-Image-Turbo-GGUF/resolve/c61c0e422dc8b541b7548cf33a4ef8302b0f8085/z_image_turbo-Q3_K.gguf',
-    bytes: 3_143_559_104,
-    sha256: '4b44bdaa7814f20d7cf144e3939bd93aa32f50660204dd0c2aea5c5376232980'
+    url: 'https://huggingface.co/leejet/flux-3-image-klein-GGUF/resolve/57dfa91df2284f4985a4107c399d05d12e0f9b63/flux3-image-klein-Q3_K.gguf',
+    bytes: 2_813_385_920,
+    sha256: 'bb80b0e181a06652bd3faba076e5a066e10768dd8401adab508a352a9cd9de30'
   },
   q4: {
     role: 'diffusion',
-    fileName: 'z_image_turbo-Q4_K.gguf',
+    fileName: 'flux3-image-klein-Q4_K.gguf',
     label: 'file.image.diffusion',
-    url: 'https://huggingface.co/leejet/Z-Image-Turbo-GGUF/resolve/c61c0e422dc8b541b7548cf33a4ef8302b0f8085/z_image_turbo-Q4_K.gguf',
-    bytes: 3_864_250_304,
-    sha256: '14b375ab4f226bc5378f68f37e899ef3c2242b8541e61e2bc1aff40976086fbd'
+    url: 'https://huggingface.co/leejet/flux-3-image-klein-GGUF/resolve/57dfa91df2284f4985a4107c399d05d12e0f9b63/flux3-image-klein-Q4_K.gguf',
+    bytes: 3_514_023_104,
+    sha256: '19ddbfbed61da4bb16ebf169aaf48e9e5db43aba557be1ee537e9f00f586092e'
   },
   q5: {
     role: 'diffusion',
-    fileName: 'z_image_turbo-Q5_0.gguf',
+    fileName: 'flux3-image-klein-Q5_K.gguf',
     label: 'file.image.diffusion',
-    url: 'https://huggingface.co/leejet/Z-Image-Turbo-GGUF/resolve/c61c0e422dc8b541b7548cf33a4ef8302b0f8085/z_image_turbo-Q5_0.gguf',
-    bytes: 4_542_547_904,
-    sha256: '12b4a5c064cf8a0fa45d665c5b399d43effbcbeb37748d028d0d0d0fc34c2255'
+    url: 'https://huggingface.co/leejet/flux-3-image-klein-GGUF/resolve/57dfa91df2284f4985a4107c399d05d12e0f9b63/flux3-image-klein-Q5_K.gguf',
+    bytes: 4_173_446_336,
+    sha256: 'b335058ee1940937d7a95e1cf0f02fcad9c4ecb7a7cb8fce1a411eb55eeb2192'
   },
   q6: {
     role: 'diffusion',
-    fileName: 'z_image_turbo-Q6_K.gguf',
+    fileName: 'flux3-image-klein-Q6_K.gguf',
     label: 'file.image.diffusion',
-    url: 'https://huggingface.co/leejet/Z-Image-Turbo-GGUF/resolve/c61c0e422dc8b541b7548cf33a4ef8302b0f8085/z_image_turbo-Q6_K.gguf',
-    bytes: 5_263_239_104,
-    sha256: '319f627beac8059b7546f36a7b4d5097b7f4ee6a1fc37585d0f75ca1d12d01af'
+    url: 'https://huggingface.co/leejet/flux-3-image-klein-GGUF/resolve/57dfa91df2284f4985a4107c399d05d12e0f9b63/flux3-image-klein-Q6_K.gguf',
+    bytes: 4_874_083_520,
+    sha256: 'a1ba881f2940a58a3f6090d357516ee611bcc29215256bbf46731c0350b9e6d4'
   },
   q8: {
     role: 'diffusion',
-    fileName: 'z_image_turbo-Q8_0.gguf',
+    fileName: 'flux3-image-klein-Q8_0.gguf',
     label: 'file.image.diffusion',
-    url: 'https://huggingface.co/leejet/Z-Image-Turbo-GGUF/resolve/c61c0e422dc8b541b7548cf33a4ef8302b0f8085/z_image_turbo-Q8_0.gguf',
-    bytes: 6_577_440_704,
-    sha256: 'df1c5baa86d1398c979495a6072dbcee79444fdb884a2445582ba0769c44e9a1'
+    url: 'https://huggingface.co/leejet/flux-3-image-klein-GGUF/resolve/57dfa91df2284f4985a4107c399d05d12e0f9b63/flux3-image-klein-Q8_0.gguf',
+    bytes: 6_151_716_032,
+    sha256: '8b71ffd749bcacbd50cc0acca4f2d31a044c94412743e1e780db99bf13f89752'
   },
 }
 
 /**
- * Communs à tous les niveaux. Le décodeur est celui du dépôt officiel de Z-Image-Turbo (Apache 2.0, empreinte
- * recalculée ici). Le lecteur de description est le Qwen3 4B déjà utilisé par FLUX.2 klein : vérifié ici, c'est
- * EXACTEMENT celui de Z-Image (un même poids comparé octet par octet entre le dossier text_encoder de
- * Tongyi-MAI/Z-Image-Turbo et Qwen/Qwen3-4B ; celui de Qwen3-4B-Instruct-2507, cité par sd.cpp, est différent) —
- * déjà sur le disque des PC qui avaient klein.
+ * Communs à tous les niveaux (docs/models/flux3.md de sd.cpp) : le décodeur de FLUX.2 — celui du dépôt officiel de
+ * FLUX.2 klein 4B (Apache 2.0, sans barrière), déjà sur le disque des PC qui avaient klein avant l'étape 494 — et le
+ * lecteur de description Qwen3-VL 4B (Qwen, Apache 2.0), empreinte recalculée ici.
  */
 export const IMAGE_SHARED_FILES: ImageModelFile[] = [
   {
     role: 'vae',
-    fileName: 'z-image-vae.safetensors',
+    fileName: 'flux2-vae.safetensors',
     label: 'file.image.vae',
-    url: 'https://huggingface.co/Tongyi-MAI/Z-Image-Turbo/resolve/f332072aa78be7aecdf3ee76d5c247082da564a6/vae/diffusion_pytorch_model.safetensors',
-    bytes: 167_666_902,
-    sha256: 'f5b59a26851551b67ae1fe58d32e76486e1e812def4696a4bea97f16604d40a3'
+    url: 'https://huggingface.co/black-forest-labs/FLUX.2-klein-4B/resolve/e7b7dc27f91deacad38e78976d1f2b499d76a294/vae/diffusion_pytorch_model.safetensors',
+    bytes: 168_120_878,
+    sha256: 'ca70d2202afe6415bdbcb8793ba8cd99fd159cfe6192381504d6c4d3036e0f04'
   },
   {
     role: 'llm',
-    fileName: 'Qwen3-4B-Q4_K_M.gguf',
+    fileName: 'Qwen3VL-4B-Instruct-Q4_K_M.gguf',
     label: 'file.image.llm',
-    url: 'https://huggingface.co/unsloth/Qwen3-4B-GGUF/resolve/22c9fc8a8c7700b76a1789366280a6a5a1ad1120/Qwen3-4B-Q4_K_M.gguf',
-    bytes: 2_497_281_312,
-    sha256: 'f6f851777709861056efcdad3af01da38b31223a3ba26e61a4f8bf3a2195813a'
+    url: 'https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct-GGUF/resolve/1cd86afb9a95c410a6038ab3b40d8b578c892266/Qwen3VL-4B-Instruct-Q4_K_M.gguf',
+    bytes: 2_497_281_664,
+    sha256: '66358cb18bb6b3b1b6675aa412c7a88ef01d228f481184d13668e5201c730a0a'
   }
 ]
 
@@ -148,16 +156,20 @@ export function imageFilesFor(quality: ImageQuality): ImageModelFile[] {
 }
 
 /**
- * Étape 494 : les fichiers de FLUX.2 klein (étape 173), remplacé par Z-Image-Turbo. Effacés une fois un niveau de
- * Z-Image installé (5 Go qui ne serviraient plus) — jamais avant : sans dessinateur de rechange, Léo garderait au
- * moins l'ancien sur le disque. Le lecteur Qwen3 4B, commun aux deux, reste.
+ * Étape 577 : les fichiers de Z-Image-Turbo (étape 494), remplacé par FLUX 3 Image Klein — ses six niveaux, son
+ * décodeur et son lecteur Qwen3 4B (FLUX 3 lit avec Qwen3-VL 4B). Effacés une fois un niveau de FLUX 3 installé, jamais
+ * avant : sans dessinateur de rechange, Léo garderait au moins l'ancien. Le décodeur de FLUX.2 (flux2-vae) n'est plus
+ * dans cette liste : FLUX 3 s'en sert.
  */
-export const LEGACY_IMAGE_FILES = ['flux-2-klein-4b-Q4_0.gguf', 'flux2-vae.safetensors']
+export const LEGACY_IMAGE_FILES = [
+  ...(['Q2_K', 'Q3_K', 'Q4_K', 'Q5_0', 'Q6_K', 'Q8_0'] as const).map((level) => `z_image_turbo-${level}.gguf`),
+  'z-image-vae.safetensors',
+  'Qwen3-4B-Q4_K_M.gguf',
+  'flux-2-klein-4b-Q4_0.gguf'
+]
 
-/** 1024 px : la taille des exemples de Z-Image-Turbo. */
-export const IMAGE_SIZE = 1024
-/** 8 étapes : le réglage de Z-Image-Turbo distillé (exemple de docs/z_image.md de sd.cpp, version épinglée). */
-export const IMAGE_STEPS = 8
+/** 16 étapes : le réglage de FLUX 3 Image Klein distillé (exemple de docs/models/flux3.md de sd.cpp, version épinglée). */
+export const IMAGE_STEPS = 16
 /** Plus rien sur la sortie de sd-cli pendant ce délai : il est considéré comme bloqué et arrêté. */
 export const ENGINE_STALL_MS = 5 * 60_000
 const MAX_PROMPT_CHARS = 1000
@@ -190,21 +202,77 @@ export interface SdArgsInput {
   prompt: string
   output: string
   seed: number
+  /** Étape 577 : le format choisi (bouton « Format »), ou celui de l'image de départ. */
+  format?: ImageFormat
   /** Décodage de l'image sur le processeur (étape 345 : seulement si la carte graphique y a échoué). */
   decodeOnCpu?: boolean
+  /** Étape 577 (comme l'étape 478) : chemin de l'image de départ — modifier une image. */
+  reference?: string
 }
 
-/** Ligne de commande de sd-cli pour Z-Image-Turbo, telle que documentée par sd.cpp (docs/z_image.md). */
-export function buildSdArgs({ models, prompt, output, seed, decodeOnCpu = false }: SdArgsInput): string[] {
+/** Étape 478 : une image de départ de 15 Mo au plus (base64), une vraie image JPEG ou PNG. */
+const REFERENCE_MAX_CHARS = 20_000_000
+
+/**
+ * L'image de départ venue de l'écran, revérifiée ici : du base64 seulement (jamais un chemin), une taille bornée, et les
+ * premiers octets d'un JPEG ou d'un PNG (ce que sd-cli sait lire). Renvoie les octets, ou lève.
+ */
+export function referenceImageBytes(base64: unknown): { bytes: Buffer; extension: 'jpg' | 'png' } {
+  if (typeof base64 !== 'string' || !base64 || base64.length > REFERENCE_MAX_CHARS || !/^[A-Za-z0-9+/]+={0,2}$/.test(base64)) {
+    throw new Error(t('image.badReference'))
+  }
+  const bytes = Buffer.from(base64, 'base64')
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return { bytes, extension: 'jpg' }
+  if (bytes.subarray(0, 8).equals(PNG_SIGNATURE)) return { bytes, extension: 'png' }
+  throw new Error(t('image.badReference'))
+}
+
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+
+/**
+ * Largeur et hauteur d'un PNG (bloc IHDR) ou d'un JPEG (premier bloc SOF) — pour garder les proportions de l'image
+ * qu'on modifie. `null` si illisible (le format carré sert alors).
+ */
+export function imageDimensions(bytes: Buffer): { width: number; height: number } | null {
+  if (bytes.length >= 24 && bytes.subarray(0, 8).equals(PNG_SIGNATURE) && bytes.toString('latin1', 12, 16) === 'IHDR') {
+    return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) }
+  }
+  if (bytes[0] === 0xff && bytes[1] === 0xd8) {
+    let i = 2
+    while (i + 9 < bytes.length) {
+      if (bytes[i] !== 0xff) return null
+      const marker = bytes[i + 1]
+      if (marker === 0xd8 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) {
+        i += 2
+        continue
+      }
+      const length = bytes.readUInt16BE(i + 2)
+      // SOF0…SOF15, sauf DHT (C4), JPG (C8) et DAC (CC) qui partagent la plage.
+      if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
+        return { height: bytes.readUInt16BE(i + 5), width: bytes.readUInt16BE(i + 7) }
+      }
+      i += 2 + length
+    }
+  }
+  return null
+}
+
+/** Ligne de commande de sd-cli pour FLUX 3 Image Klein, telle que documentée par sd.cpp (docs/models/flux3.md). */
+export function buildSdArgs({ models, prompt, output, seed, format = 'square', decodeOnCpu = false, reference }: SdArgsInput): string[] {
+  const size = imageFormatSpec(format)
   return [
     '--diffusion-model', models.diffusion,
     '--vae', models.vae,
     '--llm', models.llm,
     '-p', prompt,
+    // Étape 577 : exactement l'exemple « edit » de FLUX 3 dans docs/models/flux3.md — `-r <image>`.
+    ...(reference ? ['-r', reference] : []),
     '--cfg-scale', '1.0',
     '--steps', String(IMAGE_STEPS),
-    '-W', String(IMAGE_SIZE),
-    '-H', String(IMAGE_SIZE),
+    // Euler : l'échantillonneur des deux exemples (dessin et modification) de docs/models/flux3.md.
+    '--sampling-method', 'euler',
+    '-W', String(size.width),
+    '-H', String(size.height),
     '-s', String(seed),
     // Poids en RAM, montés sur la carte graphique au moment où ils servent : c'est ce qui fait tenir le
     // dessin sur une carte 8 Go. Décodage par tuiles pour la même raison (1024 px d'un coup déborderait).
@@ -401,8 +469,9 @@ async function ensureModels(quality: ImageQuality, onLog: Log): Promise<void> {
   for (const file of missing) {
     await downloadVerified(file.url, join(modelsDir(), file.fileName), file, file.label, onLog)
   }
-  // Étape 494 : un niveau de Z-Image est en place, klein ne servira plus jamais (règle : retirer une fonction, c'est
-  // aussi effacer ce qu'elle a installé). Le lecteur Qwen3 4B, commun aux deux, n'est pas dans cette liste.
+  // Étape 577 : un niveau de FLUX 3 est en place, Z-Image (et klein) ne serviront plus jamais (règle : retirer une
+  // fonction, c'est aussi effacer ce qu'elle a installé). Le décodeur de FLUX.2, que FLUX 3 réutilise, n'est pas dans
+  // cette liste.
   for (const name of LEGACY_IMAGE_FILES) await rm(join(modelsDir(), name), { force: true }).catch(() => {})
 }
 
@@ -666,16 +735,32 @@ export async function imageDrawingAvailable(): Promise<boolean> {
  * `quality` : le niveau choisi dans le mode Image (étape 494) ; absent (Chat, voix, téléphone, Duel) = le plus fidèle
  * déjà installé. Un niveau venu de l'écran est revérifié pour CETTE machine.
  */
+export interface DrawOptions {
+  /** Étape 577 : le format choisi (bouton « Format ») ; absent = carré. Ignoré avec une image de départ, dont les
+   *  proportions sont gardées. */
+  format?: ImageFormat
+  /** Étape 577 : image de départ (base64 JPEG ou PNG), revérifiée par referenceImageBytes — modifier une image. */
+  referenceBase64?: string
+}
+
 export async function generateImage(
   prompt: string,
   onLog: Log = () => {},
   signal?: AbortSignal,
   translate?: PromptTranslate,
-  quality?: ImageQuality
+  quality?: ImageQuality,
+  options: DrawOptions = {}
 ): Promise<GeneratedImage> {
   if (process.platform !== 'win32') throw new Error(t('image.install.windowsOnly'))
   const text = cleanPrompt(prompt)
   if (!text) throw new Error(t('image.noPrompt'))
+  const reference = options.referenceBase64 === undefined ? null : referenceImageBytes(options.referenceBase64)
+  const referenceSize = reference ? imageDimensions(reference.bytes) : null
+  const format: ImageFormat = referenceSize ? closestImageFormat(referenceSize.width, referenceSize.height) : (options.format ?? 'square')
+  // Étape 577 (licence FLUX Kommunity, section 2.b) : la demande tapée est filtrée AVANT tout calcul — ici, la seule
+  // porte par où passent le mode Image, le Chat, la voix et le téléphone.
+  const early = imageRequestRefusal([text], reference !== null)
+  if (early) throw new Error(t(early))
   // Étape 174 : même décision que la ligne « Image » d'Options → Modèles.
   const { qualities, reason } = await machineQualities()
   if (!qualities.length) throw new Error(t('image.notCapable', { reason: reason ?? '' }))
@@ -695,6 +780,9 @@ export async function generateImage(
     // Avant de libérer la carte graphique : la traduction utilise un modèle d'Ollama.
     const drawn = await drawingPrompt(text, onLog, translate, signal)
     if (signal?.aborted) throw new Error(t('engine.cancelled.image'))
+    // Étape 577 : la demande traduite est filtrée aussi (« a naked kid » peut venir d'une demande dans une autre langue).
+    const refused = imageRequestRefusal([text, drawn], reference !== null)
+    if (refused) throw new Error(t(refused))
 
     // Le modèle de conversation est encore chargé sur la carte graphique (il vient de décider de dessiner) :
     // sans ce déchargement, les deux ne tiennent pas ensemble sur une carte 8 Go.
@@ -706,32 +794,84 @@ export async function generateImage(
     await mkdir(dir, { recursive: true })
     const fileName = imageFileName(text, new Date())
     const output = join(dir, fileName)
-    onLog(t('image.preparing'))
+    onLog(t(reference ? 'image.preparingEdit' : 'image.preparing'))
     const seed = Math.floor(Math.random() * 2 ** 31)
-    const draw = async (decodeOnCpu: boolean): Promise<void> => {
-      await runEngine(exe, buildSdArgs({ models, prompt: drawn, output, seed, decodeOnCpu }), onLog, signal)
-      if ((await sizeOf(output)) === null) throw new Error(t('image.noOutput'))
-    }
-    if (await decodeOnCpuRemembered()) {
-      await draw(true)
-      return { path: output, fileName }
-    }
+    // Étape 478/577 : l'image de départ, posée dans un dossier temporaire du système (jamais dans les données de Léo,
+    // donc rien à ajouter à OWNED_ENTRIES) et effacée après le dessin, réussi ou non.
+    const referenceDir = reference ? await mkdtemp(join(tmpdir(), 'jaris-reference-')) : null
     try {
-      await draw(false)
-    } catch (err) {
-      // Étape 345 : sur certaines cartes, le moteur Vulkan s'arrête net pendant le décodage (0xC0000409, étape
-      // 344). Une annulation demandée n'est jamais réessayée ; tout autre échec l'est UNE fois, décodeur sur le
-      // processeur. Retenu seulement si ce second essai réussit : une autre panne n'est jamais mise sur la carte.
-      if (signal?.aborted) throw err
-      onLog(t('image.gpuDecodeRetry'))
-      await rm(output, { force: true })
-      await draw(true)
-      await rememberDecodeOnCpu()
+      const referencePath = reference && referenceDir ? join(referenceDir, `reference.${reference.extension}`) : undefined
+      if (reference && referencePath) await writeFile(referencePath, reference.bytes)
+      const draw = async (decodeOnCpu: boolean): Promise<void> => {
+        await runEngine(exe, buildSdArgs({ models, prompt: drawn, output, seed, format, decodeOnCpu, reference: referencePath }), onLog, signal)
+        if ((await sizeOf(output)) === null) throw new Error(t('image.noOutput'))
+      }
+      if (await decodeOnCpuRemembered()) {
+        await draw(true)
+      } else {
+        try {
+          await draw(false)
+        } catch (err) {
+          // Étape 345 : sur certaines cartes, le moteur Vulkan s'arrête net pendant le décodage (0xC0000409, étape
+          // 344). Une annulation demandée n'est jamais réessayée ; tout autre échec l'est UNE fois, décodeur sur le
+          // processeur. Retenu seulement si ce second essai réussit : une autre panne n'est jamais mise sur la carte.
+          if (signal?.aborted) throw err
+          onLog(t('image.gpuDecodeRetry'))
+          await rm(output, { force: true })
+          await draw(true)
+          await rememberDecodeOnCpu()
+        }
+      }
+      // Étape 577 (licence FLUX Kommunity, section 2.b(ii)) : l'image dit, dans le fichier lui-même, qu'elle a été
+      // créée par une IA. Un échec d'écriture ne fait jamais perdre l'image.
+      await markAsAiGenerated(output).catch(() => {})
+      return { path: output, fileName }
+    } finally {
+      if (referenceDir) await rm(referenceDir, { recursive: true, force: true })
     }
-    return { path: output, fileName }
   } finally {
     releaseEngine()
   }
+}
+
+/** Le texte écrit dans chaque image dessinée (blocs tEXt du PNG, lus par les visionneuses et les sites). */
+export const AI_IMAGE_MARKS: Record<string, string> = {
+  Software: `Jaris (${IMAGE_MODEL})`,
+  Comment: `AI-generated image, created with ${IMAGE_MODEL} by Black Forest Labs (FLUX Kommunity License).`,
+  'AI-Generated': 'true'
+}
+
+const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {
+  let c = n
+  for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1
+  return c >>> 0
+})
+
+function crc32(bytes: Buffer): number {
+  let c = 0xffffffff
+  for (const b of bytes) c = CRC_TABLE[(c ^ b) & 0xff] ^ (c >>> 8)
+  return (c ^ 0xffffffff) >>> 0
+}
+
+function textChunk(keyword: string, text: string): Buffer {
+  const data = Buffer.concat([Buffer.from(keyword, 'latin1'), Buffer.from([0]), Buffer.from(text, 'latin1')])
+  const head = Buffer.alloc(8)
+  head.writeUInt32BE(data.length, 0)
+  head.write('tEXt', 4, 'latin1')
+  const crc = Buffer.alloc(4)
+  crc.writeUInt32BE(crc32(Buffer.concat([head.subarray(4), data])), 0)
+  return Buffer.concat([head, data, crc])
+}
+
+/** Ajoute AI_IMAGE_MARKS juste après l'en-tête IHDR d'un PNG (écriture atomique : fichier temporaire puis renommage). */
+export async function markAsAiGenerated(path: string): Promise<void> {
+  const png = await readFile(path)
+  if (png.length < 33 || !png.subarray(0, 8).equals(PNG_SIGNATURE)) return
+  const afterIhdr = 8 + 12 + png.readUInt32BE(8)
+  const marks = Object.entries(AI_IMAGE_MARKS).map(([k, v]) => textChunk(k, v))
+  const temporary = `${path}.marking`
+  await writeFile(temporary, Buffer.concat([png.subarray(0, afterIhdr), ...marks, png.subarray(afterIhdr)]))
+  await rename(temporary, path)
 }
 
 /** Étape 174 : au moins un niveau que la machine fait tourner est prêt (moteur compris). */

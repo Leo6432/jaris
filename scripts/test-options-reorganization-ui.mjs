@@ -155,7 +155,7 @@ const overrides = {
   // d'artificialAnalysisIndex d'avant l'étape 498.
   getMyModelPicks: async () => {
     const entry = { model: 'qwen3.5:4b', vramGb: 3.4, usedIn: [], intelligence: 13, localSpeed: 19, localSpeedKind: 'published' }
-    return { gpuName: 'RTX 3070', vramGb: 8, ramGb: window.__ramGb ?? 32, flash: entry, medium: entry, large: entry, vision: entry, code: entry, upgrades: {}, installCheck: { notInstalled: [], otherInstalled: [] }, image: window.__imagePick ?? { model: 'Z-Image-Turbo Q6', quality: 'q6', reason: null, installed: false }, video: window.__videoPick ?? { model: 'FastWan 2.2 TI2V 5B', qualityLabel: 'Moyen', quality: 'q6', reason: null, installed: false } }
+    return { gpuName: 'RTX 3070', vramGb: 8, ramGb: window.__ramGb ?? 32, flash: entry, medium: entry, large: entry, vision: entry, code: entry, upgrades: {}, installCheck: { notInstalled: [], otherInstalled: [] }, image: window.__imagePick ?? { model: 'FLUX 3 Image Klein Q6', quality: 'q6', reason: null, installed: false }, video: window.__videoPick ?? { model: 'FastWan 2.2 TI2V 5B', qualityLabel: 'Moyen', quality: 'q6', reason: null, installed: false } }
   },
   // Étape 168 : test des seuls modèles sans score — le test pilote lui-même les lignes du script et sa fin.
   getUnscoredModels: async () => window.__unscored ?? [{ model: 'qwen2.5-coder:14b', needs: [{ test: 'tools', reason: 'missing' }, { test: 'vision', reason: 'missing' }], estimatedMs: 95 * 60_000 }, { model: 'nemotron-3.5-lightning:30b', needs: [{ test: 'tools', reason: 'redo' }], estimatedMs: 7 * 60_000 }],
@@ -1180,7 +1180,7 @@ test('Modèles : une ligne « Image » avec le seul modèle d’image quand la m
   await withOptions(async (page) => {
     const row = await imageRow(page)
     // Étape 555 : quatre cases (rôle, modèle, vitesse, note) — la colonne des points de duel est partie.
-    assert.deepEqual(row.cells, ['Image', 'Z-Image-Turbo Q6', '—', '—'])
+    assert.deepEqual(row.cells, ['Image', 'FLUX 3 Image Klein Q6', '—', '—'])
     assert.equal(row.note, "Pas installé sur ce PC pour l'instant — clique « Retester la configuration » (environ 8 Go).", 'pas encore installé : dit, avec le même bouton que les autres modèles')
   })
 })
@@ -1231,8 +1231,8 @@ test('Modèles : pas assez de puissance → « Aucun modèle », avec la raison'
 
 test('Modèles : modèle d’image déjà téléchargé → aucune note de téléchargement', options, async () => {
   await withOptions(async (page) => {
-    const row = await imageRow(page, { model: 'Z-Image-Turbo Q6', reason: null, installed: true })
-    assert.equal(row.cells[1], 'Z-Image-Turbo Q6')
+    const row = await imageRow(page, { model: 'FLUX 3 Image Klein Q6', reason: null, installed: true })
+    assert.equal(row.cells[1], 'FLUX 3 Image Klein Q6')
     assert.equal(row.note, null)
   })
 })

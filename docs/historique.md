@@ -14701,3 +14701,49 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
     avancement qui ne recule jamais ; serveur sans reprise ; à-coups jamais abandonnés ; arrêt après les essais sans
     progrès ; 404 jamais réessayé — mord : sans l'en-tête Range, les trois tests de reprise échouent), nouveau
     `test-python-clear.mjs` (arrêt avant effacement, antivirus passager, message clair, autre erreur non réessayée).
+
+- **Étape 577 (v0.101.0), FLUX 3 Image Klein remplace Z-Image-Turbo ; modifier une image ; mode Image façon Gemini
+  (Léo, après un comparatif réel : « on remplace, enlève complètement z image turbo, et met les trucs qu'il faut pour
+  pas avoir de problème, et aussi améliore le design d'image un peu comme Gemini », 3 captures de Gemini)** :
+  - **Comparatif mesuré avant de décider** (sd.cpp compilé ici, processeur, 768 px, deux demandes avec du texte :
+    enseigne « JARIS CAFÉ », affiche « SUMMER NIGHTS 2027 / Paris - 12 July ») : Z-Image-Turbo écrit « NIGHT » et abîme
+    une lettre ; FLUX 3 Image Klein écrit tout juste, rendu photo bien plus réaliste ; MOSS-Image (normal et accéléré)
+    juste aussi mais 4 Go plus lourd. Léo citait GraduallyBench v2 (FLUX 3 Klein 90/100, MOSS 58, Z-Image 38) — chiffres
+    de gradually.ai, non vérifiés ici ; c'est le comparatif réel qui a décidé.
+  - **Sources primaires** : sd.cpp gère FLUX 3 depuis le 16/10/2026 (`docs/models/flux3.md` : 16 étapes, cfg 1, euler,
+    décodeur FLUX.2, lecteur Qwen3-VL 4B, modification par `-r`). Moteur épinglé `master-1221-9e2415c` = EXACTEMENT la
+    version compilée ici pour le comparatif ; zip Windows téléchargé et empreinte recalculée ici. La vidéo partage ce
+    moteur : ses options sont toujours acceptées (`--help` relu), mais **la vidéo n'a pas été relancée sous Windows**.
+    Fichiers : `leejet/flux-3-image-klein-GGUF` (sans barrière, licence de l'original), Q2_K…Q8_0, révision figée ;
+    lecteur `Qwen/Qwen3-VL-4B-Instruct-GGUF` Q4_K_M (Apache 2.0) ; décodeur = celui du dépôt FLUX.2-klein-4B (Apache 2.0,
+    déjà sur le disque des anciens PC klein). Empreintes de Q4_K, du lecteur et du décodeur recalculées ici.
+  - **Licence FLUX Kommunity v1.0** (lue sur Hugging Face, PAS libre comme Apache : gratuite pour l'usage personnel et
+    pour qui gagne moins de 5 M$/an ; Léo prévenu avant de décider). Ce qu'elle demande, tenu dans le code :
+    filtre des contenus illégaux (section 2.b) → `shared/imageSafety.ts`, appelé dans `generateImage` (la seule porte :
+    mode Image, Chat, voix, téléphone), sur la demande tapée ET sa traduction anglaise — patron « mot d'enfant + mot
+    sexuel », jamais un mot seul (« un enfant qui joue au foot », « statue nue de musée » passent) ; déshabiller la
+    personne d'une photo refusé dès qu'une image de départ est jointe ; marque « créée par une IA » (2.b(ii)) → blocs
+    tEXt dans chaque PNG (`markAsAiGenerated`, CRC vérifié contre zlib) ; mention exacte de Black Forest Labs (3.b) →
+    sous le champ du mode Image et sur l'écran d'installation (texte exact au survol, lien vers la licence).
+  - **Z-Image effacé** : ses six niveaux, son décodeur et son lecteur Qwen3 4B (FLUX 3 lit avec Qwen3-VL) sont
+    supprimés à la fin d'une installation réussie de FLUX 3, jamais avant ; le décodeur FLUX.2 n'est plus dans la liste
+    (FLUX 3 s'en sert). Mêmes six niveaux et mêmes seuils de carte qu'avant (fichiers FLUX 3 plus petits que ceux de
+    Z-Image ; RAM mesurée ici au plus fort à 3,7 Go en 768×1024 et 4,6 Go pour une modification, avec `--offload-to-cpu`).
+  - **Modifier une image** (retour de l'étape 478, retirée à l'étape 494) : image ouverte → le champ devient « Décris ta
+    modification… » et l'image part en image de départ ; ou une photo posée par la grande carte, le « + », un collage ou
+    un glisser. Proportions gardées (format le plus proche lu dans l'en-tête PNG/JPEG). Image de départ revérifiée côté
+    main (base64 JPEG/PNG seulement, jamais un chemin), copiée dans un dossier temporaire du système et effacée après.
+    Versions : Annuler/Rétablir entre les modifications successives. **Le Chat ne modifie pas encore une image jointe**
+    (pas demandé ; proposé à Léo).
+  - **Design façon Gemini** (forme de Gemini, couleurs de Jaris) : grande carte « Commence avec une idée ou une photo »
+    (lueur aux couleurs de l'orbe), bouton « Format » (1:1, 3:4, 4:3, 9:16, 16:9, ~1 Mpx, côtés multiples de 16) ;
+    attente dans une carte aux proportions de l'image à venir, trame de points qui ondule (arrêtée par
+    `prefers-reduced-motion`) ; image ouverte avec Retour, versions, Enregistrer, Dossier. Captures montrées à Léo avant
+    l'envoi (« oui »).
+  - 24 nouveaux textes (24 langues) ; `image.empty.title` retiré (plus affiché). Tests : test-image-generation.mjs (vraie
+    sortie de sd-cli FLUX 3, 16 étapes ; format → taille ; `-r` temporaire effacé, proportions gardées ; image de départ
+    piégée refusée avant lancement ; filtre (même traduit) ; marque IA ; mention exacte ; effacement de Z-Image) et
+    test-image-panel-ui.mjs (carte, format gardé, photo jointe, modifier + versions, échec qui rend tout, licence avant
+    téléchargement, 760 et 1280 px). Vérifié en usage réel ici (processeur, vraie commande de Jaris) : dessin, portrait 768×1024, et modification de
+    l'enseigne « JARIS CAFÉ » → « LEO CAFÉ » sous la neige, réussie du premier coup ;
+    PAS vérifié : Windows, carte graphique (Vulkan), vitesse réelle.

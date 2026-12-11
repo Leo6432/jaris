@@ -48,7 +48,7 @@ Répondre honnêtement ; points propres à Jaris :
 >
 > - Vocal, Chat avec plusieurs conversations, et accès depuis ton téléphone.
 > - Code : crée une application à partir d'une phrase, ou travaille sur un dépôt GitHub.
-> - Image (Z-Image-Turbo) et vidéo (FastWan 2.2), créées sur ton PC.
+> - Image (FLUX 3 Image Klein : créer et modifier une image) et vidéo (FastWan 2.2), créées sur ton PC.
 > - Jaris choisit les meilleurs modèles pour ta machine, d'après leurs notes publiques et leur vitesse.
 > - 24 langues.
 >

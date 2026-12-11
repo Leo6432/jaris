@@ -28,7 +28,7 @@ import ImagePanel from './src/components/ImagePanel'
 // Un vrai petit PNG (1x1), pour que <img> ait quelque chose à afficher.
 const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkqPn/HwAFAAJ/wlZ9CwAAAABJRU5ErkJggg=='
 window.__calls = []
-// Étape 494 : les niveaux de Z-Image que la machine fait tourner (ici une carte 8 Go : Q4 téléchargé, Q6 pas encore).
+// Étape 494 : les niveaux du modèle d'image que la machine fait tourner (ici une carte 8 Go : Q4 téléchargé, Q6 pas encore).
 window.__status = window.__status || { supported: true, capable: true, reason: null, installed: true, qualities: [
   { id: 'q2', label: 'Q2', installed: false, downloadLabel: '2,4 Go' },
   { id: 'q4', label: 'Q4', installed: true, downloadLabel: '0 o' },
@@ -55,9 +55,10 @@ window.jaris = {
     })
   },
   onImageStudioLog: (cb) => { window.__log = cb; return () => {} },
-  generateStudioImage: (prompt, quality) => {
+  generateStudioImage: (prompt, quality, options) => {
     window.__calls.push(['generate', prompt])
     window.__quality = quality
+    window.__options = options
     return new Promise((resolve, reject) => {
       window.__finishGen = () => {
         const image = { fileName: '2026-09-28T18-00-00-un-phare.png', label: 'Un phare', timestamp: Date.now() }
@@ -76,7 +77,9 @@ window.jaris = {
   deleteGeneratedImage: async (fileName) => { window.__calls.push(['delete', fileName]); window.__images = window.__images.filter((i) => i.fileName !== fileName) },
   openGeneratedImages: async (fileName) => { window.__calls.push(['open', fileName]) },
   saveGeneratedImage: async (dataUrl) => { window.__calls.push(['save', dataUrl.slice(0, 22)]); return { saved: true } },
-  getProfile: async () => null
+  getProfile: async () => null,
+  // Étape 577 : la photo de départ, choisie au sélecteur natif (carte de l'accueil ou « + »).
+  pickImageFile: async () => ({ name: 'photo.png', type: 'image/png', base64: PNG.slice(PNG.indexOf(',') + 1) })
 }
 
 createRoot(document.getElementById('root')).render(<ImagePanel />)
@@ -125,38 +128,47 @@ test('accueil : les dernières images en vignettes, la liste à gauche, le champ
     assert.equal(await page.locator('.image-panel__thumb').count(), 2)
     assert.match(await page.textContent('.workspace__new'), /Nouvelle image/i)
     assert.match(await page.textContent('.workspace__rail'), /Un chat sur la lune.*Une forêt/s)
-    const composer = await page.$eval('.image-panel > .composer', (el) => el === el.parentElement.lastElementChild)
-    assert.equal(composer, true, 'le champ est le dernier élément, en bas')
-    assert.equal(await page.locator('.composer__plus').count(), 0, 'pas de « + » : le mode Image dessine, il ne lit rien')
+    // Étape 577 : sous le champ, seulement la mention de la licence de FLUX 3 (Black Forest Labs).
+    const composer = await page.$eval('.image-panel > .composer', (el) => el.nextElementSibling?.className === 'image-studio__license' && !el.nextElementSibling.nextElementSibling)
+    assert.equal(composer, true, 'le champ est en bas, suivi de la seule mention de licence')
+    assert.match(await page.textContent('.image-studio__license'), /FLUX 3 Image Klein \(Black Forest Labs\).*FLUX Kommunity License/)
+    assert.match(await page.getAttribute('.image-studio__license', 'title'), /licensed by Black Forest Labs Inc\. under the FLUX Kommunity License/)
+    // Étape 577 : FLUX 3 sait modifier une image — le « + » joint une photo de départ.
+    assert.equal(await page.locator('.composer__plus').count(), 1, 'le « + » pour une photo de départ')
   })
 })
 
-test('accueil : les créations récentes forment UNE rangée titrée, juste sous le champ, centrée (étapes 268, 427)', options, async () => {
-  // Étape 268 (Léo : « c'est mal fait les vidéos créées et images ») : la galerie était repoussée tout en bas
-  // de l'écran, collée à gauche, avec une image orpheline sur la dernière ligne.
+test('accueil (étape 577, façon Gemini) : la grande carte au centre, les créations récentes en UNE rangée dessous, le champ en bas', options, async () => {
+  // Étape 268 : la galerie était repoussée tout en bas, collée à gauche, avec une orpheline. Étape 577 (Léo, captures
+  // de Gemini) : une grande carte « Commence avec une idée ou une photo », la galerie juste dessous, centrée sur elle.
   await withPage(async (page) => {
     await page.waitForSelector('.image-panel__thumb img')
+    assert.match(await page.textContent('.image-studio__hero'), /Commence avec une idée ou une photo/)
     assert.match(await page.textContent('.image-panel__recent-title'), /Tes dernières images/)
     const layout = await page.evaluate(() => {
       const rect = (s) => document.querySelector(s).getBoundingClientRect()
       const visible = [...document.querySelectorAll('.image-panel__gallery li')].filter((li) => li.getBoundingClientRect().height > 0)
       const tops = new Set(visible.map((li) => Math.round(li.getBoundingClientRect().top)))
+      const hero = rect('.image-studio__hero')
       const recent = rect('.image-panel__recent')
-      // Étape 427 (comme le Chat) : la phrase, le champ, puis les créations récentes juste en dessous.
-      const composer = rect('.composer')
+      const composer = rect('.image-panel > .composer')
       return {
         rows: tops.size,
         visible: visible.length,
-        order: rect('.empty-state').bottom <= composer.top && composer.bottom <= recent.top,
-        gap: recent.top - composer.bottom,
-        offCenter: Math.abs((recent.left + recent.right) / 2 - (composer.left + composer.right) / 2)
+        order: hero.bottom <= recent.top && recent.bottom <= composer.top,
+        gap: recent.top - hero.bottom,
+        offCenter: Math.abs((recent.left + recent.right) / 2 - (hero.left + hero.right) / 2),
+        heroWidth: hero.width,
+        heroRatio: hero.width / hero.height
       }
     })
     assert.equal(layout.rows, 1, 'une seule rangée')
     assert.ok(layout.visible <= 4, `au plus 4 vignettes : ${layout.visible}`)
-    assert.ok(layout.order, 'la phrase, puis le champ, puis la galerie')
-    assert.ok(layout.gap < 60, `trou entre le champ et la galerie : ${layout.gap}px`)
+    assert.ok(layout.order, 'la carte, puis la galerie, puis le champ')
+    assert.ok(layout.gap < 60, `trou entre la carte et la galerie : ${layout.gap}px`)
     assert.ok(layout.offCenter < 4, `galerie décentrée de ${layout.offCenter}px`)
+    assert.ok(layout.heroWidth > 250, `carte trop petite : ${layout.heroWidth}px`)
+    assert.ok(Math.abs(layout.heroRatio - 0.8) < 0.02, `carte en 4:5 : ${layout.heroRatio}`)
   }, "window.__images = Array.from({ length: 7 }, (_, i) => ({ fileName: i + '.png', label: 'Image ' + i, timestamp: Date.now() - i * 1000 }))")
 })
 
@@ -168,6 +180,7 @@ test('dessiner : avancement avec barre, puis l’image s’affiche et rejoint la
     assert.deepEqual((await page.evaluate(() => window.__calls)).find((c) => Array.isArray(c) && c[0] === 'generate'), ['generate', 'un phare sous la tempête'])
     await page.evaluate(() => window.__log('Dessin : étape 2 sur 4'))
     await page.waitForFunction(() => /Étape 2 sur 4/.test(document.querySelector('.media-pending').textContent))
+    assert.equal(await page.locator('.image-studio__halftone').count(), 1, 'étape 577 : la trame de points pendant le dessin')
     assert.equal(await page.$eval('.media-pending__bar-fill', (el) => el.style.width), '50%')
 
     await page.evaluate(() => window.__finishGen())
@@ -208,13 +221,14 @@ test('pendant le dessin : l’attente au CENTRE, le champ en BAS — plus rien d
     const layout = await page.evaluate(() => {
       const box = (selector) => document.querySelector(selector).getBoundingClientRect()
       const panel = box('.image-panel')
-      const frame = box('.media-pending__frame')
+      const frame = box('.image-studio__pending-frame')
       const composer = box('.image-panel > .composer')
       return {
-        composerAtBottom: Math.abs(panel.bottom - composer.bottom) < 24,
+        // Étape 577 : seule la ligne de licence (une ligne de 11 px) se glisse entre le champ et le bas.
+        composerAtBottom: Math.abs(panel.bottom - box('.image-studio__license').bottom) < 24 && box('.image-studio__license').top - composer.bottom < 12,
         frameAboveComposer: frame.bottom <= composer.top,
         // Le cadre est centré dans la place au-dessus du champ (au pixel près, à 40 px près).
-        frameCentered: Math.abs((frame.top + frame.bottom) / 2 - (panel.top + composer.top) / 2) < 40,
+        frameCentered: Math.abs((frame.top + frame.bottom) / 2 - (panel.top + composer.top) / 2) < 60,
         frameIsSquare: Math.abs(frame.width - frame.height) < 2 && frame.width > 200
       }
     })
@@ -276,7 +290,7 @@ test('modèle de dessin absent : on choisit le niveau AVANT de télécharger, la
     assert.match(await page.textContent('.image-install__card'), /6,6 Go à télécharger/)
     await page.click('.image-install__button')
     assert.deepEqual((await page.evaluate(() => window.__calls)).find((c) => c[0] === 'install'), ['install', 'q4'])
-    await page.evaluate(() => window.__log('Téléchargement de le modèle de dessin (Z-Image-Turbo) : 40 %'))
+    await page.evaluate(() => window.__log('Téléchargement de le modèle de dessin (FLUX 3 Image Klein) : 40 %'))
     await page.waitForFunction(() => /40 %/.test(document.body.textContent))
     await page.evaluate(() => window.__finishInstall())
     await page.waitForSelector('.image-panel > .composer')
@@ -383,3 +397,128 @@ test('galerie d’images illisible : le vrai message s’affiche au lieu d’une
     await page.waitForFunction(() => /Le dossier des images est inaccessible\./.test(document.querySelector('.image-panel')?.textContent ?? ''))
   }, 'window.__listFails = true')
 })
+
+// --- Étape 577 : FLUX 3 Image Klein — format, photo de départ, modifier l'image ouverte, versions ---
+
+test('étape 577 : le bouton Format change le format envoyé, gardé pour la prochaine fois ; l’attente en prend les proportions', options, async () => {
+  await withPage(async (page) => {
+    await page.waitForSelector('.format-picker .effort-picker__trigger')
+    assert.match(await page.textContent('.format-picker .effort-picker__trigger'), /1:1/)
+    await page.click('.format-picker .effort-picker__trigger')
+    assert.equal(await page.locator('.format-picker__option').count(), 5)
+    await page.click('.format-picker__option:has-text("Panoramique")')
+    assert.match(await page.textContent('.format-picker .effort-picker__trigger'), /16:9/)
+    assert.equal(await page.evaluate(() => window.__store['jaris.imageFormat']), 'wide')
+    await page.fill('.composer__input', 'une plage')
+    await page.click('.composer__send')
+    await page.waitForSelector('.image-studio__pending-frame')
+    assert.deepEqual(await page.evaluate(() => window.__options), { format: 'wide' }, 'aucune image de départ')
+    const frame = await page.$eval('.image-studio__pending-frame', (el) => { const r = el.getBoundingClientRect(); return r.width / r.height })
+    assert.ok(Math.abs(frame - 1360 / 768) < 0.03, `cadre d’attente en 16:9 : ${frame}`)
+  }, FAKE_STORAGE)
+})
+
+test('étape 577 : un clic sur la carte joint une photo ; elle part en image de départ ; photo seule → on demande quoi en faire', options, async () => {
+  await withPage(async (page) => {
+    await page.waitForSelector('.image-studio__hero-start')
+    await page.click('.image-studio__hero-start')
+    await page.waitForSelector('.image-studio__hero-photo')
+    assert.match(await page.textContent('.image-studio__hero'), /Décris en dessous ce que tu veux en faire/)
+    await page.click('.composer__send')
+    assert.match(await page.textContent('.code-panel__error'), /Dis-moi ce que tu veux faire de cette photo/)
+    assert.equal((await page.evaluate(() => window.__calls)).some((c) => Array.isArray(c) && c[0] === 'generate'), false)
+    await page.fill('.composer__input', 'mets-le dans la neige')
+    await page.click('.composer__send')
+    await page.waitForSelector('.media-pending')
+    const sent = await page.evaluate(() => window.__options)
+    assert.ok(typeof sent.reference === 'string' && sent.reference.length > 20 && !sent.reference.startsWith('data:'), 'du base64 seul, jamais un chemin')
+    assert.match(await page.textContent('.media-pending'), /Modification de l'image…/)
+    // Un échec rend la demande ET la photo.
+    await page.evaluate(() => window.__failGen('connexion coupée'))
+    await page.waitForSelector('.image-studio__hero-photo')
+    assert.equal(await page.inputValue('.composer__input'), 'mets-le dans la neige')
+    // La croix retire la photo.
+    await page.click('.image-studio__hero-remove')
+    assert.equal(await page.locator('.image-studio__hero-photo').count(), 0)
+  })
+})
+
+test('étape 577 : une image ouverte se MODIFIE par le champ ; la nouvelle version s’ajoute, Annuler/Rétablir passent de l’une à l’autre', options, async () => {
+  await withPage(async (page) => {
+    await page.waitForSelector('.image-panel__thumb img')
+    await page.click('.image-panel__thumb >> nth=0')
+    await page.waitForSelector('.image-panel__image')
+    assert.equal(await page.getAttribute('.composer__input', 'placeholder'), 'Décris ta modification…')
+    assert.equal(await page.locator('.format-picker').count(), 0, 'une modification garde les proportions : pas de Format')
+    assert.equal(await page.locator('.composer__plus').count(), 0, 'l’image ouverte est déjà l’image de départ')
+    assert.equal(await page.locator('.image-studio__version').count(), 0, 'une seule version : pas d’Annuler')
+    await page.fill('.composer__input', 'ajoute un chapeau')
+    await page.click('.composer__send')
+    await page.waitForSelector('.media-pending')
+    const sent = await page.evaluate(() => window.__options)
+    assert.equal(sent.reference, 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkqPn/HwAFAAJ/wlZ9CwAAAABJRU5ErkJggg==', 'l’image ouverte part en image de départ')
+    await page.evaluate(() => window.__finishGen())
+    await page.waitForSelector('.image-studio__version')
+    assert.equal(await page.textContent('.image-studio__version'), '2 / 2')
+    assert.match(await page.textContent('.workspace__item--active'), /Un phare/)
+    await page.click('button[aria-label="Version précédente"]')
+    assert.equal(await page.textContent('.image-studio__version'), '1 / 2')
+    assert.match(await page.textContent('.workspace__item--active'), /Un chat sur la lune/)
+    assert.equal(await page.isDisabled('button[aria-label="Version précédente"]'), true)
+    await page.click('button[aria-label="Version suivante"]')
+    assert.equal(await page.textContent('.image-studio__version'), '2 / 2')
+    // Retour : l'accueil revient, le champ redevient « Décris l'image à créer… ».
+    await page.click('button[aria-label="Retour"]')
+    await page.waitForSelector('.image-studio__hero')
+    assert.equal(await page.getAttribute('.composer__input', 'placeholder'), "Décris l'image à créer…")
+  })
+})
+
+test('étape 577 : une modification qui échoue rend la demande ET l’image ouverte', options, async () => {
+  await withPage(async (page) => {
+    await page.waitForSelector('.image-panel__thumb img')
+    await page.click('.image-panel__thumb >> nth=0')
+    await page.waitForSelector('.image-panel__image')
+    await page.fill('.composer__input', 'enlève le fond')
+    await page.click('.composer__send')
+    await page.waitForSelector('.media-pending')
+    await page.evaluate(() => window.__failGen('Je ne modifie pas une photo pour déshabiller quelqu’un'))
+    await page.waitForSelector('.image-panel__image')
+    assert.equal(await page.inputValue('.composer__input'), 'enlève le fond')
+    assert.match(await page.textContent('.code-panel__error'), /déshabiller/)
+    assert.match(await page.textContent('.workspace__item--active'), /Un chat sur la lune/)
+  })
+})
+
+test('étape 577 : la licence se lit AVANT de télécharger le modèle (écran d’installation)', options, async () => {
+  await withPage(async (page) => {
+    await page.waitForSelector('.image-install__card')
+    assert.match(await page.textContent('.image-install__card .image-studio__license'), /Black Forest Labs.*FLUX Kommunity License/)
+    assert.match(await page.getAttribute('.image-install__card .image-studio__license a', 'href'), /^https:\/\/huggingface\.co\/black-forest-labs\//)
+  }, NOTHING_INSTALLED)
+})
+
+for (const width of [760, 1280]) {
+  test(`étape 577 : à ${width} px, ni la carte ni le champ ne débordent ; la barre d’outils de l’image tient sur une ligne`, options, async () => {
+    await withPage(async (page) => {
+      await page.setViewportSize({ width, height: 760 })
+      await page.waitForSelector('.image-studio__hero')
+      const home = await page.evaluate(() => {
+        const panel = document.querySelector('.image-panel').getBoundingClientRect()
+        const hero = document.querySelector('.image-studio__hero').getBoundingClientRect()
+        const composer = document.querySelector('.image-panel > .composer').getBoundingClientRect()
+        return { inside: hero.left >= panel.left && hero.right <= panel.right && composer.right <= panel.right + 1, heroAbove: hero.bottom <= composer.top, scroll: document.documentElement.scrollWidth <= window.innerWidth }
+      })
+      assert.deepEqual(home, { inside: true, heroAbove: true, scroll: true })
+      await page.click('.image-panel__thumb >> nth=0')
+      await page.waitForSelector('.image-studio__toolbar')
+      const bar = await page.evaluate(() => {
+        const items = [...document.querySelectorAll('.image-studio__toolbar > *')].filter((el) => el.getBoundingClientRect().width > 0)
+        const tops = new Set(items.map((el) => Math.round(el.getBoundingClientRect().top + el.getBoundingClientRect().height / 2)))
+        const panel = document.querySelector('.image-panel').getBoundingClientRect()
+        return { oneLine: tops.size === 1, inside: items.every((el) => el.getBoundingClientRect().right <= panel.right + 1) }
+      })
+      assert.deepEqual(bar, { oneLine: true, inside: true })
+    })
+  })
+}

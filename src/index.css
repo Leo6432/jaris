@@ -13968,3 +13968,373 @@ input.reply-ui__field-input {
   font-size: 14px;
   color: var(--hud-text-dim);
 }
+
+/* ============================================================================
+   Étape 577 — Mode Image façon Gemini (Léo : « améliore le design d'image un peu comme Gemini »). La FORME vient de
+   Gemini (grande carte centrale, attente en trame de points, barre d'outils de l'image ouverte) ; les COULEURS restent
+   celles de Jaris : les surfaces du thème et, pour la lueur, les deux couleurs de l'orbe (#33e6c8, #4dffa6).
+   ============================================================================ */
+.image-studio {
+  --studio-teal-rgb: 51, 230, 200;
+  --studio-green-rgb: 77, 255, 166;
+}
+
+.image-studio__home {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+  padding: 24px 16px 12px;
+  overflow-y: auto;
+}
+
+.image-studio__hero {
+  position: relative;
+  flex: 0 0 auto;
+  width: min(100%, 400px, calc(min(52vh, 500px) * 0.8));
+  aspect-ratio: 4 / 5;
+  border: 1px solid var(--hud-line);
+  border-radius: 28px;
+  background:
+    radial-gradient(120% 90% at 18% 0%, rgba(var(--studio-teal-rgb), 0.16), transparent 60%),
+    radial-gradient(110% 80% at 100% 100%, rgba(var(--studio-green-rgb), 0.1), transparent 55%),
+    var(--hud-panel);
+  overflow: hidden;
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    transform 0.2s ease;
+}
+
+/* Une trame très fine sur la carte : le rappel des points de l'attente, presque invisible. */
+.image-studio__hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(circle, rgba(var(--jv-ink-rgb), 0.07) 1px, transparent 1.4px);
+  background-size: 10px 10px;
+  mask-image: linear-gradient(160deg, #000 0%, transparent 70%);
+  pointer-events: none;
+}
+
+.image-studio__hero:hover,
+.image-studio__hero--drag {
+  border-color: rgba(var(--studio-teal-rgb), 0.45);
+  box-shadow: 0 0 0 4px rgba(var(--studio-teal-rgb), 0.08);
+}
+
+.image-studio__hero--drag {
+  transform: scale(1.01);
+}
+
+.image-studio__hero-start {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px;
+  font-family: var(--hud-font-body);
+  color: var(--hud-text);
+  text-align: center;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.image-studio__hero-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  margin-bottom: 6px;
+  border-radius: 50%;
+  color: var(--hud-text);
+  background: rgba(var(--jv-ink-rgb), 0.08);
+}
+
+.image-studio__hero-title {
+  max-width: 280px;
+  font-family: var(--hud-font-display);
+  font-size: 21px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.image-studio__hero-sub {
+  max-width: 260px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--hud-text-dim);
+}
+
+.image-studio__hero--photo {
+  background: var(--hud-panel);
+}
+
+.image-studio__hero-photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.image-studio__hero-remove {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: var(--jv-on-media);
+  background: rgba(0, 0, 0, 0.55);
+  cursor: pointer;
+}
+
+.image-studio__hero-remove:hover {
+  background: rgba(0, 0, 0, 0.75);
+}
+
+.image-studio__hero-caption {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  margin: 0;
+  padding: 28px 16px 14px;
+  font-size: 13px;
+  text-align: center;
+  color: var(--jv-on-media);
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.7));
+}
+
+.image-studio__recent {
+  max-width: 560px;
+}
+
+/* --- Image ouverte : barre d'outils au-dessus (Retour à gauche ; versions, Enregistrer, Dossier à droite). --- */
+.image-studio__toolbar {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.image-studio__toolbar-gap {
+  flex: 1;
+}
+
+.image-studio__toolbar .image-studio__tool {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: var(--hud-text);
+  background: transparent;
+  cursor: pointer;
+}
+
+.image-studio__toolbar .image-studio__tool:not(:disabled):hover {
+  background: var(--jv-hover-strong);
+}
+
+.image-studio__toolbar .image-studio__tool:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.image-studio__version {
+  font-size: 12px;
+  color: var(--hud-text-faint);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.image-studio__text-tool {
+  white-space: nowrap;
+}
+
+/* La figure n'a plus de rangée d'actions au-dessus d'elle : l'image prend toute la hauteur de la scène. */
+.image-studio .image-panel__image[style*='--media-ratio'] {
+  width: min(100cqw, calc(100cqh * var(--media-ratio)));
+}
+
+/* --- L'attente : une carte aux proportions de l'image à venir, couverte de points qui ondulent. --- */
+.image-studio__pending {
+  gap: 12px;
+}
+
+.image-studio__pending-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--hud-text);
+}
+
+.image-studio__pending-dots {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgb(var(--studio-teal-rgb));
+  box-shadow: 0 0 10px rgba(var(--studio-teal-rgb), 0.8);
+  animation: studio-pulse 1.4s ease-in-out infinite;
+}
+
+.image-studio__pending-frame {
+  position: relative;
+  flex: 0 1 auto;
+  width: min(100%, calc(min(52vh, 480px) * var(--pending-ratio, 1)));
+  aspect-ratio: var(--pending-ratio, 1);
+  min-height: 0;
+  border-radius: 24px;
+  background: var(--hud-panel);
+  overflow: hidden;
+}
+
+/* Deux couches de la même trame : une fixe, très pâle ; une colorée (orbe) dont la lueur se déplace lentement. */
+.image-studio__halftone,
+.image-studio__halftone::before {
+  position: absolute;
+  inset: 0;
+  mask-image: radial-gradient(circle, #000 1.5px, transparent 2px);
+  mask-size: 9px 9px;
+  -webkit-mask-image: radial-gradient(circle, #000 1.5px, transparent 2px);
+  -webkit-mask-size: 9px 9px;
+}
+
+.image-studio__halftone {
+  background: rgba(var(--jv-ink-rgb), 0.1);
+}
+
+.image-studio__halftone::before {
+  content: '';
+  background:
+    radial-gradient(40% 45% at 30% 30%, rgba(var(--studio-teal-rgb), 0.95), transparent 70%),
+    radial-gradient(35% 40% at 70% 70%, rgba(var(--studio-green-rgb), 0.75), transparent 70%);
+  background-size: 200% 200%;
+  animation: studio-halftone 6s ease-in-out infinite alternate;
+}
+
+.image-studio__pending-frame .media-pending__bar {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 14px;
+}
+
+.image-studio__pending .media-pending__prompt {
+  margin-top: 2px;
+}
+
+.image-studio__pending-meta {
+  margin: 0;
+  font-size: 12px;
+  color: var(--hud-text-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes studio-halftone {
+  0% {
+    background-position: 0% 0%;
+  }
+  50% {
+    background-position: 100% 30%;
+  }
+  100% {
+    background-position: 40% 100%;
+  }
+}
+
+@keyframes studio-pulse {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .image-studio__halftone::before,
+  .image-studio__pending-dots {
+    animation: none;
+  }
+}
+
+/* --- Format : le petit rectangle et le rapport dans le menu. --- */
+.format-shape {
+  flex: none;
+}
+
+.format-picker__panel {
+  min-width: 220px;
+}
+
+.format-picker__label {
+  flex: 1;
+}
+
+.format-picker__ratio {
+  font-size: 11px;
+  color: var(--hud-text-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.format-picker__option {
+  border-radius: 8px;
+}
+
+.format-picker__option:hover,
+.format-picker__option--active {
+  background: var(--jv-hover);
+}
+
+.format-picker__option--active .format-picker__label {
+  font-weight: 600;
+}
+
+/* --- La mention de la licence (FLUX Kommunity), sous le champ. --- */
+.image-studio__license {
+  margin: 6px 0 0;
+  padding: 0 16px;
+  font-size: 11px;
+  line-height: 1.4;
+  text-align: center;
+  color: var(--hud-text-faint);
+}
+
+.image-studio__license a {
+  color: inherit;
+  text-decoration: underline;
+}
+
+.image-install__card .image-studio__license {
+  margin-top: 12px;
+  padding: 0;
+}

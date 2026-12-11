@@ -324,9 +324,9 @@ const IMAGE_PICKED = { flash: 'a', medium: 'b', large: 'c', visionModel: 'v', co
 test('machine assez puissante : le modèle d’image est installé avec les autres, et annoncé dans le résultat', async () => {
   const t = setup(IMAGE_PICKED, null)
   const result = await t.run()
-  // Étape 494 : le meilleur niveau de Z-Image que la machine fait tourner.
+  // Étape 494 : le meilleur niveau du modèle d'image que la machine fait tourner.
   assert.equal(t.imageInstalls.length, 1)
-  assert.equal(result.image.model, `Z-Image-Turbo ${t.imageInstalls[0].toUpperCase()}`)
+  assert.equal(result.image.model, `FLUX 3 Image Klein ${t.imageInstalls[0].toUpperCase()}`)
   assert.equal(result.image.installed, true)
 })
 
