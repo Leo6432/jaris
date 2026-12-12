@@ -206,6 +206,8 @@
   "changelog.title": "Novosti",
   "changelog.version": "Različica {version}",
   "changelog.latest": "Novo",
+  "changelog.v01012.title": "Popravek: risanje FLUX 3 se ne sesuje več",
+  "changelog.v01012.memory": "Model za risanje gre zdaj neposredno v grafično kartico, namesto v posebni pomnilnik, zaradi katerega se je pogon na nekaterih računalnikih sesul.",
   "changelog.v01011.title": "Zanesljivejše risanje FLUX 3",
   "changelog.v01011.retry": "Če se pogon za slike nenadoma ustavi, Jaris sliko enkrat ponovi v previdnem načinu, sporočilo pa pove, kateri model je tekel.",
   "changelog.v01010.title": "Nov model za slike: FLUX 3",

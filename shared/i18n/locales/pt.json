@@ -204,6 +204,8 @@
   "changelog.title": "Novidades",
   "changelog.version": "Versão {version}",
   "changelog.latest": "Novo",
+  "changelog.v01012.title": "Correção: o desenho com FLUX 3 não trava mais",
+  "changelog.v01012.memory": "O modelo de desenho agora vai direto para a placa de vídeo, em vez de uma memória especial que travava o motor em alguns PCs.",
   "changelog.v01011.title": "Desenho com FLUX 3 mais robusto",
   "changelog.v01011.retry": "Se o motor de imagens parar de repente, o Jaris refaz a imagem uma vez em modo cuidadoso, e a mensagem diz qual modelo estava em uso.",
   "changelog.v01010.title": "Novo modelo de imagem: FLUX 3",

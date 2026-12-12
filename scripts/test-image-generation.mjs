@@ -249,9 +249,11 @@ test('la description passe en UN argument (jamais un shell), avec la commande do
   assert.equal(options.shell, undefined, 'aucun shell')
   assert.equal(options.windowsHide, true)
   assert.equal(args[args.indexOf('-p') + 1], piege, 'texte intact, en un seul argument')
-  for (const flag of ['--diffusion-model', '--vae', '--llm', '--offload-to-cpu', '--diffusion-fa', '--vae-tiling']) {
+  for (const flag of ['--diffusion-model', '--vae', '--llm', '--diffusion-fa', '--vae-tiling']) {
     assert.ok(args.includes(flag), `${flag} manquant`)
   }
+  // Étape 579 : `--offload-to-cpu` rangeait tout le dessinateur dans un tampon Vulkan_Host (arrêt brutal chez Léo).
+  assert.ok(!args.includes('--offload-to-cpu'), 'plus de --offload-to-cpu pour le dessin')
   assert.equal(args[args.indexOf('--cfg-scale') + 1], '1.0')
   assert.equal(args[args.indexOf('--steps') + 1], '16')
   assert.equal(args[args.indexOf('--sampling-method') + 1], 'euler')

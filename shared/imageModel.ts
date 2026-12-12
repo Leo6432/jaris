@@ -9,7 +9,7 @@ import { formatDecimal, t } from './i18n'
  * une compression du dessinateur publiée par l'auteur de stable-diffusion.cpp (leejet/flux-3-image-klein-GGUF) ; le
  * lecteur de description (Qwen3-VL 4B) et le décodeur (celui de FLUX.2) sont les mêmes pour tous.
  *
- * Seuils de carte graphique : avec `--offload-to-cpu`, seul le dessinateur monte sur la carte pendant le dessin ; le
+ * Seuils de carte graphique : le dessinateur est sur la carte pendant le dessin (étape 579 : plus de `--offload-to-cpu`) ; le
  * lecteur travaille sur le processeur (`te=cpu`). Carte = fichier + calcul MESURÉ ici (sd.cpp épinglé, 1024 px, voir
  * IMAGE_COMPUTE_GB) + ~0,3 Go pour Vulkan + ~0,5 Go que Windows occupe déjà. RAM : tous les poids y restent ; 16 Go
  * pour tous les niveaux (mesure : voir docs/historique.md, étape 577).

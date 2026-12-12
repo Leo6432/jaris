@@ -205,6 +205,8 @@
   "changelog.title": "Novinky",
   "changelog.version": "Verze {version}",
   "changelog.latest": "Nové",
+  "changelog.v01012.title": "Oprava: kreslení FLUX 3 už nepadá",
+  "changelog.v01012.memory": "Model kreslení teď jde přímo do grafické karty místo do zvláštní paměti, kvůli které engine na některých PC padal.",
   "changelog.v01011.title": "Spolehlivější kreslení FLUX 3",
   "changelog.v01011.retry": "Když se obrázkový engine náhle zastaví, Jaris obrázek jednou zopakuje v opatrném režimu a zpráva řekne, který model běžel.",
   "changelog.v01010.title": "Nový model obrázků: FLUX 3",

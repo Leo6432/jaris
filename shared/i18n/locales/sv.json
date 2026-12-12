@@ -204,6 +204,8 @@
   "changelog.title": "Nyheter",
   "changelog.version": "Version {version}",
   "changelog.latest": "Nytt",
+  "changelog.v01012.title": "Rättning: FLUX 3-ritning kraschar inte längre",
+  "changelog.v01012.memory": "Ritmodellen går nu direkt till grafikkortet i stället för ett särskilt minne som fick motorn att krascha på vissa datorer.",
   "changelog.v01011.title": "Stabilare ritning med FLUX 3",
   "changelog.v01011.retry": "Om bildmotorn stannar tvärt ritar Jaris om bilden en gång i försiktigt läge, och meddelandet säger vilken modell som användes.",
   "changelog.v01010.title": "Ny bildmodell: FLUX 3",

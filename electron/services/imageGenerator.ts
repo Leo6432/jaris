@@ -274,9 +274,15 @@ export function buildSdArgs({ models, prompt, output, seed, format = 'square', d
     '-W', String(size.width),
     '-H', String(size.height),
     '-s', String(seed),
-    // Poids en RAM, montés sur la carte graphique au moment où ils servent : c'est ce qui fait tenir le
-    // dessin sur une carte 8 Go. Décodage par tuiles pour la même raison (1024 px d'un coup déborderait).
-    '--offload-to-cpu',
+    // Étape 579 (Léo, 0.101.1 : 0xC0000409 juste après « Il venait de charger : … flux3-image-klein-Q6_K.gguf », même
+    // au second essai prudent) : PLUS de `--offload-to-cpu`. Relu dans le code de ce moteur (common.cpp
+    // prepare_backend_assignments, weights/residency.cpp params_buffer_type_for) : il range alors TOUT le dessinateur
+    // dans un tampon « Vulkan_Host » (mémoire épinglée, 4,9 Go en Q6) — le code lui-même l'évite sur AMD (« can exhaust
+    // AMD's GTT ») et note que ces tampons appartiennent à la PREMIÈRE carte (piège sur un PC à deux cartes). L'ancien
+    // moteur (master-920, qui dessinait chez Léo) ne le faisait pas. Sans l'option : dessinateur directement sur la
+    // carte, lecteur en RAM, aucun tampon Vulkan_Host (vérifié ici sur Vulkan, `-v`) ; le placement automatique du
+    // moteur (--auto-fit) gère une carte trop juste. Les seuils de carte comptaient déjà le dessinateur entier sur la
+    // carte pendant le dessin. Décodage par tuiles (1024 px d'un coup déborderait).
     '--diffusion-fa',
     '--vae-tiling',
     // Étape 343 (Léo, « fait un chat » : arrêt brutal 0xC0000409 juste après « loading tensors completed ») :

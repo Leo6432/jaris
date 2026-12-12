@@ -14767,3 +14767,16 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
     Retenu pour la suite seulement s'il réussit, comme avant.
   - Tests (mordent) : message nommant le modèle même après 40 lignes de barres, journal complet écrit, rapport sans la
     demande et sans les barres, aucun rapport sur un arrêt demandé, second essai avec les réglages prudents.
+
+- **Étape 579 (v0.101.2), FLUX 3 plante toujours chez Léo, nommé cette fois : « Il venait de charger : le modèle de
+  dessin (FLUX 3 Image Klein) — flux3-image-klein-Q6_K.gguf », second essai prudent compris** (le message de l'étape
+  578 a servi). Le plantage tombe donc au moment où le dessinateur part vers la carte. Relu dans le code du moteur
+  épinglé : `--offload-to-cpu` devient `--params-backend *=cpu` (`prepare_backend_assignments`), et
+  `params_buffer_type_for` (weights/residency.cpp) range alors les poids dans le tampon hôte de la carte Vulkan
+  (« Vulkan_Host », mémoire épinglée : 4,9 Go en Q6) — le code l'évite lui-même sur AMD (« can exhaust AMD's GTT ») et
+  note que ces tampons appartiennent à la PREMIÈRE carte Vulkan (ggml_extend_backend.cpp), piège sur un PC à deux
+  cartes. L'ancien moteur (master-920, qui dessinait chez Léo) n'avait pas ce chemin. `--offload-to-cpu` retiré du
+  dessin : vérifié ici sur Vulkan (`-v`) — aucun tampon Vulkan_Host, dessinateur sur la carte, lecteur en RAM, image
+  produite (dessin et modification). Les seuils de carte comptaient déjà le dessinateur entier sur la carte.
+  **Pas vérifié sur la carte de Léo** (lavapipe ne plantait pas AVEC l'option non plus). La vidéo garde
+  `--offload-to-cpu` (ses seuils en dépendent, aucun plantage signalé) : à surveiller avec le même moteur.

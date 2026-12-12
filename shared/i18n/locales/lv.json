@@ -205,6 +205,8 @@
   "changelog.title": "Jaunumi",
   "changelog.version": "Versija {version}",
   "changelog.latest": "Jauns",
+  "changelog.v01012.title": "Labojums: FLUX 3 zīmēšana vairs neavarē",
+  "changelog.v01012.memory": "Zīmēšanas modelis tagad nonāk tieši videokartē, nevis īpašā atmiņā, kuras dēļ dzinējs dažos datoros avarēja.",
   "changelog.v01011.title": "Stabilāka zīmēšana ar FLUX 3",
   "changelog.v01011.retry": "Ja attēlu dzinējs pēkšņi apstājas, Jaris vienreiz uzzīmē attēlu no jauna piesardzīgā režīmā, un ziņojums pasaka, kurš modelis darbojās.",
   "changelog.v01010.title": "Jauns attēlu modelis: FLUX 3",

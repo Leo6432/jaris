@@ -204,6 +204,8 @@
   "changelog.title": "Neuigkeiten",
   "changelog.version": "Version {version}",
   "changelog.latest": "Neu",
+  "changelog.v01012.title": "Korrektur: FLUX-3-Zeichnen stürzt nicht mehr ab",
+  "changelog.v01012.memory": "Das Zeichenmodell kommt jetzt direkt in die Grafikkarte statt in einen speziellen Speicher, der die Engine auf manchen PCs abstürzen ließ.",
   "changelog.v01011.title": "Robusteres Zeichnen mit FLUX 3",
   "changelog.v01011.retry": "Wenn die Bild-Engine abrupt stoppt, zeichnet Jaris das Bild einmal im vorsichtigen Modus neu, und die Meldung nennt das verwendete Modell.",
   "changelog.v01010.title": "Neues Bildmodell: FLUX 3",

@@ -205,6 +205,8 @@
   "changelog.title": "Naujienos",
   "changelog.version": "Versija {version}",
   "changelog.latest": "Nauja",
+  "changelog.v01012.title": "Pataisymas: FLUX 3 piešimas nebestringa",
+  "changelog.v01012.memory": "Piešimo modelis dabar keliauja tiesiai į vaizdo plokštę, o ne į specialią atmintį, dėl kurios variklis kai kuriuose kompiuteriuose strigdavo.",
   "changelog.v01011.title": "Patikimesnis piešimas su FLUX 3",
   "changelog.v01011.retry": "Jei vaizdų variklis staiga sustoja, Jaris vieną kartą perpiešia vaizdą atsargiu režimu, o pranešimas nurodo, kuris modelis veikė.",
   "changelog.v01010.title": "Naujas vaizdų modelis: FLUX 3",

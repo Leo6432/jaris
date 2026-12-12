@@ -204,6 +204,8 @@
   "changelog.title": "Uudised",
   "changelog.version": "Versioon {version}",
   "changelog.latest": "Uus",
+  "changelog.v01012.title": "Parandus: FLUX 3 joonistamine ei jookse enam kokku",
+  "changelog.v01012.memory": "Joonistusmudel läheb nüüd otse graafikakaardile, mitte erimällu, mis pani mootori mõnes arvutis kokku jooksma.",
   "changelog.v01011.title": "Töökindlam FLUX 3 joonistamine",
   "changelog.v01011.retry": "Kui pildimootor järsku seiskub, joonistab Jaris pildi ettevaatlikus režiimis korra uuesti ja teade ütleb, milline mudel töötas.",
   "changelog.v01010.title": "Uus pildimudel: FLUX 3",

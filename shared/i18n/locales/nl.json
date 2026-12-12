@@ -204,6 +204,8 @@
   "changelog.title": "Nieuw",
   "changelog.version": "Versie {version}",
   "changelog.latest": "Nieuw",
+  "changelog.v01012.title": "Oplossing: tekenen met FLUX 3 crasht niet meer",
+  "changelog.v01012.memory": "Het tekenmodel gaat nu rechtstreeks naar de videokaart, in plaats van een speciaal geheugen dat de engine op sommige pc's liet crashen.",
   "changelog.v01011.title": "Robuuster tekenen met FLUX 3",
   "changelog.v01011.retry": "Als de beeldengine plots stopt, maakt Jaris de afbeelding één keer opnieuw in een voorzichtige modus, en de melding zegt welk model bezig was.",
   "changelog.v01010.title": "Nieuw beeldmodel: FLUX 3",

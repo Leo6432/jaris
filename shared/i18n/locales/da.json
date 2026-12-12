@@ -204,6 +204,8 @@
   "changelog.title": "Nyheder",
   "changelog.version": "Version {version}",
   "changelog.latest": "Ny",
+  "changelog.v01012.title": "Rettelse: FLUX 3-tegning går ikke længere ned",
+  "changelog.v01012.memory": "Tegnemodellen går nu direkte i grafikkortet i stedet for en særlig hukommelse, der fik motoren til at gå ned på nogle pc'er.",
   "changelog.v01011.title": "Mere robust tegning med FLUX 3",
   "changelog.v01011.retry": "Hvis billedmotoren stopper brat, tegner Jaris billedet igen én gang i forsigtig tilstand, og beskeden siger, hvilken model der var i brug.",
   "changelog.v01010.title": "Ny billedmodel: FLUX 3",

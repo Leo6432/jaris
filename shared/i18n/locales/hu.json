@@ -204,6 +204,8 @@
   "changelog.title": "Újdonságok",
   "changelog.version": "{version}. verzió",
   "changelog.latest": "Új",
+  "changelog.v01012.title": "Javítás: a FLUX 3 rajzolás már nem omlik össze",
+  "changelog.v01012.memory": "A rajzmodell most közvetlenül a videokártyára kerül egy különleges memória helyett, amely egyes gépeken összeomlasztotta a motort.",
   "changelog.v01011.title": "Megbízhatóbb rajzolás FLUX 3-mal",
   "changelog.v01011.retry": "Ha a képmotor hirtelen leáll, a Jaris egyszer óvatos módban újrarajzolja a képet, és az üzenet megmondja, melyik modell futott.",
   "changelog.v01010.title": "Új képmodell: FLUX 3",

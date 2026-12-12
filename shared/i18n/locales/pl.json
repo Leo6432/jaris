@@ -206,6 +206,8 @@
   "changelog.title": "Nowości",
   "changelog.version": "Wersja {version}",
   "changelog.latest": "Nowe",
+  "changelog.v01012.title": "Poprawka: rysowanie FLUX 3 już się nie wyłącza",
+  "changelog.v01012.memory": "Model rysowania trafia teraz prosto do karty graficznej, zamiast do specjalnej pamięci, przez którą silnik padał na niektórych komputerach.",
   "changelog.v01011.title": "Stabilniejsze rysowanie FLUX 3",
   "changelog.v01011.retry": "Gdy silnik obrazów nagle się zatrzyma, Jaris raz ponownie tworzy obraz w trybie ostrożnym, a komunikat podaje, który model był używany.",
   "changelog.v01010.title": "Nowy model obrazów: FLUX 3",

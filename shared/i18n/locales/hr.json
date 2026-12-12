@@ -205,6 +205,8 @@
   "changelog.title": "Novosti",
   "changelog.version": "Verzija {version}",
   "changelog.latest": "Novo",
+  "changelog.v01012.title": "Ispravak: crtanje FLUX 3 se više ne ruši",
+  "changelog.v01012.memory": "Model za crtanje sada ide izravno u grafičku karticu, umjesto u posebnu memoriju zbog koje se pogon rušio na nekim računalima.",
   "changelog.v01011.title": "Pouzdanije crtanje FLUX 3",
   "changelog.v01011.retry": "Ako se pogon za slike naglo zaustavi, Jaris jednom ponovi sliku u opreznom načinu, a poruka kaže koji je model radio.",
   "changelog.v01010.title": "Novi model za slike: FLUX 3",

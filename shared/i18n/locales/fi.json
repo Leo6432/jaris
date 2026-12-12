@@ -204,6 +204,8 @@
   "changelog.title": "Uutta",
   "changelog.version": "Versio {version}",
   "changelog.latest": "Uusi",
+  "changelog.v01012.title": "Korjaus: FLUX 3 -piirto ei enää kaadu",
+  "changelog.v01012.memory": "Piirtomalli menee nyt suoraan näytönohjaimeen erityismuistin sijaan, joka kaatoi moottorin joillakin koneilla.",
   "changelog.v01011.title": "Vakaampi piirtäminen FLUX 3:lla",
   "changelog.v01011.retry": "Jos kuvamoottori pysähtyy äkisti, Jaris piirtää kuvan kerran uudelleen varovaisessa tilassa, ja viesti kertoo, mikä malli oli käytössä.",
   "changelog.v01010.title": "Uusi kuvamalli: FLUX 3",

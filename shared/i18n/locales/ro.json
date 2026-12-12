@@ -205,6 +205,8 @@
   "changelog.title": "Noutăți",
   "changelog.version": "Versiunea {version}",
   "changelog.latest": "Nou",
+  "changelog.v01012.title": "Corecție: desenul FLUX 3 nu se mai blochează",
+  "changelog.v01012.memory": "Modelul de desen merge acum direct în placa video, în loc de o memorie specială care bloca motorul pe unele PC-uri.",
   "changelog.v01011.title": "Desen FLUX 3 mai robust",
   "changelog.v01011.retry": "Dacă motorul de imagini se oprește brusc, Jaris refă imaginea o dată în mod prudent, iar mesajul spune ce model era folosit.",
   "changelog.v01010.title": "Model nou de imagini: FLUX 3",

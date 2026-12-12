@@ -214,6 +214,8 @@ export const fr = {
   "changelog.title": "Nouveautés",
   "changelog.version": "Version {version}",
   "changelog.latest": "Nouveau",
+  "changelog.v01012.title": "Correctif : le dessin FLUX 3 ne plante plus",
+  "changelog.v01012.memory": "Le modèle de dessin va maintenant directement dans la carte graphique, au lieu d'une mémoire spéciale qui faisait planter le moteur sur certains PC.",
   "changelog.v01011.title": "Dessin FLUX 3 plus robuste",
   "changelog.v01011.retry": "Si le moteur d'images s'arrête net, Jaris refait l'image une fois en mode prudent, et le message dit quel modèle était en cours.",
   "changelog.v01010.title": "Nouveau modèle d'image : FLUX 3",
