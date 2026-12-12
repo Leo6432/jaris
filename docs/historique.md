@@ -14793,3 +14793,11 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
   - **Le second essai écrit tout (`-v`)** : le prochain rapport Sentry dira où le moteur s'arrête. `-v` écrit la demande
     découpée (« split prompt », « parse '<|im_start|>user… ») : `engineLogTail` retire toutes les lignes du lecteur et du
     découpage (vérifié sur une vraie sortie `-v` : plus aucune trace de la demande).
+
+- **Étape 581 (v0.101.4)** : Léo après la 0.101.3 : « ça marche » — sur sa Radeon RX 7600, le dessin FLUX 3 sort grâce
+  au second essai de l'étape 580 (sans flash attention, sans coopmat ni produit scalaire entier, sans les nouveautés
+  du moteur), retenu ensuite par `.decode-on-cpu` : les images suivantes partent directement dans ce mode. La cause
+  exacte parmi ces réglages n'est pas isolée (pas de rapport `-v` d'un échec depuis) ; ne pas les retirer sans
+  nouvelle mesure. Puis « change l'icône paramètre par une vraie icône » : l'icône Options (barre de gauche et
+  bouton d'OptionsMenu) était un petit soleil (cercle + rayons) ; remplacée par une roue crantée (tracé « settings »
+  de Lucide, licence ISC). Capture montrée à Léo avant l'envoi (« oui »).

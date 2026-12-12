@@ -205,6 +205,8 @@
   "changelog.title": "Jaunumi",
   "changelog.version": "Versija {version}",
   "changelog.latest": "Jauns",
+  "changelog.v01014.title": "Jauna opciju ikona",
+  "changelog.v01014.gear": "Opcijām tagad ir īsts zobrats, ko vieglāk atpazīt. Un FLUX 3 zīmēšana darbojas ar AMD kartēm, pateicoties piesardzīgajam režīmam, kas saglabājas nākamajiem attēliem.",
   "changelog.v01013.title": "Zīmēšana ar AMD videokartēm",
   "changelog.v01013.safe": "Ja attēlu dzinējs avarē, otrais mēģinājums izslēdz AMD kartēs trauslākos aprēķinus un pieraksta vairāk detaļu, lai atrastu cēloni.",
   "changelog.v01012.title": "Labojums: FLUX 3 zīmēšana vairs neavarē",

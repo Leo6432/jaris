@@ -204,6 +204,8 @@
   "changelog.title": "Nieuw",
   "changelog.version": "Versie {version}",
   "changelog.latest": "Nieuw",
+  "changelog.v01014.title": "Nieuw pictogram voor Opties",
+  "changelog.v01014.gear": "Opties heeft nu een echt tandwiel, makkelijker te herkennen. En tekenen met FLUX 3 werkt op AMD-kaarten dankzij de voorzichtige modus, die blijft voor de volgende afbeeldingen.",
   "changelog.v01013.title": "Tekenen op AMD-videokaarten",
   "changelog.v01013.safe": "Als de beeldengine crasht, zet de tweede poging de berekeningen uit die op AMD-kaarten het kwetsbaarst zijn, en noteert meer details om de oorzaak te vinden.",
   "changelog.v01012.title": "Oplossing: tekenen met FLUX 3 crasht niet meer",

@@ -204,6 +204,8 @@
   "changelog.title": "Novità",
   "changelog.version": "Versione {version}",
   "changelog.latest": "Nuovo",
+  "changelog.v01014.title": "Nuova icona Opzioni",
+  "changelog.v01014.gear": "Opzioni ora ha una vera rotella dentata, più facile da riconoscere. E il disegno FLUX 3 funziona sulle schede AMD grazie alla modalità prudente, mantenuta per le immagini successive.",
   "changelog.v01013.title": "Disegno sulle schede grafiche AMD",
   "changelog.v01013.safe": "Se il motore delle immagini si blocca, il secondo tentativo disattiva i calcoli più fragili sulle schede AMD e annota più dettagli per trovare la causa.",
   "changelog.v01012.title": "Correzione: il disegno FLUX 3 non si blocca più",

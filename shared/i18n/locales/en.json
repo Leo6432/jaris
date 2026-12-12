@@ -204,6 +204,8 @@
   "changelog.title": "What's new",
   "changelog.version": "Version {version}",
   "changelog.latest": "New",
+  "changelog.v01014.title": "New Options icon",
+  "changelog.v01014.gear": "Options now has a real gear icon, easier to recognize. And FLUX 3 drawing works on AMD cards thanks to the careful mode, kept for the next images.",
   "changelog.v01013.title": "Drawing on AMD graphics cards",
   "changelog.v01013.safe": "If the image engine crashes, the second try turns off the calculations most fragile on AMD cards, and records more details to find the cause.",
   "changelog.v01012.title": "Fix: FLUX 3 drawing no longer crashes",

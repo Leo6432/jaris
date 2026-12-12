@@ -205,6 +205,8 @@
   "changelog.title": "Naujienos",
   "changelog.version": "Versija {version}",
   "changelog.latest": "Nauja",
+  "changelog.v01014.title": "Nauja parinkčių piktograma",
+  "changelog.v01014.gear": "Parinktys dabar turi tikrą krumpliaratį, kurį lengviau atpažinti. O FLUX 3 piešimas veikia AMD plokštėse dėl atsargaus režimo, kuris išlieka kitiems vaizdams.",
   "changelog.v01013.title": "Piešimas AMD vaizdo plokštėse",
   "changelog.v01013.safe": "Jei vaizdų variklis sustoja, antras bandymas išjungia AMD plokštėse trapiausius skaičiavimus ir užrašo daugiau smulkmenų priežasčiai rasti.",
   "changelog.v01012.title": "Pataisymas: FLUX 3 piešimas nebestringa",

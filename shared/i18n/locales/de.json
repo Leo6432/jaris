@@ -204,6 +204,8 @@
   "changelog.title": "Neuigkeiten",
   "changelog.version": "Version {version}",
   "changelog.latest": "Neu",
+  "changelog.v01014.title": "Neues Symbol für Optionen",
+  "changelog.v01014.gear": "Optionen hat jetzt ein echtes Zahnrad, leichter zu erkennen. Und FLUX 3 zeichnet auf AMD-Karten dank des vorsichtigen Modus, der für die nächsten Bilder bleibt.",
   "changelog.v01013.title": "Zeichnen auf AMD-Grafikkarten",
   "changelog.v01013.safe": "Stürzt die Bild-Engine ab, schaltet der zweite Versuch die auf AMD-Karten anfälligsten Berechnungen ab und protokolliert mehr Details zur Ursachensuche.",
   "changelog.v01012.title": "Korrektur: FLUX-3-Zeichnen stürzt nicht mehr ab",

@@ -204,6 +204,8 @@
   "changelog.title": "Újdonságok",
   "changelog.version": "{version}. verzió",
   "changelog.latest": "Új",
+  "changelog.v01014.title": "Új Beállítások ikon",
+  "changelog.v01014.gear": "A Beállítások mostantól igazi fogaskereket kapott, könnyebb felismerni. A FLUX 3 rajzolás pedig működik AMD kártyákon az óvatos módnak köszönhetően, amely a következő képekre is megmarad.",
   "changelog.v01013.title": "Rajzolás AMD videokártyákon",
   "changelog.v01013.safe": "Ha a képmotor összeomlik, a második próbálkozás kikapcsolja az AMD kártyákon legkényesebb számításokat, és több részletet rögzít az ok megtalálásához.",
   "changelog.v01012.title": "Javítás: a FLUX 3 rajzolás már nem omlik össze",

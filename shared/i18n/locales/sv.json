@@ -204,6 +204,8 @@
   "changelog.title": "Nyheter",
   "changelog.version": "Version {version}",
   "changelog.latest": "Nytt",
+  "changelog.v01014.title": "Ny ikon för Alternativ",
+  "changelog.v01014.gear": "Alternativ har nu ett riktigt kugghjul, lättare att känna igen. Och FLUX 3-ritning fungerar på AMD-kort tack vare det försiktiga läget, som behålls för nästa bilder.",
   "changelog.v01013.title": "Ritning på AMD-grafikkort",
   "changelog.v01013.safe": "Om bildmotorn kraschar stänger det andra försöket av de beräkningar som är ömtåligast på AMD-kort och loggar fler detaljer för att hitta orsaken.",
   "changelog.v01012.title": "Rättning: FLUX 3-ritning kraschar inte längre",

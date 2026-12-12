@@ -204,6 +204,8 @@
   "changelog.title": "Uudised",
   "changelog.version": "Versioon {version}",
   "changelog.latest": "Uus",
+  "changelog.v01014.title": "Uus valikute ikoon",
+  "changelog.v01014.gear": "Valikutel on nüüd päris hammasratas, mida on lihtsam ära tunda. Ja FLUX 3 joonistamine töötab AMD kaartidel tänu ettevaatlikule režiimile, mis jääb ka järgmisteks piltideks.",
   "changelog.v01013.title": "Joonistamine AMD graafikakaartidel",
   "changelog.v01013.safe": "Kui pildimootor jookseb kokku, lülitab teine katse välja AMD kaartidel kõige haprama arvutuse ja kirjutab põhjuse leidmiseks üles rohkem üksikasju.",
   "changelog.v01012.title": "Parandus: FLUX 3 joonistamine ei jookse enam kokku",

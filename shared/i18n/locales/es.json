@@ -204,6 +204,8 @@
   "changelog.title": "Novedades",
   "changelog.version": "Versión {version}",
   "changelog.latest": "Nuevo",
+  "changelog.v01014.title": "Nuevo icono de Opciones",
+  "changelog.v01014.gear": "Opciones tiene ahora una rueda dentada de verdad, más fácil de reconocer. Y el dibujo con FLUX 3 funciona en tarjetas AMD gracias al modo prudente, que se mantiene para las siguientes imágenes.",
   "changelog.v01013.title": "Dibujo en tarjetas gráficas AMD",
   "changelog.v01013.safe": "Si el motor de imágenes falla, el segundo intento desactiva los cálculos más frágiles en tarjetas AMD y anota más detalles para encontrar la causa.",
   "changelog.v01012.title": "Corrección: el dibujo con FLUX 3 ya no falla",

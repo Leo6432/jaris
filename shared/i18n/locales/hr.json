@@ -205,6 +205,8 @@
   "changelog.title": "Novosti",
   "changelog.version": "Verzija {version}",
   "changelog.latest": "Novo",
+  "changelog.v01014.title": "Nova ikona Opcija",
+  "changelog.v01014.gear": "Opcije sada imaju pravi zupčanik, lakši za prepoznati. A crtanje FLUX 3 radi na AMD karticama zahvaljujući opreznom načinu, koji ostaje za sljedeće slike.",
   "changelog.v01013.title": "Crtanje na AMD grafičkim karticama",
   "changelog.v01013.safe": "Ako se pogon za slike sruši, drugi pokušaj isključuje izračune najosjetljivije na AMD karticama i bilježi više detalja za pronalazak uzroka.",
   "changelog.v01012.title": "Ispravak: crtanje FLUX 3 se više ne ruši",

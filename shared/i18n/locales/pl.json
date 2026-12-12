@@ -206,6 +206,8 @@
   "changelog.title": "Nowości",
   "changelog.version": "Wersja {version}",
   "changelog.latest": "Nowe",
+  "changelog.v01014.title": "Nowa ikona Opcji",
+  "changelog.v01014.gear": "Opcje mają teraz prawdziwe koło zębate, łatwiejsze do rozpoznania. A rysowanie FLUX 3 działa na kartach AMD dzięki trybowi ostrożnemu, zachowanemu dla kolejnych obrazów.",
   "changelog.v01013.title": "Rysowanie na kartach graficznych AMD",
   "changelog.v01013.safe": "Gdy silnik obrazów padnie, druga próba wyłącza obliczenia najbardziej zawodne na kartach AMD i zapisuje więcej szczegółów, by znaleźć przyczynę.",
   "changelog.v01012.title": "Poprawka: rysowanie FLUX 3 już się nie wyłącza",

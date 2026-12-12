@@ -205,6 +205,8 @@
   "changelog.title": "Noutăți",
   "changelog.version": "Versiunea {version}",
   "changelog.latest": "Nou",
+  "changelog.v01014.title": "Pictogramă nouă pentru Opțiuni",
+  "changelog.v01014.gear": "Opțiuni are acum o roată dințată adevărată, mai ușor de recunoscut. Iar desenul FLUX 3 merge pe plăcile AMD datorită modului prudent, păstrat pentru imaginile următoare.",
   "changelog.v01013.title": "Desen pe plăcile video AMD",
   "changelog.v01013.safe": "Dacă motorul de imagini se blochează, a doua încercare dezactivează calculele cele mai fragile pe plăcile AMD și notează mai multe detalii pentru a găsi cauza.",
   "changelog.v01012.title": "Corecție: desenul FLUX 3 nu se mai blochează",

@@ -205,6 +205,8 @@
   "changelog.title": "Novinky",
   "changelog.version": "Verzia {version}",
   "changelog.latest": "Nové",
+  "changelog.v01014.title": "Nová ikona Možností",
+  "changelog.v01014.gear": "Možnosti majú teraz skutočné ozubené koleso, ľahšie rozpoznateľné. A kreslenie FLUX 3 funguje na kartách AMD vďaka opatrnému režimu, ktorý ostáva pre ďalšie obrázky.",
   "changelog.v01013.title": "Kreslenie na grafických kartách AMD",
   "changelog.v01013.safe": "Keď obrázkový engine spadne, druhý pokus vypne výpočty najkrehkejšie na kartách AMD a zaznamená viac podrobností na nájdenie príčiny.",
   "changelog.v01012.title": "Oprava: kreslenie FLUX 3 už nepadá",

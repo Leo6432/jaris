@@ -214,6 +214,8 @@ export const fr = {
   "changelog.title": "Nouveautés",
   "changelog.version": "Version {version}",
   "changelog.latest": "Nouveau",
+  "changelog.v01014.title": "Nouvelle icône Options",
+  "changelog.v01014.gear": "Options a maintenant une vraie roue crantée, plus facile à reconnaître. Et le dessin FLUX 3 marche sur les cartes AMD grâce au mode prudent, gardé pour les images suivantes.",
   "changelog.v01013.title": "Dessin sur les cartes AMD",
   "changelog.v01013.safe": "Si le moteur d'images plante, le second essai coupe les calculs les plus fragiles sur les cartes AMD, et note plus de détails pour trouver la cause.",
   "changelog.v01012.title": "Correctif : le dessin FLUX 3 ne plante plus",

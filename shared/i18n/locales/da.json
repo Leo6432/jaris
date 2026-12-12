@@ -204,6 +204,8 @@
   "changelog.title": "Nyheder",
   "changelog.version": "Version {version}",
   "changelog.latest": "Ny",
+  "changelog.v01014.title": "Nyt ikon for Indstillinger",
+  "changelog.v01014.gear": "Indstillinger har nu et rigtigt tandhjul, lettere at genkende. Og FLUX 3-tegning virker på AMD-kort takket være den forsigtige tilstand, der bevares til de næste billeder.",
   "changelog.v01013.title": "Tegning på AMD-grafikkort",
   "changelog.v01013.safe": "Hvis billedmotoren går ned, slår andet forsøg de beregninger fra, der er mest skrøbelige på AMD-kort, og noterer flere detaljer for at finde årsagen.",
   "changelog.v01012.title": "Rettelse: FLUX 3-tegning går ikke længere ned",
