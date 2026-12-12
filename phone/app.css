@@ -1370,9 +1370,6 @@ textarea {
   flex: none;
 }
 
-.drawer__item--active {
-  background: var(--card);
-}
 
 .drawer__item:not(:disabled):active {
   background: var(--hover-strong);
@@ -1382,12 +1379,6 @@ textarea {
   opacity: 0.45;
 }
 
-.drawer__rule {
-  width: calc(100% - 24px);
-  margin: 14px 12px;
-  border: none;
-  border-top: 1px solid var(--line);
-}
 
 @keyframes drawer-in {
   from {
@@ -1412,4 +1403,66 @@ textarea {
   .drawer__panel {
     animation: none;
   }
+}
+
+/* Étape 583 : le menu liste les conversations (comme la liste de gauche du PC), l'extinction en bas. */
+.drawer__new {
+  margin-bottom: 18px;
+}
+
+.drawer__list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.drawer__conversation {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 16px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 17px;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.drawer__conversation--active {
+  background: var(--card);
+  font-weight: 600;
+}
+
+.drawer__conversation:active {
+  background: var(--hover-strong);
+}
+
+.drawer__empty {
+  margin: 4px 16px;
+  color: var(--faint);
+  font-size: 15px;
+}
+
+.drawer__error {
+  margin: 8px 16px;
+}
+
+.drawer__foot {
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.drawer__foot .drawer__item {
+  width: 100%;
 }

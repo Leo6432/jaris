@@ -83,6 +83,13 @@ async function withPhone(run, overrides = {}) {
   const models = fakeModelChoices()
   const received = { power: [], messages: [], modes: [], wavBytes: [], spoken: [], images: [], videos: [] }
   const exchanges = []
+  const conversations = {
+    active: 'c1',
+    list: [
+      { id: 'c1', title: 'Recette du pain', createdAt: '', updatedAt: '', messageCount: 2 },
+      { id: 'c2', title: 'Vacances en Bretagne', createdAt: '', updatedAt: '', messageCount: 4 }
+    ]
+  }
   const images = [
     { fileName: '2026-09-30T08-00-00-un-phare.png', label: 'un phare', timestamp: Date.parse('2026-09-30T08:00:00Z') },
     { fileName: '2026-09-29T08-00-00-une-foret.png', label: 'une forêt', timestamp: Date.parse('2026-09-29T08:00:00Z') }
@@ -92,6 +99,20 @@ async function withPhone(run, overrides = {}) {
     devices,
     pageDir: PAGE_DIR,
     history: async () => exchanges.slice(),
+    // Étape 583 : les conversations du Chat (menu de gauche).
+    listConversations: async () => ({ activeId: conversations.active, conversations: conversations.list.slice() }),
+    selectConversation: async (id) => {
+      conversations.active = id
+      received.selected = id
+      exchanges.length = 0
+      exchanges.push({ role: 'user', content: 'message de ' + id })
+    },
+    createConversation: async () => {
+      const id = 'c' + (conversations.list.length + 1)
+      conversations.list.unshift({ id, title: '', createdAt: '', updatedAt: '', messageCount: 0 })
+      conversations.active = id
+      exchanges.length = 0
+    },
     transcribe: async (wav) => {
       received.wavBytes.push(wav.length)
       return 'allume la lumière'
@@ -746,25 +767,34 @@ test('orbe (étape 391) : le même dessin animé que le PC, centré dans sa case
   })
 })
 
-// Étape 582 (Léo, captures de Muse) : le menu en haut à gauche ouvre un panneau latéral avec les sections et l'extinction.
-test('étape 582 : le menu (rond de verre) ouvre les sections ; une section touchée l’ouvre et ferme le menu ; fond et Échap le ferment', options, async () => {
-  await withPhone(async ({ page, server, base }) => {
+// Étape 582-583 (Léo, captures de Muse : « à gauche, c'est conversation ») : le menu en haut à gauche liste les conversations.
+test('étape 583 : le menu (rond de verre) liste les conversations ; en ouvrir une ou en créer une affiche le Chat ; fond et Échap le ferment', options, async () => {
+  await withPhone(async ({ page, server, base, received }) => {
     await open(page, server, base)
     assert.equal(await page.isVisible('#drawer'), false)
-    const menu = await page.$eval('#menu', (b) => { const r = b.getBoundingClientRect(); return { w: r.width, h: r.height, left: r.left, top: r.top } })
+    const menu = await page.$eval('#menu', (b) => { const r = b.getBoundingClientRect(); return { w: r.width, h: r.height, left: r.left } })
     assert.ok(menu.w >= 44 && menu.h >= 44 && menu.left < 30, 'bouton menu en haut à gauche, assez grand au doigt')
+    await page.click('.tabbar__item[data-target="image"]')
     await page.click('#menu')
-    await page.waitForSelector('#drawer:not([hidden])')
+    await page.waitForSelector('.drawer__conversation')
     await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' })
     await shot(page, 'phone-drawer')
-    assert.equal(await page.locator('.drawer__item[data-target]').count(), 4)
-    assert.equal(await page.getAttribute('.drawer__item--active', 'data-target'), 'chat')
-    assert.equal(await page.isVisible('#drawer-power'), true)
-    await page.click('.drawer__item[data-target="image"]')
-    await page.waitForSelector('#tab-image:not([hidden])')
+    assert.deepEqual(await page.$$eval('.drawer__conversation', (b) => b.map((x) => x.textContent)), ['Recette du pain', 'Vacances en Bretagne'])
+    assert.equal(await page.textContent('.drawer__conversation--active'), 'Recette du pain')
+    assert.equal(await page.locator('.drawer__item[data-target]').count(), 0, 'plus les sections de la barre du bas')
+    await page.click('.drawer__conversation:has-text("Vacances")')
+    await page.waitForSelector('#tab-chat:not([hidden])')
+    assert.equal(received.selected, 'c2')
     assert.equal(await page.isVisible('#drawer'), false, 'le menu se ferme')
-    assert.equal(await page.getAttribute('.tabbar__item--active', 'data-target'), 'image', 'la barre du bas suit')
+    await page.waitForFunction(() => /message de c2/.test(document.querySelector('#messages').textContent))
+    // Nouvelle conversation : vide, active, en tête de liste.
     await page.click('#menu')
+    await page.waitForSelector('.drawer__conversation')
+    await page.click('#drawer-new')
+    await page.waitForSelector('#drawer', { state: 'hidden' })
+    await page.click('#menu')
+    await page.waitForFunction(() => document.querySelectorAll('.drawer__conversation').length === 3)
+    assert.equal(await page.textContent('.drawer__conversation--active'), 'Nouvelle conversation', 'sans titre : le nom par défaut')
     await page.keyboard.press('Escape')
     assert.equal(await page.isVisible('#drawer'), false, 'Échap ferme')
     await page.click('#menu')

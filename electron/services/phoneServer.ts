@@ -3,7 +3,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { readFile } from 'fs/promises'
 import { join } from 'path'
 import { isIP, type AddressInfo } from 'net'
-import type { ChatMessage, ModelChoiceInfo, PhoneDevice } from '../../shared/ipc'
+import type { ChatMessage, ConversationList, ModelChoiceInfo, PhoneDevice } from '../../shared/ipc'
 import type { PhoneDeviceStore } from './phoneDevices'
 import { currentLanguage, currentLocale, t, type MessageKey } from '../../shared/i18n'
 import { fr } from '../../shared/i18n/fr'
@@ -77,6 +77,13 @@ export interface PhoneServerDeps {
   cancelShutdown(): Promise<void>
   /** Derniers messages de la conversation active, pour que le téléphone reprenne là où on en est. */
   history(): Promise<ChatMessage[]>
+  /**
+   * Étape 583 (Léo : « à gauche, c'est conversation ») : les conversations du Chat, comme la liste de gauche du PC — la
+   * liste, en ouvrir une (elle devient la conversation active, sur le PC aussi), en commencer une nouvelle.
+   */
+  listConversations(): Promise<ConversationList>
+  selectConversation(id: string): Promise<void>
+  createConversation(): Promise<void>
   devices: PhoneDeviceStore
   /** Dossier des fichiers de la page (index.html, app.js…). */
   pageDir: string
@@ -131,6 +138,8 @@ export function phonePageI18nScript(): string {
   const messages: Record<string, string> = {}
   for (const key of Object.keys(fr) as MessageKey[]) if (key.startsWith('pwa.')) messages[key] = t(key)
   // Le chemin vers l'écran d'appairage, avec les vrais noms affichés sur le PC dans cette langue.
+  // Étape 583 : le menu des conversations le dit aussi, sans attendre une réponse du PC.
+  messages['phone.err.conversationBusy'] = t('phone.err.conversationBusy')
   messages['pwa.pair.path'] = `${t('options.title')} → ${t('options.tab.phone')} → ${t('phone.connect')}`
   return `window.JARIS_I18N = ${JSON.stringify({ lang: currentLanguage(), locale: currentLocale(), messages })}\n`
 }
@@ -558,6 +567,30 @@ export class PhoneServer {
           .slice(-40)
           .map((message) => ({ ...message, content: uiBlocksToText(message.content) }))
         send(res, 200, { messages })
+        return
+      }
+      // Étape 583 : les conversations du Chat. Jamais pendant une réponse : elle irait dans la mauvaise conversation.
+      if (req.method === 'GET' && path === '/api/conversations') {
+        const list = await this.deps.listConversations()
+        send(res, 200, {
+          activeId: list.activeId,
+          conversations: list.conversations.slice(0, 60).map((c) => ({ id: c.id, title: c.title, updatedAt: c.updatedAt, messageCount: c.messageCount }))
+        })
+        return
+      }
+      if (req.method === 'POST' && (path === '/api/conversations/select' || path === '/api/conversations/new')) {
+        if (this.busy.conversation) throw new HttpError(409, t('phone.err.conversationBusy'))
+        if (path === '/api/conversations/new') {
+          await this.deps.createConversation()
+        } else {
+          const body = await readJson(req)
+          const id = typeof body.id === 'string' ? body.id : ''
+          // Seul un identifiant de la liste est accepté (jamais un chemin ni un texte libre).
+          const list = await this.deps.listConversations()
+          if (!list.conversations.some((c) => c.id === id)) throw new HttpError(404, t('phone.err.conversationUnknown'))
+          await this.deps.selectConversation(id)
+        }
+        send(res, 200, { ok: true })
         return
       }
       if (req.method === 'POST' && path === '/api/message') {

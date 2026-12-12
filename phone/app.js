@@ -582,10 +582,6 @@
     TABS.forEach(function (tab) {
       $('tab-' + tab).hidden = tab !== name
     })
-    // Étape 582 : le menu latéral montre aussi la section ouverte.
-    Array.prototype.forEach.call(document.querySelectorAll('.drawer__item[data-target]'), function (button) {
-      button.classList.toggle('drawer__item--active', button.getAttribute('data-target') === name)
-    })
     Array.prototype.forEach.call(document.querySelectorAll('.tabbar__item'), function (button) {
       var active = button.getAttribute('data-target') === name
       button.classList.toggle('tabbar__item--active', active)
@@ -1601,12 +1597,63 @@
       selectTab(button.getAttribute('data-target'))
     })
   })
-  // Étape 582 : le menu latéral (façon Muse). Une section touchée l'ouvre et ferme le menu ; le fond aussi le ferme.
+  // Étape 582-583 : le menu latéral (façon Muse) liste les conversations du Chat. En ouvrir une la rend active (sur le
+  // PC aussi) et affiche le Chat ; jamais pendant une réponse (elle irait dans la mauvaise conversation).
+  function showDrawerError(message) {
+    $('drawer-error').textContent = message || ''
+    $('drawer-error').hidden = !message
+  }
+  function renderConversations(data) {
+    var list = $('drawer-list')
+    list.textContent = ''
+    var conversations = (data && data.conversations) || []
+    $('drawer-empty').hidden = conversations.length > 0
+    conversations.forEach(function (c) {
+      var li = document.createElement('li')
+      var button = document.createElement('button')
+      button.type = 'button'
+      button.className = 'drawer__conversation' + (c.id === data.activeId ? ' drawer__conversation--active' : '')
+      if (c.id === data.activeId) button.setAttribute('aria-current', 'true')
+      button.textContent = c.title || tr('pwa.newConversation')
+      button.addEventListener('click', function () {
+        openConversation(c.id, c.id === data.activeId)
+      })
+      li.appendChild(button)
+      list.appendChild(li)
+    })
+  }
+  function loadConversations() {
+    showDrawerError(null)
+    return api('GET', '/api/conversations')
+      .then(renderConversations)
+      .catch(function (err) {
+        showDrawerError(err.message)
+      })
+  }
+  function afterConversationChange() {
+    closeDrawer()
+    $('messages').textContent = ''
+    if (currentTab !== 'chat') selectTab('chat')
+    else loadHistory()
+  }
+  function openConversation(id, alreadyActive) {
+    if (alreadyActive) {
+      closeDrawer()
+      if (currentTab !== 'chat') selectTab('chat')
+      return
+    }
+    if (conversationBusy) return showDrawerError(tr('phone.err.conversationBusy'))
+    api('POST', '/api/conversations/select', { id: id })
+      .then(afterConversationChange)
+      .catch(function (err) {
+        showDrawerError(err.message)
+      })
+  }
   function openDrawer() {
     $('drawer').hidden = false
     $('menu').setAttribute('aria-expanded', 'true')
-    var current = document.querySelector('.drawer__item--active') || document.querySelector('.drawer__item')
-    if (current) current.focus()
+    $('drawer-new').focus()
+    loadConversations()
   }
   function closeDrawer() {
     if ($('drawer').hidden) return
@@ -1618,11 +1665,13 @@
   $('drawer').addEventListener('click', function (e) {
     if (e.target === $('drawer')) closeDrawer()
   })
-  Array.prototype.forEach.call(document.querySelectorAll('.drawer__item[data-target]'), function (button) {
-    button.addEventListener('click', function () {
-      selectTab(button.getAttribute('data-target'))
-      closeDrawer()
-    })
+  $('drawer-new').addEventListener('click', function () {
+    if (conversationBusy) return showDrawerError(tr('phone.err.conversationBusy'))
+    api('POST', '/api/conversations/new')
+      .then(afterConversationChange)
+      .catch(function (err) {
+        showDrawerError(err.message)
+      })
   })
   $('drawer-power').addEventListener('click', function () {
     closeDrawer()

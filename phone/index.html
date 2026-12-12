@@ -156,32 +156,25 @@
     </div>
 
 
-    <!-- Étape 582 (Léo, captures de Muse) : le menu latéral — les sections, puis l'extinction du PC. -->
+    <!-- Étape 582-583 (Léo, captures de Muse : « à gauche, c'est conversation ») : le menu latéral liste les conversations
+         du Chat, comme la liste de gauche du PC ; les sections restent dans la barre du bas. -->
     <div id="drawer" class="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title" hidden>
       <nav class="drawer__panel">
         <p class="drawer__brand">Jaris</p>
-        <h2 id="drawer-title" class="drawer__label" data-i18n="pwa.nav">Sections</h2>
-        <button class="drawer__item" type="button" data-target="chat">
-          <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M20 2H4a2 2 0 0 0-2 2v18l4-4h14a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2Zm0 14H5.17L4 17.17V4h16v12Z"/></svg>
-          <span data-i18n="pwa.tab.chat">Chat</span>
+        <button id="drawer-new" class="drawer__item drawer__new" type="button">
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+          <span data-i18n="pwa.newConversation">Nouvelle conversation</span>
         </button>
-        <button class="drawer__item" type="button" data-target="voice">
-          <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-2.08A7 7 0 0 0 19 12h-2Z"/></svg>
-          <span data-i18n="pwa.tab.voice">Vocal</span>
-        </button>
-        <button class="drawer__item" type="button" data-target="image">
-          <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm0 2v9.6l3.5-3.5 3 3 4.5-4.5 3 3V6H5Zm4 4.5A1.5 1.5 0 1 1 9 7.5a1.5 1.5 0 0 1 0 3Z"/></svg>
-          <span data-i18n="pwa.tab.image">Image</span>
-        </button>
-        <button class="drawer__item" type="button" data-target="video">
-          <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M4 5h11a2 2 0 0 1 2 2v2.5l4-2.5v10l-4-2.5V17a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Zm0 2v10h11V7H4Z"/></svg>
-          <span data-i18n="pwa.tab.video">Vidéo</span>
-        </button>
-        <hr class="drawer__rule" />
-        <button id="drawer-power" class="drawer__item" type="button">
-          <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 3v8M7.05 6.05a7 7 0 1 0 9.9 0"/></svg>
-          <span data-i18n="pwa.power.label">Éteindre le PC</span>
-        </button>
+        <h2 id="drawer-title" class="drawer__label" data-i18n="pwa.conversations">Conversations</h2>
+        <ul id="drawer-list" class="drawer__list"></ul>
+        <p id="drawer-empty" class="drawer__empty" hidden data-i18n="pwa.conversations.empty">Aucune conversation pour l'instant.</p>
+        <p id="drawer-error" class="error drawer__error" role="alert" hidden></p>
+        <div class="drawer__foot">
+          <button id="drawer-power" class="drawer__item" type="button">
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 3v8M7.05 6.05a7 7 0 1 0 9.9 0"/></svg>
+            <span data-i18n="pwa.power.label">Éteindre le PC</span>
+          </button>
+        </div>
       </nav>
     </div>
 

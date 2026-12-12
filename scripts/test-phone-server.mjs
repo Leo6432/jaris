@@ -813,3 +813,52 @@ test('Extinction : un refus de Windows arrive lisible au téléphone, et rien n�
     await t.close()
   }
 })
+
+// Étape 583 (Léo : « à gauche, c'est conversation ») : les conversations du Chat depuis le menu du téléphone.
+test('étape 583 : conversations — liste (sans jeton : rien), ouvrir une de la liste seulement, nouvelle ; jamais pendant une réponse', async () => {
+  const state = { active: 'c1', selected: [], created: 0 }
+  let release
+  const t = await start({
+    listConversations: async () => ({
+      activeId: state.active,
+      conversations: [
+        { id: 'c1', title: 'Pain', createdAt: '2026-12-01', updatedAt: '2026-12-02', messageCount: 2 },
+        { id: 'c2', title: 'Vacances', createdAt: '2026-12-01', updatedAt: '2026-12-01', messageCount: 1 }
+      ]
+    }),
+    selectConversation: async (id) => {
+      state.selected.push(id)
+      state.active = id
+    },
+    createConversation: async () => {
+      state.created++
+    },
+    sendMessage: () => new Promise((resolve) => (release = () => resolve({ reply: 'ok' })))
+  })
+  try {
+    assert.equal((await t.request('/api/conversations')).status, 401)
+    const token = await t.paired()
+    const list = await (await t.request('/api/conversations', { token })).json()
+    assert.equal(list.activeId, 'c1')
+    assert.deepEqual(list.conversations.map((c) => [c.id, c.title]), [['c1', 'Pain'], ['c2', 'Vacances']])
+    const select = (id) => t.request('/api/conversations/select', { method: 'POST', token, body: { id } })
+    assert.equal((await select('c2')).status, 200)
+    assert.deepEqual(state.selected, ['c2'])
+    for (const bad of ['c9', '../profile.json', 42, '']) {
+      assert.equal((await select(bad)).status, 404, String(bad))
+    }
+    assert.deepEqual(state.selected, ['c2'], 'un identifiant hors de la liste ne change rien')
+    assert.equal((await t.request('/api/conversations/new', { method: 'POST', token })).status, 200)
+    assert.equal(state.created, 1)
+    // Pendant une réponse : changer de conversation l'enverrait dans la mauvaise.
+    const job = await t.request('/api/message', { method: 'POST', token, body: { text: 'salut' } })
+    assert.equal(job.status, 202)
+    const busy = await select('c1')
+    assert.equal(busy.status, 409)
+    assert.match((await busy.json()).error, /répond encore/)
+    assert.equal((await t.request('/api/conversations/new', { method: 'POST', token })).status, 409)
+    release()
+  } finally {
+    await t.close()
+  }
+})

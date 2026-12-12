@@ -1273,6 +1273,19 @@ function getPhoneAccess(): PhoneAccessManager {
     pageDir: join(resourcesRoot(), 'phone'),
     actions: {
       history: () => chatSession.getVisibleMessages(),
+      // Étape 583 : les conversations du Chat depuis le menu du téléphone — mêmes fonctions que la liste du PC, qui
+      // se met à jour aussitôt (chatHistoryChanged), et le contexte court terme de l'ancienne est oublié.
+      listConversations: () => listConversations(),
+      selectConversation: async (id) => {
+        await setActiveConversation(id)
+        forgetConversationContext()
+        broadcast(IPC_CHANNELS.chatHistoryChanged)
+      },
+      createConversation: async () => {
+        await createConversation()
+        forgetConversationContext()
+        broadcast(IPC_CHANNELS.chatHistoryChanged)
+      },
       transcribe: (wav) => transcribeWav(wav),
       // Même conversation que le Chat (et que la voix) : ce qui est dit depuis le téléphone se retrouve sur le
       // PC, et inversement. Seuls les outils sans risque existent pour ce tour (PHONE_RESTRICTIONS).
