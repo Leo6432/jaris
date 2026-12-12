@@ -292,6 +292,10 @@ export function buildSdArgs({ models, prompt, output, seed, format = 'square', d
     // la carte quand elle y arrive (bien plus rapide) ; il ne passe sur le processeur qu'après un échec réel sur
     // CETTE machine (generateImage, decodeOnCpuRemembered).
     '--backend', decodeOnCpu ? 'te=cpu,vae=cpu' : 'te=cpu',
+    // Étape 578 (Léo, FLUX 3 : arrêt brutal 0xC0000409 sur SA carte, pas sur un Vulkan logiciel) : le second essai est
+    // aussi « prudent » — sans le placement automatique, le préchargement ni le découpage du calcul, ajoutés au moteur
+    // après la version qui marchait chez Léo (master-920). Options relues dans `--help` et essayées ici sur Vulkan.
+    ...(decodeOnCpu ? ['--auto-fit', 'off', '--disable-prefetch', '--disable-segmented-compute'] : []),
     '-o', output
   ]
 }
@@ -313,7 +317,7 @@ export function parseSdProgress(line: string): { step: number; total: number } |
  * dernière ligne était gardée — souvent celle du chargement, qui n'explique rien. Les lignes d'erreur du moteur
  * sont maintenant reprises, et un arrêt brutal est dit comme tel, sans prétendre en connaître la cause.
  */
-export function describeEngineFailure(code: number | null, lastLines: string[], kind: 'image' | 'video' = 'image'): string {
+export function describeEngineFailure(code: number | null, lastLines: string[], kind: 'image' | 'video' = 'image', loadingFile: string | null = null): string {
   const text = lastLines.join('\n')
   if (/out of (device )?memory|ErrorOutOfDeviceMemory|failed to allocate/i.test(text)) {
     return t(kind === 'video' ? 'engine.oom.video' : 'engine.oom.image')
@@ -332,7 +336,11 @@ export function describeEngineFailure(code: number | null, lastLines: string[], 
   // 0xC0000409 : Windows a arrêté le programme d'un coup (assertion interne, pile corrompue…) — sans message.
   const brutal = (code ?? 0) >>> 0 === 0xc0000409 ? ` — ${t(errors.length ? 'engine.brutal' : 'engine.brutalSilent')}` : ''
   const stopped = t(kind === 'video' ? 'engine.stopped.video' : 'engine.stopped.image', { code: `${codeText}${brutal}` })
-  return detail ? t('engine.stoppedWithDetail', { stopped, detail }) : `${stopped}.`
+  const message = detail ? t('engine.stoppedWithDetail', { stopped, detail }) : `${stopped}.`
+  // Étape 578 : le dernier modèle chargé par le moteur, nommé en clair (« le modèle de dessin (FLUX 3 Image Klein) »).
+  if (!loadingFile) return message
+  const known = [...Object.values(IMAGE_QUALITY_FILES), ...IMAGE_SHARED_FILES].find((f) => f.fileName === loadingFile)
+  return `${message} ${t('engine.lastLoaded', { file: known ? `${t(known.label)} — ${loadingFile}` : loadingFile })}`
 }
 
 export async function sha256OfFile(path: string): Promise<string> {
@@ -586,6 +594,36 @@ function assertEnginesAllowed(): void {
   if (enginesBlocked) throw new Error(t('engine.dataMoving'))
 }
 
+/**
+ * Étape 578 : ce qui est envoyé quand un moteur s'arrête en échec (branché par main.ts sur Sentry, avec l'accord). Posé
+ * dans runEngine, la seule porte de l'image et de la vidéo. Jamais appelé pour un arrêt demandé ni un moteur bloqué.
+ */
+export interface EngineFailureReport {
+  kind: 'image' | 'video'
+  message: string
+  exitCode: string
+  logTail: string[]
+}
+let engineFailureReporter: ((report: EngineFailureReport) => void) | null = null
+export function setEngineFailureReporter(reporter: ((report: EngineFailureReport) => void) | null): void {
+  engineFailureReporter = reporter
+}
+
+/**
+ * Les 80 dernières lignes utiles de la sortie du moteur : sans les barres d'avancement (sauf les deux dernières, qui
+ * disent où il en était), sans aucune ligne qui contiendrait la demande.
+ */
+export function engineLogTail(output: string, prompt: string): string[] {
+  const lines = output.split(/\r\n|\r|\n/).map((l) => l.replace(/\u001b\[[0-9;]*[A-Za-z]/g, '').trimEnd()).filter((l) => l.trim())
+  const isBar = (l: string): boolean => /\|\s*\d+\/\d+\s*-/.test(l)
+  const lastBars = new Set(lines.filter(isBar).slice(-2))
+  const needle = prompt.trim().toLowerCase().slice(0, 40)
+  return lines
+    .filter((l) => !isBar(l) || lastBars.has(l))
+    .filter((l) => !(needle && l.toLowerCase().includes(needle)) && !/\bprompt\s*[:=]/i.test(l))
+    .slice(-80)
+}
+
 export function runEngine(exe: string, args: string[], onLog: Log, signal?: AbortSignal, wording: EngineWording = IMAGE_WORDING): Promise<void> {
   return new Promise((resolve, reject) => {
     if (enginesBlocked) return reject(new Error(t('engine.dataMoving')))
@@ -599,6 +637,16 @@ export function runEngine(exe: string, args: string[], onLog: Log, signal?: Abor
     runningEngines.add(exited)
     void exited.then(() => runningEngines.delete(exited))
     const lastLines: string[] = []
+    // Étape 578 (Léo, FLUX 3 : 0xC0000409 juste après « loading tensors completed ») : le moteur charge chaque modèle
+    // juste avant de s'en servir, et ses barres de chargement chassent vite la ligne « loading … from <fichier> » des
+    // 20 dernières lignes. Le dernier fichier chargé est donc retenu à part : c'est lui que le message d'échec nomme.
+    let loadingFile: string | null = null
+    // Toute la sortie du moteur, dans un fichier à côté de lui (écrasé à chaque lancement) : la seule trace complète
+    // d'un arrêt brutal sans message.
+    // Gardée en mémoire (au plus 4 Mo, les plus récents) puis écrite AVANT de rendre la main : un journal encore en
+    // cours d'écriture au moment où on le lit ne servirait à rien.
+    const runLog: Buffer[] = []
+    let runLogBytes = 0
     let lastStep = 0
     let stepTotal = 0
     let settled = false
@@ -632,6 +680,9 @@ export function runEngine(exe: string, args: string[], onLog: Log, signal?: Abor
         if (!line.trim()) continue
         lastLines.push(line)
         if (lastLines.length > 20) lastLines.shift()
+        const loading = /loading \d+\/\d+ tensors from (.+?)(?:\s+---\s+\S+:\d+)?$/.exec(line)
+        // Coupé aux deux séparateurs : le chemin vient de Windows (\\), path.basename de Linux ne verrait pas les siens.
+        if (loading) loadingFile = loading[1].trim().split(/[\\/]/).pop() ?? null
         const progress = parseSdProgress(line)
         // Le décodage par tuiles affiche aussi « 12/49 - 5.5s/it » : seul le premier compteur (les étapes de
         // dessin) est l'avancement, sinon « Dessin : 12/49 » s'afficherait pendant le décodage (étape 344).
@@ -645,12 +696,34 @@ export function runEngine(exe: string, args: string[], onLog: Log, signal?: Abor
         }
       }
     }
+    const logChunk = (chunk: Buffer): void => {
+      runLog.push(chunk)
+      runLogBytes += chunk.length
+      while (runLogBytes > 4_000_000 && runLog.length > 1) runLogBytes -= runLog.shift()?.length ?? 0
+    }
+    proc.stdout?.on('data', logChunk)
+    proc.stderr?.on('data', logChunk)
     proc.stdout?.on('data', onData)
     proc.stderr?.on('data', onData)
     proc.on('error', (err) => finish(new Error(t('engine.launchFailed', { error: err.message }))))
     proc.on('close', (code) => {
-      if (code === 0) finish()
-      else finish(new Error(describeEngineFailure(code, lastLines, wording.kind)))
+      const result = code === 0 ? undefined : new Error(describeEngineFailure(code, lastLines, wording.kind, loadingFile))
+      if (result && !settled) {
+        const promptIndex = args.indexOf('-p')
+        try {
+          engineFailureReporter?.({
+            kind: wording.kind ?? 'image',
+            message: result.message,
+            exitCode: code === null ? 'none' : code > 0xffff ? `0x${(code >>> 0).toString(16).toUpperCase()}` : String(code),
+            logTail: engineLogTail(Buffer.concat(runLog).toString('utf8'), promptIndex >= 0 ? String(args[promptIndex + 1] ?? '') : '')
+          })
+        } catch {
+          /* un rapport qui ne part pas ne doit rien casser */
+        }
+      }
+      void writeFile(join(imageEngineRoot(), 'last-engine-run.log'), Buffer.concat(runLog))
+        .catch(() => {})
+        .finally(() => finish(result))
     })
   })
 }

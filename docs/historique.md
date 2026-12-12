@@ -14747,3 +14747,23 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
     téléchargement, 760 et 1280 px). Vérifié en usage réel ici (processeur, vraie commande de Jaris) : dessin, portrait 768×1024, et modification de
     l'enseigne « JARIS CAFÉ » → « LEO CAFÉ » sous la neige, réussie du premier coup ;
     PAS vérifié : Windows, carte graphique (Vulkan), vitesse réelle.
+
+- **Étape 578 (v0.101.1), FLUX 3 : arrêt brutal 0xC0000409 chez Léo (capture : « un chat », Q6, « sans message du
+  moteur. Dernière ligne : [I] loading tensors completed, taking 0.25s … copy_to_backend: 0.01s »)** :
+  - **Pas reproduit ici**, et c'est dit : sd-cli Vulkan compilé au même commit (`master-1221-9e2415c`), lavapipe
+    (`GGML_VK_VISIBLE_DEVICES=0`), la commande EXACTE de Jaris (`--offload-to-cpu --diffusion-fa --vae-tiling --backend
+    te=cpu`) → image produite en 256 px ET en 1024 px. Le défaut tient donc à la vraie carte (ou à son pilote) avec le
+    nouveau moteur ; l'ancien (master-920) dessinait chez Léo. Pas de correctif deviné présenté comme LA cause.
+  - **Rendre la cause visible** : (1) le message nomme le dernier modèle chargé (« Il venait de charger : le modèle de
+    dessin (FLUX 3 Image Klein) — flux3-image-klein-Q6_K.gguf. ») — la ligne « loading … from <fichier> » était chassée
+    des 20 dernières lignes par les barres de chargement ; (2) toute la sortie du moteur est gardée dans
+    `image-generation/last-engine-run.log`, écrite AVANT de rendre la main ; (3) avec l'accord, un échec du moteur
+    (image ou vidéo, `runEngine`, la seule porte) part à Sentry avec la fin de sa sortie (sans barres, sans codes de
+    terminal, sans aucune ligne contenant la demande) et le nom de la carte graphique (`reportEngineFailure`, contexte
+    `engine.log`, car `extra` est retiré par scrubErrorEvent). Jamais pour un arrêt demandé.
+  - **Second essai prudent** (couverture, pas diagnostic) : l'essai déjà refait une fois après un échec (décodeur sur le
+    processeur, étape 345) coupe aussi les nouveautés du moteur postérieures à master-920 : `--auto-fit off
+    --disable-prefetch --disable-segmented-compute` (relues dans `--help`, essayées ici sur Vulkan : image produite).
+    Retenu pour la suite seulement s'il réussit, comme avant.
+  - Tests (mordent) : message nommant le modèle même après 40 lignes de barres, journal complet écrit, rapport sans la
+    demande et sans les barres, aucun rapport sur un arrêt demandé, second essai avec les réglages prudents.

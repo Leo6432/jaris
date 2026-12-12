@@ -2,7 +2,7 @@ import { app, clipboard, dialog, ipcMain, nativeImage, nativeTheme, safeStorage,
 // Étape 143 : EN PREMIER — redirige le dossier interne de Chromium et les données vers le dossier de Jaris
 // (installé sur D, ou déplacé) avant que quoi que ce soit ne calcule un chemin ou ne prenne le verrou d'instance.
 import { PHONE_TUNNEL_DIR, cleanupStaleChromiumData, getMissingStorageRoot } from './services/storageRoot'
-import { readErrorReportsState, reportRendererGone, reportSetupFailure, reportVoiceStartFailure, setErrorReports, startErrorReports } from './services/errorReports'
+import { readErrorReportsState, reportEngineFailure, reportRendererGone, reportSetupFailure, reportVoiceStartFailure, setErrorReports, startErrorReports } from './services/errorReports'
 import { isImageFormat, isImageQuality, pickImageModel } from '../shared/imageModel'
 import { PILOT_MODEL, PILOT_MODEL_LABEL, pickPilotModel } from '../shared/pilotModel'
 import {
@@ -19,6 +19,7 @@ import {
   readGeneratedImageDataUrl,
   ENGINE_EXIT_WAIT_MS,
   setEnginesBlocked,
+  setEngineFailureReporter,
   waitForEngineExit
 } from './services/imageGenerator'
 import { toEnglishPrompt } from './services/promptTranslator'
@@ -270,6 +271,13 @@ setLocalSpeedResolver((model) =>
 )
 // Étape 346 : le filet de téléchargement lit la même carte que le choix des modèles (registre pour AMD et Intel).
 setVramSource(() => detectGpu().then((gpu) => gpu.vramGb))
+// Étape 578 : un moteur d'image ou de vidéo qui s'arrête en échec part à Sentry (avec l'accord) avec la fin de sa sortie
+// et la carte graphique — l'arrêt brutal de FLUX 3 chez Léo ne se reproduisait pas sur un Vulkan logiciel.
+setEngineFailureReporter((report) => {
+  void detectGpu()
+    .catch(() => ({ name: null, vramGb: null }))
+    .then((gpu) => reportEngineFailure({ ...report, gpu: gpu.name ?? 'inconnue', vramGb: gpu.vramGb === null ? 'inconnue' : String(gpu.vramGb) }))
+})
 // Étape 346 : la place libre se mesure sur le disque qui reçoit vraiment les modèles (celui de l'Ollama de Jaris).
 setModelsDirSource(async () => (usesEmbeddedOllama() ? engineModelsDir() : null))
 if (!gotSingleInstanceLock) {

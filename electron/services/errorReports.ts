@@ -164,6 +164,27 @@ export function reportVoiceStartFailure(message: string): void {
   }
 }
 
+/**
+ * Étape 578 (Léo, FLUX 3 : « 0xC0000409 — arrêt brutal, sans message du moteur ») : un moteur d'image ou de vidéo qui
+ * s'arrête net ne laisse qu'une ligne à l'écran, et la carte graphique de Léo ne se simule pas ici (le même dessin passe
+ * sur un Vulkan logiciel). Avec l'accord, la FIN de la sortie du moteur part avec le nom de la carte : de quoi trouver la
+ * vraie cause sans demander à Léo de lire un journal. Pas la demande de Léo : sd-cli ne l'écrit pas sans `-v`, et toute
+ * ligne qui la contiendrait est retirée avant (engineLogTail). Nettoyé comme le reste (scrubErrorEvent).
+ */
+export function reportEngineFailure(report: { kind: 'image' | 'video'; message: string; exitCode: string; logTail: string[]; gpu: string; vramGb: string }): void {
+  if (!started) return
+  try {
+    Sentry.captureMessage(`Moteur ${report.kind} : ${report.message.slice(0, 300)}`, {
+      level: 'error',
+      tags: { 'engine.kind': report.kind, 'engine.exit_code': report.exitCode, 'gpu.name': report.gpu, 'gpu.vram_gb': report.vramGb },
+      contexts: { engine: { log: report.logTail.join('\n').slice(-12000) } },
+      fingerprint: ['jaris-engine-failure', report.kind, report.exitCode]
+    })
+  } catch {
+    /* un rapport qui ne part pas ne doit rien casser */
+  }
+}
+
 export function errorReportsRunning(): boolean {
   return started
 }

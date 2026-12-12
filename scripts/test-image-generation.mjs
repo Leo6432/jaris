@@ -260,6 +260,7 @@ test('la description passe en UN argument (jamais un shell), avec la commande do
   assert.match(args[args.indexOf('--llm') + 1], /Qwen3VL-4B-Instruct-Q4_K_M\.gguf$/)
   assert.deepEqual([args[args.indexOf('-W') + 1], args[args.indexOf('-H') + 1]], ['1024', '1024'], 'carré par défaut')
   assert.ok(!args.includes('-r'), 'sans image de départ, pas de -r')
+  assert.ok(!args.includes('--auto-fit') && !args.includes('--disable-prefetch'), 'premier essai : réglages normaux du moteur')
   // Étape 343 : sur la carte, la table de vocabulaire du lecteur faisait planter le moteur (0xC0000409).
   // Étape 345 : le décodeur, lui, essaie d'abord la carte (bien plus rapide quand elle y arrive).
   assert.equal(args[args.indexOf('--backend') + 1], 'te=cpu', 'lecteur sur le processeur, décodeur sur la carte')
@@ -272,6 +273,10 @@ test('étape 345 : la carte s’arrête net au décodage → même image refaite
   const image = await t.gen.generateImage('cat', (m) => logs.push(m))
   assert.ok(existsSync(image.path), 'image finie malgré la carte')
   assert.deepEqual(t.gen.backends, ['te=cpu', 'te=cpu,vae=cpu'], 'carte d’abord, puis processeur')
+  // Étape 578 : le second essai est aussi « prudent » (sans les nouveautés du moteur postérieures à master-920).
+  const safeArgs = t.gen.lastSpawn.spawnArgs.args
+  for (const flag of ['--disable-prefetch', '--disable-segmented-compute']) assert.ok(safeArgs.includes(flag), flag)
+  assert.equal(safeArgs[safeArgs.indexOf('--auto-fit') + 1], 'off')
   assert.ok(logs.some((l) => l.includes('nouvel essai avec le processeur')), 'Léo voit pourquoi ça recommence')
   assert.equal(await t.gen.decodeOnCpuRemembered(), true)
   // L'image suivante passe directement par le processeur : aucun essai raté de plus.
@@ -806,4 +811,64 @@ test('étape 577 (licence) : un dessin réel sort marqué « créé par une IA �
   const image = await t.gen.generateImage('a lighthouse', () => {})
   assert.ok(readFileSync(image.path).toString('latin1').includes('tEXtAI-Generated\u0000true'))
   t.cleanup()
+})
+
+// Étape 578 (Léo, capture : FLUX 3 → « 0xC0000409 — arrêt brutal, sans message du moteur. Dernière ligne : [I] loading
+// tensors completed… ») : la ligne ne dit pas QUEL modèle venait d'être chargé — les barres de chargement l'avaient
+// chassée des dernières lignes. Le message le nomme maintenant, et toute la sortie est gardée dans un journal.
+test('étape 578 : un arrêt brutal nomme le dernier modèle chargé, même après 40 lignes de barres ; sortie complète gardée', async () => {
+  const output = [
+    '[I] loading 353/398 tensors from C:\\Jaris\\image-generation\\models\\Qwen3VL-4B-Instruct-Q4_K_M.gguf --- model_loader.cpp:1226',
+    '[I] loading tensors completed, taking 0.30s (read: 0.28s, memcpy: 0.00s, convert: 0.00s, copy_to_backend: 0.00s) --- model_loader.cpp:1490',
+    '[I] encode_prompt completed in 1.10 s --- executor.cpp:249',
+    '[I] loading 316/359 tensors from C:\\Jaris\\image-generation\\models\\flux3-image-klein-Q6_K.gguf --- model_loader.cpp:1226',
+    ...Array.from({ length: 40 }, (_, i) => `  |##########| ${i + 1}/316 - 5.94GB/s\u001b[K`),
+    '[I] loading tensors completed, taking 0.25s (read: 0.23s, memcpy: 0.00s, convert: 0.00s, copy_to_backend: 0.01s) --- model_loader.cpp:1490'
+  ]
+  const t = await installed({ engineExitCode: 3221226505, engineOutput: output })
+  const error = await t.gen.generateImage('a cat', () => {}).catch((e) => e)
+  assert.match(error.message, /0xC0000409/)
+  assert.match(error.message, /Il venait de charger : le modèle de dessin \(FLUX 3 Image Klein\) — flux3-image-klein-Q6_K\.gguf\./)
+  const log = readFileSync(join(t.env.LOCALAPPDATA, 'Jaris', 'image-generation', 'last-engine-run.log'), 'utf8')
+  assert.ok(log.includes('encode_prompt completed'), 'toute la sortie du moteur est gardée')
+  t.cleanup()
+})
+
+test('étape 578 : un échec du moteur part au rapport (fin de sa sortie, SANS la demande ni les barres) ; un arrêt demandé, jamais', async () => {
+  const output = [
+    '[I] Detected model family: Flux.3 Image Klein (flux3-image-klein-Q6_K.gguf) --- generation.cpp:139',
+    'prompt: a secret birthday surprise for Marie',
+    ...Array.from({ length: 30 }, (_, i) => `  |##########| ${i + 1}/316 - 5.94GB/s\u001b[K`),
+    '[I] loading tensors completed, taking 0.25s --- model_loader.cpp:1490'
+  ]
+  const t = await installed({ engineExitCode: 3221226505, engineOutput: output })
+  const reports = []
+  t.gen.setEngineFailureReporter((r) => reports.push(r))
+  await assert.rejects(t.gen.generateImage('a secret birthday surprise for Marie', () => {}))
+  // Deux essais (le second décodeur sur le processeur, étape 345) : deux rapports.
+  assert.equal(reports.length, 2)
+  const [r] = reports
+  assert.equal(r.kind, 'image')
+  assert.equal(r.exitCode, '0xC0000409')
+  assert.match(r.message, /0xC0000409/)
+  assert.ok(r.logTail.some((l) => l.includes('Detected model family')))
+  assert.ok(!r.logTail.some((l) => /birthday|Marie/.test(l)), 'la demande de Léo ne part jamais')
+  assert.equal(r.logTail.filter((l) => /\d+\/316/.test(l)).length, 2, 'seulement les deux dernières barres')
+  assert.ok(!r.logTail.some((l) => l.includes('\u001b')), 'sans codes de terminal')
+  t.gen.setEngineFailureReporter(null)
+  t.cleanup()
+
+  const held = await installed({ holdEngine: true })
+  const stopReports = []
+  held.gen.setEngineFailureReporter((r) => stopReports.push(r))
+  const controller = new AbortController()
+  const drawing = held.gen.generateImage('cat', () => {}, controller.signal)
+  for (const end = Date.now() + 5000; !held.gen.lastSpawn && Date.now() < end; ) await new Promise((res) => setTimeout(res, 5))
+  controller.abort()
+  await assert.rejects(drawing, /annulé/)
+  held.gen.lastSpawn.emit('close', 1)
+  await new Promise((res) => setTimeout(res, 50))
+  assert.deepEqual(stopReports, [], 'un arrêt demandé n’est pas un bug')
+  held.gen.setEngineFailureReporter(null)
+  held.cleanup()
 })
