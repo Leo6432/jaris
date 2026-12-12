@@ -602,6 +602,16 @@ export class PhoneServer {
         send(res, 202, { jobId: job.id })
         return
       }
+      // Étape 584 (Léo : « sur le PC, le bouton à droite enregistre un vocal et l'écrit, puis on peut l'envoyer ; sur
+      // le téléphone ça met directement dans le mode vocal ») : la dictée du Chat — transcrire seulement, sans répondre
+      // ni rien écrire dans la conversation. La même transcription que la voix du PC.
+      if (req.method === 'POST' && path === '/api/transcribe') {
+        const wav = await readBody(req, MAX_VOICE_BYTES)
+        if (!isExpectedWav(wav)) throw new HttpError(400, t('phone.err.badRecording'))
+        const text = (await this.deps.transcribe(wav)).trim()
+        send(res, 200, { text })
+        return
+      }
       if (req.method === 'POST' && path === '/api/talk') {
         const wav = await readBody(req, MAX_VOICE_BYTES)
         if (!isExpectedWav(wav)) throw new HttpError(400, t('phone.err.badRecording'))

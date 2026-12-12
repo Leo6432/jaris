@@ -706,9 +706,31 @@ test('façon Muse (étape 374) : carte d’action pendant le travail, réponse e
       assert.notEqual(look.shadow, 'none', `${scheme} : la réponse a une ombre douce`)
       assert.ok(look.userRight < 30, `${scheme} : la demande est collée à droite`)
     }
-    // Le bouton de la barre passe au Vocal.
-    await page.click('#to-voice')
-    await page.waitForSelector('#tab-voice:not([hidden])')
+  })
+})
+
+// Étape 584 (Léo : « sur le PC, le bouton à droite enregistre un vocal et l'écrit, puis on peut l'envoyer ; sur le
+// téléphone ça met directement dans le mode vocal ») : le bouton du champ dicte, comme sur le PC.
+test('étape 584 : le bouton du champ dicte — toucher, parler, toucher encore : le texte s’écrit dans le champ, rien n’est envoyé', options, async () => {
+  await withPhone(async ({ page, server, base, received }) => {
+    await open(page, server, base)
+    await page.fill('#input', 'Note :')
+    await page.click('#dictate')
+    await page.waitForFunction(() => document.querySelector('#dictate').getAttribute('data-state') === 'recording')
+    assert.equal(await page.getAttribute('#dictate', 'aria-pressed'), 'true')
+    assert.equal(await page.isVisible('#tab-chat'), true, 'on reste dans le Chat (plus de saut vers le Vocal)')
+    await page.waitForTimeout(1200) // le faux micro de Chromium envoie un son
+    await page.click('#dictate')
+    await page.waitForFunction(() => document.querySelector('#input').value.includes('allume la lumière'))
+    assert.equal(await page.inputValue('#input'), 'Note : allume la lumière', 'ajouté au texte déjà tapé')
+    assert.equal(received.wavBytes.length, 1, 'un WAV transcrit sur le PC')
+    assert.equal(received.messages.length, 0, 'rien n’est envoyé à Jaris avant « Envoyer »')
+    assert.equal(await page.getAttribute('#dictate', 'data-state'), 'idle')
+    // Quitter le Chat pendant une dictée coupe le micro.
+    await page.click('#dictate')
+    await page.waitForFunction(() => document.querySelector('#dictate').getAttribute('data-state') === 'recording')
+    await page.click('.tabbar__item[data-target="image"]')
+    assert.equal(await page.getAttribute('#dictate', 'data-state'), 'idle')
   })
 })
 

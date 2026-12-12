@@ -862,3 +862,32 @@ test('étape 583 : conversations — liste (sans jeton : rien), ouvrir une de la
     await t.close()
   }
 })
+
+// Étape 584 : la dictée du Chat transcrit seulement — sans jeton rien, un vrai WAV seulement, aucune réponse de Jaris.
+test('étape 584 : /api/transcribe rend le texte d’un WAV, sans répondre ni rien écrire dans la conversation', async () => {
+  const t = await start()
+  try {
+    const wav = Buffer.alloc(44 + 32000)
+    wav.write('RIFF', 0, 'latin1')
+    wav.writeUInt32LE(36 + 32000, 4)
+    wav.write('WAVEfmt ', 8, 'latin1')
+    wav.writeUInt32LE(16, 16)
+    wav.writeUInt16LE(1, 20)
+    wav.writeUInt16LE(1, 22)
+    wav.writeUInt32LE(16000, 24)
+    wav.writeUInt32LE(32000, 28)
+    wav.writeUInt16LE(2, 32)
+    wav.writeUInt16LE(16, 34)
+    wav.write('data', 36, 'latin1')
+    wav.writeUInt32LE(32000, 40)
+    assert.equal((await t.request('/api/transcribe', { method: 'POST', body: wav, type: 'audio/wav' })).status, 401)
+    const token = await t.paired()
+    const res = await t.request('/api/transcribe', { method: 'POST', token, body: wav, type: 'audio/wav' })
+    assert.equal(res.status, 200)
+    assert.deepEqual(await res.json(), { text: 'quelle heure est-il' })
+    assert.deepEqual(t.calls.messages, [], 'Jaris ne répond pas : c’est une dictée')
+    assert.equal((await t.request('/api/transcribe', { method: 'POST', token, body: Buffer.from('pas un wav'), type: 'audio/wav' })).status, 400)
+  } finally {
+    await t.close()
+  }
+})

@@ -1466,3 +1466,50 @@ textarea {
 .drawer__foot .drawer__item {
   width: 100%;
 }
+
+/* Étape 584 : la dictée du Chat — le micro, puis un carré pendant l'enregistrement (qui pulse), puis une roue. */
+#dictate .dictate__stop,
+#dictate .dictate__spinner {
+  display: none;
+}
+
+#dictate[data-state='recording'] .dictate__mic,
+#dictate[data-state='working'] .dictate__mic {
+  display: none;
+}
+
+#dictate[data-state='recording'] {
+  background: var(--accent);
+  color: var(--accent-ink);
+  animation: dictate-pulse 1.4s ease-in-out infinite;
+}
+
+#dictate[data-state='recording'] .dictate__stop {
+  display: block;
+}
+
+#dictate[data-state='working'] .dictate__spinner {
+  display: block;
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--line-strong);
+  border-top-color: var(--text);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes dictate-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 var(--hover-strong);
+  }
+  50% {
+    box-shadow: 0 0 0 6px var(--hover-strong);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #dictate[data-state='recording'] {
+    animation: none;
+  }
+}

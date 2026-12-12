@@ -578,6 +578,11 @@
     if (TABS.indexOf(name) < 0) name = 'chat'
     var previous = currentTab
     currentTab = name
+    // Étape 584 : une dictée en cours s'arrête si on quitte le Chat (le micro ne reste jamais ouvert en cachette).
+    if (name !== 'chat' && typeof dictation !== 'undefined' && dictation && dictation.state === 'recording') {
+      releaseDictationMic()
+      setDictation('idle')
+    }
     writeStorage(localStorage, TAB_KEY, name)
     TABS.forEach(function (tab) {
       $('tab-' + tab).hidden = tab !== name
@@ -1046,6 +1051,106 @@
     if (voice.state === 'idle') startListening()
     else if (voice.state === 'listening') finishListening(true)
     else if (voice.state === 'speaking') stopSpeaking()
+  }
+
+  // --- Dictée du Chat (étape 584) -------------------------------------------------------------------
+  // Comme le bouton du champ sur le PC : toucher pour parler, toucher encore pour arrêter ; le PC transcrit et le texte
+  // s'ajoute au champ, prêt à être relu puis envoyé. Rien ne part dans la conversation tant qu'on n'envoie pas.
+  var dictation = { state: 'idle', ctx: null, stream: null, chunks: [], frames: 0, rate: 0, timer: null }
+
+  function setDictation(state, note) {
+    dictation.state = state
+    var button = $('dictate')
+    button.setAttribute('data-state', state)
+    button.setAttribute('aria-pressed', state === 'recording' ? 'true' : 'false')
+    button.disabled = state === 'working'
+    var label = tr(state === 'recording' ? 'pwa.dictate.stop' : 'pwa.dictate')
+    button.setAttribute('aria-label', label)
+    button.title = label
+    $('input').placeholder = state === 'recording' ? tr('pwa.dictate.listening') : state === 'working' ? tr('pwa.dictate.working') : tr('pwa.chat.placeholder')
+    if (note) setStatus(note)
+  }
+
+  function releaseDictationMic() {
+    if (dictation.timer) clearTimeout(dictation.timer)
+    dictation.timer = null
+    if (dictation.stream)
+      dictation.stream.getTracks().forEach(function (t) {
+        t.stop()
+      })
+    dictation.stream = null
+    if (dictation.ctx) dictation.ctx.close().catch(function () {})
+    dictation.ctx = null
+  }
+
+  function startDictation() {
+    var AudioCtx = window.AudioContext || window.webkitAudioContext
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !AudioCtx) return setStatus(tr('pwa.voice.noMic'))
+    // Créé PENDANT le toucher : sinon l'iPhone laisse le son en pause.
+    var ctx = new AudioCtx()
+    if (ctx.resume) ctx.resume().catch(function () {})
+    dictation.ctx = ctx
+    setDictation('recording')
+    navigator.mediaDevices
+      .getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } })
+      .then(function (stream) {
+        if (dictation.state !== 'recording' || dictation.ctx !== ctx) {
+          stream.getTracks().forEach(function (t) {
+            t.stop()
+          })
+          return
+        }
+        dictation.stream = stream
+        dictation.chunks = []
+        dictation.frames = 0
+        dictation.rate = ctx.sampleRate
+        var source = ctx.createMediaStreamSource(stream)
+        var processor = ctx.createScriptProcessor(4096, 1, 1)
+        processor.onaudioprocess = function (event) {
+          if (dictation.state !== 'recording') return
+          var data = event.inputBuffer.getChannelData(0)
+          dictation.chunks.push(new Float32Array(data))
+          dictation.frames += data.length
+        }
+        source.connect(processor)
+        processor.connect(ctx.destination)
+        // Une dictée oubliée s'arrête d'elle-même (même durée maximale que le Vocal).
+        dictation.timer = setTimeout(function () {
+          finishDictation()
+        }, MAX_RECORD_MS)
+      })
+      .catch(function () {
+        releaseDictationMic()
+        setDictation('idle', tr('pwa.voice.micRefused'))
+      })
+  }
+
+  function finishDictation() {
+    var chunks = dictation.chunks
+    var frames = dictation.frames
+    var rate = dictation.rate
+    dictation.chunks = []
+    releaseDictationMic()
+    if (!rate || frames < (rate * MIN_SPEECH_MS) / 1000) return setDictation('idle', tr('pwa.voice.tooShort'))
+    setDictation('working')
+    api('POST', '/api/transcribe', encodeWav(downsampleTo16k(chunks, frames, rate), 16000), 'audio/wav', UPLOAD_TIMEOUT_MS)
+      .then(function (data) {
+        var text = ((data && data.text) || '').trim()
+        if (!text) return setDictation('idle', tr('pwa.dictate.nothing'))
+        var input = $('input')
+        input.value = input.value.trim() ? input.value.replace(/\s*$/, ' ') + text : text
+        autosize()
+        setDictation('idle')
+        input.focus()
+      })
+      .catch(function (err) {
+        setDictation('idle', err.message || tr('pwa.sendFailed'))
+      })
+  }
+
+  function onDictate() {
+    if (dictation.state === 'idle') startDictation()
+    else if (dictation.state === 'recording') finishDictation()
   }
 
   function encodeWav(samples, rate) {
@@ -1577,9 +1682,7 @@
     e.preventDefault()
     pair($('pair-code').value)
   })
-  $('to-voice').addEventListener('click', function () {
-    selectTab('voice')
-  })
+  $('dictate').addEventListener('click', onDictate)
   $('composer').addEventListener('submit', function (e) {
     e.preventDefault()
     sendText()

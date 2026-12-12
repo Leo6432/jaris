@@ -14818,3 +14818,14 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
   - Tests : test-phone-page-ui.mjs (barre flottante en verre, menu des conversations : ouvrir, nouvelle, fermer par le
     fond et Échap) ; test-phone-server.mjs (sans jeton rien, identifiant hors liste refusé, refus pendant une réponse).
     Captures montrées à Léo avant l'envoi (« c'est bon »). Pas vérifié sur un vrai iPhone.
+
+- **Étape 584 (v0.102.1), dictée dans le Chat du téléphone (Léo : « sur le PC, le bouton en bas à droite enregistre un
+  vocal et le transcrit en écriture, et après on peut envoyer ; sur le téléphone ça nous met directement dans le mode
+  vocal »)**. Le bouton du champ (`#to-voice`, étape 374 : passer au Vocal) devient `#dictate` — la demande récente de
+  Léo l'emporte. Toucher : le micro écoute (carré qui pulse, champ « Je t'écoute… ») ; toucher encore : le WAV 16 kHz part
+  à la nouvelle route `POST /api/transcribe` (la même transcription que la voix du PC, SANS réponse ni écriture dans la
+  conversation) et le texte s'ajoute à ce qui était déjà tapé, prêt à être relu puis envoyé. Arrêt tout seul à la durée
+  maximale du Vocal ; quitter le Chat coupe le micro. Le Vocal reste dans la barre du bas. 5 textes en 24 langues.
+  Tests : test-phone-page-ui.mjs (vrai micro simulé de Chromium : texte ajouté au champ, rien envoyé, micro coupé en
+  changeant d'onglet), test-phone-server.mjs (sans jeton rien, faux WAV refusé, aucune réponse de Jaris). Pas vérifié
+  sur un vrai iPhone (autorisation du micro de Safari).
