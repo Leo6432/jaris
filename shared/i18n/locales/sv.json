@@ -204,6 +204,8 @@
   "changelog.title": "Nyheter",
   "changelog.version": "Version {version}",
   "changelog.latest": "Nytt",
+  "changelog.v01020.title": "Ny design på telefonen",
+  "changelog.v01020.phone": "På telefonen: ett nedre fält i glas, runda knappar upptill och en vänstermeny med dina konversationer, som på datorn.",
   "changelog.v01014.title": "Ny ikon för Alternativ",
   "changelog.v01014.gear": "Alternativ har nu ett riktigt kugghjul, lättare att känna igen. Och FLUX 3-ritning fungerar på AMD-kort tack vare det försiktiga läget, som behålls för nästa bilder.",
   "changelog.v01013.title": "Ritning på AMD-grafikkort",

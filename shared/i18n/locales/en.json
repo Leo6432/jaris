@@ -204,6 +204,8 @@
   "changelog.title": "What's new",
   "changelog.version": "Version {version}",
   "changelog.latest": "New",
+  "changelog.v01020.title": "New design on the phone",
+  "changelog.v01020.phone": "On the phone: a glass bottom bar, round buttons at the top, and a left menu that lists your conversations, like on the PC.",
   "changelog.v01014.title": "New Options icon",
   "changelog.v01014.gear": "Options now has a real gear icon, easier to recognize. And FLUX 3 drawing works on AMD cards thanks to the careful mode, kept for the next images.",
   "changelog.v01013.title": "Drawing on AMD graphics cards",

@@ -204,6 +204,8 @@
   "changelog.title": "Nyheder",
   "changelog.version": "Version {version}",
   "changelog.latest": "Ny",
+  "changelog.v01020.title": "Nyt design på telefonen",
+  "changelog.v01020.phone": "På telefonen: en bundlinje af glas, runde knapper øverst og en venstremenu med dine samtaler, som på pc'en.",
   "changelog.v01014.title": "Nyt ikon for Indstillinger",
   "changelog.v01014.gear": "Indstillinger har nu et rigtigt tandhjul, lettere at genkende. Og FLUX 3-tegning virker på AMD-kort takket være den forsigtige tilstand, der bevares til de næste billeder.",
   "changelog.v01013.title": "Tegning på AMD-grafikkort",

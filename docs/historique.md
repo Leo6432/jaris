@@ -14801,3 +14801,20 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
   nouvelle mesure. Puis « change l'icône paramètre par une vraie icône » : l'icône Options (barre de gauche et
   bouton d'OptionsMenu) était un petit soleil (cercle + rayons) ; remplacée par une roue crantée (tracé « settings »
   de Lucide, licence ISC). Capture montrée à Léo avant l'envoi (« oui »).
+
+- **Étapes 582-583 (v0.102.0), page du téléphone façon Muse (Léo, 2 captures de l'appli Muse : « améliore le design pour
+  le téléphone, un peu comme Muse, et pour en bas essaie de faire un Liquid Glass comme Apple »)** :
+  - Fond noir (comme Jaris sur le PC depuis l'étape 440). En haut : bouton menu rond en verre à gauche, Jaris au centre,
+    extinction du PC dans un rond de verre à droite. Champ de saisie et barre du bas en « verre liquide » (`.glass` :
+    fond translucide flouté et saturé par backdrop-filter, reflet sur le bord haut, ombre douce ; couleur pleine si
+    backdrop-filter manque). La barre du bas flotte au-dessus du bord, icônes seules (le nom reste lu par les lecteurs
+    d'écran), l'onglet ouvert dans une capsule plus sombre. Gris neutres de Jaris : la capture donne la forme.
+  - **Correction de Léo** sur la première version : « à gauche, tu as mis les mêmes trucs qu'en bas, mais à gauche c'est
+    conversation ». Le menu de gauche liste donc les conversations du Chat (comme la liste de gauche du PC) :
+    « Nouvelle conversation », la liste (l'active en surbrillance), « Éteindre le PC » en bas. Nouvelles routes
+    `GET /api/conversations`, `POST /api/conversations/select` (seul un identifiant DE LA LISTE est accepté) et
+    `/api/conversations/new` ; refusées (409) pendant une réponse — elle partirait dans la mauvaise conversation. Côté
+    PC : mêmes fonctions que la liste du Chat, contexte court terme oublié, `chatHistoryChanged` diffusé (le PC suit).
+  - Tests : test-phone-page-ui.mjs (barre flottante en verre, menu des conversations : ouvrir, nouvelle, fermer par le
+    fond et Échap) ; test-phone-server.mjs (sans jeton rien, identifiant hors liste refusé, refus pendant une réponse).
+    Captures montrées à Léo avant l'envoi (« c'est bon »). Pas vérifié sur un vrai iPhone.

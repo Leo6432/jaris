@@ -204,6 +204,8 @@
   "changelog.title": "Novidades",
   "changelog.version": "Versão {version}",
   "changelog.latest": "Novo",
+  "changelog.v01020.title": "Novo design no celular",
+  "changelog.v01020.phone": "No celular: uma barra inferior de vidro, botões redondos no topo e o menu à esquerda com suas conversas, como no PC.",
   "changelog.v01014.title": "Novo ícone de Opções",
   "changelog.v01014.gear": "Opções agora tem uma engrenagem de verdade, mais fácil de reconhecer. E o desenho com FLUX 3 funciona em placas AMD graças ao modo cuidadoso, mantido para as próximas imagens.",
   "changelog.v01013.title": "Desenho em placas de vídeo AMD",

@@ -204,6 +204,8 @@
   "changelog.title": "Nieuw",
   "changelog.version": "Versie {version}",
   "changelog.latest": "Nieuw",
+  "changelog.v01020.title": "Nieuw ontwerp op de telefoon",
+  "changelog.v01020.phone": "Op de telefoon: een glazen onderbalk, ronde knoppen bovenaan en links een menu met je gesprekken, zoals op de pc.",
   "changelog.v01014.title": "Nieuw pictogram voor Opties",
   "changelog.v01014.gear": "Opties heeft nu een echt tandwiel, makkelijker te herkennen. En tekenen met FLUX 3 werkt op AMD-kaarten dankzij de voorzichtige modus, die blijft voor de volgende afbeeldingen.",
   "changelog.v01013.title": "Tekenen op AMD-videokaarten",

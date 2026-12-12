@@ -204,6 +204,8 @@
   "changelog.title": "Novità",
   "changelog.version": "Versione {version}",
   "changelog.latest": "Nuovo",
+  "changelog.v01020.title": "Nuovo design sul telefono",
+  "changelog.v01020.phone": "Sul telefono: una barra inferiore in vetro, pulsanti rotondi in alto e il menu a sinistra con le tue conversazioni, come sul PC.",
   "changelog.v01014.title": "Nuova icona Opzioni",
   "changelog.v01014.gear": "Opzioni ora ha una vera rotella dentata, più facile da riconoscere. E il disegno FLUX 3 funziona sulle schede AMD grazie alla modalità prudente, mantenuta per le immagini successive.",
   "changelog.v01013.title": "Disegno sulle schede grafiche AMD",

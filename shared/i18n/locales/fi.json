@@ -204,6 +204,8 @@
   "changelog.title": "Uutta",
   "changelog.version": "Versio {version}",
   "changelog.latest": "Uusi",
+  "changelog.v01020.title": "Uusi ulkoasu puhelimessa",
+  "changelog.v01020.phone": "Puhelimessa: lasinen alapalkki, pyöreät painikkeet ylhäällä ja vasen valikko keskusteluistasi, kuten tietokoneella.",
   "changelog.v01014.title": "Uusi Asetukset-kuvake",
   "changelog.v01014.gear": "Asetuksilla on nyt oikea hammasratas, helpompi tunnistaa. Ja FLUX 3 -piirto toimii AMD-korteilla varovaisen tilan ansiosta, joka säilyy seuraaville kuville.",
   "changelog.v01013.title": "Piirtäminen AMD-näytönohjaimilla",

@@ -205,6 +205,8 @@
   "changelog.title": "Novinky",
   "changelog.version": "Verze {version}",
   "changelog.latest": "Nové",
+  "changelog.v01020.title": "Nový vzhled v telefonu",
+  "changelog.v01020.phone": "V telefonu: skleněná spodní lišta, kulatá tlačítka nahoře a levá nabídka s tvými konverzacemi, jako na PC.",
   "changelog.v01014.title": "Nová ikona Možností",
   "changelog.v01014.gear": "Možnosti mají teď skutečné ozubené kolo, snáz rozpoznatelné. A kreslení FLUX 3 funguje na kartách AMD díky opatrnému režimu, který zůstává pro další obrázky.",
   "changelog.v01013.title": "Kreslení na grafických kartách AMD",

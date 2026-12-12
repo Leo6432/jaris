@@ -206,6 +206,8 @@
   "changelog.title": "Novosti",
   "changelog.version": "Različica {version}",
   "changelog.latest": "Novo",
+  "changelog.v01020.title": "Nov videz na telefonu",
+  "changelog.v01020.phone": "Na telefonu: steklena spodnja vrstica, okrogli gumbi zgoraj in levi meni s tvojimi pogovori, kot na računalniku.",
   "changelog.v01014.title": "Nova ikona Možnosti",
   "changelog.v01014.gear": "Možnosti imajo zdaj pravo zobato kolo, ki ga je lažje prepoznati. Risanje FLUX 3 pa deluje na karticah AMD zaradi previdnega načina, ki ostane za naslednje slike.",
   "changelog.v01013.title": "Risanje na grafičnih karticah AMD",

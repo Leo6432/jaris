@@ -204,6 +204,8 @@
   "changelog.title": "Uudised",
   "changelog.version": "Versioon {version}",
   "changelog.latest": "Uus",
+  "changelog.v01020.title": "Uus kujundus telefonis",
+  "changelog.v01020.phone": "Telefonis: klaasist alumine riba, ümmargused nupud üleval ja vasak menüü sinu vestlustega, nagu arvutis.",
   "changelog.v01014.title": "Uus valikute ikoon",
   "changelog.v01014.gear": "Valikutel on nüüd päris hammasratas, mida on lihtsam ära tunda. Ja FLUX 3 joonistamine töötab AMD kaartidel tänu ettevaatlikule režiimile, mis jääb ka järgmisteks piltideks.",
   "changelog.v01013.title": "Joonistamine AMD graafikakaartidel",

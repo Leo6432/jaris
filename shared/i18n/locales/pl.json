@@ -206,6 +206,8 @@
   "changelog.title": "Nowości",
   "changelog.version": "Wersja {version}",
   "changelog.latest": "Nowe",
+  "changelog.v01020.title": "Nowy wygląd na telefonie",
+  "changelog.v01020.phone": "Na telefonie: szklany dolny pasek, okrągłe przyciski u góry i menu po lewej z twoimi rozmowami, jak na komputerze.",
   "changelog.v01014.title": "Nowa ikona Opcji",
   "changelog.v01014.gear": "Opcje mają teraz prawdziwe koło zębate, łatwiejsze do rozpoznania. A rysowanie FLUX 3 działa na kartach AMD dzięki trybowi ostrożnemu, zachowanemu dla kolejnych obrazów.",
   "changelog.v01013.title": "Rysowanie na kartach graficznych AMD",

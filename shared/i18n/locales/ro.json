@@ -205,6 +205,8 @@
   "changelog.title": "Noutăți",
   "changelog.version": "Versiunea {version}",
   "changelog.latest": "Nou",
+  "changelog.v01020.title": "Design nou pe telefon",
+  "changelog.v01020.phone": "Pe telefon: o bară de jos din sticlă, butoane rotunde sus și meniul din stânga cu conversațiile tale, ca pe PC.",
   "changelog.v01014.title": "Pictogramă nouă pentru Opțiuni",
   "changelog.v01014.gear": "Opțiuni are acum o roată dințată adevărată, mai ușor de recunoscut. Iar desenul FLUX 3 merge pe plăcile AMD datorită modului prudent, păstrat pentru imaginile următoare.",
   "changelog.v01013.title": "Desen pe plăcile video AMD",

@@ -204,6 +204,8 @@
   "changelog.title": "Újdonságok",
   "changelog.version": "{version}. verzió",
   "changelog.latest": "Új",
+  "changelog.v01020.title": "Új dizájn a telefonon",
+  "changelog.v01020.phone": "A telefonon: üveghatású alsó sáv, kerek gombok fent, és a bal oldali menü a beszélgetéseiddel, mint a gépen.",
   "changelog.v01014.title": "Új Beállítások ikon",
   "changelog.v01014.gear": "A Beállítások mostantól igazi fogaskereket kapott, könnyebb felismerni. A FLUX 3 rajzolás pedig működik AMD kártyákon az óvatos módnak köszönhetően, amely a következő képekre is megmarad.",
   "changelog.v01013.title": "Rajzolás AMD videokártyákon",

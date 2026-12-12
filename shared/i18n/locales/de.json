@@ -204,6 +204,8 @@
   "changelog.title": "Neuigkeiten",
   "changelog.version": "Version {version}",
   "changelog.latest": "Neu",
+  "changelog.v01020.title": "Neues Design auf dem Handy",
+  "changelog.v01020.phone": "Auf dem Handy: eine gläserne untere Leiste, runde Knöpfe oben und links ein Menü mit deinen Unterhaltungen, wie am PC.",
   "changelog.v01014.title": "Neues Symbol für Optionen",
   "changelog.v01014.gear": "Optionen hat jetzt ein echtes Zahnrad, leichter zu erkennen. Und FLUX 3 zeichnet auf AMD-Karten dank des vorsichtigen Modus, der für die nächsten Bilder bleibt.",
   "changelog.v01013.title": "Zeichnen auf AMD-Grafikkarten",
