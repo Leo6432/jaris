@@ -204,6 +204,8 @@
   "changelog.title": "Novidades",
   "changelog.version": "Versão {version}",
   "changelog.latest": "Novo",
+  "changelog.v01013.title": "Desenho em placas de vídeo AMD",
+  "changelog.v01013.safe": "Se o motor de imagens travar, a segunda tentativa desliga os cálculos mais frágeis nas placas AMD e registra mais detalhes para achar a causa.",
   "changelog.v01012.title": "Correção: o desenho com FLUX 3 não trava mais",
   "changelog.v01012.memory": "O modelo de desenho agora vai direto para a placa de vídeo, em vez de uma memória especial que travava o motor em alguns PCs.",
   "changelog.v01011.title": "Desenho com FLUX 3 mais robusto",

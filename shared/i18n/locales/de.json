@@ -204,6 +204,8 @@
   "changelog.title": "Neuigkeiten",
   "changelog.version": "Version {version}",
   "changelog.latest": "Neu",
+  "changelog.v01013.title": "Zeichnen auf AMD-Grafikkarten",
+  "changelog.v01013.safe": "Stürzt die Bild-Engine ab, schaltet der zweite Versuch die auf AMD-Karten anfälligsten Berechnungen ab und protokolliert mehr Details zur Ursachensuche.",
   "changelog.v01012.title": "Korrektur: FLUX-3-Zeichnen stürzt nicht mehr ab",
   "changelog.v01012.memory": "Das Zeichenmodell kommt jetzt direkt in die Grafikkarte statt in einen speziellen Speicher, der die Engine auf manchen PCs abstürzen ließ.",
   "changelog.v01011.title": "Robusteres Zeichnen mit FLUX 3",

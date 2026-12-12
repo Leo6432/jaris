@@ -206,6 +206,8 @@
   "changelog.title": "Nowości",
   "changelog.version": "Wersja {version}",
   "changelog.latest": "Nowe",
+  "changelog.v01013.title": "Rysowanie na kartach graficznych AMD",
+  "changelog.v01013.safe": "Gdy silnik obrazów padnie, druga próba wyłącza obliczenia najbardziej zawodne na kartach AMD i zapisuje więcej szczegółów, by znaleźć przyczynę.",
   "changelog.v01012.title": "Poprawka: rysowanie FLUX 3 już się nie wyłącza",
   "changelog.v01012.memory": "Model rysowania trafia teraz prosto do karty graficznej, zamiast do specjalnej pamięci, przez którą silnik padał na niektórych komputerach.",
   "changelog.v01011.title": "Stabilniejsze rysowanie FLUX 3",

@@ -205,6 +205,8 @@
   "changelog.title": "Novinky",
   "changelog.version": "Verze {version}",
   "changelog.latest": "Nové",
+  "changelog.v01013.title": "Kreslení na grafických kartách AMD",
+  "changelog.v01013.safe": "Když obrázkový engine spadne, druhý pokus vypne výpočty nejkřehčí na kartách AMD a zaznamená víc podrobností k nalezení příčiny.",
   "changelog.v01012.title": "Oprava: kreslení FLUX 3 už nepadá",
   "changelog.v01012.memory": "Model kreslení teď jde přímo do grafické karty místo do zvláštní paměti, kvůli které engine na některých PC padal.",
   "changelog.v01011.title": "Spolehlivější kreslení FLUX 3",

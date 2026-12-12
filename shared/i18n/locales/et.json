@@ -204,6 +204,8 @@
   "changelog.title": "Uudised",
   "changelog.version": "Versioon {version}",
   "changelog.latest": "Uus",
+  "changelog.v01013.title": "Joonistamine AMD graafikakaartidel",
+  "changelog.v01013.safe": "Kui pildimootor jookseb kokku, lülitab teine katse välja AMD kaartidel kõige haprama arvutuse ja kirjutab põhjuse leidmiseks üles rohkem üksikasju.",
   "changelog.v01012.title": "Parandus: FLUX 3 joonistamine ei jookse enam kokku",
   "changelog.v01012.memory": "Joonistusmudel läheb nüüd otse graafikakaardile, mitte erimällu, mis pani mootori mõnes arvutis kokku jooksma.",
   "changelog.v01011.title": "Töökindlam FLUX 3 joonistamine",

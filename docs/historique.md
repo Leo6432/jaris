@@ -14780,3 +14780,16 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
   produite (dessin et modification). Les seuils de carte comptaient déjà le dessinateur entier sur la carte.
   **Pas vérifié sur la carte de Léo** (lavapipe ne plantait pas AVEC l'option non plus). La vidéo garde
   `--offload-to-cpu` (ses seuils en dépendent, aucun plantage signalé) : à surveiller avec le même moteur.
+
+- **Étape 580 (v0.101.3), FLUX 3 plante encore en 0.101.2 — la carte de Léo est une AMD Radeon RX 7600 (8 Go)**, lu
+  dans le rapport Sentry de l'étape 578 (étiquettes `gpu.name`, `gpu.vram_gb` ; le contexte `engine.log` n'apparaît pas
+  dans le mail de Sentry). Cette fois le dessinateur part bien sur la carte (« copy_to_backend: 0.14s ») et l'arrêt
+  brutal tombe au PREMIER CALCUL ; les étapes 578-579 n'étaient donc pas la cause (ou pas la seule). Non reproductible
+  ici (lavapipe dessine). Recherche web : aucun signalement correspondant à RX 7600 + FLUX 3.
+  - **Second essai renforcé** (couverture assumée, pas un diagnostic) : en plus de l'étape 578, sans flash attention,
+    et avec `GGML_VK_DISABLE_COOPMAT`, `GGML_VK_DISABLE_COOPMAT2`, `GGML_VK_DISABLE_INTEGER_DOT_PRODUCT` (lus dans
+    ggml-vulkan.cpp du moteur épinglé) : les chemins propres aux cartes récentes, les plus fragiles sur les pilotes AMD.
+    Essayé ici sur Vulkan : image produite. Nouveau paramètre `extraEnv` de `runEngine`.
+  - **Le second essai écrit tout (`-v`)** : le prochain rapport Sentry dira où le moteur s'arrête. `-v` écrit la demande
+    découpée (« split prompt », « parse '<|im_start|>user… ») : `engineLogTail` retire toutes les lignes du lecteur et du
+    découpage (vérifié sur une vraie sortie `-v` : plus aucune trace de la demande).

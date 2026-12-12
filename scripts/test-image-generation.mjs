@@ -263,6 +263,7 @@ test('la description passe en UN argument (jamais un shell), avec la commande do
   assert.deepEqual([args[args.indexOf('-W') + 1], args[args.indexOf('-H') + 1]], ['1024', '1024'], 'carré par défaut')
   assert.ok(!args.includes('-r'), 'sans image de départ, pas de -r')
   assert.ok(!args.includes('--auto-fit') && !args.includes('--disable-prefetch'), 'premier essai : réglages normaux du moteur')
+  assert.equal(options.env, undefined, 'premier essai : environnement normal')
   // Étape 343 : sur la carte, la table de vocabulaire du lecteur faisait planter le moteur (0xC0000409).
   // Étape 345 : le décodeur, lui, essaie d'abord la carte (bien plus rapide quand elle y arrive).
   assert.equal(args[args.indexOf('--backend') + 1], 'te=cpu', 'lecteur sur le processeur, décodeur sur la carte')
@@ -278,6 +279,9 @@ test('étape 345 : la carte s’arrête net au décodage → même image refaite
   // Étape 578 : le second essai est aussi « prudent » (sans les nouveautés du moteur postérieures à master-920).
   const safeArgs = t.gen.lastSpawn.spawnArgs.args
   for (const flag of ['--disable-prefetch', '--disable-segmented-compute']) assert.ok(safeArgs.includes(flag), flag)
+  // Étape 580 (carte AMD de Léo) : sans flash attention, sortie détaillée, et chemins de calcul fragiles coupés.
+  assert.ok(!safeArgs.includes('--diffusion-fa') && safeArgs.includes('-v'))
+  assert.deepEqual({ ...t.gen.lastSpawn.spawnArgs.options.env }, { ...t.gen.lastSpawn.spawnArgs.options.env, GGML_VK_DISABLE_COOPMAT: '1', GGML_VK_DISABLE_COOPMAT2: '1', GGML_VK_DISABLE_INTEGER_DOT_PRODUCT: '1' })
   assert.equal(safeArgs[safeArgs.indexOf('--auto-fit') + 1], 'off')
   assert.ok(logs.some((l) => l.includes('nouvel essai avec le processeur')), 'Léo voit pourquoi ça recommence')
   assert.equal(await t.gen.decodeOnCpuRemembered(), true)
@@ -840,6 +844,9 @@ test('étape 578 : un échec du moteur part au rapport (fin de sa sortie, SANS l
   const output = [
     '[I] Detected model family: Flux.3 Image Klein (flux3-image-klein-Q6_K.gguf) --- generation.cpp:139',
     'prompt: a secret birthday surprise for Marie',
+    "[V] parse '<|im_start|>user\\na secret birthday<|im_end|>' to [['a secret birthday', 1], ] --- llm_conditioner.cpp:344",
+    '[V] split prompt "Marie" to 2 tokens ["Ma", "rie", ] --- bpe_tokenizer.cpp:245',
+    '[I] encode_prompt completed in 3.60 s --- executor.cpp:249',
     ...Array.from({ length: 30 }, (_, i) => `  |##########| ${i + 1}/316 - 5.94GB/s\u001b[K`),
     '[I] loading tensors completed, taking 0.25s --- model_loader.cpp:1490'
   ]
@@ -854,7 +861,8 @@ test('étape 578 : un échec du moteur part au rapport (fin de sa sortie, SANS l
   assert.equal(r.exitCode, '0xC0000409')
   assert.match(r.message, /0xC0000409/)
   assert.ok(r.logTail.some((l) => l.includes('Detected model family')))
-  assert.ok(!r.logTail.some((l) => /birthday|Marie/.test(l)), 'la demande de Léo ne part jamais')
+  assert.ok(!r.logTail.some((l) => /birthday|Marie|rie"|bpe_tokenizer|llm_conditioner/.test(l)), 'la demande de Léo ne part jamais, même découpée')
+  assert.ok(r.logTail.some((l) => l.includes('encode_prompt completed')), 'les lignes d’étape restent')
   assert.equal(r.logTail.filter((l) => /\d+\/316/.test(l)).length, 2, 'seulement les deux dernières barres')
   assert.ok(!r.logTail.some((l) => l.includes('\u001b')), 'sans codes de terminal')
   t.gen.setEngineFailureReporter(null)

@@ -204,6 +204,8 @@
   "changelog.title": "What's new",
   "changelog.version": "Version {version}",
   "changelog.latest": "New",
+  "changelog.v01013.title": "Drawing on AMD graphics cards",
+  "changelog.v01013.safe": "If the image engine crashes, the second try turns off the calculations most fragile on AMD cards, and records more details to find the cause.",
   "changelog.v01012.title": "Fix: FLUX 3 drawing no longer crashes",
   "changelog.v01012.memory": "The drawing model now goes straight into the graphics card, instead of a special memory that crashed the engine on some PCs.",
   "changelog.v01011.title": "Sturdier FLUX 3 drawing",

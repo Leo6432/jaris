@@ -204,6 +204,8 @@
   "changelog.title": "Uutta",
   "changelog.version": "Versio {version}",
   "changelog.latest": "Uusi",
+  "changelog.v01013.title": "Piirtäminen AMD-näytönohjaimilla",
+  "changelog.v01013.safe": "Jos kuvamoottori kaatuu, toinen yritys poistaa käytöstä AMD-korteilla herkimmät laskut ja kirjaa enemmän tietoja syyn löytämiseksi.",
   "changelog.v01012.title": "Korjaus: FLUX 3 -piirto ei enää kaadu",
   "changelog.v01012.memory": "Piirtomalli menee nyt suoraan näytönohjaimeen erityismuistin sijaan, joka kaatoi moottorin joillakin koneilla.",
   "changelog.v01011.title": "Vakaampi piirtäminen FLUX 3:lla",

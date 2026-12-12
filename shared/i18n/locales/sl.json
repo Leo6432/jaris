@@ -206,6 +206,8 @@
   "changelog.title": "Novosti",
   "changelog.version": "Različica {version}",
   "changelog.latest": "Novo",
+  "changelog.v01013.title": "Risanje na grafičnih karticah AMD",
+  "changelog.v01013.safe": "Če se pogon za slike sesuje, drugi poskus izklopi izračune, ki so na karticah AMD najbolj krhki, in zabeleži več podrobnosti za iskanje vzroka.",
   "changelog.v01012.title": "Popravek: risanje FLUX 3 se ne sesuje več",
   "changelog.v01012.memory": "Model za risanje gre zdaj neposredno v grafično kartico, namesto v posebni pomnilnik, zaradi katerega se je pogon na nekaterih računalnikih sesul.",
   "changelog.v01011.title": "Zanesljivejše risanje FLUX 3",

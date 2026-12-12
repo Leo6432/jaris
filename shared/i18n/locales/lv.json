@@ -205,6 +205,8 @@
   "changelog.title": "Jaunumi",
   "changelog.version": "Versija {version}",
   "changelog.latest": "Jauns",
+  "changelog.v01013.title": "Zīmēšana ar AMD videokartēm",
+  "changelog.v01013.safe": "Ja attēlu dzinējs avarē, otrais mēģinājums izslēdz AMD kartēs trauslākos aprēķinus un pieraksta vairāk detaļu, lai atrastu cēloni.",
   "changelog.v01012.title": "Labojums: FLUX 3 zīmēšana vairs neavarē",
   "changelog.v01012.memory": "Zīmēšanas modelis tagad nonāk tieši videokartē, nevis īpašā atmiņā, kuras dēļ dzinējs dažos datoros avarēja.",
   "changelog.v01011.title": "Stabilāka zīmēšana ar FLUX 3",

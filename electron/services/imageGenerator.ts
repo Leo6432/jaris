@@ -258,6 +258,17 @@ export function imageDimensions(bytes: Buffer): { width: number; height: number 
 }
 
 /** Ligne de commande de sd-cli pour FLUX 3 Image Klein, telle que documentée par sd.cpp (docs/models/flux3.md). */
+/**
+ * Étape 580 : le second essai désactive aussi, par les variables de ggml Vulkan (relues dans ggml-vulkan.cpp du moteur
+ * épinglé), les chemins de calcul propres aux cartes récentes — unités matricielles (coopmat, coopmat2) et produit scalaire
+ * entier — les plus fragiles sur les pilotes AMD. Essayé ici sur Vulkan : image produite.
+ */
+export const SAFE_VULKAN_ENV: Record<string, string> = {
+  GGML_VK_DISABLE_COOPMAT: '1',
+  GGML_VK_DISABLE_COOPMAT2: '1',
+  GGML_VK_DISABLE_INTEGER_DOT_PRODUCT: '1'
+}
+
 export function buildSdArgs({ models, prompt, output, seed, format = 'square', decodeOnCpu = false, reference }: SdArgsInput): string[] {
   const size = imageFormatSpec(format)
   return [
@@ -283,7 +294,10 @@ export function buildSdArgs({ models, prompt, output, seed, format = 'square', d
     // carte, lecteur en RAM, aucun tampon Vulkan_Host (vérifié ici sur Vulkan, `-v`) ; le placement automatique du
     // moteur (--auto-fit) gère une carte trop juste. Les seuils de carte comptaient déjà le dessinateur entier sur la
     // carte pendant le dessin. Décodage par tuiles (1024 px d'un coup déborderait).
-    '--diffusion-fa',
+    // Étape 580 (Léo, AMD Radeon RX 7600, lu dans le rapport Sentry de l'étape 578 : l'arrêt brutal tombe au premier
+    // calcul, même sans Vulkan_Host) : le second essai coupe aussi la « flash attention » — et sd-cli y écrit tout ce
+    // qu'il fait (`-v`), pour que le rapport montre où il s'arrête.
+    ...(decodeOnCpu ? ['-v'] : ['--diffusion-fa']),
     '--vae-tiling',
     // Étape 343 (Léo, « fait un chat » : arrêt brutal 0xC0000409 juste après « loading tensors completed ») :
     // reproduit ici sur un Vulkan émulé, exactement le défaut de la vidéo (étape 212) — la table de vocabulaire
@@ -627,14 +641,29 @@ export function engineLogTail(output: string, prompt: string): string[] {
   return lines
     .filter((l) => !isBar(l) || lastBars.has(l))
     .filter((l) => !(needle && l.toLowerCase().includes(needle)) && !/\bprompt\s*[:=]/i.test(l))
+    // Étape 580 : avec `-v`, sd-cli écrit la demande découpée en morceaux (« split prompt … », « parse '<|im_start|>user… »,
+    // mots isolés) — aucune ligne du lecteur de description ni du découpage ne part, quelle que soit la demande.
+    .filter((l) => !/llm_conditioner|bpe_tokenizer|tokeniz|split prompt|\bparse '/i.test(l) && !(/prompt/i.test(l) && !/encode_prompt completed/.test(l)))
     .slice(-80)
 }
 
-export function runEngine(exe: string, args: string[], onLog: Log, signal?: AbortSignal, wording: EngineWording = IMAGE_WORDING): Promise<void> {
+export function runEngine(
+  exe: string,
+  args: string[],
+  onLog: Log,
+  signal?: AbortSignal,
+  wording: EngineWording = IMAGE_WORDING,
+  /** Étape 580 : variables d'environnement en plus pour ce lancement (réglages de ggml Vulkan). */
+  extraEnv: Record<string, string> = {}
+): Promise<void> {
   return new Promise((resolve, reject) => {
     if (enginesBlocked) return reject(new Error(t('engine.dataMoving')))
     if (signal?.aborted) return reject(new Error(t(wording.cancelled)))
-    const proc = spawn(exe, args, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
+    const proc = spawn(exe, args, {
+      windowsHide: true,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      ...(Object.keys(extraEnv).length ? { env: { ...process.env, ...extraEnv } } : {})
+    })
     const exited = new Promise<void>((done) => {
       proc.once('exit', () => done())
       proc.once('close', () => done())
@@ -882,7 +911,14 @@ export async function generateImage(
       const referencePath = reference && referenceDir ? join(referenceDir, `reference.${reference.extension}`) : undefined
       if (reference && referencePath) await writeFile(referencePath, reference.bytes)
       const draw = async (decodeOnCpu: boolean): Promise<void> => {
-        await runEngine(exe, buildSdArgs({ models, prompt: drawn, output, seed, format, decodeOnCpu, reference: referencePath }), onLog, signal)
+        await runEngine(
+          exe,
+          buildSdArgs({ models, prompt: drawn, output, seed, format, decodeOnCpu, reference: referencePath }),
+          onLog,
+          signal,
+          IMAGE_WORDING,
+          decodeOnCpu ? SAFE_VULKAN_ENV : {}
+        )
         if ((await sizeOf(output)) === null) throw new Error(t('image.noOutput'))
       }
       if (await decodeOnCpuRemembered()) {

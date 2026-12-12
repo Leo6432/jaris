@@ -214,6 +214,8 @@ export const fr = {
   "changelog.title": "Nouveautés",
   "changelog.version": "Version {version}",
   "changelog.latest": "Nouveau",
+  "changelog.v01013.title": "Dessin sur les cartes AMD",
+  "changelog.v01013.safe": "Si le moteur d'images plante, le second essai coupe les calculs les plus fragiles sur les cartes AMD, et note plus de détails pour trouver la cause.",
   "changelog.v01012.title": "Correctif : le dessin FLUX 3 ne plante plus",
   "changelog.v01012.memory": "Le modèle de dessin va maintenant directement dans la carte graphique, au lieu d'une mémoire spéciale qui faisait planter le moteur sur certains PC.",
   "changelog.v01011.title": "Dessin FLUX 3 plus robuste",
