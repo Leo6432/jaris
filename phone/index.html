@@ -32,12 +32,16 @@
 
     <div id="app" class="app" hidden>
       <header class="topbar">
+        <!-- Étape 582 (Léo, captures de Muse) : le menu en rond de verre en haut à gauche, comme Muse. -->
+        <button id="menu" class="glass glass--round topbar__menu" type="button" aria-label="Menu" title="Menu" data-i18n-aria-label="pwa.menu" data-i18n-title="pwa.menu" aria-haspopup="dialog" aria-controls="drawer">
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M5 8.5h14M5 15.5h14"/></svg>
+        </button>
         <canvas id="top-orb" class="orb" aria-hidden="true"></canvas>
         <div class="topbar__title">
           <span class="topbar__name">Jaris</span>
           <span class="topbar__line"><span id="pc-dot" class="pc-dot" aria-hidden="true"></span><span id="top-status" class="topbar__status" data-i18n="pwa.status.connecting">Connexion à ton PC…</span></span>
         </div>
-        <button id="power" class="power" type="button" aria-label="Éteindre le PC" title="Éteindre le PC" data-i18n-aria-label="pwa.power.label" data-i18n-title="pwa.power.label" aria-haspopup="dialog">
+        <button id="power" class="power glass glass--round" type="button" aria-label="Éteindre le PC" title="Éteindre le PC" data-i18n-aria-label="pwa.power.label" data-i18n-title="pwa.power.label" aria-haspopup="dialog">
           <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 3v8M7.05 6.05a7 7 0 1 0 9.9 0"/></svg>
         </button>
       </header>
@@ -54,7 +58,7 @@
           <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6"/></svg>
         </button>
         </div>
-        <form id="composer" class="composer" autocomplete="off">
+        <form id="composer" class="composer glass" autocomplete="off">
           <textarea id="input" class="composer__input" rows="1" placeholder="Écris à Jaris…" aria-label="Message" data-i18n-placeholder="pwa.chat.placeholder" data-i18n-aria-label="pwa.chat.inputLabel"></textarea>
           <button id="to-voice" class="composer__voice" type="button" aria-label="Vocal" title="Vocal" data-i18n-aria-label="pwa.tab.voice" data-i18n-title="pwa.tab.voice">
             <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M5 10v4M9.5 6v12M14.5 8.5v7M19 10.5v3"/></svg>
@@ -130,22 +134,53 @@
         <button id="video-more" class="link studio__more" type="button" hidden data-i18n="pwa.more">Voir plus</button>
       </section>
 
-      <nav class="tabbar" aria-label="Sections" data-i18n-aria-label="pwa.nav">
+      <!-- Étape 582 : la barre du bas en « verre liquide » (façon Apple), icônes seules comme Muse ; le nom reste lu par les lecteurs d\'écran. -->
+      <nav class="tabbar glass" aria-label="Sections" data-i18n-aria-label="pwa.nav">
         <button class="tabbar__item" type="button" data-target="chat">
           <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M20 2H4a2 2 0 0 0-2 2v18l4-4h14a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2Zm0 14H5.17L4 17.17V4h16v12Z"/></svg>
-          <span data-i18n="pwa.tab.chat">Chat</span>
+          <span class="tabbar__label" data-i18n="pwa.tab.chat">Chat</span>
         </button>
         <button class="tabbar__item" type="button" data-target="voice">
           <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-2.08A7 7 0 0 0 19 12h-2Z"/></svg>
-          <span data-i18n="pwa.tab.voice">Vocal</span>
+          <span class="tabbar__label" data-i18n="pwa.tab.voice">Vocal</span>
         </button>
         <button class="tabbar__item" type="button" data-target="image">
           <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm0 2v9.6l3.5-3.5 3 3 4.5-4.5 3 3V6H5Zm4 4.5A1.5 1.5 0 1 1 9 7.5a1.5 1.5 0 0 1 0 3Z"/></svg>
-          <span data-i18n="pwa.tab.image">Image</span>
+          <span class="tabbar__label" data-i18n="pwa.tab.image">Image</span>
         </button>
         <button class="tabbar__item" type="button" data-target="video">
           <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M4 5h11a2 2 0 0 1 2 2v2.5l4-2.5v10l-4-2.5V17a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Zm0 2v10h11V7H4Z"/></svg>
+          <span class="tabbar__label" data-i18n="pwa.tab.video">Vidéo</span>
+        </button>
+      </nav>
+    </div>
+
+
+    <!-- Étape 582 (Léo, captures de Muse) : le menu latéral — les sections, puis l'extinction du PC. -->
+    <div id="drawer" class="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title" hidden>
+      <nav class="drawer__panel">
+        <p class="drawer__brand">Jaris</p>
+        <h2 id="drawer-title" class="drawer__label" data-i18n="pwa.nav">Sections</h2>
+        <button class="drawer__item" type="button" data-target="chat">
+          <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M20 2H4a2 2 0 0 0-2 2v18l4-4h14a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2Zm0 14H5.17L4 17.17V4h16v12Z"/></svg>
+          <span data-i18n="pwa.tab.chat">Chat</span>
+        </button>
+        <button class="drawer__item" type="button" data-target="voice">
+          <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-2.08A7 7 0 0 0 19 12h-2Z"/></svg>
+          <span data-i18n="pwa.tab.voice">Vocal</span>
+        </button>
+        <button class="drawer__item" type="button" data-target="image">
+          <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm0 2v9.6l3.5-3.5 3 3 4.5-4.5 3 3V6H5Zm4 4.5A1.5 1.5 0 1 1 9 7.5a1.5 1.5 0 0 1 0 3Z"/></svg>
+          <span data-i18n="pwa.tab.image">Image</span>
+        </button>
+        <button class="drawer__item" type="button" data-target="video">
+          <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M4 5h11a2 2 0 0 1 2 2v2.5l4-2.5v10l-4-2.5V17a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Zm0 2v10h11V7H4Z"/></svg>
           <span data-i18n="pwa.tab.video">Vidéo</span>
+        </button>
+        <hr class="drawer__rule" />
+        <button id="drawer-power" class="drawer__item" type="button">
+          <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 3v8M7.05 6.05a7 7 0 1 0 9.9 0"/></svg>
+          <span data-i18n="pwa.power.label">Éteindre le PC</span>
         </button>
       </nav>
     </div>

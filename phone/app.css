@@ -3,11 +3,11 @@
    --hud-* / --jv-* de src/index.css ; le thème suit celui du téléphone. Les couleurs de sens (rouge, vert, ambre)
    ne servent qu'à dire quelque chose (erreur, PC allumé, attente). */
 :root {
-  --bg: #171717;
-  --side: #171717;
-  --card: #262626;
+  --bg: #000000;
+  --side: #000000;
+  --card: #1f1f1f;
   --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
-  --user: #333333;
+  --user: #262626;
   --panel: #2f2f2f;
   --raised: #2f2f2f;
   --text: #ececec;
@@ -1165,4 +1165,251 @@ textarea {
   border-color: var(--danger-fill);
   background: var(--danger-fill);
   color: #ffffff;
+}
+
+
+/* ============================================================================================================
+   Étape 582 (Léo, captures de l'appli Muse : « améliore le design pour le téléphone, un peu comme Muse, et pour en bas
+   essaie de faire un Liquid Glass comme Apple »). La FORME vient de Muse et d'Apple (boutons ronds en verre en haut,
+   menu latéral, barre du bas flottante en verre) ; les couleurs restent les gris neutres de Jaris (aucune teinte vive).
+   Le « verre liquide » : fond translucide flouté et saturé (backdrop-filter), reflet clair sur le bord haut, ombre
+   douce ; sans backdrop-filter, le fond reste lisible (couleur pleine en secours).
+   ============================================================================================================ */
+:root {
+  --glass: rgba(38, 38, 38, 0.62);
+  --glass-solid: #262626;
+  --glass-edge: rgba(255, 255, 255, 0.14);
+  --glass-shine: rgba(255, 255, 255, 0.22);
+  --glass-shadow: 0 12px 32px rgba(0, 0, 0, 0.5), 0 2px 6px rgba(0, 0, 0, 0.35);
+  --glass-active: rgba(0, 0, 0, 0.55);
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --glass: rgba(255, 255, 255, 0.62);
+    --glass-solid: #ffffff;
+    --glass-edge: rgba(0, 0, 0, 0.08);
+    --glass-shine: rgba(255, 255, 255, 0.9);
+    --glass-shadow: 0 12px 32px rgba(0, 0, 0, 0.12), 0 2px 6px rgba(0, 0, 0, 0.06);
+    --glass-active: rgba(0, 0, 0, 0.08);
+  }
+}
+
+.glass {
+  position: relative;
+  border: 1px solid var(--glass-edge);
+  background: var(--glass-solid);
+  box-shadow: var(--glass-shadow), inset 0 1px 0 var(--glass-shine), inset 0 -1px 0 rgba(255, 255, 255, 0.04);
+}
+
+@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  .glass {
+    background: var(--glass);
+    -webkit-backdrop-filter: blur(22px) saturate(180%);
+    backdrop-filter: blur(22px) saturate(180%);
+  }
+}
+
+/* Le reflet du verre : une lueur douce en haut, qui s'efface vers le bas. */
+.glass::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0) 55%);
+  pointer-events: none;
+}
+
+.glass--round {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  color: var(--text);
+}
+
+/* --- En-tête : menu à gauche, Jaris au centre, extinction à droite (ronds de verre, comme Muse). --- */
+.topbar__menu {
+  position: absolute;
+  top: calc(12px + env(safe-area-inset-top));
+  left: 12px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.topbar .power.glass {
+  width: 48px;
+  height: 48px;
+  color: var(--text);
+}
+
+.topbar__menu:active,
+.topbar .power.glass:not(:disabled):active {
+  transform: scale(0.94);
+}
+
+.topbar .power.glass:disabled {
+  opacity: 0.45;
+}
+
+.topbar .power.power--pending {
+  color: var(--gold);
+}
+
+/* --- Champ de saisie : une pilule de verre. --- */
+.composer.glass {
+  border-radius: 30px;
+}
+
+/* --- Barre du bas : une pilule de verre qui flotte, icônes seules ; l'onglet ouvert dans une capsule plus sombre. --- */
+.tabbar.glass {
+  margin: 4px 16px calc(10px + env(safe-area-inset-bottom));
+  padding: 6px;
+  border-radius: 999px;
+  border-top: 1px solid var(--glass-edge);
+  gap: 4px;
+}
+
+.tabbar.glass .tabbar__item {
+  position: relative;
+  z-index: 1;
+  min-height: 52px;
+  border-radius: 999px;
+  color: var(--soft);
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease;
+}
+
+.tabbar.glass .tabbar__item svg {
+  padding: 0;
+  background: none;
+}
+
+.tabbar.glass .tabbar__item--active {
+  color: var(--text);
+  background: var(--glass-active);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(255, 255, 255, 0.05);
+}
+
+.tabbar.glass .tabbar__item:active {
+  transform: scale(0.96);
+}
+
+/* Le nom de l'onglet reste pour les lecteurs d'écran, sans s'afficher. */
+.tabbar__label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* --- Menu latéral (façon Muse) : il glisse depuis la gauche, le reste s'assombrit. --- */
+.drawer {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: var(--scrim);
+  animation: drawer-fade 0.2s ease-out;
+}
+
+.drawer__panel {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: min(82vw, 340px);
+  height: 100%;
+  padding: calc(18px + env(safe-area-inset-top)) 12px calc(18px + env(safe-area-inset-bottom));
+  background: var(--bg);
+  box-shadow: 12px 0 40px rgba(0, 0, 0, 0.45);
+  overflow-y: auto;
+  animation: drawer-in 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.drawer__brand {
+  margin: 0 0 18px;
+  padding: 0 12px;
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.drawer__label {
+  margin: 0 0 6px;
+  padding: 0 12px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+.drawer__item {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 52px;
+  padding: 0 16px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 19px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.drawer__item svg {
+  flex: none;
+}
+
+.drawer__item--active {
+  background: var(--card);
+}
+
+.drawer__item:not(:disabled):active {
+  background: var(--hover-strong);
+}
+
+.drawer__item:disabled {
+  opacity: 0.45;
+}
+
+.drawer__rule {
+  width: calc(100% - 24px);
+  margin: 14px 12px;
+  border: none;
+  border-top: 1px solid var(--line);
+}
+
+@keyframes drawer-in {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes drawer-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drawer,
+  .drawer__panel {
+    animation: none;
+  }
 }

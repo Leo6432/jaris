@@ -433,7 +433,7 @@ test('téléphone déconnecté depuis le PC : retour à l’écran de code avec 
   })
 })
 
-test('mise en page téléphone : barre d’onglets en bas, rien ne déborde, cibles tactiles de 44 px', options, async () => {
+test('mise en page téléphone : barre d’onglets flottante en bas, rien ne déborde, cibles tactiles de 44 px', options, async () => {
   await withPhone(async ({ page, server, base }) => {
     await open(page, server, base)
     for (const tab of ['chat', 'voice', 'image', 'video']) {
@@ -455,7 +455,8 @@ test('mise en page téléphone : barre d’onglets en bas, rien ne déborde, cib
           send: tab === 'chat' ? document.querySelector('#send').getBoundingClientRect().width : 44
         }
       }, tab)
-      assert.ok(Math.abs(layout.bottom - layout.height) <= 1, `${tab} : barre collée en bas`)
+      // Étape 582 (Léo : « en bas, un Liquid Glass comme Apple ») : la barre flotte juste au-dessus du bord, entière.
+      assert.ok(layout.bottom <= layout.height && layout.height - layout.bottom <= 24, `${tab} : barre flottante en bas (${layout.height - layout.bottom} px du bord)`)
       assert.ok(layout.scrollW <= layout.width, `${tab} : pas de défilement horizontal`)
       assert.ok(layout.smallest >= 44, `${tab} : onglets assez grands au doigt`)
       assert.equal(layout.visible, 1, `${tab} : un seul onglet affiché`)
@@ -742,5 +743,36 @@ test('orbe (étape 391) : le même dessin animé que le PC, centré dans sa case
     assert.ok(middle > 10, `le cercle du milieu est dessiné (${middle} pixels)`)
     await page.waitForFunction(() => !document.querySelector('.message--pending'))
     assert.equal(await page.getAttribute('#top-orb', 'data-emotion'), 'idle', 'en-tête : retour au repos')
+  })
+})
+
+// Étape 582 (Léo, captures de Muse) : le menu en haut à gauche ouvre un panneau latéral avec les sections et l'extinction.
+test('étape 582 : le menu (rond de verre) ouvre les sections ; une section touchée l’ouvre et ferme le menu ; fond et Échap le ferment', options, async () => {
+  await withPhone(async ({ page, server, base }) => {
+    await open(page, server, base)
+    assert.equal(await page.isVisible('#drawer'), false)
+    const menu = await page.$eval('#menu', (b) => { const r = b.getBoundingClientRect(); return { w: r.width, h: r.height, left: r.left, top: r.top } })
+    assert.ok(menu.w >= 44 && menu.h >= 44 && menu.left < 30, 'bouton menu en haut à gauche, assez grand au doigt')
+    await page.click('#menu')
+    await page.waitForSelector('#drawer:not([hidden])')
+    await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' })
+    await shot(page, 'phone-drawer')
+    assert.equal(await page.locator('.drawer__item[data-target]').count(), 4)
+    assert.equal(await page.getAttribute('.drawer__item--active', 'data-target'), 'chat')
+    assert.equal(await page.isVisible('#drawer-power'), true)
+    await page.click('.drawer__item[data-target="image"]')
+    await page.waitForSelector('#tab-image:not([hidden])')
+    assert.equal(await page.isVisible('#drawer'), false, 'le menu se ferme')
+    assert.equal(await page.getAttribute('.tabbar__item--active', 'data-target'), 'image', 'la barre du bas suit')
+    await page.click('#menu')
+    await page.keyboard.press('Escape')
+    assert.equal(await page.isVisible('#drawer'), false, 'Échap ferme')
+    await page.click('#menu')
+    await page.mouse.click(380, 400)
+    assert.equal(await page.isVisible('#drawer'), false, 'le fond ferme')
+    // Le verre de la barre du bas : translucide et flouté.
+    const glass = await page.$eval('.tabbar', (el) => { const cs = getComputedStyle(el); return { blur: cs.backdropFilter || cs.webkitBackdropFilter, radius: parseFloat(cs.borderTopLeftRadius) } })
+    assert.match(glass.blur, /blur/)
+    assert.ok(glass.radius >= 30, 'pilule arrondie')
   })
 })

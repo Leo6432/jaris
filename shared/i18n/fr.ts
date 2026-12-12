@@ -1629,6 +1629,7 @@ export const fr = {
   "pwa.video.duration": "Durée",
   "pwa.video.create": "Créer la vidéo",
   "pwa.video.title": "Tes vidéos",
+  "pwa.menu": "Menu",
   "pwa.nav": "Sections",
   "pwa.tab.chat": "Chat",
   "pwa.tab.voice": "Vocal",

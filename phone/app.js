@@ -482,6 +482,7 @@
     $('pc-dot').className = 'pc-dot' + (pc.state === 'off' ? ' pc-dot--off' : pending ? ' pc-dot--pending' : pc.state === 'on' ? ' pc-dot--on' : '')
     $('power').classList.toggle('power--pending', pending)
     $('power').disabled = pc.state !== 'on'
+    $('drawer-power').disabled = pc.state !== 'on'
     var offline = $('offline')
     offline.hidden = pc.state !== 'off'
     if (pc.state === 'off')
@@ -580,6 +581,10 @@
     writeStorage(localStorage, TAB_KEY, name)
     TABS.forEach(function (tab) {
       $('tab-' + tab).hidden = tab !== name
+    })
+    // Étape 582 : le menu latéral montre aussi la section ouverte.
+    Array.prototype.forEach.call(document.querySelectorAll('.drawer__item[data-target]'), function (button) {
+      button.classList.toggle('drawer__item--active', button.getAttribute('data-target') === name)
     })
     Array.prototype.forEach.call(document.querySelectorAll('.tabbar__item'), function (button) {
       var active = button.getAttribute('data-target') === name
@@ -1596,6 +1601,33 @@
       selectTab(button.getAttribute('data-target'))
     })
   })
+  // Étape 582 : le menu latéral (façon Muse). Une section touchée l'ouvre et ferme le menu ; le fond aussi le ferme.
+  function openDrawer() {
+    $('drawer').hidden = false
+    $('menu').setAttribute('aria-expanded', 'true')
+    var current = document.querySelector('.drawer__item--active') || document.querySelector('.drawer__item')
+    if (current) current.focus()
+  }
+  function closeDrawer() {
+    if ($('drawer').hidden) return
+    $('drawer').hidden = true
+    $('menu').setAttribute('aria-expanded', 'false')
+    $('menu').focus()
+  }
+  $('menu').addEventListener('click', openDrawer)
+  $('drawer').addEventListener('click', function (e) {
+    if (e.target === $('drawer')) closeDrawer()
+  })
+  Array.prototype.forEach.call(document.querySelectorAll('.drawer__item[data-target]'), function (button) {
+    button.addEventListener('click', function () {
+      selectTab(button.getAttribute('data-target'))
+      closeDrawer()
+    })
+  })
+  $('drawer-power').addEventListener('click', function () {
+    closeDrawer()
+    $('power').click()
+  })
   $('voice-orb').addEventListener('click', onVoiceOrb)
   $('voice-cancel').addEventListener('click', function () {
     finishListening(false)
@@ -1657,6 +1689,7 @@
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && !$('viewer').hidden) closeViewer()
     if (e.key === 'Escape' && !$('sheet').hidden) closeSheet()
+    if (e.key === 'Escape') closeDrawer()
   })
 
   // Le code du QR voyage après « # » : jamais envoyé au serveur dans l'adresse, effacé dès qu'il est lu.
