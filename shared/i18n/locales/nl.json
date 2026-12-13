@@ -204,6 +204,8 @@
   "changelog.title": "Nieuw",
   "changelog.version": "Versie {version}",
   "changelog.latest": "Nieuw",
+  "changelog.v01022.title": "Oplossing: „System message must be at the beginning”",
+  "changelog.v01022.nanbeige": "Bij sommige modellen (vooral Nanbeige 3B) kon de eerste vraag met deze fout mislukken. Jaris past zich nu zelf aan deze modellen aan.",
   "changelog.v01021.title": "Dicteren op de telefoon",
   "changelog.v01021.dictate": "Op de telefoon dicteert de knop rechts van het veld zoals op de pc: je praat, de tekst wordt geschreven en dan verstuur je hem.",
   "changelog.v01020.title": "Nieuw ontwerp op de telefoon",

@@ -205,6 +205,8 @@
   "changelog.title": "Naujienos",
   "changelog.version": "Versija {version}",
   "changelog.latest": "Nauja",
+  "changelog.v01022.title": "Pataisymas: „System message must be at the beginning“",
+  "changelog.v01022.nanbeige": "Su kai kuriais modeliais (ypač Nanbeige 3B) pirmas klausimas galėjo baigtis šia klaida. Dabar Jaris pats prisitaiko prie šių modelių.",
   "changelog.v01021.title": "Diktavimas telefone",
   "changelog.v01021.dictate": "Telefone mygtukas lauko dešinėje diktuoja kaip kompiuteryje: kalbi, tekstas užrašomas, tada jį išsiunti.",
   "changelog.v01020.title": "Naujas dizainas telefone",

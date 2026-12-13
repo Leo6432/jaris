@@ -14829,3 +14829,17 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
   Tests : test-phone-page-ui.mjs (vrai micro simulé de Chromium : texte ajouté au champ, rien envoyé, micro coupé en
   changeant d'onglet), test-phone-server.mjs (sans jeton rien, faux WAV refusé, aucune réponse de Jaris). Pas vérifié
   sur un vrai iPhone (autorisation du micro de Safari).
+
+- **Étape 585 (v0.102.2), « Ollama a répondu 500 … Jinja Exception: System message must be at the beginning »**
+  (premier essai d'un ami de Léo, transmis par Léo : la 1re question échoue, la suivante passe, puis deux fois dans une
+  nouvelle conversation). **Reproduit pour de vrai** (Ollama 0.40.21, port 11479) : `hf.co/Nanbeige/Nanbeige4.3-3B-GGUF`
+  (ajouté au catalogue à l'étape 573) — son gabarit Jinja (ligne 83) refuse toute consigne système qui n'est pas la
+  première ; K2-Horizon 0.9B, lui, l'accepte. Or Jaris ajoute des consignes système EN COURS de tour (relances
+  « appelle search_web », service MCP nommé, dernière réponse sans outil — assistant.ts). Correctif à la seule porte,
+  `chatWithOllama` (ollama.ts) : ce refus précis → toutes les consignes système réunies en UNE en tête (la première
+  d'abord, les suivantes à la fin) et la demande refaite ; le modèle est retenu (`strictSystemModels`) et reçoit
+  ensuite directement cette forme. Les modèles tolérants ne changent pas (cache d'Ollama intact), une autre erreur
+  remonte telle quelle. **Vérifié avec le vrai code et le vrai Ollama** : 2 refus (avec puis sans réflexion), puis
+  réponse ; la demande suivante part directement corrigée. Test : test-ollama-think-fallback.mjs (mord : sans la
+  réunion, le refus remonte). **Leçon : un modèle hf.co ajouté au catalogue doit être essayé avec une consigne système
+  tardive (son gabarit Jinja peut la refuser), pas seulement avec une question simple.**

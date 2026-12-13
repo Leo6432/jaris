@@ -474,6 +474,54 @@ export async function chatWithOllama(
   /** Étape 245 : mesures d'Ollama pour cet appel (journal des demandes). */
   onMetrics?: (metrics: ChatMetrics) => void
 ): Promise<OllamaMessage> {
+  // Étape 585 (premier essai d'un ami de Léo : « Ollama a répondu 500 … Jinja Exception: System message must be at the
+  // beginning ») : le modèle de conversation de certains modèles (les GGUF de Hugging Face rendus par leur gabarit Jinja,
+  // Qwen récents en tête) REFUSE toute consigne système qui n'est pas en premier — or Jaris en ajoute en cours de tour
+  // (relances, dernière réponse sans outil). Ces modèles-là, reconnus à ce refus, reçoivent désormais UNE consigne
+  // système en tête, qui reprend les suivantes à la fin. Ici, la seule porte de toutes les demandes de conversation.
+  if (strictSystemModels.has(model)) messages = systemFirst(messages)
+  try {
+    return await chatWithThinkFallback(messages, tools, model, think, signal, numCtx, onToken, onThinking, onMetrics)
+  } catch (err) {
+    if (!strictSystemModels.has(model) && SYSTEM_NOT_FIRST.test(err instanceof Error ? err.message : String(err)) && hasLateSystem(messages)) {
+      strictSystemModels.add(model)
+      return chatWithThinkFallback(systemFirst(messages), tools, model, think, signal, numCtx, onToken, onThinking, onMetrics)
+    }
+    throw err
+  }
+}
+
+/** Étape 585 : le refus du gabarit Jinja (Qwen et autres) quand une consigne système n'est pas la première. */
+const SYSTEM_NOT_FIRST = /System message must be at the beginning/i
+/** Les modèles qui ont refusé une consigne système tardive (le temps que Jaris tourne). */
+const strictSystemModels = new Set<string>()
+
+function hasLateSystem(messages: OllamaMessage[]): boolean {
+  return messages.some((m, i) => m.role === 'system' && i > 0)
+}
+
+/**
+ * Toutes les consignes système réunies en UNE, en tête — la première d'abord, les suivantes à la fin, dans leur
+ * ordre ; le reste de la conversation inchangé. Sans consigne tardive, les messages sont rendus tels quels.
+ */
+export function systemFirst(messages: OllamaMessage[]): OllamaMessage[] {
+  if (!hasLateSystem(messages)) return messages
+  const systems = messages.filter((m) => m.role === 'system').map((m) => m.content).filter((c) => c.trim())
+  const rest = messages.filter((m) => m.role !== 'system')
+  return systems.length ? [{ role: 'system', content: systems.join('\n\n') }, ...rest] : rest
+}
+
+async function chatWithThinkFallback(
+  messages: OllamaMessage[],
+  tools: OllamaTool[] | undefined,
+  model: string,
+  think: ThinkLevel | ThinkValue,
+  signal: AbortSignal | undefined,
+  numCtx: number | undefined,
+  onToken: ((delta: string) => void) | undefined,
+  onThinking: ((delta: string) => void) | undefined,
+  onMetrics: ((metrics: ChatMetrics) => void) | undefined
+): Promise<OllamaMessage> {
   const baseBody = { model, messages, tools, options: { num_ctx: numCtx } }
   try {
     // Le raisonnement caché aide nettement à décider d'appeler un outil plutôt que de "raconter" une

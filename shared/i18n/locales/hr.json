@@ -205,6 +205,8 @@
   "changelog.title": "Novosti",
   "changelog.version": "Verzija {version}",
   "changelog.latest": "Novo",
+  "changelog.v01022.title": "Ispravak: „System message must be at the beginning”",
+  "changelog.v01022.nanbeige": "Kod nekih modela (prije svega Nanbeige 3B) prvo pitanje moglo je završiti ovom pogreškom. Jaris se sada sam prilagođava tim modelima.",
   "changelog.v01021.title": "Diktiranje na telefonu",
   "changelog.v01021.dictate": "Na telefonu gumb desno od polja diktira kao na računalu: govoriš, tekst se napiše, a zatim ga pošalješ.",
   "changelog.v01020.title": "Novi izgled na telefonu",

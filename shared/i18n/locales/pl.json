@@ -206,6 +206,8 @@
   "changelog.title": "Nowości",
   "changelog.version": "Wersja {version}",
   "changelog.latest": "Nowe",
+  "changelog.v01022.title": "Poprawka: „System message must be at the beginning”",
+  "changelog.v01022.nanbeige": "W niektórych modelach (zwłaszcza Nanbeige 3B) pierwsze pytanie mogło kończyć się tym błędem. Teraz Jaris sam dopasowuje się do tych modeli.",
   "changelog.v01021.title": "Dyktowanie na telefonie",
   "changelog.v01021.dictate": "Na telefonie przycisk po prawej stronie pola dyktuje jak na komputerze: mówisz, tekst się zapisuje, potem go wysyłasz.",
   "changelog.v01020.title": "Nowy wygląd na telefonie",

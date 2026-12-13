@@ -204,6 +204,8 @@
   "changelog.title": "Uudised",
   "changelog.version": "Versioon {version}",
   "changelog.latest": "Uus",
+  "changelog.v01022.title": "Parandus: „System message must be at the beginning“",
+  "changelog.v01022.nanbeige": "Mõne mudeliga (eelkõige Nanbeige 3B) võis esimene küsimus selle veaga ebaõnnestuda. Jaris kohandub nüüd nende mudelitega ise.",
   "changelog.v01021.title": "Dikteerimine telefonis",
   "changelog.v01021.dictate": "Telefonis dikteerib välja paremal olev nupp nagu arvutis: sa räägid, tekst kirjutatakse ja siis saadad selle.",
   "changelog.v01020.title": "Uus kujundus telefonis",

@@ -204,6 +204,8 @@
   "changelog.title": "Τι νέο υπάρχει",
   "changelog.version": "Έκδοση {version}",
   "changelog.latest": "Νέο",
+  "changelog.v01022.title": "Διόρθωση: «System message must be at the beginning»",
+  "changelog.v01022.nanbeige": "Με ορισμένα μοντέλα (κυρίως το Nanbeige 3B), η πρώτη ερώτηση μπορούσε να αποτύχει με αυτό το σφάλμα. Το Jaris πλέον προσαρμόζεται μόνο του σε αυτά τα μοντέλα.",
   "changelog.v01021.title": "Υπαγόρευση στο τηλέφωνο",
   "changelog.v01021.dictate": "Στο τηλέφωνο, το κουμπί δεξιά από το πεδίο υπαγορεύει όπως στον υπολογιστή: μιλάς, το κείμενο γράφεται και μετά το στέλνεις.",
   "changelog.v01020.title": "Νέα σχεδίαση στο τηλέφωνο",

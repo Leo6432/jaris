@@ -61,3 +61,37 @@ test('réflexion refusée puis réponse : la réponse arrive normalement', async
   const message = await chat([{ role: 'user', content: 'x' }], [], 'granite4.2:3b')
   assert.equal(message.content, 'Bonjour')
 })
+
+// Étape 585 (premier essai d'un ami de Léo : « Ollama a répondu 500 … Jinja Exception: System message must be at the
+// beginning ») : certains modèles refusent une consigne système tardive (relance, dernière réponse sans outil).
+const JINJA_REFUSAL = '{"error":"------------\\nWhile executing CallExpression at line 83, column 32 in source:\\n...{{- raise_exception(\'System message must be at the beginnin...\\nError: Jinja Exception: System message must be at the beginning."}'
+const OK = '{"message":{"role":"assistant","content":"Voilà"},"done_reason":"stop"}'
+const LATE = [
+  { role: 'system', content: 'Tu es Jaris.' },
+  { role: 'user', content: 'Salut, que sais-tu faire ?' },
+  { role: 'system', content: 'Appelle search_web.' }
+]
+
+test('étape 585 : consigne système tardive refusée → une seule consigne en tête, et le modèle est retenu', async () => {
+  const { chat, calls } = load([[500, JINJA_REFUSAL], [500, JINJA_REFUSAL], [200, OK], [200, OK]])
+  const reply = await chat(LATE, [], 'hf.co/unsloth/Qwen3.6-GGUF:Q4_K_M')
+  assert.equal(reply.content, 'Voilà')
+  // Avec puis sans réflexion (refus identiques), puis la version corrigée.
+  assert.equal(calls.length, 3)
+  assert.deepEqual(calls[2].messages, [
+    { role: 'system', content: 'Tu es Jaris.\n\nAppelle search_web.' },
+    { role: 'user', content: 'Salut, que sais-tu faire ?' }
+  ])
+  // La fois suivante, le même modèle reçoit directement la forme qu'il accepte : aucun refus de plus.
+  await chat(LATE, [], 'hf.co/unsloth/Qwen3.6-GGUF:Q4_K_M')
+  assert.equal(calls.length, 4)
+  assert.equal(calls[3].messages.filter((m) => m.role === 'system').length, 1)
+})
+
+test('étape 585 : un modèle qui accepte les consignes tardives les garde telles quelles ; un autre 500 remonte tel quel', async () => {
+  const { chat, calls } = load([[200, OK], [500, '{"error":"model runner has unexpectedly stopped"}'], [500, '{"error":"x"}']])
+  await chat(LATE, [], 'qwen3.5:4b')
+  assert.equal(calls[0].messages.length, 3, 'rien de changé pour un modèle tolérant')
+  await assert.rejects(chat(LATE, [], 'qwen3.5:4b'), /unexpectedly stopped/)
+  assert.equal(calls.length, 3, 'aucun essai de plus pour une autre erreur')
+})

@@ -36,6 +36,7 @@ import release01013 from '@/assets/changelog/0.101.3.webp'
 import release01014 from '@/assets/changelog/0.101.4.webp'
 import release01020 from '@/assets/changelog/0.102.0.webp'
 import release01021 from '@/assets/changelog/0.102.1.webp'
+import release01022 from '@/assets/changelog/0.102.2.webp'
 
 /**
  * Étape 546 (Léo : « en bas à gauche, ajoute un changelog avec toutes les mises à jour, avec une image, pour présenter, et
@@ -56,6 +57,13 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '0.102.2',
+    date: '2026-12-13',
+    image: release01022,
+    title: 'changelog.v01022.title',
+    items: ['changelog.v01022.nanbeige']
+  },
   {
     version: '0.102.1',
     date: '2026-12-12',

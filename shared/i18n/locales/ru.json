@@ -206,6 +206,8 @@
   "changelog.title": "Что нового",
   "changelog.version": "Версия {version}",
   "changelog.latest": "Новое",
+  "changelog.v01022.title": "Исправление: «System message must be at the beginning»",
+  "changelog.v01022.nanbeige": "С некоторыми моделями (прежде всего Nanbeige 3B) первый вопрос мог завершиться этой ошибкой. Теперь Jaris сам подстраивается под такие модели.",
   "changelog.v01021.title": "Диктовка на телефоне",
   "changelog.v01021.dictate": "На телефоне кнопка справа от поля диктует, как на ПК: ты говоришь, текст записывается, потом ты его отправляешь.",
   "changelog.v01020.title": "Новый дизайн на телефоне",

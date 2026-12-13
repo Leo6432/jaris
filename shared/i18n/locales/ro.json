@@ -205,6 +205,8 @@
   "changelog.title": "Noutăți",
   "changelog.version": "Versiunea {version}",
   "changelog.latest": "Nou",
+  "changelog.v01022.title": "Corecție: „System message must be at the beginning”",
+  "changelog.v01022.nanbeige": "Cu unele modele (mai ales Nanbeige 3B), prima întrebare putea eșua cu această eroare. Acum Jaris se adaptează singur la aceste modele.",
   "changelog.v01021.title": "Dictare pe telefon",
   "changelog.v01021.dictate": "Pe telefon, butonul din dreapta câmpului dictează ca pe PC: vorbești, textul se scrie, apoi îl trimiți.",
   "changelog.v01020.title": "Design nou pe telefon",

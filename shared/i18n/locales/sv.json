@@ -204,6 +204,8 @@
   "changelog.title": "Nyheter",
   "changelog.version": "Version {version}",
   "changelog.latest": "Nytt",
+  "changelog.v01022.title": "Rättning: ”System message must be at the beginning”",
+  "changelog.v01022.nanbeige": "Med vissa modeller (främst Nanbeige 3B) kunde den första frågan misslyckas med det här felet. Jaris anpassar sig nu själv till dessa modeller.",
   "changelog.v01021.title": "Diktering på telefonen",
   "changelog.v01021.dictate": "På telefonen dikterar knappen till höger om fältet som på datorn: du pratar, texten skrivs och sedan skickar du den.",
   "changelog.v01020.title": "Ny design på telefonen",

@@ -204,6 +204,8 @@
   "changelog.title": "Újdonságok",
   "changelog.version": "{version}. verzió",
   "changelog.latest": "Új",
+  "changelog.v01022.title": "Javítás: „System message must be at the beginning”",
+  "changelog.v01022.nanbeige": "Egyes modelleknél (főleg a Nanbeige 3B-nél) az első kérdés ezzel a hibával megakadhatott. A Jaris most magától alkalmazkodik ezekhez a modellekhez.",
   "changelog.v01021.title": "Diktálás a telefonon",
   "changelog.v01021.dictate": "A telefonon a mező jobb oldali gombja úgy diktál, mint a gépen: beszélsz, a szöveg beíródik, aztán elküldöd.",
   "changelog.v01020.title": "Új dizájn a telefonon",

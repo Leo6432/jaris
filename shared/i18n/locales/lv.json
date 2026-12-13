@@ -205,6 +205,8 @@
   "changelog.title": "Jaunumi",
   "changelog.version": "Versija {version}",
   "changelog.latest": "Jauns",
+  "changelog.v01022.title": "Labojums: “System message must be at the beginning”",
+  "changelog.v01022.nanbeige": "Ar dažiem modeļiem (galvenokārt Nanbeige 3B) pirmais jautājums varēja beigties ar šo kļūdu. Tagad Jaris pats pielāgojas šiem modeļiem.",
   "changelog.v01021.title": "Diktēšana tālrunī",
   "changelog.v01021.dictate": "Tālrunī poga lauka labajā pusē diktē kā datorā: tu runā, teksts tiek uzrakstīts, un tad tu to nosūti.",
   "changelog.v01020.title": "Jauns dizains tālrunī",

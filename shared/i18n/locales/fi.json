@@ -204,6 +204,8 @@
   "changelog.title": "Uutta",
   "changelog.version": "Versio {version}",
   "changelog.latest": "Uusi",
+  "changelog.v01022.title": "Korjaus: ”System message must be at the beginning”",
+  "changelog.v01022.nanbeige": "Joillakin malleilla (etenkin Nanbeige 3B) ensimmäinen kysymys saattoi päättyä tähän virheeseen. Jaris mukautuu nyt näihin malleihin itse.",
   "changelog.v01021.title": "Sanelu puhelimessa",
   "changelog.v01021.dictate": "Puhelimessa kentän oikealla puolella oleva painike sanelee kuten tietokoneella: puhut, teksti kirjoittuu ja lähetät sen.",
   "changelog.v01020.title": "Uusi ulkoasu puhelimessa",

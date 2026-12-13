@@ -214,6 +214,8 @@ export const fr = {
   "changelog.title": "Nouveautés",
   "changelog.version": "Version {version}",
   "changelog.latest": "Nouveau",
+  "changelog.v01022.title": "Correctif : « System message must be at the beginning »",
+  "changelog.v01022.nanbeige": "Avec certains modèles (Nanbeige 3B en tête), la première question pouvait échouer avec cette erreur. Jaris s'adapte maintenant tout seul à ces modèles.",
   "changelog.v01021.title": "Dictée sur le téléphone",
   "changelog.v01021.dictate": "Sur le téléphone, le bouton à droite du champ dicte comme sur le PC : tu parles, le texte s'écrit, puis tu l'envoies.",
   "changelog.v01020.title": "Nouveau design sur le téléphone",
