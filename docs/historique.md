@@ -14843,3 +14843,14 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
   réponse ; la demande suivante part directement corrigée. Test : test-ollama-think-fallback.mjs (mord : sans la
   réunion, le refus remonte). **Leçon : un modèle hf.co ajouté au catalogue doit être essayé avec une consigne système
   tardive (son gabarit Jinja peut la refuser), pas seulement avec une question simple.**
+
+- **Étape 586 (v0.102.3), connecter son téléphone sans passer par Options (Léo : « on doit aller sur Options et se
+  connecter, mais si tu ne connais pas, tu ne peux pas »)**. Icône téléphone en haut de la colonne, à côté de la loupe
+  (`SideHead`, présente aussi colonne repliée) — pas dans la barre d'icônes : un 13e bouton y dépassait à la hauteur
+  minimale de la fenêtre (test de l'étape 474, qui a mordu). Elle ouvre `PhoneDialog.tsx` (cadre de la recherche,
+  Échap et clic à côté ferment) qui reprend `PhoneAccessSettings` — les MÊMES réglages qu'Options → Jaris partout, une
+  seule source — avec `autoPair` : dès que l'accès est prêt, le QR code et le code à 8 chiffres s'affichent sans clic
+  (une seule fois, « Nouveau code » reste au choix) ; sinon l'interrupteur et les étapes Tailscale, dans la même fenêtre.
+  3 textes en 24 langues. Test : nouveau `test-phone-dialog-ui.mjs` (accès prêt → QR et code tout de suite, un seul code
+  créé, tient dans l'écran, Échap ferme ; accès coupé → aucun code, interrupteur, clic à côté ferme). Captures validées
+  par Léo (« parfait »).

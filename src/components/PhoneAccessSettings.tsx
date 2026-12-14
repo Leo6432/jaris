@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import QRCode from 'qrcode'
 import type { PhoneAccessStatus, PhonePairing } from '../../shared/ipc'
 import { formatRecentDate } from '@/lib/formatRecentDate'
@@ -21,7 +21,7 @@ function minutesLeft(expiresAt: number, now: number): number {
  * une fois à un compte Tailscale gratuit, puis d'autoriser l'adresse web de Jaris. Chaque étape dit ce qu'il
  * faut faire, dans l'ordre, au lieu d'un écran de configuration à deviner.
  */
-export default function PhoneAccessSettings(): JSX.Element {
+export default function PhoneAccessSettings({ autoPair = false }: { autoPair?: boolean } = {}): JSX.Element {
   const [status, setStatus] = useState<PhoneAccessStatus | null>(null)
   const [busy, setBusy] = useState(false)
   const [pairing, setPairing] = useState<PhonePairing | null>(null)
@@ -90,6 +90,16 @@ export default function PhoneAccessSettings(): JSX.Element {
       setNow(Date.now())
       setPairing(pairing)
     })
+
+  // Étape 586 : ouvert par le bouton « Téléphone » de la barre de gauche, le QR code s'affiche tout seul dès que l'accès
+  // est prêt (une seule fois : « Nouveau code » reste au choix de la personne).
+  const autoPaired = useRef(false)
+  useEffect(() => {
+    if (!autoPair || autoPaired.current || status?.state !== 'ready') return
+    autoPaired.current = true
+    showPairing()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoPair, status?.state])
 
   // Lecture impossible : le vrai message et « Réessayer », jamais un onglet vide pour toujours.
   if (!status)

@@ -37,6 +37,7 @@ import release01014 from '@/assets/changelog/0.101.4.webp'
 import release01020 from '@/assets/changelog/0.102.0.webp'
 import release01021 from '@/assets/changelog/0.102.1.webp'
 import release01022 from '@/assets/changelog/0.102.2.webp'
+import release01023 from '@/assets/changelog/0.102.3.webp'
 
 /**
  * Étape 546 (Léo : « en bas à gauche, ajoute un changelog avec toutes les mises à jour, avec une image, pour présenter, et
@@ -57,6 +58,13 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '0.102.3',
+    date: '2026-12-14',
+    image: release01023,
+    title: 'changelog.v01023.title',
+    items: ['changelog.v01023.phone']
+  },
   {
     version: '0.102.2',
     date: '2026-12-13',

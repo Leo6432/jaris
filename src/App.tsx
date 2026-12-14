@@ -24,6 +24,7 @@ import { shownEmotion, useJarisStore, type JarisEmotion } from '@/store/useJaris
 import type { AppVersionStatus, MemoryGraph, OllamaVersionStatus, WidgetMode, WindowChrome } from '../shared/ipc'
 import ModelEffortPicker from '@/components/ModelEffortPicker'
 import { SearchRegistryContext, ShellSlotsContext, type SearchMode, type SearchSource } from '@/lib/shellContext'
+import PhoneDialog from './components/PhoneDialog'
 import SearchDialog from '@/components/SearchDialog'
 import logo160 from '@/assets/jaris-logo-160.png'
 import ChangelogPanel from './components/ChangelogPanel'
@@ -128,6 +129,8 @@ function TitleBar({ children }: { children?: ReactNode }): JSX.Element {
   )
 }
 
+// Étape 586 : un téléphone (le même tracé que la case « Téléphone » d'Options → Jaris partout).
+const ICON_PHONE = 'M8.9 2.8h6.2a2.4 2.4 0 0 1 2.4 2.4v13.6a2.4 2.4 0 0 1-2.4 2.4H8.9a2.4 2.4 0 0 1-2.4-2.4V5.2a2.4 2.4 0 0 1 2.4-2.4ZM10.5 5.8h3M11.2 18h1.6'
 const ICON_SEARCH = 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14ZM20 20l-4-4'
 
 /**
@@ -137,7 +140,7 @@ const ICON_SEARCH = 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14ZM20 20l-4-4'
  * Étape 571 (Léo : « la barre de recherche doit être toujours présente, peu importe le mode ») : la loupe est là dans
  * TOUS les modes et ouvre la recherche de tout Jaris (SearchDialog).
  */
-function SideHead({ open, onSearch, onToggle }: { open: boolean; onSearch: () => void; onToggle: () => void }): JSX.Element {
+function SideHead({ open, onSearch, onPhone, onToggle }: { open: boolean; onSearch: () => void; onPhone: () => void; onToggle: () => void }): JSX.Element {
   return (
     <div className={`side-head${open ? ' side-head--open' : ''}`}>
       <LiveOrb className="titlebar__logo" size={20} />
@@ -154,6 +157,11 @@ function SideHead({ open, onSearch, onToggle }: { open: boolean; onSearch: () =>
             <LineIcon d={ICON_SEARCH} size={18} />
           </button>
         )}
+        {/* Étape 586 (Léo : « se connecter au téléphone sans aller dans Options ») : le QR code en un clic, en haut, à côté
+            de la recherche (la barre d'icônes n'a plus de place à la hauteur minimale de la fenêtre, étape 474). */}
+        <button className="panel__icon-button side-head__phone" onClick={onPhone} title={t('app.phone.title')} aria-label={t('app.phone.title')}>
+          <LineIcon d={ICON_PHONE} size={18} />
+        </button>
         <button
           className="panel__icon-button app-sidebar__collapse"
           onClick={onToggle}
@@ -259,6 +267,8 @@ export default function App(): JSX.Element {
   // fois repliée), et emplacements qu'elle prête à l'écran affiché (shellContext.ts).
   // Étape 571 : la recherche de tout Jaris — ouverte ou non, et les listes inscrites par chaque écran (Workspace).
   const [searchOpen, setSearchOpen] = useState(false)
+  // Étape 586 : connecter un téléphone sans passer par Options.
+  const [phoneOpen, setPhoneOpen] = useState(false)
   const [searchSources, setSearchSources] = useState<Partial<Record<SearchMode, SearchSource>>>({})
   const registerSearch = useCallback((mode: SearchMode, source: SearchSource | null) => {
     setSearchSources((previous) => {
@@ -817,7 +827,7 @@ export default function App(): JSX.Element {
       <div className={`app-shell${chrome?.titleBar ? ' app-shell--titlebar' : ''}`}>
         {chrome?.titleBar && (
           <TitleBar>
-            <SideHead open={panelOpen} onSearch={() => setSearchOpen(true)} onToggle={() => setPanelOpen((open) => !open)} />
+            <SideHead open={panelOpen} onSearch={() => setSearchOpen(true)} onPhone={() => setPhoneOpen(true)} onToggle={() => setPanelOpen((open) => !open)} />
           </TitleBar>
         )}
 
@@ -833,7 +843,7 @@ export default function App(): JSX.Element {
             {/* Sans barre de titre dessinée par Jaris (hors Windows) : la même ligne en tête de la colonne. */}
             {!chrome?.titleBar && (
               <div className="app-rail__head">
-                <SideHead open={panelOpen} onSearch={() => setSearchOpen(true)} onToggle={() => setPanelOpen((open) => !open)} />
+                <SideHead open={panelOpen} onSearch={() => setSearchOpen(true)} onPhone={() => setPhoneOpen(true)} onToggle={() => setPanelOpen((open) => !open)} />
               </div>
             )}
             {/* Action de création de l'écran de la liste, fournie par Workspace (« Nouvelle conversation »…). Toujours
@@ -1126,6 +1136,7 @@ export default function App(): JSX.Element {
         {/* Étape 527 : la question des rapports d'erreurs, une seule fois, pour les installations d'avant. */}
         <ErrorReportsPrompt />
       </div>
+        {phoneOpen && <PhoneDialog onClose={() => setPhoneOpen(false)} />}
         {searchOpen && (
           <SearchDialog
             groups={MODES.filter((mode): mode is (typeof MODES)[number] & { id: SearchMode } => mode.id === 'chat' || mode.id === 'code' || mode.id === 'image' || mode.id === 'video').map((mode) => ({
