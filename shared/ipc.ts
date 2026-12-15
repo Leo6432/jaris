@@ -124,8 +124,18 @@ export type MemoryMode = 'fast' | 'balanced' | 'models'
 
 export interface Profile {
   name: string
-  /** Étape 534 : voir MemoryMode. Absent = `balanced` (le comportement d'avant ce réglage). */
+  /**
+   * Étape 534 : voir MemoryMode. Étape 587 (Léo : « met juste Recommandé ou Personnalisé ») : plus lu — Recommandé est
+   * l'ancien `balanced`. Gardé pour ne pas perdre la valeur d'un ancien profil.
+   */
   memoryMode?: MemoryMode
+  /**
+   * Étape 587 (un utilisateur : « est-il possible d'ajouter le libre choix du modèle ? je voudrais utiliser Qwen ») :
+   * `recommended` (absent) = Jaris choisit ; `custom` = les modèles de `customModels`, rôle par rôle (un rôle sans choix
+   * garde celui de Jaris).
+   */
+  modelChoice?: 'recommended' | 'custom'
+  customModels?: Partial<Record<ModelRole, string>>
   /** Étape 538 : le son d'ouverture quand Jaris est prêt (absent = oui ; coupé dans Options → Général). */
   startupSound?: boolean
   /** Voix Supertonic HD choisie dans le menu Options (ex: "M3"), vide = valeur par défaut de .env. */
@@ -470,6 +480,25 @@ export interface ModelPullProgress {
  * et la RAM réellement détectées, exactement comme ce qui est téléchargé.
  */
 export type ModelRole = 'flash' | 'medium' | 'large' | 'vision' | 'code'
+
+/** Étape 587 : un modèle du catalogue de Jaris, avec ce qu'il demande et s'il tourne sur CE PC. */
+export interface CatalogModel {
+  model: string
+  /** Mémoire nécessaire (contexte de 16 384, comme le Classement). */
+  needGb: number
+  /** `gpu` : tient sur la carte graphique (rapide) ; `ram` : avec la RAM en plus (plus lent) ; `none` : trop gros ici. */
+  fit: 'gpu' | 'ram' | 'none'
+  readsImages: boolean
+  intelligence: number | null
+}
+
+export interface ModelCatalog {
+  models: CatalogModel[]
+  choice: 'recommended' | 'custom'
+  custom: Partial<Record<ModelRole, string>>
+  /** Ce que Jaris choisirait lui-même, rôle par rôle (affiché en « Recommandé »). */
+  recommended: Record<ModelRole, string>
+}
 
 export interface MyModelPicks {
   gpuName: string | null
@@ -1177,6 +1206,9 @@ export const IPC_CHANNELS = {
   /** renderer -> main : modèles choisis pour CETTE machine, sans rien télécharger (voir getMyModelPicks,
    * hardwareScan.ts) — écran d'accueil et Options → Modèles. */
   getMyModelPicks: 'jaris:get-my-model-picks',
+  /** Étape 587 : le catalogue complet (qui tourne ici) et le choix Recommandé / Personnalisé. */
+  getModelCatalog: 'jaris:get-model-catalog',
+  setModelSelection: 'jaris:set-model-selection',
   /** renderer -> main : supprime un modèle installé que Jaris n'utilise pour AUCUN rôle (revérifié côté main). */
   deleteUnusedModel: 'jaris:delete-unused-model',
   /** renderer -> main : choix du modèle d'un mode (Auto ou un modèle installé), étape 141. */

@@ -86,6 +86,8 @@ import {
   getAllCandidateModelIds,
   getModelOverview,
   getMyModelPicks,
+  getModelCatalog,
+  customRoleModel,
   isUnusedInstalledModel,
   setOllamaVersionSource,
   setLocalSpeedResolver,
@@ -2029,7 +2031,7 @@ app.whenReady().then(async () => {
   // La carte de ce PC ne compte plus pour choisir un modèle quand ils tournent sur la machine (getModelGpuStatus).
   setModelsRemoteSource(() => config.ollama.remote)
   // Étape 536 : en « Le plus de modèles », la mémoire libre de la carte ne fait plus prendre un modèle plus petit.
-  setMemoryModeSource(async () => (await getProfile())?.memoryMode ?? 'balanced')
+  setMemoryModeSource(() => 'balanced') // Étape 587 : « Recommandé » = l'ancien Équilibré ; les 3 choix de mémoire sont remplacés.
   onMachineChanged((view) => broadcast(IPC_CHANNELS.machineChanged, view))
   void loadModelSpeeds()
   // Étape 418 : les serveurs MCP de Léo, branchés en arrière-plan (un serveur lent ne retarde jamais Jaris).
@@ -2322,6 +2324,20 @@ app.whenReady().then(async () => {
   })
   ipcMain.handle(IPC_CHANNELS.acknowledgeNewModels, async (): Promise<void> => {
     await patchProfile({ knownModelCandidates: getAllCandidateModelIds() })
+  })
+  // Étape 587 : Recommandé ou Personnalisé. Les choix venus de l'écran sont revérifiés ici : seuls des rôles connus, et des
+  // modèles du catalogue (Vision : un modèle qui lit les images) — tout le reste est ignoré.
+  ipcMain.handle(IPC_CHANNELS.getModelCatalog, async () => getModelCatalog(await getProfile()))
+  ipcMain.handle(IPC_CHANNELS.setModelSelection, async (_event, choice: unknown, custom: unknown) => {
+    const picked: Partial<Record<'flash' | 'medium' | 'large' | 'vision' | 'code', string>> = {}
+    if (custom && typeof custom === 'object') {
+      for (const role of ['flash', 'medium', 'large', 'vision', 'code'] as const) {
+        const model = (custom as Record<string, unknown>)[role]
+        if (typeof model === 'string' && customRoleModel({ name: '', modelChoice: 'custom', customModels: { [role]: model } }, role)) picked[role] = model
+      }
+    }
+    await patchProfile({ modelChoice: choice === 'custom' ? 'custom' : 'recommended', customModels: picked })
+    return getModelCatalog(await getProfile())
   })
   ipcMain.handle(IPC_CHANNELS.getMyModelPicks, () => runWithLocalOllama(async () => {
     const picks = await getMyModelPicks(await getProfile())

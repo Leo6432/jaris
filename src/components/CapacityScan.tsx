@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { CapacityScanResult, ModelPullProgress, MyModelPicks as MyModelPicksData } from '../../shared/ipc'
 import { formatModelName } from '../lib/formatModelName'
 import MyModelPicks from './MyModelPicks'
-import MemoryModeChoice from './MemoryModeChoice'
+import ModelSelection from './ModelSelection'
 import ModelPullBar from './ModelPullBar'
 import { PILOT_MODEL_LABEL } from '../../shared/pilotModel'
 import { formatDecimal, t, tn } from '@/lib/i18n'
@@ -82,9 +82,8 @@ export default function CapacityScan({ onDone }: CapacityScanProps): JSX.Element
 
         {!result && !installing && !error && (
           <>
-            {/* Étape 534 (Léo : « à l'installation il doit demander équilibré, rapide… ») : le choix de la mémoire, avant de
-                voir les modèles prévus — ils changent avec lui. */}
-            <MemoryModeChoice onChanged={loadPicks} sameModes={picks?.sameMemoryModes} />
+            {/* Étape 587 (Léo : « mets juste Recommandé ou Personnalisé ») : avant de voir les modèles prévus — ils changent avec. */}
+            <ModelSelection onChanged={loadPicks} />
             {picks !== null ? (
               <MyModelPicks picks={picks} title={t('setup.picks.title')} beforeInstall />
             ) : picksError ? (

@@ -59,6 +59,8 @@ import {
   type SaveImageResult,
   type TestResultsExportResult,
   type GeneratedImageSummary,
+  type ModelCatalog,
+  type ModelRole,
   type StudioDrawOptions,
   type GeneratedVideoSummary,
   type ImageStudioStatus,
@@ -161,6 +163,9 @@ const api = {
   runRuntimeSetup: (): Promise<RuntimeSetupStatus> => invoke(IPC_CHANNELS.runRuntimeSetup),
   onRuntimeSetupProgress: (cb: (progress: RuntimeSetupProgress) => void) => subscribe(IPC_CHANNELS.runtimeSetupProgress, cb),
   getMyModelPicks: (): Promise<MyModelPicks> => invoke(IPC_CHANNELS.getMyModelPicks),
+  getModelCatalog: (): Promise<ModelCatalog> => invoke(IPC_CHANNELS.getModelCatalog),
+  setModelSelection: (choice: 'recommended' | 'custom', custom: Partial<Record<ModelRole, string>>): Promise<ModelCatalog> =>
+    invoke(IPC_CHANNELS.setModelSelection, choice, custom),
   deleteUnusedModel: (model: string): Promise<void> => invoke(IPC_CHANNELS.deleteUnusedModel, model),
   getModelChoice: (mode: ModelChoiceMode): Promise<ModelChoiceInfo> => invoke(IPC_CHANNELS.getModelChoice, mode),
   setThinkChoice: (mode: ModelChoiceMode, think: ThinkValue | null): Promise<void> =>

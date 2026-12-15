@@ -14854,3 +14854,21 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
   3 textes en 24 langues. Test : nouveau `test-phone-dialog-ui.mjs` (accès prêt → QR et code tout de suite, un seul code
   créé, tient dans l'écran, Échap ferme ; accès coupé → aucun code, interrupteur, clic à côté ferme). Captures validées
   par Léo (« parfait »).
+
+- **Étape 587 (v0.103.0), libre choix des modèles (un utilisateur : « Est-il possible d'ajouter le libre choix du
+  modèle ? Je voudrais idéalement utiliser Qwen » ; Léo : « à la place d'avoir recommandé, le plus de modèles et
+  minimum, mets juste Recommandé ou Personnalisé », « tout le catalogue, et un petit badge pour ceux qui peuvent tourner
+  sur son PC, mais il peut même les trop gros »)**. Les trois choix de mémoire de l'étape 534 (`MemoryModeChoice.tsx`,
+  supprimé) sont remplacés par `ModelSelection.tsx`, sur l'écran d'installation et dans Options → Modèles :
+  « Recommandé » (= l'ancien Équilibré, `RECOMMENDED_MEMORY` dans hardwareScan.ts ; `profile.memoryMode` n'est plus lu)
+  ou « Personnalisé » : pour chaque rôle (Faible, Moyen, Élevé, Vision, Code) une liste de TOUT `ALL_MODELS` (Vision :
+  seulement ceux qui lisent les images), rangée en trois groupes `<optgroup>` selon `getModelCatalog` (rapide = tient
+  en VRAM, plus lent = VRAM + RAM, trop gros sinon) ; le modèle choisi garde un badge de couleur. Rien n'est refusé :
+  un modèle trop gros se choisit quand même (Ollama dira alors son vrai message de mémoire). Profil : `modelChoice` et
+  `customModels` ; une seule porte, `customRoleModel` (ignore tout modèle hors catalogue, ou sans vision pour Vision,
+  et toute la liste en Recommandé), utilisée par `withCustomPicks` (vue d'ensemble, choix après mesure, Code, « mes
+  modèles ») et revérifiée côté main par `setModelSelection`. Listes alignées par une seule grille (`subgrid`).
+  7 textes en 24 langues, 6 retirés. Tests : test-hardwarescan-memory.mjs (memoryMode ignoré, choix perso appliqué, trop
+  gros permis, hors catalogue ignoré), test-local-speed.mjs, nouveau test-model-selection-ui.mjs (760 et 1280 px : deux
+  choix, 5 listes, 3 groupes, trop gros choisi et enregistré, listes alignées, pas de débordement ; mord sans le filtre
+  Vision). Capture validée par Léo. Pas vérifié sur un vrai PC Windows.

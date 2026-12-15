@@ -7,6 +7,8 @@ import { RESOURCE_SAFETY_MARGIN_GB, detectRamGb } from './systemResources'
 import { listInstalledModels } from './ollama'
 import type {
   CapacityScanResult,
+  CatalogModel,
+  ModelCatalog,
   ModelCategory,
   ModelOverviewEntry,
   ModelOverviewResult,
@@ -1143,7 +1145,7 @@ export function describeModelsToTest(
 export async function getModelOverview(profile?: Profile | null): Promise<ModelOverviewResult> {
   const scores = currentScores()
   const { vramGb } = await detectGpu()
-  const picks = computeModelPicks(vramGb, detectRamGb(), scores, new Set(), {}, profile?.memoryMode)
+  const picks = withCustomPicks(computeModelPicks(vramGb, detectRamGb(), scores, new Set(), {}, RECOMMENDED_MEMORY), profile, scores)
   const activeModels = {
     flash: profile?.models?.flash ?? picks.flash.model,
     medium: profile?.models?.medium ?? picks.medium.model,
@@ -1412,6 +1414,67 @@ function computeModelPicks(
   }
 }
 
+/** Étape 587 : « Recommandé » = l'ancien réglage Équilibré (les trois choix de mémoire sont remplacés). */
+const RECOMMENDED_MEMORY: MemoryMode = 'balanced'
+
+const ROLES_LIST: readonly ModelRole[] = ['flash', 'medium', 'large', 'vision', 'code']
+
+/**
+ * Étape 587 : en « Personnalisé », le modèle choisi pour un rôle remplace celui de Jaris — même trop gros pour ce PC
+ * (choix de Léo : la personne peut). Seul un modèle DU CATALOGUE est accepté, et Vision seulement s'il lit les images.
+ */
+export function customRoleModel(profile: Profile | null | undefined, role: ModelRole): string | null {
+  if (profile?.modelChoice !== 'custom') return null
+  const model = profile.customModels?.[role]
+  if (!model || !ALL_MODELS.some((c) => c.model === model)) return null
+  if (role === 'vision' && !READS_IMAGES.has(model)) return null
+  return model
+}
+
+function withCustomPicks<T extends Record<ModelRole, ModelOverviewEntry>>(picks: T, profile: Profile | null | undefined, scores: Readonly<Record<string, ModelScore>>): T {
+  const out = { ...picks }
+  for (const role of ROLES_LIST) {
+    const model = customRoleModel(profile, role)
+    if (model) out[role] = picks[role].model === model ? picks[role] : entryForModel(model, scores)
+  }
+  return out
+}
+
+/**
+ * Étape 587 : tout le catalogue de Jaris, du plus léger au plus lourd, avec ce que chaque modèle demande et s'il tourne
+ * sur CE PC : sur la carte (le même budget que le choix des modèles), avec la RAM en plus (celui de l'ancien « Le plus de
+ * modèles »), ou trop gros.
+ */
+export async function getModelCatalog(profile?: Profile | null): Promise<ModelCatalog> {
+  const { vramGb } = await detectGpu()
+  const ramGb = detectRamGb()
+  const scores = currentScores()
+  const gpuBudget = vramGb !== null ? Math.max(0, vramGb - GPU_RESERVED_GB) : 0
+  const ramBudget = gpuBudget + ramForModelsGb(ramGb, 'models')
+  const models = [...ALL_MODELS]
+    .map((c) => ({ c, need: memoryNeedGb(c) }))
+    .sort((a, b) => a.need - b.need)
+    .map(({ c, need }): CatalogModel => ({
+      model: c.model,
+      needGb: need,
+      fit: vramGb !== null && need <= gpuBudget ? 'gpu' : need <= ramBudget ? 'ram' : 'none',
+      readsImages: READS_IMAGES.has(c.model),
+      intelligence: noteFor(scores, c.model) ?? null
+    }))
+  const ideal = computeModelPicks(vramGb, ramGb, scores, new Set(), {}, RECOMMENDED_MEMORY)
+  const custom: Partial<Record<ModelRole, string>> = {}
+  for (const role of ROLES_LIST) {
+    const model = customRoleModel(profile ? { ...profile, modelChoice: 'custom' } : null, role)
+    if (model) custom[role] = model
+  }
+  return {
+    models,
+    choice: profile?.modelChoice === 'custom' ? 'custom' : 'recommended',
+    custom,
+    recommended: { flash: ideal.flash.model, medium: ideal.medium.model, large: ideal.large.model, vision: ideal.vision.model, code: ideal.code.model }
+  }
+}
+
 /** Étape 360 : les modèles en service d'un profil, par rôle. Étape 504 : la voix utilise ceux du Chat. */
 function inServiceModels(profile: Profile | null | undefined): Partial<Record<'flash' | 'medium' | 'large' | 'code' | 'vision', string>> {
   if (!profile) return {}
@@ -1422,7 +1485,8 @@ function inServiceModels(profile: Profile | null | undefined): Partial<Record<'f
 export async function pickBestModelsFromBenchmark(exclude: ReadonlySet<string> = new Set(), profile?: Profile | null): Promise<CapacityScanResult> {
   const { name, vramGb } = await detectGpu()
   const ramGb = detectRamGb()
-  const picks = computeModelPicks(vramGb, ramGb, currentScores(), exclude, inServiceModels(profile), profile?.memoryMode)
+  const scores = currentScores()
+  const picks = withCustomPicks(computeModelPicks(vramGb, ramGb, scores, exclude, inServiceModels(profile), RECOMMENDED_MEMORY), profile, scores)
   const models = { flash: picks.flash.model, medium: picks.medium.model, large: picks.large.model }
   return {
     gpuName: name,
@@ -1442,7 +1506,8 @@ export async function pickBestModelsFromBenchmark(exclude: ReadonlySet<string> =
  */
 export async function pickBestCodeModel(profile?: Profile | null): Promise<string> {
   const { vramGb } = await detectGpu()
-  const picks = computeModelPicks(vramGb, detectRamGb(), currentScores(), new Set(), {}, profile?.memoryMode)
+  const scores = currentScores()
+  const picks = withCustomPicks(computeModelPicks(vramGb, detectRamGb(), scores, new Set(), {}, RECOMMENDED_MEMORY), profile, scores)
   return picks.code.model
 }
 
@@ -1466,7 +1531,7 @@ export async function getMyModelPicks(profile?: Profile | null): Promise<MyModel
   const scores = currentScores()
   // Étape 360 : le « meilleur choix » signalé est celui qui remplacerait vraiment le modèle en service (note
   // strictement meilleure), jamais un modèle seulement à égalité.
-  const ideal = computeModelPicks(vramGb, ramGb, scores, new Set(), inServiceModels(profile), profile?.memoryMode)
+  const ideal = withCustomPicks(computeModelPicks(vramGb, ramGb, scores, new Set(), inServiceModels(profile), RECOMMENDED_MEMORY), profile, scores)
   // Étape 537 : les choix de mémoire qui donnent les mêmes modèles ici (même calcul, un par réglage).
   const sameMemoryModes = groupSameMemoryModes((mode) => {
     const picks = computeModelPicks(vramGb, ramGb, scores, new Set(), inServiceModels(profile), mode)

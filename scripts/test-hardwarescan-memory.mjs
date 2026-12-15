@@ -70,14 +70,6 @@ test('étape 534 : Équilibré = comme avant (sans réglage), Moyen sur la carte
   assert.deepEqual(before, { medium: E4B, large: NORTH, vision: E4B, code: NORTH })
 })
 
-test('étape 534 : Le plus rapide = tous les rôles sur la carte graphique', async () => {
-  assert.deepEqual(await picks('fast'), { medium: E4B, large: E4B, vision: E4B, code: E4B })
-})
-
-test('étape 534 : Le plus de modèles = la RAM pour tous les rôles et tous les modèles', async () => {
-  assert.deepEqual(await picks('models'), { medium: 'gemma4:31b', large: 'gemma4:31b', vision: 'gemma4:31b', code: 'gemma4:31b' })
-})
-
 test('étape 534 : sans carte graphique, « Le plus rapide » ne bloque pas tout (la RAM est la seule mémoire)', async () => {
   const cardless = { vramMib: null, ramGb: 32 }
   assert.deepEqual(await picks('fast', cardless), await picks('balanced', cardless))
@@ -87,20 +79,6 @@ test('étape 534 : sans carte graphique, « Le plus rapide » ne bloque pas tout
 
 test('étape 536 : la marge de RAM du test est la vraie (16 Go)', () => {
   assert.equal(REAL_MARGIN_GB, 16)
-})
-
-test('étape 536 : PC de 16 Go (carte de 8 Go) — « Le plus de modèles » garde 6 Go pour Windows et propose plus gros', async () => {
-  const léo = { vramMib: 8176, ramGb: 15.9 }
-  const fast = await picks('fast', léo)
-  // Équilibré garde 16 Go libres : sur 16 Go, rien ne déborde, donc comme « Le plus rapide » (choix de Léo).
-  assert.deepEqual(await picks('balanced', léo), fast)
-  const models = await picks('models', léo)
-  assert.notDeepEqual(models, fast, 'les trois choix donnaient les mêmes modèles')
-  // Carte : 7 Go utilisables ; RAM : 15,9 − 6 = 9,9 Go. gemma4:e4b (7,4 Go chargé) ne tient qu'en débordant ;
-  // north-mini-code-1.0 (19,7 Go) et gemma4:31b (24,0 Go) dépassent la carte + 9,9 Go.
-  assert.equal(fast.large, K2_SMALL, 'sur la carte seule : K2 Horizon 3.7B')
-  assert.equal(models.large, E4B, 'un modèle qui déborde sur la RAM permise')
-  assert.ok(!Object.values(models).includes(NORTH) && !Object.values(models).includes('gemma4:31b'), 'au-delà de la carte + 9,9 Go')
 })
 
 test('étape 536 : en « Le plus de modèles », la mémoire libre de la carte ne remplace plus le modèle choisi', async () => {
@@ -128,4 +106,46 @@ test('étape 537 : les réglages qui donnent les mêmes modèles, par groupe de 
   const same = async (machine) => JSON.parse(JSON.stringify((await setup(machine).getMyModelPicks({ name: 'Léo' })).sameMemoryModes))
   assert.deepEqual(await same({ vramMib: 8176, ramGb: 15.9 }), [['fast', 'balanced']])
   assert.deepEqual(await same({ vramMib: 8 * 1024, ramGb: 32 }), [])
+})
+
+// Étape 587 (Léo : « mets juste Recommandé ou Personnalisé ») : les trois choix de mémoire sont remplacés — un ancien
+// réglage « Le plus rapide » ou « Le plus de modèles » resté dans un profil ne change plus rien (Recommandé = Équilibré).
+test('étape 587 : un ancien réglage de mémoire dans le profil ne change plus les modèles (Recommandé = Équilibré)', async () => {
+  const recommended = await picks(undefined)
+  assert.deepEqual(await picks('fast'), recommended)
+  assert.deepEqual(await picks('models'), recommended)
+})
+
+test('étape 587 : Personnalisé — le modèle choisi remplace celui de Jaris, même trop gros ; hors catalogue ou Vision sans image : ignoré', async () => {
+  const hs = setup()
+  const base = await hs.pickBestModelsFromBenchmark(new Set(), null)
+  const catalog = await hs.getModelCatalog(null)
+  const tooBig = catalog.models.filter((m) => m.fit === 'none').at(-1)
+  assert.ok(tooBig, 'un modèle trop gros existe pour ce PC dans le catalogue')
+  const noImages = catalog.models.find((m) => !m.readsImages)
+  const custom = await hs.pickBestModelsFromBenchmark(new Set(), {
+    name: 'Léo',
+    modelChoice: 'custom',
+    customModels: { medium: tooBig.model, code: 'qwen9:999b-inventé', vision: noImages.model }
+  })
+  assert.equal(custom.models.medium, tooBig.model, 'même trop gros : la personne peut')
+  assert.equal(custom.codeModel, base.codeModel, 'un modèle hors catalogue est ignoré')
+  assert.equal(custom.visionModel, base.visionModel, 'Vision : seulement un modèle qui lit les images')
+  assert.equal(custom.models.flash, base.models.flash, 'un rôle sans choix garde celui de Jaris')
+  // Recommandé : la liste perso, même remplie, n'agit pas.
+  const recommended = await hs.pickBestModelsFromBenchmark(new Set(), { name: 'Léo', modelChoice: 'recommended', customModels: { medium: tooBig.model } })
+  assert.equal(recommended.models.medium, base.models.medium)
+})
+
+test('étape 587 : le catalogue — tous les modèles, du plus léger au plus lourd, chacun avec ce qu’il donne sur ce PC', async () => {
+  const catalog = await setup().getModelCatalog({ name: 'Léo', modelChoice: 'custom', customModels: { large: 'inventé:1b' } })
+  assert.equal(catalog.choice, 'custom')
+  assert.equal(Object.keys(catalog.custom).length, 0, 'un choix hors catalogue n’est jamais rendu')
+  const needs = catalog.models.map((m) => m.needGb)
+  assert.equal(JSON.stringify(needs), JSON.stringify([...needs].sort((a, b) => a - b)))
+  assert.equal([...new Set(catalog.models.map((m) => m.fit))].sort().join(','), 'gpu,none,ram', 'les trois badges existent sur cette machine')
+  const firstRam = catalog.models.findIndex((m) => m.fit === 'ram')
+  const firstNone = catalog.models.findIndex((m) => m.fit === 'none')
+  assert.ok(catalog.models.slice(0, firstRam).every((m) => m.fit === 'gpu') && firstRam < firstNone, 'du plus rapide au trop gros')
+  for (const role of ['flash', 'medium', 'large', 'vision', 'code']) assert.ok(catalog.recommended[role], role)
 })

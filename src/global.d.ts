@@ -60,6 +60,8 @@ import type {
   SaveImageResult,
   TestResultsExportResult,
   GeneratedImageSummary,
+  ModelCatalog,
+  ModelRole,
   StudioDrawOptions,
   GeneratedVideoSummary,
   ImageStudioStatus,
@@ -135,6 +137,8 @@ declare global {
       runRuntimeSetup: () => Promise<RuntimeSetupStatus>
       onRuntimeSetupProgress: (cb: (progress: RuntimeSetupProgress) => void) => () => void
       getMyModelPicks: () => Promise<MyModelPicks>
+      getModelCatalog: () => Promise<ModelCatalog>
+      setModelSelection: (choice: 'recommended' | 'custom', custom: Partial<Record<ModelRole, string>>) => Promise<ModelCatalog>
       deleteUnusedModel: (model: string) => Promise<void>
       getModelChoice: (mode: ModelChoiceMode) => Promise<ModelChoiceInfo>
       setThinkChoice: (mode: ModelChoiceMode, think: ThinkValue | null) => Promise<void>
