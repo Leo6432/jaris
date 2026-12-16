@@ -169,6 +169,8 @@ import {
 import { appendJournal, getJournalPath } from './services/requestJournal'
 import { getProfile, patchProfile, saveProfile } from './services/profileStore'
 import { setPilotWindowHooks } from './services/pilotWindows'
+import { setPilotCompanionHooks } from './services/pilotCompanion'
+import { createPilotCursor } from './services/pilotCursor'
 import { DOCUMENT_EXTENSIONS, extractDocumentFromBytes, extractDocumentText, isDocumentName, type DocumentText } from './services/documentText'
 import {
   getLaunchAtStartup,
@@ -1870,6 +1872,8 @@ app.whenReady().then(async () => {
     return state
   })
   setPilotWindowHooks({ begin: setJarisAsideForPilot, end: bringJarisBackAfterPilot, guard: setPilotBorrowGuard })
+  // Étape 588 : l'orbe-souris du pilotage, sa bulle « Oui / Non » et Échap deux fois.
+  setPilotCompanionHooks(createPilotCursor())
   void cleanupStaleChromiumData()
   // Étape 200 : le Montage a été retiré ; son paquet Remotion (environ 600 Mo) ne sert plus à rien.
   void removeLeftoverMontage()

@@ -6,6 +6,16 @@ import type { VideoModelPick } from './videoModel'
 import type { PilotModelPick } from './pilotModel'
 import type { RemoteMachineSettings } from './machine'
 
+/**
+ * Étape 588 : l'orbe-souris (pilotCursor.ts). `ox`/`oy` = le point visé dans sa fenêtre (il change de coin près des
+ * bords de l'écran ; l'orbe et la bulle se mettent du côté où il reste de la place) ; `confirm` = la question en cours, ou `null`.
+ */
+export interface PilotCursorState {
+  ox: number
+  oy: number
+  confirm: { question: string; yes: string; no: string } | null
+}
+
 export type JarisEmotion = 'idle' | 'listening' | 'thinking' | 'happy' | 'surprised'
 
 /** Les trois modes de la fenêtre de réglages (App.tsx), aussi retenus côté main pour choisir la forme du
@@ -1414,6 +1424,9 @@ export const IPC_CHANNELS = {
   circleFrame: 'jaris:circle-frame',
   circleDone: 'jaris:circle-done',
   circleCancel: 'jaris:circle-cancel',
+  // Étape 588 : l'orbe-souris du pilotage (pilotCursor.ts) — son état, et la réponse de sa bulle « Oui / Non ».
+  pilotCursorState: 'jaris:pilot-cursor-state',
+  pilotCursorAnswer: 'jaris:pilot-cursor-answer',
   shownImage: 'jaris:shown-image',
   clearShownImage: 'jaris:clear-shown-image',
   /** main -> écran : nouvel état de la session (ou `null` quand il n'y en a plus). */

@@ -8,6 +8,7 @@ import type { McpServerView } from '../shared/mcp'
 import type { LanguageSetting } from '../shared/i18n/languages'
 import type { CodeConversationsData, CodeHistoryEntry, CodeRepoEntry } from '../shared/codeConversations'
 import type {
+  PilotCursorState,
   LanguageState,
   AppMode,
   GithubDeviceCode,
@@ -270,6 +271,8 @@ declare global {
       getCircleFrame: () => Promise<string | null>
       circleDone: (points: Array<[number, number]>, viewport: { width: number; height: number }) => void
       circleCancel: () => void
+      onPilotCursor: (cb: (state: PilotCursorState) => void) => () => void
+      answerPilotCursor: (yes: boolean) => void
       onShownImage: (cb: (image: ShownImage | null) => void) => () => void
       clearShownImage: () => void
       setOptionsOpen: (open: boolean) => void

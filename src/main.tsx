@@ -15,6 +15,7 @@ import '@fontsource/geist-mono/latin-400.css'
 import '@fontsource/geist-mono/latin-500.css'
 import App from './App'
 import CircleCapture from './components/CircleCapture'
+import PilotCursor from './components/PilotCursor'
 import ScreenScan from './components/ScreenScan'
 import StartupSplash from './components/StartupSplash'
 import './index.css'
@@ -28,7 +29,7 @@ import { startRendererErrorReports } from './lib/errorReports'
 initRendererLanguage()
 // Étape 527 : rapports d'erreurs anonymes de l'écran — seulement avec l'accord (jamais l'écran de démarrage ni le scan).
 const reportsMode = new URLSearchParams(window.location.search).get('mode')
-if (reportsMode !== 'scan' && reportsMode !== 'splash' && reportsMode !== 'circle') startRendererErrorReports()
+if (reportsMode !== 'scan' && reportsMode !== 'splash' && reportsMode !== 'circle' && reportsMode !== 'cursor') startRendererErrorReports()
 
 const mode = new URLSearchParams(window.location.search).get('mode')
 
@@ -36,6 +37,17 @@ const mode = new URLSearchParams(window.location.search).get('mode')
 // Étape 542 : l'écran figé de « Montrer à Jaris » aussi (CircleCapture.tsx).
 ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
   <React.StrictMode>
-    {mode === 'scan' ? <ScreenScan /> : mode === 'splash' ? <StartupSplash /> : mode === 'circle' ? <CircleCapture /> : <App />}
+    {mode === 'scan' ? (
+      <ScreenScan />
+    ) : mode === 'splash' ? (
+      <StartupSplash />
+    ) : mode === 'circle' ? (
+      <CircleCapture />
+    ) : mode === 'cursor' ? (
+      // Étape 588 : l'orbe-souris du pilotage (pilotCursor.ts).
+      <PilotCursor />
+    ) : (
+      <App />
+    )}
   </React.StrictMode>
 )

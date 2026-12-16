@@ -67,6 +67,7 @@ import {
   type VideoStudioStatus,
   type ModelChoiceInfo,
   type ModelChoiceMode,
+  type PilotCursorState,
   type Profile,
   type ShownImage,
   type RuntimeSetupProgress,
@@ -317,6 +318,8 @@ const api = {
   circleDone: (points: Array<[number, number]>, viewport: { width: number; height: number }): void =>
     ipcRenderer.send(IPC_CHANNELS.circleDone, points, viewport),
   circleCancel: (): void => ipcRenderer.send(IPC_CHANNELS.circleCancel),
+  onPilotCursor: (cb: (state: PilotCursorState) => void) => subscribe(IPC_CHANNELS.pilotCursorState, cb),
+  answerPilotCursor: (yes: boolean): void => ipcRenderer.send(IPC_CHANNELS.pilotCursorAnswer, yes),
   onShownImage: (cb: (image: ShownImage | null) => void) => subscribe(IPC_CHANNELS.shownImage, cb),
   clearShownImage: (): void => ipcRenderer.send(IPC_CHANNELS.clearShownImage),
   setOptionsOpen: (open: boolean): void => ipcRenderer.send(IPC_CHANNELS.setOptionsOpen, open),

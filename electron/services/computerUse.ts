@@ -11,6 +11,8 @@ import { getProfile } from './profileStore'
 import { PILOT_MODEL } from '../../shared/pilotModel'
 import { canCaptureWindow, capturePilotScreen, type PilotCapture } from './markedCapture'
 import { withPilotWindows, type PilotWindows } from './pilotWindows'
+import { pilotCompanion, userTookOver } from './pilotCompanion'
+import { buttonRisk, isSecretField, keyRisk, type PilotRisk } from './pilotSafety'
 import { markCenter, type ScreenMark } from './screenMarks'
 import { describeElements, findElementByName, type ClickableElement } from './uiAutomation'
 import { MAX_SCREENSHOT_WIDTH } from './vision'
@@ -560,7 +562,66 @@ export async function computerUseTask(
   signal?: AbortSignal
 ): Promise<string> {
   if (!goal.trim()) return t('pilot.noGoal')
-  return withPilotWindows((windows) => runComputerUseTask(goal, visionModel, windows, onProgress, signal))
+  // Étape 588 : l'orbe-souris et ses garde-fous. Échap deux fois arrête la tâche par un second signal, joint à celui de
+  // la conversation : chaque vérification `signal.aborted` de la boucle le voit.
+  const companion = pilotCompanion()
+  const local = new AbortController()
+  let escaped = false
+  const stopSignal = signal ? AbortSignal.any([signal, local.signal]) : local.signal
+  let lastOwn = Date.now()
+  const guard: PilotGuard = {
+    interrupted: () => (escaped ? t('pilot.escapeStop') : t('pilot.interrupted')),
+    tookOver: () => userTookOver(companion?.idleSeconds() ?? null, Date.now() - lastOwn),
+    acted: () => {
+      lastOwn = Date.now()
+    },
+    point: async (x, y, physical) => {
+      if (companion && x !== null && y !== null) await companion.pointAt(x, y, physical)
+    },
+    approve: async (risk, what) => {
+      // Sans écran pour demander (tests), c'est non : jamais un envoi faute de réponse.
+      const yes = companion
+        ? await companion.confirm(t(CONFIRM_QUESTION[risk], { what }), t('pilot.confirm.yes'), t('pilot.confirm.no'), stopSignal)
+        : false
+      // Le clic de Léo sur « Oui » est un geste à lui, pas une reprise de main.
+      lastOwn = Date.now()
+      return yes
+    },
+    own: (gesture) => (companion ? companion.ownInput(gesture) : gesture())
+  }
+  companion?.begin(() => {
+    escaped = true
+    local.abort()
+  })
+  try {
+    return await withPilotWindows((windows) => runComputerUseTask(goal, visionModel, windows, onProgress, stopSignal, guard))
+  } finally {
+    companion?.end()
+  }
+}
+
+/** Étape 588 : la question posée avant chaque geste qui ne s'annule pas. */
+const CONFIRM_QUESTION: Record<PilotRisk, MessageKey> = {
+  send: 'pilot.confirm.send',
+  delete: 'pilot.confirm.delete',
+  pay: 'pilot.confirm.pay',
+  password: 'pilot.confirm.password'
+}
+
+/** Étape 588 : ce que la boucle demande à l'orbe-souris et aux garde-fous (voir computerUseTask). */
+interface PilotGuard {
+  /** Le message d'une tâche arrêtée : par Échap deux fois, ou par la conversation. */
+  interrupted: () => string
+  /** Léo a touché la souris ou le clavier depuis la dernière action de Jaris. */
+  tookOver: () => boolean
+  /** Jaris vient d'agir (ou de prendre l'écran) : ses propres gestes ne comptent pas comme ceux de Léo. */
+  acted: () => void
+  /** L'orbe va là où Jaris s'apprête à agir. */
+  point: (x: number | null, y: number | null, physical: boolean) => Promise<void>
+  /** Une action qui ne s'annule pas : `true` seulement sur un « Oui » de Léo. */
+  approve: (risk: PilotRisk, what: string) => Promise<boolean>
+  /** Un geste de Jaris au clavier (Échap compris), à ne pas prendre pour celui de Léo. */
+  own: <T>(gesture: () => Promise<T>) => Promise<T>
 }
 
 /** Étape 263 : un tour de capture sans action au-delà duquel on renonce à attendre la fenêtre d'une application ouverte. */
@@ -571,9 +632,12 @@ async function runComputerUseTask(
   visionModel: string,
   windows: PilotWindows,
   onProgress?: (message: string) => void,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  guard?: PilotGuard
 ): Promise<string> {
   const history: string[] = []
+  /** Étape 588 : le dernier bouton ou champ visé, pour reconnaître un champ de mot de passe avant d'y écrire. */
+  let lastAimed: string | undefined
   let consecutiveWaits = 0
   const [pilotModel, plannerModel] = await Promise.all([resolvePilotModel(), resolveTextPlannerModel()])
   let textPlanning = plannerModel !== null
@@ -597,6 +661,15 @@ async function runComputerUseTask(
     field = undefined
     onProgress?.(t('pilot.takingOver', { reason: t(reason) }))
     await windows.setAside()
+    // Ce que Léo faisait en arrière-plan juste avant n'est pas une reprise de main.
+    guard?.acted()
+  }
+  /** Étape 588 : un geste qui ne s'annule pas attend le « Oui » de Léo ; `false` = refusé, la tâche s'arrête. */
+  const approved = async (risk: PilotRisk | null, what: string): Promise<boolean> => {
+    if (!risk) return true
+    if (!guard) return false
+    onProgress?.(t('pilot.asking'))
+    return guard.approve(risk, what)
   }
   /**
    * Un geste qui demande la vraie souris ou le vrai clavier : la fenêtre passe devant le temps du geste, puis la
@@ -632,7 +705,7 @@ async function runComputerUseTask(
     // voicePipeline.ts) : sans ça, une fois lancée, cette boucle de clics ne pouvait plus jamais être
     // interrompue avant MAX_STEPS ou la fin naturelle de l'objectif, contrairement au reste de la
     // conversation.
-    if (signal?.aborted) return t('pilot.interrupted')
+    if (signal?.aborted) return guard ? guard.interrupted() : t('pilot.interrupted')
 
     // Chaque itération (capture + appel au modèle de vision) peut prendre plusieurs minutes (voir streamOllamaChat) sur
     // une machine chargée ou sans GPU — sans un signe de vie régulier, ça ressemble à un plantage silencieux
@@ -696,7 +769,7 @@ async function runComputerUseTask(
         onProgress?.(`Étape ${i + 1}/${MAX_STEPS} : je lis les boutons de la fenêtre…`)
         const planned = await nextTextStep(goal, history, capture, plannerModel, signal)
         if (planned.error) {
-          if (signal?.aborted) return t('pilot.interrupted')
+          if (signal?.aborted) return guard ? guard.interrupted() : t('pilot.interrupted')
           textPlanning = false
           onProgress?.(t('pilot.textFailed', { model: plannerModel, error: planned.error }))
         } else if (!planned.step || planned.step.action === 'look') {
@@ -707,14 +780,14 @@ async function runComputerUseTask(
         }
         if (!step) onProgress?.(`Étape ${i + 1}/${MAX_STEPS} : je regarde l'écran de plus près…`)
       }
-      if (signal?.aborted) return t('pilot.interrupted')
+      if (signal?.aborted) return guard ? guard.interrupted() : t('pilot.interrupted')
       if (!step) step = await nextStep(goal, history, capture, visionModel, signal, pilotModel !== null)
     } finally {
       hideScanOverlay()
     }
 
     // Une annulation pendant l'inférence ne doit jamais être suivie d'un clic tardif.
-    if (signal?.aborted) return t('pilot.interrupted')
+    if (signal?.aborted) return guard ? guard.interrupted() : t('pilot.interrupted')
     if (step.action === 'done') return step.result || t('pilot.done')
     // Lever l'erreur active le court-circuit d'assistant.ts : le modèle de conversation ne doit pas
     // masquer ce diagnostic ni relancer dix fois une tâche qui vient d'échouer.
@@ -723,6 +796,9 @@ async function runComputerUseTask(
     if (consecutiveWaits >= MAX_CONSECUTIVE_WAITS) {
       throw new Error(t('pilot.onlyWaits'))
     }
+    // Étape 588 : sur l'écran de Léo (premier plan), un geste à lui pendant que Jaris réfléchissait = il reprend la main.
+    // En arrière-plan, Léo travaille ailleurs pendant que Jaris agit : c'est voulu, rien à arrêter.
+    if (mode === 'foreground' && guard?.tookOver()) return t('pilot.userTookOver')
 
     switch (step.action) {
       case 'click_element': {
@@ -738,6 +814,12 @@ async function runComputerUseTask(
           history.push(`${i + 1}. Élément ${label} introuvable dans la liste Windows — reste le clic par position (x/y de 0 à 1000)`)
           onProgress?.(`Étape ${i + 1}/${MAX_STEPS} : élément ${label} introuvable, je repasse en clic direct.`)
           break
+        }
+        lastAimed = target.name
+        const center = markCenter(target)
+        await guard?.point(center.x, center.y, capture.physical)
+        if (!(background && FIELD_TYPES.has(target.type)) && !(await approved(buttonRisk(target.name), target.name))) {
+          return t('pilot.refused')
         }
         if (background && FIELD_TYPES.has(target.type)) {
           // Étape 263 : choisir un champ ne déclenche rien ; le prochain texte y sera déposé directement.
@@ -773,6 +855,7 @@ async function runComputerUseTask(
           history.push(`${i + 1}. Clic sur "${target.name}" (${target.type}, position donnée par Windows)`)
           onProgress?.(`Étape ${i + 1}/${MAX_STEPS} : clic sur "${target.name}".`)
         }
+        guard?.acted()
         sameTextClicks = fromText && step.id !== undefined && step.id === lastTextClick ? sameTextClicks + 1 : 1
         lastTextClick = fromText ? step.id : undefined
         if (fromText && sameTextClicks >= MAX_SAME_TEXT_CLICKS) {
@@ -803,14 +886,14 @@ async function runComputerUseTask(
               aimed = ' (viseur sans réponse lisible : position estimée)'
             }
           } catch (err) {
-            if (signal?.aborted) return t('pilot.interrupted')
+            if (signal?.aborted) return guard ? guard.interrupted() : t('pilot.interrupted')
             // Le viseur est une précision en plus, pas une condition : sans lui, la position estimée reste le secours.
             aimed = ` (viseur indisponible : ${err instanceof Error ? err.message : String(err)} ; position estimée)`
           } finally {
             hideScanOverlay()
             void unloadPilot(pilotModel)
           }
-          if (signal?.aborted) return t('pilot.interrupted')
+          if (signal?.aborted) return guard ? guard.interrupted() : t('pilot.interrupted')
         }
         // Étape 263 : une image de la fenêtre seule commence à son coin, pas à celui de l'écran.
         const sx = toScreenCoord(px, capture.scale)
@@ -818,6 +901,9 @@ async function runComputerUseTask(
         const x = sx === null ? null : sx + origin.x
         const y = sy === null ? null : sy + origin.y
         const what = target ? ` sur ${target}` : ''
+        lastAimed = target
+        await guard?.point(x, y, capture.physical)
+        if (!(await approved(buttonRisk(target), target ?? ''))) return t('pilot.refused')
         let result = ''
         if (background) {
           // Un clic par position demande la vraie souris : empruntée le temps du clic, fenêtre devant.
@@ -831,14 +917,23 @@ async function runComputerUseTask(
           result = await clickMouse(x, y, button, capture.physical)
         }
         if (!result.startsWith(`Clic ${button} effectué`)) throw new Error(result)
+        guard?.acted()
         history.push(`${i + 1}. Clic ${button}${what} à (${x}, ${y})${aimed}`)
         onProgress?.(`Étape ${i + 1}/${MAX_STEPS} : clic ${button}${what} à (${x}, ${y})${aimed}.`)
         break
       }
       case 'type': {
         const text = step.text ?? ''
+        const into = background && field ? field.name : lastAimed
+        if (background && field) {
+          const center = markCenter(field)
+          await guard?.point(center.x, center.y, capture.physical)
+        }
+        // Étape 588 : un mot de passe ne s'écrit qu'avec l'accord de Léo (le texte n'est jamais montré dans la question).
+        if (isSecretField(into) && !(await approved('password', into ?? ''))) return t('pilot.refused')
         if (!background) {
           const result = await typeText(text)
+          guard?.acted()
           if (result !== 'Texte tapé.') throw new Error(result)
           history.push(`${i + 1}. Texte tapé : "${text}"`)
           onProgress?.(`Étape ${i + 1}/${MAX_STEPS} : texte tapé.`)
@@ -851,6 +946,7 @@ async function runComputerUseTask(
             hwnd: targetHwnd ?? '', rid: chosen.rid, name: chosen.name, type: chosen.type, x: chosen.x, y: chosen.y, w: chosen.w, h: chosen.h, action: 'setValue', text
           })
           if (done.ok || done.maybeDone) {
+            guard?.acted()
             history.push(`${i + 1}. Texte écrit dans "${chosen.name}" (sans le clavier) : "${text}"`)
             onProgress?.(`Étape ${i + 1}/${MAX_STEPS} : texte écrit.`)
             break
@@ -874,12 +970,15 @@ async function runComputerUseTask(
           break
         }
         if (result !== 'Texte tapé.') throw new Error(result)
+        guard?.acted()
         history.push(`${i + 1}. Texte tapé : "${text}" (clavier emprunté un instant)`)
         onProgress?.(`Étape ${i + 1}/${MAX_STEPS} : texte tapé.`)
         break
       }
       case 'key': {
         const key = step.key ?? ''
+        if (!(await approved(keyRisk(key, goal), t('pilot.confirm.enterKey')))) return t('pilot.refused')
+        const press = (): Promise<string> => (guard ? guard.own(() => pressKey(key)) : pressKey(key))
         let result = ''
         if (background) {
           // Étape 263 : une touche demande le vrai clavier ; le champ choisi reprend d'abord la main.
@@ -893,7 +992,7 @@ async function runComputerUseTask(
                 return
               }
             }
-            result = await pressKey(key)
+            result = await press()
           })
           if (!pressed) {
             await goForeground('pilot.foreground.refuses')
@@ -901,9 +1000,10 @@ async function runComputerUseTask(
             break
           }
         } else {
-          result = await pressKey(key)
+          result = await press()
         }
         if (result !== `Touche "${step.key}" pressée.`) throw new Error(result)
+        guard?.acted()
         history.push(`${i + 1}. Touche "${key}" pressée${background ? ' (clavier emprunté un instant)' : ''}`)
         onProgress?.(`Étape ${i + 1}/${MAX_STEPS} : touche "${key}" pressée.`)
         break

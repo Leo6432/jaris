@@ -57,5 +57,5 @@ test('main.ts : gestes enregistrés au démarrage ; la grande fenêtre se replie
 
 test('computerUse.ts : toute la tâche passe par withPilotWindows', () => {
   const source = readFileSync(new URL('../electron/services/computerUse.ts', import.meta.url), 'utf8')
-  assert.match(source, /return withPilotWindows\(\(windows\) => runComputerUseTask\(goal, visionModel, windows, onProgress, signal\)\)/)
+  assert.match(source, /return await withPilotWindows\(\(windows\) => runComputerUseTask\(goal, visionModel, windows, onProgress, stopSignal, guard\)\)/)
 })

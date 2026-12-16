@@ -36,6 +36,9 @@ const pilotModel = loadReal('../shared/pilotModel.ts')
 const screenMarks = loadReal('../electron/services/screenMarks.ts')
 // Étape 263 : les types de champs du vrai module (ses appels à Windows, eux, sont simulés plus bas).
 const backgroundControl = loadReal('../electron/services/backgroundControl.ts')
+// Étape 588 : les vraies règles (ce qui demande l'accord, reprise de main) ; seule l'orbe-souris est simulée (`pilot.companion`).
+const pilotSafety = loadReal('../electron/services/pilotSafety.ts')
+const { userTookOver } = loadReal('../electron/services/pilotCompanion.ts')
 
 /**
  * Fausse capture à pleine résolution (2560 x 1440) : chaque vue (entière ou recadrée) garde dans son « image »
@@ -90,6 +93,8 @@ function setup(steps, inputResult, onFetch, elements = [], pilot = { profile: nu
     './maiUi': maiUi,
     '../../shared/pilotModel': pilotModel,
     './scanOverlay': { showScanOverlay() { shown++ }, hideScanOverlay() { hidden++ } },
+    './pilotCompanion': { pilotCompanion: () => pilot.companion ?? null, userTookOver },
+    './pilotSafety': pilotSafety,
     './inputControl': {
       clickMouse: (...a) => input('click', ...a), typeText: (...a) => input('type', ...a), pressKey: (...a) => input('key', ...a)
     },
@@ -163,7 +168,7 @@ function setup(steps, inputResult, onFetch, elements = [], pilot = { profile: nu
       return streamed(typeof next === 'string' ? next : JSON.stringify(next))
     }
   })
-  return { exports, run: signal => exports.computerUseTask('Cherche un tuto guitare', 'test', line => logs.push(line), signal),
+  return { exports, run: (signal, goal = 'Cherche un tuto guitare') => exports.computerUseTask(goal, 'test', line => logs.push(line), signal),
     state: () => ({
       captures, actions, hidden, logs, clicks: clicks.map((c) => c[0] === 'click' ? c.slice(1, 4) : c), calls: clicks, prompts, bodies, uiaReads, aims, unloads,
       physical: clicks.filter((c) => c[0] === 'click').map((c) => c[4]), textBodies, asides, backs, opened,
@@ -584,7 +589,8 @@ function silentOllama({ firstChunk = false } = {}) {
   const modules = {
     '../config': { config: { ollama: { host: 'http://test', numCtx: 8192 } } },
     './hardwareScan': {}, './ollama': {}, './profileStore': {}, './scanOverlay': {}, './inputControl': {},
-    './maiUi': maiUi, '../../shared/pilotModel': pilotModel, './uiAutomation': {}, './vision': {}
+    './maiUi': maiUi, '../../shared/pilotModel': pilotModel, './uiAutomation': {}, './vision': {},
+    './pilotCompanion': { pilotCompanion: () => null, userTookOver }, './pilotSafety': pilotSafety
   }
   vm.runInNewContext(source, {
     exports, Error, AbortSignal, AbortController, TextDecoder, require: withI18n((name) => modules[name]),
@@ -816,4 +822,106 @@ test('étape 263 : fenêtre gardée FERMÉE = jamais une autre fenêtre en silen
   assert.equal(st.bgActions.length, 1, 'aucune action dans la fenêtre 555')
   assert.equal(st.asides, 1)
   assert.ok(st.logs.some((l) => /La fenêtre que je pilotais s'est fermée : je prends la main sur l'écran/.test(l)))
+})
+
+// --- Étape 588 : l'orbe-souris et les garde-fous (idées reprises de Freefall, MIT) ---
+
+/** Une fausse orbe-souris : note chaque geste demandé, répond `answer` aux questions. */
+function fakeCompanion({ answer = true, idle = null, onPoint } = {}) {
+  const c = {
+    events: [],
+    onStop: null,
+    pointAt: async (x, y, physical) => { c.events.push(['point', x, y, physical]); onPoint?.(c) },
+    confirm: async (question, yes, no) => { c.events.push(['confirm', question, yes, no]); return answer },
+    begin: (stop) => { c.events.push(['begin']); c.onStop = stop },
+    end: () => c.events.push(['end']),
+    idleSeconds: () => idle,
+    ownInput: async (gesture) => { c.events.push(['own']); return gesture() }
+  }
+  return c
+}
+const MAIL = [box(1, 'À', 'Edit', 10), box(2, 'Envoyer', 'Button', 80), box(3, 'Mot de passe', 'Edit', 150), box(4, 'Gras', 'Button', 220)]
+const okInput = (kind) => (kind === 'click' ? 'Clic left effectué' : kind === 'type' ? 'Texte tapé.' : 'Touche "enter" pressée.')
+
+test('étape 588 : règles — envoyer, supprimer, payer, mot de passe reconnus dans plusieurs langues, pas les boutons ordinaires', () => {
+  const { buttonRisk, isSecretField, keyRisk } = pilotSafety
+  for (const [name, risk] of [['Envoyer', 'send'], ['Send', 'send'], ['Senden', 'send'], ['Wyślij', 'send'], ['Отправить', 'send'],
+    ['Supprimer le message', 'delete'], ['Delete', 'delete'], ['Löschen', 'delete'], ['Acheter maintenant', 'pay'], ['Passer la commande', 'pay'],
+    ['Comprar', 'pay'], ['Payer 12,99 €', 'pay']]) assert.equal(buttonRisk(name), risk, name)
+  for (const name of ['Effacer', 'Sept', 'Est égal à', 'Gras', 'Code postal', 'Renvoyer vers', 'Rechercher', '', undefined]) assert.equal(buttonRisk(name), null, String(name))
+  assert.equal(isSecretField('Mot de passe'), true)
+  assert.equal(isSecretField('Password'), true)
+  assert.equal(isSecretField('Nom d’utilisateur'), false)
+  assert.equal(keyRisk('enter', 'Envoie « coucou » à Paul sur WhatsApp'), 'send')
+  assert.equal(keyRisk('Enter', 'send a message to Paul'), 'send')
+  assert.equal(keyRisk('enter', 'Cherche un tuto guitare'), null)
+  assert.equal(keyRisk('tab', 'Envoie un mail'), null)
+})
+
+test('étape 588 : l’orbe va sur le bouton AVANT le clic ; « Envoyer » attend le Oui de Léo, puis clique', async () => {
+  const companion = fakeCompanion({ answer: true })
+  const app = setup([{ action: 'click_element', id: 4 }, { action: 'click_element', id: 2 }, { action: 'done', result: 'Envoyé' }], okInput, undefined, MAIL, { profile: null, installed: [], companion })
+  assert.equal(await app.run(), 'Envoyé')
+  const names = companion.events.map((e) => e[0])
+  assert.deepEqual(names, ['begin', 'point', 'point', 'confirm', 'end'], 'Gras : pas de question ; Envoyer : une question')
+  assert.deepEqual(companion.events[1].slice(1), [250, 320, false], 'centre du bouton Gras')
+  assert.match(companion.events[3][1], /J'envoie \? \(« Envoyer »\)/)
+  assert.equal(companion.events[3][2], 'Oui')
+  assert.equal(app.state().actions, 2, 'les deux clics faits')
+})
+
+test('étape 588 : « Non » (ou aucune orbe pour demander) = rien n’est envoyé, la tâche s’arrête là', async () => {
+  for (const companion of [fakeCompanion({ answer: false }), undefined]) {
+    const app = setup([{ action: 'click_element', id: 2 }, { action: 'done', result: 'Envoyé' }], okInput, undefined, MAIL, { profile: null, installed: [], companion })
+    assert.equal(await app.run(), "D'accord, je n'ai rien fait : la tâche s'arrête là.")
+    assert.equal(app.state().actions, 0, 'aucun clic')
+  }
+})
+
+test('étape 588 : un mot de passe ne s’écrit qu’avec l’accord, et la question ne montre jamais le texte', async () => {
+  const companion = fakeCompanion({ answer: false })
+  const app = setup([{ action: 'click_element', id: 3 }, { action: 'type', text: 'hunter2' }, { action: 'done', result: 'ok' }], okInput, undefined, MAIL, { profile: null, installed: [], companion })
+  assert.equal(await app.run(), "D'accord, je n'ai rien fait : la tâche s'arrête là.")
+  const asked = companion.events.find((e) => e[0] === 'confirm')
+  assert.match(asked[1], /mot de passe dans « Mot de passe »/)
+  assert.doesNotMatch(asked[1], /hunter2/)
+  assert.equal(app.state().calls.filter((c) => c[0] === 'type').length, 0, 'rien tapé')
+})
+
+test('étape 588 : Entrée dans une tâche qui envoie = question ; la touche passe par ownInput (pas prise pour l’Échap de Léo)', async () => {
+  const companion = fakeCompanion({ answer: true })
+  const app = setup([{ action: 'key', key: 'enter' }, { action: 'done', result: 'ok' }], okInput, undefined, [], { profile: null, installed: [], companion })
+  assert.equal(await app.run(undefined, 'Envoie « coucou » à Paul'), 'ok')
+  assert.deepEqual(companion.events.map((e) => e[0]), ['begin', 'confirm', 'own', 'end'])
+  assert.match(companion.events[1][1], /J'envoie \? \(« Entrée »\)/)
+})
+
+test('étape 588 : Léo touche la souris pendant que Jaris réfléchit (écran au premier plan) = Jaris arrête, sans cliquer', async () => {
+  // Inactivité négative : forcément plus courte que le temps écoulé depuis le début de la tâche.
+  const companion = fakeCompanion({ idle: -10 })
+  const app = setup([{ action: 'click_element', id: 4 }, { action: 'done', result: 'ok' }], okInput, undefined, MAIL, { profile: null, installed: [], companion })
+  assert.equal(await app.run(), 'Tu as touché la souris ou le clavier : je te laisse la main et j’arrête la tâche.'.replace('’', "'"))
+  assert.equal(app.state().actions, 0)
+})
+
+test('étape 588 : en arrière-plan, Léo travaille ailleurs : ses gestes n’arrêtent PAS la tâche', async () => {
+  const companion = fakeCompanion({ idle: -10 })
+  const app = setup([], 'x', undefined, CALC, { ...BG([{ action: 'click_element', id: 1 }, { action: 'done', result: '7' }]), companion })
+  assert.equal(await app.run(), '7')
+  assert.equal(app.state().bgActions.length, 1)
+})
+
+test('étape 588 : Échap deux fois pendant la tâche = tout s’arrête, plus aucun clic', async () => {
+  const companion = fakeCompanion({ onPoint: (c) => c.onStop() })
+  const app = setup([{ action: 'click_element', id: 4 }, { action: 'click_element', id: 4 }, { action: 'done', result: 'ok' }], okInput, undefined, MAIL, { profile: null, installed: [], companion })
+  assert.equal(await app.run(), 'Échap deux fois : j\'ai tout arrêté.')
+  assert.ok(app.state().actions <= 1, 'au plus le clic déjà lancé')
+  assert.equal(companion.events.at(-1)[0], 'end', 'l’orbe disparaît')
+})
+
+test('étape 588 : userTookOver — marge d’une seconde et demie, inconnu = jamais', () => {
+  assert.equal(userTookOver(null, 60000), false)
+  assert.equal(userTookOver(10, 5000), false, 'rien touché depuis 10 s, Jaris a agi il y a 5 s')
+  assert.equal(userTookOver(4, 5000), false, 'dans la marge')
+  assert.equal(userTookOver(2, 5000), true, 'geste de Léo 3 s après l’action de Jaris')
 })

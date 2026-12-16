@@ -14492,3 +14492,85 @@ input.reply-ui__field-input {
     grid-row: 2;
   }
 }
+
+/* Étape 588 : l'orbe-souris du pilotage (PilotCursor.tsx), fenêtre transparente qui suit les actions de Jaris. */
+.pilot-cursor {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  font-family: var(--hud-font-body);
+}
+
+.pilot-cursor__tip {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border: 2px solid #ffffff;
+  border-radius: 50%;
+  background: #37e2ff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45), 0 0 10px rgba(55, 226, 255, 0.8);
+  pointer-events: none;
+}
+
+.pilot-cursor__orb {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 44px;
+  height: 44px;
+  border: 1px solid rgba(55, 226, 255, 0.45);
+  border-radius: 50%;
+  background: rgba(8, 12, 18, 0.82);
+  box-shadow: 0 0 14px rgba(55, 226, 255, 0.45), 0 4px 12px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+}
+
+.pilot-cursor__bubble {
+  position: absolute;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: 300px;
+  padding: 10px 12px;
+  border: 1px solid var(--hud-line-strong);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--hud-panel) 92%, transparent);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+  color: var(--hud-text);
+}
+
+.pilot-cursor__question {
+  margin: 0 0 8px;
+  font-size: 13px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.pilot-cursor__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.pilot-cursor__actions button {
+  min-width: 64px;
+  height: 30px;
+  padding: 0 14px;
+  border-radius: 999px;
+  font: 600 13px var(--hud-font-body);
+  cursor: pointer;
+}
+
+.pilot-cursor__no {
+  border: 1px solid var(--hud-line-strong);
+  background: transparent;
+  color: var(--hud-text);
+}
+
+.pilot-cursor__yes {
+  border: 1px solid transparent;
+  background: var(--hud-accent-bright);
+  color: var(--hud-bg);
+}
