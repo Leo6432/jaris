@@ -1,4 +1,4 @@
-import { app, BrowserWindow, globalShortcut, ipcMain, powerMonitor, screen, type Rectangle } from 'electron'
+import { app, BrowserWindow, globalShortcut, ipcMain, powerMonitor, screen, type WebContents } from 'electron'
 import { join } from 'node:path'
 import { IPC_CHANNELS, type PilotCursorState } from '../../shared/ipc'
 import { pressKey } from './inputControl'
@@ -7,11 +7,11 @@ import { CONFIRM_HEIGHT, CONFIRM_WIDTH, placeConfirm, type PilotCompanionHooks }
 /**
  * Étape 588 — la souris de Jaris pendant qu'il pilote l'écran (comme celle de Skydive / Freefall). Léo : « je veux une
  * souris, parce qu'une orbe en plus du widget, c'est trop ; et si tu as un message à faire valider, mets la popup en
- * haut, sur le widget ». Deux petites fenêtres transparentes, toujours devant, invisibles aux captures
+ * haut, sur le widget », puis « dans le truc noir ». Deux petites fenêtres transparentes, toujours devant, invisibles aux captures
  * (`setContentProtection` : le modèle ne doit jamais voir la flèche et la prendre pour un élément de la page) :
  * - la FLÈCHE, cliquable au travers, qui glisse jusqu'à l'endroit où Jaris va agir, juste avant qu'il agisse ;
- * - la QUESTION « Oui / Non » des actions qui ne s'annulent pas (pilotSafety.ts), en haut de l'écran, juste sous le
- *   widget (au même endroit que lui s'il est caché).
+ * - la QUESTION « Oui / Non » des actions qui ne s'annulent pas (pilotSafety.ts), DANS le widget (« mets la popup
+ *   dans le truc noir, pourquoi en faire un autre ») ; seule en haut de l'écran si le widget n'est pas affiché.
  * Échap deux fois arrête la tâche ; un Échap pendant la question vaut « Non ».
  */
 
@@ -34,8 +34,18 @@ let onStop: (() => void) | null = null
 let escapeRegistered = false
 let lastEscape = 0
 let escapeTimer: ReturnType<typeof setTimeout> | null = null
-/** Le widget de Jaris (main.ts), pour placer la question juste dessous ; `null` s'il n'est pas à l'écran. */
-let widgetBounds: () => Rectangle | null = () => null
+/** Le widget de Jaris (main.ts) : la question s'y affiche (« dans le truc noir ») quand il est à l'écran. */
+let widget: PilotWidget = { contents: () => null, questionOpen: () => {} }
+/** Où la question en cours est affichée : dans le widget, ou dans la fenêtre de secours. */
+let askedIn: WebContents | null = null
+
+/** Ce que main.ts donne du widget. */
+export interface PilotWidget {
+  /** Le contenu du widget s'il est à l'écran, sinon `null`. */
+  contents: () => WebContents | null
+  /** Pendant la question, le widget doit redevenir cliquable (il est transparent aux clics pendant le pilotage). */
+  questionOpen: (open: boolean) => void
+}
 
 function overlayWindow(width: number, height: number, part: 'arrow' | 'confirm'): BrowserWindow {
   const created = new BrowserWindow({
@@ -77,7 +87,9 @@ function ensureArrow(): BrowserWindow {
 function ensureAsk(): BrowserWindow {
   if (ask && !ask.isDestroyed()) return ask
   const created = overlayWindow(CONFIRM_WIDTH, CONFIRM_HEIGHT, 'confirm')
-  created.webContents.on('did-finish-load', () => send())
+  created.webContents.on('did-finish-load', () => {
+    if (askedIn === created.webContents) send()
+  })
   created.on('closed', () => {
     ask = null
   })
@@ -86,7 +98,7 @@ function ensureAsk(): BrowserWindow {
 }
 
 function send(): void {
-  if (ask && !ask.isDestroyed()) ask.webContents.send(IPC_CHANNELS.pilotCursorState, state)
+  if (askedIn && !askedIn.isDestroyed()) askedIn.send(IPC_CHANNELS.pilotCursorState, state)
 }
 
 /** Un point de l'écran en pixels réels → en points DIP (ceux de setPosition), sur l'écran qui le contient. */
@@ -128,23 +140,33 @@ function answer(yes: boolean): void {
   pendingAnswer = null
   state = { confirm: null }
   send()
-  ask?.hide()
+  if (ask && !ask.isDestroyed() && askedIn === ask.webContents) ask.hide()
+  else widget.questionOpen(false)
+  askedIn = null
   resolve?.(yes)
 }
 
 async function confirm(question: string, yes: string, no: string, signal?: AbortSignal): Promise<boolean> {
   if (signal?.aborted) return false
   if (pendingAnswer) answer(false)
-  const win = ensureAsk()
-  const widget = widgetBounds()
-  const area = widget ? screen.getDisplayMatching(widget).workArea : screen.getPrimaryDisplay().workArea
-  const at = placeConfirm(widget, area)
-  win.setPosition(at.x, at.y)
+  // Dans le widget s'il est à l'écran (Léo : « mets la popup dans le truc noir ») ; sinon (grande fenêtre de Jaris
+  // ouverte), la même question seule, en haut au centre de l'écran.
+  const inWidget = widget.contents()
+  let fallback: BrowserWindow | null = null
+  if (inWidget) {
+    askedIn = inWidget
+    widget.questionOpen(true)
+  } else {
+    fallback = ensureAsk()
+    const at = placeConfirm(null, screen.getPrimaryDisplay().workArea)
+    fallback.setPosition(at.x, at.y)
+    askedIn = fallback.webContents
+  }
   return new Promise<boolean>((resolve) => {
     pendingAnswer = resolve
     state = { confirm: { question, yes, no } }
     send()
-    win.showInactive()
+    fallback?.showInactive()
     signal?.addEventListener('abort', () => pendingAnswer === resolve && answer(false), { once: true })
   })
 }
@@ -215,13 +237,14 @@ function end(): void {
 }
 
 /**
- * Les gestes donnés à computerUse.ts (pilotCompanion.ts), et la réponse de la question. `widget` : où est le widget
- * de Jaris (ou `null` s'il n'est pas à l'écran), pour y accrocher la question.
+ * Les gestes donnés à computerUse.ts (pilotCompanion.ts), et la réponse de la question. `jarisWidget` : le widget de
+ * Jaris, où la question s'affiche quand il est à l'écran.
  */
-export function createPilotCursor(widget: () => Rectangle | null): PilotCompanionHooks {
-  widgetBounds = widget
+export function createPilotCursor(jarisWidget: PilotWidget): PilotCompanionHooks {
+  widget = jarisWidget
   ipcMain.on(IPC_CHANNELS.pilotCursorAnswer, (event, yes: unknown) => {
-    if (ask && !ask.isDestroyed() && event.sender === ask.webContents && pendingAnswer) answer(yes === true)
+    // Seule la fenêtre qui montre la question peut y répondre.
+    if (pendingAnswer && askedIn && event.sender === askedIn) answer(yes === true)
   })
   return {
     pointAt,

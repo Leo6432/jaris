@@ -10,6 +10,7 @@ import { ipcErrorMessage } from '@/lib/ipcError'
 import { DocumentIcon } from './icons'
 import type { PickedChatDocument } from '../../shared/ipc'
 import JarisOrb from './JarisOrb'
+import { PilotQuestion } from './PilotCursor'
 import { VOICE_WIDGET_ORB_SIZE } from './VoiceWidget'
 
 // Délai de disparition automatique de la réponse, volontairement confortable pour la lecture
@@ -424,6 +425,8 @@ export default function ChatWidget({ inactive = false }: { inactive?: boolean })
               )}
             </div>
           )}
+          {/* Étape 588 : la question « Oui / Non » du pilotage, dans le widget lui-même (Léo : « dans le truc noir »). */}
+          <PilotQuestion />
           <div className="chat-widget__actions">
             {/* Étape 551 : comme dans le Chat, une réponse en cours s'arrête d'ici, sans ouvrir la grande fenêtre. */}
             {sending && (

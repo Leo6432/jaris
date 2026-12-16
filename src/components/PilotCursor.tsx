@@ -3,10 +3,11 @@ import type { PilotCursorState } from '../../shared/ipc'
 
 /**
  * Étape 588 — la souris de Jaris pendant qu'il pilote l'écran (pilotCursor.ts). Léo : « je veux une souris » (pas une
- * orbe en plus du widget) et « la popup en haut, sur le widget ». Deux fenêtres à part, transparentes :
+ * orbe en plus du widget) et « la popup dans le truc noir » :
  * - `PilotArrow` : une flèche de souris aux couleurs de Jaris (cyan, comme le scan), contour blanc et ombre pour
  *   rester visible sur n'importe quelle page ; son bout est au coin haut-gauche de la fenêtre (4 px du bord) ;
- * - `PilotConfirm` : la question « Oui / Non » avant une action qui ne s'annule pas, posée sous le widget.
+ * - `PilotQuestion` : la question « Oui / Non » avant une action qui ne s'annule pas, DANS le widget (« mets la popup
+ *   dans le truc noir ») ; `PilotConfirm`, la même seule en haut de l'écran quand le widget n'est pas affiché.
  */
 export function PilotArrow(): JSX.Element {
   useEffect(() => {
@@ -26,30 +27,48 @@ export function PilotArrow(): JSX.Element {
   )
 }
 
-export function PilotConfirm({ initial }: { initial?: PilotCursorState }): JSX.Element {
-  const [state, setState] = useState<PilotCursorState>(initial ?? { confirm: null })
-
-  useEffect(() => {
-    document.documentElement.classList.add('body--scan')
-    document.body.classList.add('body--scan')
-    return window.jaris?.onPilotCursor?.(setState)
-  }, [])
-
-  if (!state.confirm) return <div />
+/** La question elle-même : le point cyan de Jaris, le texte, « Non » et « Oui ». */
+function QuestionCard({ confirm, inline }: { confirm: NonNullable<PilotCursorState['confirm']>; inline?: boolean }): JSX.Element {
   return (
-    <div className="pilot-confirm" role="alertdialog" aria-label={state.confirm.question}>
+    <div className={`pilot-confirm${inline ? ' pilot-confirm--inline' : ''}`} role="alertdialog" aria-label={confirm.question}>
       <span className="pilot-confirm__dot" aria-hidden="true" />
-      <p className="pilot-confirm__question">{state.confirm.question}</p>
+      <p className="pilot-confirm__question">{confirm.question}</p>
       <div className="pilot-confirm__actions">
         <button type="button" className="pilot-confirm__no" onClick={() => window.jaris.answerPilotCursor(false)}>
-          {state.confirm.no}
+          {confirm.no}
         </button>
         <button type="button" className="pilot-confirm__yes" onClick={() => window.jaris.answerPilotCursor(true)}>
-          {state.confirm.yes}
+          {confirm.yes}
         </button>
       </div>
     </div>
   )
+}
+
+/** La question en cours, reçue du processus principal (`null` = aucune). */
+function usePilotQuestion(initial?: PilotCursorState): PilotCursorState['confirm'] {
+  const [state, setState] = useState<PilotCursorState>(initial ?? { confirm: null })
+  useEffect(() => window.jaris?.onPilotCursor?.(setState), [])
+  return state.confirm
+}
+
+/**
+ * Léo : « mets la popup dans le truc noir, pourquoi en faire un autre » — la question s'affiche DANS le widget
+ * (vocal ou Chat), sous ce qu'il montre déjà. Rien quand il n'y a pas de question.
+ */
+export function PilotQuestion({ initial }: { initial?: PilotCursorState }): JSX.Element | null {
+  const confirm = usePilotQuestion(initial)
+  return confirm ? <QuestionCard confirm={confirm} inline /> : null
+}
+
+/** Secours, quand le widget n'est pas à l'écran (grande fenêtre ouverte) : la même question, seule, en haut de l'écran. */
+export function PilotConfirm({ initial }: { initial?: PilotCursorState }): JSX.Element {
+  const confirm = usePilotQuestion(initial)
+  useEffect(() => {
+    document.documentElement.classList.add('body--scan')
+    document.body.classList.add('body--scan')
+  }, [])
+  return confirm ? <QuestionCard confirm={confirm} /> : <div />
 }
 
 /** La bonne partie selon l'adresse de la fenêtre (`?part=arrow|confirm`, donnée par pilotCursor.ts). */

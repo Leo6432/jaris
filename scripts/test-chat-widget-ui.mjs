@@ -92,11 +92,18 @@ const overrides = {
     return () => { window.__shownListeners = window.__shownListeners.filter((entry) => entry !== listener) }
   },
   clearShownImage: () => { window.__shownCleared = (window.__shownCleared ?? 0) + 1 },
+  // Étape 588 : la question « Oui / Non » du pilotage, envoyée par le main DANS le widget.
+  onPilotCursor: (listener) => {
+    window.__pilotListeners = [...(window.__pilotListeners ?? []), listener]
+    return () => { window.__pilotListeners = window.__pilotListeners.filter((entry) => entry !== listener) }
+  },
+  answerPilotCursor: (yes) => { (window.__pilotAnswers = window.__pilotAnswers ?? []).push(yes) },
   getCircleFrame: async () => window.__circleFrame ?? null,
   circleDone: (points, viewport) => { window.__circleDone = { points, viewport } },
   circleCancel: () => { window.__circleCancelled = (window.__circleCancelled ?? 0) + 1 }
 }
 window.__emitShown = (image) => (window.__shownListeners ?? []).forEach((listener) => listener(image))
+window.__emitPilot = (state) => (window.__pilotListeners ?? []).forEach((listener) => listener(state))
 
 window.jaris = new Proxy({}, {
   get: (_target, name) => {
@@ -1005,3 +1012,55 @@ test('étape 542 : l’écran figé — on entoure à la souris, le trait se des
     assert.equal(await page.evaluate(() => window.__circleCancelled), 2)
   }, 'dark')
 })
+
+// Étape 588 (Léo : « mets la popup dans le truc noir, pourquoi en faire un autre ») : la question « Oui / Non » du
+// pilotage s'affiche DANS le widget, vocal comme Chat ; elle tient dans la fenêtre du widget et ses boutons répondent.
+const PILOT_QUESTION = { confirm: { question: "J'envoie ? (« Envoyer »)", yes: 'Oui', no: 'Non' } }
+
+for (const scheme of ['light', 'dark']) {
+  test(`étape 588 : widget vocal (${scheme}) — la question du pilotage dans la capsule, Oui/Non répondent, puis elle part`, options, async () => {
+    await withWidget(async (page) => {
+      // La fenêtre du widget vocal déplié (WIDGET_WIDTH x WIDGET_HEIGHT, main.ts).
+      await page.setViewportSize({ width: 500, height: 460 })
+      await page.evaluate(() => window.__renderVoice('thinking', 'Envoie « coucou » à Paul', '', 'Je pilote l’écran…'))
+      assert.equal(await page.locator('.pilot-confirm').count(), 0, 'aucune question au départ')
+      await page.evaluate((q) => window.__emitPilot(q), PILOT_QUESTION)
+      const card = page.locator('.voice-island .pilot-confirm--inline')
+      await card.waitFor()
+      assert.equal(await card.locator('.pilot-confirm__question').textContent(), "J'envoie ? (« Envoyer »)")
+      const island = await page.locator('.voice-island').boundingBox()
+      const box = await card.boundingBox()
+      assert.ok(box.x >= island.x && box.x + box.width <= island.x + island.width, 'dans la capsule')
+      assert.ok(box.y + box.height <= island.y + island.height && island.y + island.height <= 460, `capsule ${JSON.stringify(island)}`)
+      if (process.env.PILOT_CURSOR_SHOTS) await page.screenshot({ path: join(process.env.PILOT_CURSOR_SHOTS, `widget-vocal-${scheme}.png`), clip: { x: 0, y: 0, width: 500, height: Math.ceil(island.y + island.height + 12) } })
+      await page.click('.pilot-confirm__yes')
+      await page.click('.pilot-confirm__no')
+      assert.equal(JSON.stringify(await page.evaluate(() => window.__pilotAnswers)), '[true,false]')
+      await page.evaluate(() => window.__emitPilot({ confirm: null }))
+      await card.waitFor({ state: 'detached' })
+    }, scheme)
+  })
+
+  test(`étape 588 : widget Chat (${scheme}) — la question dans la carte de réponse, la fenêtre grandit pour elle`, options, async () => {
+    await withWidget(async (page) => {
+      await page.setViewportSize({ width: 460, height: 400 })
+      await page.evaluate(() => { window.__sendDelay = 30_000 })
+      await page.fill('.chat-widget__input', 'envoie coucou à Paul')
+      await page.click('.chat-widget__send')
+      await page.locator('.chat-widget__action--stop').waitFor()
+      await page.waitForTimeout(100)
+      const before = await page.evaluate(() => window.__heights.at(-1))
+      await page.evaluate((q) => window.__emitPilot(q), PILOT_QUESTION)
+      const card = page.locator('.chat-widget__answer .pilot-confirm--inline')
+      await card.waitFor()
+      await page.waitForFunction((h) => window.__heights.at(-1) > h, before)
+      const after = await page.evaluate(() => window.__heights.at(-1))
+      const box = await card.boundingBox()
+      assert.ok(box.y + box.height <= after, `question (${box.y + box.height}) dans la hauteur demandée (${after})`)
+      assert.ok(box.x >= 0 && box.x + box.width <= 460)
+      if (process.env.PILOT_CURSOR_SHOTS) await page.screenshot({ path: join(process.env.PILOT_CURSOR_SHOTS, `widget-chat-${scheme}.png`), clip: { x: 0, y: 0, width: 460, height: Math.min(400, after) } })
+      await page.click('.pilot-confirm__no')
+      assert.equal(JSON.stringify(await page.evaluate(() => window.__pilotAnswers)), '[false]')
+    }, scheme)
+  })
+}

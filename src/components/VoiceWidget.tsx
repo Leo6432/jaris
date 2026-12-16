@@ -1,5 +1,6 @@
 import { useEffect, useRef, type RefObject } from 'react'
 import JarisOrb, { playingAudioLevel } from './JarisOrb'
+import { PilotQuestion } from './PilotCursor'
 import type { JarisEmotion } from '@/store/useJarisStore'
 import { t } from '@/lib/i18n'
 import type { MessageKey } from '../../shared/i18n'
@@ -150,6 +151,8 @@ export default function VoiceWidget({ emotion, transcript, reply, activity, audi
         {question && <p className="voice-island__question">{t('common.quoted', { text: question })}</p>}
         {answer && <p className="voice-island__reply">{answer}</p>}
       </div>
+      {/* Étape 588 : la question « Oui / Non » du pilotage, dans le widget lui-même (Léo : « dans le truc noir »). */}
+      {!resting && <PilotQuestion />}
     </div>
   )
 }

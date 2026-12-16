@@ -7,7 +7,7 @@
 export interface PilotCompanionHooks {
   /** La flèche glisse jusqu'à ce point de l'écran (pixels réels si `physical`) ; résolu une fois arrivée. */
   pointAt: (x: number, y: number, physical: boolean) => Promise<void>
-  /** Une question « Oui / Non » en haut, sous le widget ; `true` seulement sur un « Oui » de Léo. */
+  /** Une question « Oui / Non » dans le widget (en haut de l'écran s'il n'est pas affiché) ; `true` seulement sur un « Oui » de Léo. */
   confirm: (question: string, yes: string, no: string, signal?: AbortSignal) => Promise<boolean>
   /** Début et fin d'une tâche : la souris apparaît, Échap deux fois arrête tout (`onStop`) ; puis tout disparaît. */
   begin: (onStop: () => void) => void

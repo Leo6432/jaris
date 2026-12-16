@@ -1122,11 +1122,15 @@ let pilotTasks = 0
 /** Étape 263 : un geste emprunté à Léo pendant un pilotage en arrière-plan (le widget ne doit pas intercepter le clic). */
 let pilotBorrowing = false
 
+/** Étape 588 : une question « Oui / Non » du pilotage est affichée dans le widget : il doit pouvoir être cliqué. */
+let pilotQuestionOpen = false
+
 function applyPilotWidgetGuard(): void {
   if (!widgetWindow || widgetWindow.isDestroyed()) return
   const guarded = pilotTasks > 0 || pilotBorrowing
   widgetWindow.setContentProtection(guarded)
-  widgetWindow.setIgnoreMouseEvents(guarded)
+  // Jamais pendant un geste emprunté (le clic de Jaris tomberait sur le widget) ; sinon cliquable le temps de la question.
+  widgetWindow.setIgnoreMouseEvents(guarded && (pilotBorrowing || !pilotQuestionOpen))
 }
 
 function setPilotBorrowGuard(on: boolean): void {
@@ -1872,9 +1876,15 @@ app.whenReady().then(async () => {
     return state
   })
   setPilotWindowHooks({ begin: setJarisAsideForPilot, end: bringJarisBackAfterPilot, guard: setPilotBorrowGuard })
-  // Étape 588 : la souris de Jaris pendant le pilotage, sa question « Oui / Non » (sous le widget) et Échap deux fois.
+  // Étape 588 : la souris de Jaris pendant le pilotage, sa question « Oui / Non » (dans le widget) et Échap deux fois.
   setPilotCompanionHooks(
-    createPilotCursor(() => (widgetWindow && !widgetWindow.isDestroyed() && widgetWindow.isVisible() ? widgetWindow.getBounds() : null))
+    createPilotCursor({
+      contents: () => (widgetWindow && !widgetWindow.isDestroyed() && widgetWindow.isVisible() ? widgetWindow.webContents : null),
+      questionOpen: (open) => {
+        pilotQuestionOpen = open
+        applyPilotWidgetGuard()
+      }
+    })
   )
   void cleanupStaleChromiumData()
   // Étape 200 : le Montage a été retiré ; son paquet Remotion (environ 600 Mo) ne sert plus à rien.

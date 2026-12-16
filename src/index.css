@@ -14523,6 +14523,19 @@ input.reply-ui__field-input {
   font-family: var(--hud-font-body);
 }
 
+.pilot-confirm--inline {
+  position: static;
+  margin: 10px 0 0;
+  flex: 0 0 auto;
+  border-color: rgba(55, 226, 255, 0.35);
+  background: var(--hud-panel-raised);
+  box-shadow: none;
+}
+
+.voice-island .pilot-confirm--inline {
+  margin: 2px 14px 14px;
+}
+
 .pilot-confirm__dot {
   align-self: start;
   width: 10px;
