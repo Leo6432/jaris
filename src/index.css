@@ -14509,11 +14509,9 @@ input.reply-ui__field-input {
   left: 4px;
   right: 4px;
   box-sizing: border-box;
-  display: grid;
-  grid-template-columns: auto 1fr;
-  grid-template-rows: auto auto;
-  column-gap: 10px;
-  row-gap: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   padding: 12px 14px;
   border: 1px solid var(--hud-line-strong);
   border-radius: 18px;
@@ -14523,39 +14521,35 @@ input.reply-ui__field-input {
   font-family: var(--hud-font-body);
 }
 
+/* Dans le widget (Léo : « pourquoi un carré dans un carré, et pourquoi un point ») : juste le texte et les boutons,
+   posés dans le widget comme le reste de son contenu. */
 .pilot-confirm--inline {
   position: static;
-  margin: 10px 0 0;
   flex: 0 0 auto;
-  border-color: rgba(55, 226, 255, 0.35);
-  background: var(--hud-panel-raised);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
   box-shadow: none;
 }
 
 .voice-island .pilot-confirm--inline {
-  margin: 2px 14px 14px;
+  margin: 0 20px 16px;
 }
 
-.pilot-confirm__dot {
-  align-self: start;
-  width: 10px;
-  height: 10px;
-  margin-top: 4px;
-  border-radius: 50%;
-  background: #37e2ff;
-  box-shadow: 0 0 8px rgba(55, 226, 255, 0.8);
+.chat-widget__answer .pilot-confirm--inline {
+  margin-top: 10px;
 }
 
 .pilot-confirm__question {
-  align-self: center;
   margin: 0;
+  text-align: left;
   font-size: 14px;
   line-height: 1.35;
   overflow-wrap: anywhere;
 }
 
 .pilot-confirm__actions {
-  grid-column: 1 / -1;
   display: flex;
   justify-content: flex-end;
   gap: 8px;

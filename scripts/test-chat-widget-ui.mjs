@@ -1028,6 +1028,12 @@ for (const scheme of ['light', 'dark']) {
       const card = page.locator('.voice-island .pilot-confirm--inline')
       await card.waitFor()
       assert.equal(await card.locator('.pilot-confirm__question').textContent(), "J'envoie ? (« Envoyer »)")
+      // Comme le reste du widget : ni cadre ni point (Léo), texte aligné à gauche.
+      const look = await card.evaluate((el) => {
+        const c = getComputedStyle(el)
+        return { border: c.borderTopWidth, background: c.backgroundColor, align: getComputedStyle(el.querySelector('.pilot-confirm__question')).textAlign, dots: el.querySelectorAll('.pilot-confirm__dot').length }
+      })
+      assert.equal(JSON.stringify(look), JSON.stringify({ border: '0px', background: 'rgba(0, 0, 0, 0)', align: 'left', dots: 0 }))
       const island = await page.locator('.voice-island').boundingBox()
       const box = await card.boundingBox()
       assert.ok(box.x >= island.x && box.x + box.width <= island.x + island.width, 'dans la capsule')

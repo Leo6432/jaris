@@ -27,11 +27,10 @@ export function PilotArrow(): JSX.Element {
   )
 }
 
-/** La question elle-même : le point cyan de Jaris, le texte, « Non » et « Oui ». */
+/** La question elle-même : le texte, « Non » et « Oui » (Léo : ni cadre dans le cadre, ni point). */
 function QuestionCard({ confirm, inline }: { confirm: NonNullable<PilotCursorState['confirm']>; inline?: boolean }): JSX.Element {
   return (
     <div className={`pilot-confirm${inline ? ' pilot-confirm--inline' : ''}`} role="alertdialog" aria-label={confirm.question}>
-      <span className="pilot-confirm__dot" aria-hidden="true" />
       <p className="pilot-confirm__question">{confirm.question}</p>
       <div className="pilot-confirm__actions">
         <button type="button" className="pilot-confirm__no" onClick={() => window.jaris.answerPilotCursor(false)}>
