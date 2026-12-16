@@ -318,6 +318,7 @@ const api = {
   circleDone: (points: Array<[number, number]>, viewport: { width: number; height: number }): void =>
     ipcRenderer.send(IPC_CHANNELS.circleDone, points, viewport),
   circleCancel: (): void => ipcRenderer.send(IPC_CHANNELS.circleCancel),
+  stopVoice: (): Promise<boolean> => invoke(IPC_CHANNELS.stopVoice),
   onPilotCursor: (cb: (state: PilotCursorState) => void) => subscribe(IPC_CHANNELS.pilotCursorState, cb),
   answerPilotCursor: (yes: boolean): void => ipcRenderer.send(IPC_CHANNELS.pilotCursorAnswer, yes),
   onShownImage: (cb: (image: ShownImage | null) => void) => subscribe(IPC_CHANNELS.shownImage, cb),

@@ -1423,6 +1423,8 @@ export const IPC_CHANNELS = {
   circleDone: 'jaris:circle-done',
   circleCancel: 'jaris:circle-cancel',
   // Étape 588 : la souris de Jaris pendant le pilotage (pilotCursor.ts) — sa question « Oui / Non » et la réponse.
+  // Étape 589 : clic sur l'orbe du Vocal — arrête Jaris s'il travaille ou parle (`true`), sinon rien (`false`).
+  stopVoice: 'jaris:stop-voice',
   pilotCursorState: 'jaris:pilot-cursor-state',
   pilotCursorAnswer: 'jaris:pilot-cursor-answer',
   shownImage: 'jaris:shown-image',

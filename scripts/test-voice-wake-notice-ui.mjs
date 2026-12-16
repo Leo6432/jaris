@@ -52,6 +52,11 @@ const known = {
   getImageStudioStatus: async () => ({ supported: true, capable: true, reason: null, installed: false, qualities: [{ id: 'q4', label: 'Q4', installed: false, downloadLabel: '6,6 Go' }] }),
   getVideoStudioStatus: async () => ({ supported: true, capable: true, reason: null, qualities: [] }),
   getConversationHistory: async () => [],
+  // Étape 589 : le clic sur l'orbe demande d'abord d'arrêter Jaris ; rien à arrêter ici, le clic écoute.
+  stopVoice: async () => {
+    window.__stops = (window.__stops ?? 0) + 1
+    return !!flags.busy
+  },
   // Comme main.ts (triggerVisibleWake) : un essai annonce toujours son résultat, raison ou réussite.
   triggerWake: () => {
     window.__wake.calls += 1
@@ -239,5 +244,21 @@ test('écran vocal : pas de bouton « Parler à Jaris », l’orbe se déclenche
     await page.focus('.voice-screen__stage .jaris-orb')
     await page.keyboard.press('Enter')
     await page.waitForFunction(() => window.__wake.calls === 1)
+  })
+})
+
+// Étape 589 (Léo : « quand on clique sur l'orbe, il doit s'arrêter s'il est en train de bosser, ou écouter s'il ne
+// fait rien »).
+test('étape 589 : clic sur l’orbe pendant que Jaris travaille = il s’arrête, sans écouter ; au repos = il écoute', options, async () => {
+  await withVoiceScreen(async (page) => {
+    await page.click('.voice-screen__stage .jaris-orb')
+    await page.waitForFunction(() => window.__stops === 1)
+    await page.waitForTimeout(100)
+    assert.equal(await page.evaluate(() => window.__wake.calls), 0, 'occupé : arrêté, pas d’écoute')
+  }, { busy: true })
+  await withVoiceScreen(async (page) => {
+    await page.click('.voice-screen__stage .jaris-orb')
+    await page.waitForFunction(() => window.__wake.calls === 1)
+    assert.equal(await page.evaluate(() => window.__stops), 1, 'on demande d’abord s’il y a quelque chose à arrêter')
   })
 })

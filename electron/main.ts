@@ -1916,6 +1916,8 @@ app.whenReady().then(async () => {
   ipcMain.handle(IPC_CHANNELS.getStartupState, () => startup.state())
   startup.on('change', (state) => broadcast(IPC_CHANNELS.startupState, state))
   ipcMain.on(IPC_CHANNELS.triggerWake, () => triggerVisibleWake())
+  // Étape 589 : clic sur l'orbe — d'abord arrêter Jaris s'il travaille ou parle ; sinon l'écran lance l'écoute.
+  ipcMain.handle(IPC_CHANNELS.stopVoice, () => pipeline?.stopCurrent() ?? false)
   ipcMain.on(IPC_CHANNELS.audioEnded, () => pipeline?.notifyAudioEnded())
   ipcMain.handle(IPC_CHANNELS.getProfile, () => getProfile())
   ipcMain.handle(IPC_CHANNELS.saveProfile, async (_event, profile: Profile) => {

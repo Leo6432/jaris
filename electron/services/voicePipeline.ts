@@ -201,6 +201,8 @@ export class VoicePipeline extends EventEmitter {
   private speaking = false
   private listeningWatchdog: ReturnType<typeof setTimeout> | null = null
   private abortController: AbortController | null = null
+  /** Étape 589 : Léo a cliqué sur l'orbe pour arrêter — la réflexion en cours s'arrête sans rien dire ni relancer. */
+  private stopRequested = false
   /** Étape 252 : ce que Jaris fait pendant qu'il réfléchit, affiché sous la phrase entendue (voiceActivity.ts). */
   private activity: { text: string; since: number; timer: ReturnType<typeof setInterval> } | null = null
   /**
@@ -437,6 +439,32 @@ export class VoicePipeline extends EventEmitter {
     clearSessionHistory()
   }
 
+  /**
+   * Étape 589 (Léo : « quand on clique sur l'orbe, il doit s'arrêter s'il est en train de bosser, ou écouter s'il ne
+   * fait rien ») : arrête ce que Jaris fait — sa réflexion (outils et pilotage d'écran compris, par le même signal
+   * d'annulation), les phrases gardées pour après, et sa voix (l'écran coupe le son quand l'orbe repasse au repos).
+   * `false` quand il n'y avait rien à arrêter : le clic sert alors à écouter.
+   */
+  stopCurrent(): boolean {
+    if (this.busy) {
+      this.stopRequested = true
+      this.pendingAdditions = []
+      this.queuedRequests = []
+      this.abortController?.abort()
+      this.stopActivity()
+      this.emit('log', t('voice.stoppedByClick'))
+      this.clearIdleTimer()
+      this.setEmotion('idle', false)
+      return true
+    }
+    if (this.speaking) {
+      this.clearIdleTimer()
+      this.setEmotion('idle', false)
+      return true
+    }
+    return false
+  }
+
   /** Le renderer prévient dès que la lecture audio de la réponse est terminée : c'est le vrai signal pour repasser en idle, pas une estimation. */
   notifyAudioEnded(): void {
     this.scheduleIdle(IDLE_SETTLE_DELAY_MS)
@@ -463,6 +491,7 @@ export class VoicePipeline extends EventEmitter {
    */
   private async runTranscript(firstPart: string): Promise<void> {
     this.busy = true
+    this.stopRequested = false
     // Nouvelle demande : la mémoire automatique de l'échange précédent ne doit pas occuper Ollama devant la correction
     // et la réponse (vu en vrai : environ une minute d'attente). Son échange sera relu à la prochaine réponse.
     cancelMemoryExtraction()
@@ -591,6 +620,9 @@ export class VoicePipeline extends EventEmitter {
         this.stopActivity()
       }
 
+      // Étape 589 : arrêté d'un clic sur l'orbe — ni réponse, ni erreur, ni relance.
+      if (this.stopRequested) break
+
       // Une phrase est arrivée pendant la réflexion (annulation ci-dessus) ou pile au moment où la réponse
       // était prête (rare mais possible) : dans les deux cas, on la fusionne et on recommence, plutôt que
       // de répondre à côté ou de répondre deux fois.
@@ -622,6 +654,10 @@ export class VoicePipeline extends EventEmitter {
     // reste jamais en attente pour une demande future sans rapport. Gardée seulement pendant une phrase fusionnée.
     this.setShownImage(null)
     this.busy = false
+    if (this.stopRequested) {
+      this.stopRequested = false
+      return
+    }
 
     // Une phrase captée pendant la synthèse/lecture audio de la réponse qui vient d'être donnée : trop
     // tard pour la fusionner avec une réponse déjà dite, elle démarre son propre nouvel échange à la
@@ -665,6 +701,8 @@ export class VoicePipeline extends EventEmitter {
   private async speak(reply: string, transcript = '', image?: string): Promise<void> {
     try {
       const audio = await synthesizeSpeech(reply)
+      // Étape 589 : arrêté pendant que la voix se préparait — rien n'est dit.
+      if (this.stopRequested) return
       const audioBuffer = audio.buffer.slice(audio.byteOffset, audio.byteOffset + audio.byteLength) as ArrayBuffer
 
       const payload: VoiceReplyPayload = { transcript, reply, audio: audioBuffer }

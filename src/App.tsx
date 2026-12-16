@@ -366,7 +366,17 @@ export default function App(): JSX.Element {
 
   /** Bouton « Parler à Jaris » et clic sur le logo de l'Agent vocal : une des 3 façons d'activer Jaris
    *  (Options → Voix, étape 81), relue à la volée comme le « + » plus bas. */
+  // Étape 589 (Léo) : un clic sur l'orbe ARRÊTE Jaris s'il réfléchit, pilote l'écran ou parle ; sinon il écoute.
   const wakeFromClick = (): void => {
+    void window.jaris
+      .stopVoice()
+      .catch(() => false)
+      .then((stopped) => {
+        if (!stopped) listenFromClick()
+      })
+  }
+
+  const listenFromClick = (): void => {
     void window.jaris.getProfile().catch(() => null).then((profile) => {
       if (profile?.activationOrbClickEnabled === false) {
         // Étape 325 : plus de clic sans effet ni explication — on dit où le réactiver.
@@ -629,7 +639,9 @@ export default function App(): JSX.Element {
   // réponse continuait de parler par-dessus. Sans risque de no-op inutile : appeler pause() sur un <audio>
   // déjà à l'arrêt ne fait rien.
   useEffect(() => {
-    if (MODE === 'widget' && emotion === 'listening') {
+    // Étape 589 : aussi au retour au repos — un clic sur l'orbe qui arrête Jaris coupe sa voix (après une lecture finie,
+    // pause() ne fait rien).
+    if ((MODE === 'widget' && emotion === 'listening') || emotion === 'idle') {
       audioRef.current?.pause()
     }
   }, [emotion])

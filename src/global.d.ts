@@ -271,6 +271,7 @@ declare global {
       getCircleFrame: () => Promise<string | null>
       circleDone: (points: Array<[number, number]>, viewport: { width: number; height: number }) => void
       circleCancel: () => void
+      stopVoice: () => Promise<boolean>
       onPilotCursor: (cb: (state: PilotCursorState) => void) => () => void
       answerPilotCursor: (yes: boolean) => void
       onShownImage: (cb: (image: ShownImage | null) => void) => () => void

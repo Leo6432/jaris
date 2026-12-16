@@ -478,3 +478,46 @@ test('étape 547 : pendant la réflexion, l’orbe revient à « réfléchit » 
     pipeline.stop()
   }
 })
+
+// --- Étape 589 (Léo : « quand on clique sur l'orbe, il doit s'arrêter s'il est en train de bosser, ou écouter s'il ne
+// fait rien ») ---
+
+test('étape 589 : clic sur l’orbe pendant la réflexion — tout s’arrête, rien n’est dit ni relancé', async () => {
+  let signalSeen = null
+  let release
+  harness.converse = async (_q, _n, _r, _log, _h, signal) => {
+    signalSeen = signal
+    await new Promise((done) => {
+      release = done
+      signal.addEventListener('abort', () => done())
+    })
+    throw new Error('aborted')
+  }
+  const replies = []
+  const { pipeline, voice, emotions } = await started()
+  pipeline.on('reply', (r) => replies.push(r))
+  voice.emit('transcript', 'Ouvre le Bloc-notes et écris un poème')
+  await wait(10)
+  voice.emit('transcript', 'et ajoute un titre') // phrase gardée pour après : elle ne doit PAS repartir
+  await wait(10)
+  assert.equal(pipeline.stopCurrent(), true)
+  assert.equal(signalSeen.aborted, true, 'la réflexion (et le pilotage) reçoivent l’annulation')
+  assert.equal(emotions.at(-1), 'idle', 'l’orbe repasse au repos tout de suite')
+  await wait(30)
+  assert.equal(replies.length, 0, 'rien n’est dit')
+  assert.equal(emotions.at(-1), 'idle', 'pas de relance avec la phrase gardée')
+  assert.equal(pipeline.stopCurrent(), false, 'plus rien à arrêter : le clic suivant écoute')
+  release?.()
+})
+
+test('étape 589 : clic pendant que Jaris parle — il se tait (repos) ; au repos, rien à arrêter', async () => {
+  harness.converse = async () => 'Voici la réponse.'
+  const { pipeline, voice, emotions } = await started()
+  assert.equal(pipeline.stopCurrent(), false, 'au repos : le clic sert à écouter')
+  voice.emit('transcript', 'Quelle heure est-il ?')
+  await wait(30)
+  assert.equal(emotions.at(-1), 'happy', 'Jaris parle')
+  assert.equal(pipeline.stopCurrent(), true)
+  assert.equal(emotions.at(-1), 'idle', 'repos : l’écran coupe la voix')
+  assert.equal(voice.paused, false, 'l’écoute du nom reprend')
+})

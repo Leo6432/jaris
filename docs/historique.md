@@ -14900,3 +14900,15 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
     la reprise de main), nouveau test-pilot-cursor-ui.mjs (flèche, question seule), test-chat-widget-ui.mjs (+4 : question
     dans les deux widgets, deux thèmes, sans cadre ni point, boutons habituels cachés puis revenus), test-pilot-windows.mjs.
     11 textes en 24 langues. Captures (montages) validées par Léo. **Pas vérifié sur un vrai Windows.**
+
+- **Étape 589 (v0.104.1), un clic sur l'orbe arrête Jaris (Léo : « quand on clique sur l'orbe, à la place d'écouter,
+  il doit s'arrêter s'il est en train de bosser, ou écouter s'il ne fait rien »)**. Mode Vocal, grand orbe : le clic
+  demande d'abord `stopVoice` (main → `pipeline.stopCurrent()`). Occupé (réflexion, outils, pilotage d'écran — même
+  signal d'annulation que `converse`) : tout s'arrête, les phrases gardées pour après sont oubliées (pas de relance),
+  rien n'est dit (`stopRequested`, vérifié aussi après la synthèse vocale), l'orbe repasse au repos. Jaris parle : il
+  se tait (l'écran coupe le son au retour au repos, dans la grande fenêtre comme dans le widget). Rien à arrêter :
+  l'écoute habituelle (avec le réglage « clic sur l'orbe » d'Options → Voix). La touche + et le petit orbe du widget
+  (qui rouvre Jaris) ne changent pas. 1 texte (journal) en 24 langues. Tests : test-voice-pipeline-346.mjs (+2 : arrêt
+  pendant la réflexion sans réponse ni relance, arrêt pendant la parole, rien à arrêter au repos ; sans l'arrêt, Jaris
+  relance en boucle et le test ne finit plus), test-voice-wake-notice-ui.mjs (+1 : occupé = arrêt sans écoute, repos =
+  écoute). Pas vérifié sur un vrai Windows.
