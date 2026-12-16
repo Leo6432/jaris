@@ -1159,7 +1159,7 @@
   "pilot.confirm.yes": "Sí",
   "pilot.confirm.no": "No",
   "pilot.confirm.enterKey": "Intro",
-  "pilot.asking": "Esto no se puede deshacer: espero tu permiso en la burbuja junto a mi orbe.",
+  "pilot.asking": "Esto no se puede deshacer: espero tu permiso en la pregunta de la parte superior de la pantalla.",
   "pilot.refused": "De acuerdo, no he hecho nada: la tarea se detiene aquí.",
   "pilot.userTookOver": "Has tocado el ratón o el teclado: te devuelvo el control y detengo la tarea.",
   "pilot.escapeStop": "Escape dos veces: lo he detenido todo.",

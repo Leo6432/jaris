@@ -1201,7 +1201,7 @@
   "pilot.confirm.yes": "Da",
   "pilot.confirm.no": "Ne",
   "pilot.confirm.enterKey": "Enter",
-  "pilot.asking": "Tega ni mogoče razveljaviti: čakam na tvoje dovoljenje v oblačku poleg moje krogle.",
+  "pilot.asking": "Tega ni mogoče razveljaviti: čakam na tvoje dovoljenje v vprašanju na vrhu zaslona.",
   "pilot.refused": "V redu, nič nisem naredil: opravilo se tu ustavi.",
   "pilot.userTookOver": "Dotaknil si se miške ali tipkovnice: prepuščam ti nadzor in ustavljam opravilo.",
   "pilot.escapeStop": "Dvakrat Escape: vse sem ustavil.",

@@ -1159,7 +1159,7 @@
   "pilot.confirm.yes": "Jah",
   "pilot.confirm.no": "Ei",
   "pilot.confirm.enterKey": "Enter",
-  "pilot.asking": "Seda ei saa tagasi võtta: ootan sinu nõusolekut mu kera kõrval olevas mullis.",
+  "pilot.asking": "Seda ei saa tagasi võtta: ootan sinu nõusolekut ekraani ülaosas olevas küsimuses.",
   "pilot.refused": "Olgu, ma ei teinud midagi: ülesanne lõpeb siin.",
   "pilot.userTookOver": "Puudutasid hiirt või klaviatuuri: annan juhtimise sulle tagasi ja peatan ülesande.",
   "pilot.escapeStop": "Kaks korda Escape: peatasin kõik.",

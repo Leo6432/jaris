@@ -38,7 +38,7 @@ const screenMarks = loadReal('../electron/services/screenMarks.ts')
 const backgroundControl = loadReal('../electron/services/backgroundControl.ts')
 // Étape 588 : les vraies règles (ce qui demande l'accord, reprise de main) ; seule l'orbe-souris est simulée (`pilot.companion`).
 const pilotSafety = loadReal('../electron/services/pilotSafety.ts')
-const { userTookOver } = loadReal('../electron/services/pilotCompanion.ts')
+const { userTookOver, placeConfirm } = loadReal('../electron/services/pilotCompanion.ts')
 
 /**
  * Fausse capture à pleine résolution (2560 x 1440) : chaque vue (entière ou recadrée) garde dans son « image »
@@ -924,4 +924,14 @@ test('étape 588 : userTookOver — marge d’une seconde et demie, inconnu = ja
   assert.equal(userTookOver(10, 5000), false, 'rien touché depuis 10 s, Jaris a agi il y a 5 s')
   assert.equal(userTookOver(4, 5000), false, 'dans la marge')
   assert.equal(userTookOver(2, 5000), true, 'geste de Léo 3 s après l’action de Jaris')
+})
+
+test('étape 588 : la question se place sous le widget (Léo : « la popup en haut, sur le widget »), sinon en haut au centre', () => {
+  const area = { x: 0, y: 0, width: 1920, height: 1040 }
+  assert.equal(JSON.stringify(placeConfirm({ x: 860, y: 0, width: 200, height: 56 }, area)), JSON.stringify({ x: 770, y: 62 }))
+  assert.equal(JSON.stringify(placeConfirm(null, area)), JSON.stringify({ x: 770, y: 6 }))
+  // Widget tout contre un bord (écran étroit) : la question reste entière à l'écran.
+  assert.equal(JSON.stringify(placeConfirm({ x: 0, y: 0, width: 120, height: 40 }, { x: 0, y: 0, width: 1000, height: 700 })), JSON.stringify({ x: 0, y: 46 }))
+  // Deuxième écran à gauche (coordonnées négatives).
+  assert.equal(JSON.stringify(placeConfirm(null, { x: -1280, y: 0, width: 1280, height: 1000 })), JSON.stringify({ x: -830, y: 6 }))
 })

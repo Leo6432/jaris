@@ -1159,7 +1159,7 @@
   "pilot.confirm.yes": "Ja",
   "pilot.confirm.no": "Nee",
   "pilot.confirm.enterKey": "Enter",
-  "pilot.asking": "Dit kan niet ongedaan worden: ik wacht op je akkoord in de ballon naast mijn bol.",
+  "pilot.asking": "Dit kan niet ongedaan worden: ik wacht op je akkoord in de vraag bovenaan het scherm.",
   "pilot.refused": "Oké, ik heb niets gedaan: de taak stopt hier.",
   "pilot.userTookOver": "Je raakte de muis of het toetsenbord aan: ik geef je de controle terug en stop de taak.",
   "pilot.escapeStop": "Twee keer Escape: ik heb alles gestopt.",

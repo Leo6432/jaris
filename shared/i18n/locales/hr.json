@@ -1180,7 +1180,7 @@
   "pilot.confirm.yes": "Da",
   "pilot.confirm.no": "Ne",
   "pilot.confirm.enterKey": "Enter",
-  "pilot.asking": "Ovo se ne može poništiti: čekam tvoje odobrenje u oblačiću pokraj moje kugle.",
+  "pilot.asking": "Ovo se ne može poništiti: čekam tvoje odobrenje u pitanju na vrhu zaslona.",
   "pilot.refused": "U redu, ništa nisam napravio: zadatak ovdje staje.",
   "pilot.userTookOver": "Dotaknuo si miš ili tipkovnicu: vraćam ti kontrolu i zaustavljam zadatak.",
   "pilot.escapeStop": "Dvaput Escape: sve sam zaustavio.",

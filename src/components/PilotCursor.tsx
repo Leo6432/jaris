@@ -1,23 +1,33 @@
 import { useEffect, useState } from 'react'
 import type { PilotCursorState } from '../../shared/ipc'
-import JarisOrb from './JarisOrb'
-
-/** Taille de l'orbe-souris : assez grande pour se voir, assez petite pour ne rien cacher de ce qu'elle vise. */
-export const PILOT_ORB_SIZE = 44
-/** L'orbe se tient à cette distance du point visé, en diagonale : le bouton visé reste lisible. */
-const ORB_OFFSET = 30
-/** Écart entre l'orbe et la bulle. */
-const GAP = 8
 
 /**
- * Étape 588 — l'orbe-souris de Jaris pendant qu'il pilote l'écran (pilotCursor.ts) : un petit point sur l'endroit
- * visé (le bout de la « souris »), la même orbe que l'accueil en petit juste à côté (cyan, la couleur du scan, sur un
- * disque sombre qui la garde visible sur une page blanche), et la bulle « Oui / Non » avant une action qui ne
- * s'annule pas. Fenêtre à part, transparente ; l'orbe et la bulle se mettent du côté où il reste de la place (le
- * coin du point visé, `ox`/`oy`, est choisi par le processus principal).
+ * Étape 588 — la souris de Jaris pendant qu'il pilote l'écran (pilotCursor.ts). Léo : « je veux une souris » (pas une
+ * orbe en plus du widget) et « la popup en haut, sur le widget ». Deux fenêtres à part, transparentes :
+ * - `PilotArrow` : une flèche de souris aux couleurs de Jaris (cyan, comme le scan), contour blanc et ombre pour
+ *   rester visible sur n'importe quelle page ; son bout est au coin haut-gauche de la fenêtre (4 px du bord) ;
+ * - `PilotConfirm` : la question « Oui / Non » avant une action qui ne s'annule pas, posée sous le widget.
  */
-export default function PilotCursor({ initial }: { initial?: PilotCursorState }): JSX.Element {
-  const [state, setState] = useState<PilotCursorState>(initial ?? { ox: 16, oy: 16, confirm: null })
+export function PilotArrow(): JSX.Element {
+  useEffect(() => {
+    document.documentElement.classList.add('body--scan')
+    document.body.classList.add('body--scan')
+  }, [])
+  return (
+    <svg className="pilot-arrow" width="40" height="40" viewBox="0 0 40 40" aria-hidden="true">
+      <path
+        d="M4 4 L4 30 L11 23.5 L15.5 34 L20.5 32 L16 21.5 L25.5 21.5 Z"
+        fill="#37e2ff"
+        stroke="#ffffff"
+        strokeWidth="2"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
+export function PilotConfirm({ initial }: { initial?: PilotCursorState }): JSX.Element {
+  const [state, setState] = useState<PilotCursorState>(initial ?? { confirm: null })
 
   useEffect(() => {
     document.documentElement.classList.add('body--scan')
@@ -25,41 +35,25 @@ export default function PilotCursor({ initial }: { initial?: PilotCursorState })
     return window.jaris?.onPilotCursor?.(setState)
   }, [])
 
-  // Point près du bord droit : orbe et bulle à gauche ; près du bas : au-dessus.
-  const toLeft = state.ox > window.innerWidth / 2
-  const above = state.oy > window.innerHeight / 2
-  const cx = state.ox + (toLeft ? -ORB_OFFSET : ORB_OFFSET)
-  const cy = state.oy + (above ? -ORB_OFFSET : ORB_OFFSET)
-  const half = PILOT_ORB_SIZE / 2
+  if (!state.confirm) return <div />
   return (
-    <div className="pilot-cursor">
-      <span className="pilot-cursor__tip" style={{ left: state.ox, top: state.oy }} />
-      <div className="pilot-cursor__orb" style={{ left: cx - half, top: cy - half }}>
-        <JarisOrb emotion="listening" size={PILOT_ORB_SIZE - 8} />
+    <div className="pilot-confirm" role="alertdialog" aria-label={state.confirm.question}>
+      <span className="pilot-confirm__dot" aria-hidden="true" />
+      <p className="pilot-confirm__question">{state.confirm.question}</p>
+      <div className="pilot-confirm__actions">
+        <button type="button" className="pilot-confirm__no" onClick={() => window.jaris.answerPilotCursor(false)}>
+          {state.confirm.no}
+        </button>
+        <button type="button" className="pilot-confirm__yes" onClick={() => window.jaris.answerPilotCursor(true)}>
+          {state.confirm.yes}
+        </button>
       </div>
-      {state.confirm && (
-        <div
-          className="pilot-cursor__bubble"
-          role="alertdialog"
-          aria-label={state.confirm.question}
-          style={{
-            ...(toLeft
-              ? { right: window.innerWidth - (cx - half - GAP), maxWidth: cx - half - GAP }
-              : { left: cx + half + GAP, maxWidth: window.innerWidth - (cx + half + GAP) }),
-            ...(above ? { bottom: window.innerHeight - (cy + half) } : { top: cy - half })
-          }}
-        >
-          <p className="pilot-cursor__question">{state.confirm.question}</p>
-          <div className="pilot-cursor__actions">
-            <button type="button" className="pilot-cursor__no" onClick={() => window.jaris.answerPilotCursor(false)}>
-              {state.confirm.no}
-            </button>
-            <button type="button" className="pilot-cursor__yes" onClick={() => window.jaris.answerPilotCursor(true)}>
-              {state.confirm.yes}
-            </button>
-          </div>
-        </div>
-      )}
     </div>
   )
+}
+
+/** La bonne partie selon l'adresse de la fenêtre (`?part=arrow|confirm`, donnée par pilotCursor.ts). */
+export default function PilotCursor(): JSX.Element {
+  const part = new URLSearchParams(window.location.search).get('part')
+  return part === 'confirm' ? <PilotConfirm /> : <PilotArrow />
 }

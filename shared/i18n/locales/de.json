@@ -1159,7 +1159,7 @@
   "pilot.confirm.yes": "Ja",
   "pilot.confirm.no": "Nein",
   "pilot.confirm.enterKey": "Eingabe",
-  "pilot.asking": "Das lässt sich nicht rückgängig machen: Ich warte auf dein OK in der Blase neben meiner Kugel.",
+  "pilot.asking": "Das lässt sich nicht rückgängig machen: Ich warte auf dein OK in der Frage oben am Bildschirm.",
   "pilot.refused": "Okay, ich habe nichts gemacht: Die Aufgabe endet hier.",
   "pilot.userTookOver": "Du hast Maus oder Tastatur berührt: Ich überlasse dir die Kontrolle und beende die Aufgabe.",
   "pilot.escapeStop": "Zweimal Escape: Ich habe alles gestoppt.",

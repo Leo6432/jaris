@@ -1159,7 +1159,7 @@
   "pilot.confirm.yes": "Sim",
   "pilot.confirm.no": "Não",
   "pilot.confirm.enterKey": "Enter",
-  "pilot.asking": "Isso não pode ser desfeito: estou esperando sua confirmação no balão ao lado do meu orbe.",
+  "pilot.asking": "Isso não pode ser desfeito: estou esperando sua confirmação na pergunta no topo da tela.",
   "pilot.refused": "Tudo bem, não fiz nada: a tarefa para por aqui.",
   "pilot.userTookOver": "Você tocou no mouse ou no teclado: devolvo o controle a você e paro a tarefa.",
   "pilot.escapeStop": "Esc duas vezes: parei tudo.",

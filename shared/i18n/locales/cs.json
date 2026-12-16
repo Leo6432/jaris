@@ -1180,7 +1180,7 @@
   "pilot.confirm.yes": "Ano",
   "pilot.confirm.no": "Ne",
   "pilot.confirm.enterKey": "Enter",
-  "pilot.asking": "Tohle nejde vrátit: čekám na tvůj souhlas v bublině vedle mé koule.",
+  "pilot.asking": "Tohle nejde vrátit: čekám na tvůj souhlas v otázce nahoře na obrazovce.",
   "pilot.refused": "Dobře, nic jsem neudělal: úloha tu končí.",
   "pilot.userTookOver": "Dotkl ses myši nebo klávesnice: předávám ti ovládání a úlohu ukončuji.",
   "pilot.escapeStop": "Dvakrát Escape: všechno jsem zastavil.",

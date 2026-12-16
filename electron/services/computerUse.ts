@@ -562,7 +562,7 @@ export async function computerUseTask(
   signal?: AbortSignal
 ): Promise<string> {
   if (!goal.trim()) return t('pilot.noGoal')
-  // Étape 588 : l'orbe-souris et ses garde-fous. Échap deux fois arrête la tâche par un second signal, joint à celui de
+  // Étape 588 : la souris de Jaris et ses garde-fous. Échap deux fois arrête la tâche par un second signal, joint à celui de
   // la conversation : chaque vérification `signal.aborted` de la boucle le voit.
   const companion = pilotCompanion()
   const local = new AbortController()
@@ -608,7 +608,7 @@ const CONFIRM_QUESTION: Record<PilotRisk, MessageKey> = {
   password: 'pilot.confirm.password'
 }
 
-/** Étape 588 : ce que la boucle demande à l'orbe-souris et aux garde-fous (voir computerUseTask). */
+/** Étape 588 : ce que la boucle demande à la souris de Jaris et aux garde-fous (voir computerUseTask). */
 interface PilotGuard {
   /** Le message d'une tâche arrêtée : par Échap deux fois, ou par la conversation. */
   interrupted: () => string
@@ -616,7 +616,7 @@ interface PilotGuard {
   tookOver: () => boolean
   /** Jaris vient d'agir (ou de prendre l'écran) : ses propres gestes ne comptent pas comme ceux de Léo. */
   acted: () => void
-  /** L'orbe va là où Jaris s'apprête à agir. */
+  /** La flèche de Jaris va là où il s'apprête à agir. */
   point: (x: number | null, y: number | null, physical: boolean) => Promise<void>
   /** Une action qui ne s'annule pas : `true` seulement sur un « Oui » de Léo. */
   approve: (risk: PilotRisk, what: string) => Promise<boolean>

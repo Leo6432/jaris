@@ -1169,7 +1169,7 @@ export const fr = {
   "pilot.confirm.yes": "Oui",
   "pilot.confirm.no": "Non",
   "pilot.confirm.enterKey": "Entrée",
-  "pilot.asking": "Cette action ne s'annule pas : j'attends ton accord dans la bulle à côté de mon orbe.",
+  "pilot.asking": "Cette action ne s'annule pas : j'attends ton accord dans la question en haut de l'écran.",
   "pilot.refused": "D'accord, je n'ai rien fait : la tâche s'arrête là.",
   "pilot.userTookOver": "Tu as touché la souris ou le clavier : je te laisse la main et j'arrête la tâche.",
   "pilot.escapeStop": "Échap deux fois : j'ai tout arrêté.",

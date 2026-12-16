@@ -1159,7 +1159,7 @@
   "pilot.confirm.yes": "Kyllä",
   "pilot.confirm.no": "Ei",
   "pilot.confirm.enterKey": "Enter",
-  "pilot.asking": "Tätä ei voi perua: odotan lupaasi kuplassa pallon vieressä.",
+  "pilot.asking": "Tätä ei voi perua: odotan lupaasi näytön yläreunan kysymyksessä.",
   "pilot.refused": "Selvä, en tehnyt mitään: tehtävä päättyy tähän.",
   "pilot.userTookOver": "Kosketit hiirtä tai näppäimistöä: annan ohjauksen takaisin ja lopetan tehtävän.",
   "pilot.escapeStop": "Kaksi kertaa Esc: pysäytin kaiken.",

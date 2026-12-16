@@ -44,7 +44,7 @@ ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
     ) : mode === 'circle' ? (
       <CircleCapture />
     ) : mode === 'cursor' ? (
-      // Étape 588 : l'orbe-souris du pilotage (pilotCursor.ts).
+      // Étape 588 : la souris de Jaris pendant le pilotage, et sa question (pilotCursor.ts).
       <PilotCursor />
     ) : (
       <App />

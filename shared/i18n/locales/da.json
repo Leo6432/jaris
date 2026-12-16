@@ -1159,7 +1159,7 @@
   "pilot.confirm.yes": "Ja",
   "pilot.confirm.no": "Nej",
   "pilot.confirm.enterKey": "Enter",
-  "pilot.asking": "Det kan ikke fortrydes: jeg venter på dit ok i boblen ved siden af min kugle.",
+  "pilot.asking": "Det kan ikke fortrydes: jeg venter på dit ok i spørgsmålet øverst på skærmen.",
   "pilot.refused": "Okay, jeg har ikke gjort noget: opgaven stopper her.",
   "pilot.userTookOver": "Du rørte musen eller tastaturet: jeg giver dig kontrollen tilbage og stopper opgaven.",
   "pilot.escapeStop": "Escape to gange: jeg har stoppet alt.",

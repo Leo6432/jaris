@@ -1159,7 +1159,7 @@
   "pilot.confirm.yes": "Sì",
   "pilot.confirm.no": "No",
   "pilot.confirm.enterKey": "Invio",
-  "pilot.asking": "Non si può annullare: aspetto il tuo ok nella bolla accanto alla mia sfera.",
+  "pilot.asking": "Non si può annullare: aspetto il tuo ok nella domanda in alto sullo schermo.",
   "pilot.refused": "Va bene, non ho fatto nulla: l'attività si ferma qui.",
   "pilot.userTookOver": "Hai toccato il mouse o la tastiera: ti lascio il controllo e fermo l'attività.",
   "pilot.escapeStop": "Esc due volte: ho fermato tutto.",

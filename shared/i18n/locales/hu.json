@@ -1159,7 +1159,7 @@
   "pilot.confirm.yes": "Igen",
   "pilot.confirm.no": "Nem",
   "pilot.confirm.enterKey": "Enter",
-  "pilot.asking": "Ez nem vonható vissza: várom a jóváhagyásodat a gömböm melletti buborékban.",
+  "pilot.asking": "Ez nem vonható vissza: várom a jóváhagyásodat a képernyő tetején lévő kérdésben.",
   "pilot.refused": "Rendben, nem csináltam semmit: a feladat itt véget ér.",
   "pilot.userTookOver": "Hozzáértél az egérhez vagy a billentyűzethez: visszaadom az irányítást és leállítom a feladatot.",
   "pilot.escapeStop": "Kétszer Escape: mindent leállítottam.",

@@ -1159,7 +1159,7 @@
   "pilot.confirm.yes": "Yes",
   "pilot.confirm.no": "No",
   "pilot.confirm.enterKey": "Enter",
-  "pilot.asking": "This can't be undone: I'm waiting for your OK in the bubble next to my orb.",
+  "pilot.asking": "This can't be undone: I'm waiting for your OK in the question at the top of the screen.",
   "pilot.refused": "OK, I didn't do anything: the task stops here.",
   "pilot.userTookOver": "You touched the mouse or keyboard: I'm handing control back to you and stopping the task.",
   "pilot.escapeStop": "Escape twice: I stopped everything.",

@@ -1159,7 +1159,7 @@
   "pilot.confirm.yes": "Ja",
   "pilot.confirm.no": "Nej",
   "pilot.confirm.enterKey": "Enter",
-  "pilot.asking": "Det går inte att ångra: jag väntar på ditt ok i bubblan bredvid mitt klot.",
+  "pilot.asking": "Det går inte att ångra: jag väntar på ditt ok i frågan högst upp på skärmen.",
   "pilot.refused": "Okej, jag har inte gjort något: uppgiften stannar här.",
   "pilot.userTookOver": "Du rörde musen eller tangentbordet: jag lämnar tillbaka kontrollen och stoppar uppgiften.",
   "pilot.escapeStop": "Escape två gånger: jag har stoppat allt.",

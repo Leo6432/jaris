@@ -1201,7 +1201,7 @@
   "pilot.confirm.yes": "Tak",
   "pilot.confirm.no": "Nie",
   "pilot.confirm.enterKey": "Enter",
-  "pilot.asking": "Tego nie da się cofnąć: czekam na twoją zgodę w dymku obok mojej kuli.",
+  "pilot.asking": "Tego nie da się cofnąć: czekam na twoją zgodę w pytaniu u góry ekranu.",
   "pilot.refused": "Dobrze, nic nie zrobiłem: zadanie kończy się tutaj.",
   "pilot.userTookOver": "Dotknąłeś myszy lub klawiatury: oddaję ci kontrolę i przerywam zadanie.",
   "pilot.escapeStop": "Dwa razy Escape: wszystko zatrzymałem.",

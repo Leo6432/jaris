@@ -7,12 +7,10 @@ import type { PilotModelPick } from './pilotModel'
 import type { RemoteMachineSettings } from './machine'
 
 /**
- * Étape 588 : l'orbe-souris (pilotCursor.ts). `ox`/`oy` = le point visé dans sa fenêtre (il change de coin près des
- * bords de l'écran ; l'orbe et la bulle se mettent du côté où il reste de la place) ; `confirm` = la question en cours, ou `null`.
+ * Étape 588 : la question « Oui / Non » de la souris de Jaris (pilotCursor.ts), affichée en haut sous le widget ;
+ * `confirm` = la question en cours, ou `null`.
  */
 export interface PilotCursorState {
-  ox: number
-  oy: number
   confirm: { question: string; yes: string; no: string } | null
 }
 
@@ -1424,7 +1422,7 @@ export const IPC_CHANNELS = {
   circleFrame: 'jaris:circle-frame',
   circleDone: 'jaris:circle-done',
   circleCancel: 'jaris:circle-cancel',
-  // Étape 588 : l'orbe-souris du pilotage (pilotCursor.ts) — son état, et la réponse de sa bulle « Oui / Non ».
+  // Étape 588 : la souris de Jaris pendant le pilotage (pilotCursor.ts) — sa question « Oui / Non » et la réponse.
   pilotCursorState: 'jaris:pilot-cursor-state',
   pilotCursorAnswer: 'jaris:pilot-cursor-answer',
   shownImage: 'jaris:shown-image',

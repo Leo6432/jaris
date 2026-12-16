@@ -1872,8 +1872,10 @@ app.whenReady().then(async () => {
     return state
   })
   setPilotWindowHooks({ begin: setJarisAsideForPilot, end: bringJarisBackAfterPilot, guard: setPilotBorrowGuard })
-  // Étape 588 : l'orbe-souris du pilotage, sa bulle « Oui / Non » et Échap deux fois.
-  setPilotCompanionHooks(createPilotCursor())
+  // Étape 588 : la souris de Jaris pendant le pilotage, sa question « Oui / Non » (sous le widget) et Échap deux fois.
+  setPilotCompanionHooks(
+    createPilotCursor(() => (widgetWindow && !widgetWindow.isDestroyed() && widgetWindow.isVisible() ? widgetWindow.getBounds() : null))
+  )
   void cleanupStaleChromiumData()
   // Étape 200 : le Montage a été retiré ; son paquet Remotion (environ 600 Mo) ne sert plus à rien.
   void removeLeftoverMontage()
