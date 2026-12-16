@@ -10,7 +10,7 @@ import { ipcErrorMessage } from '@/lib/ipcError'
 import { DocumentIcon } from './icons'
 import type { PickedChatDocument } from '../../shared/ipc'
 import JarisOrb from './JarisOrb'
-import { PilotQuestion } from './PilotCursor'
+import { PilotQuestion, usePilotQuestion } from './PilotCursor'
 import { VOICE_WIDGET_ORB_SIZE } from './VoiceWidget'
 
 // Délai de disparition automatique de la réponse, volontairement confortable pour la lecture
@@ -49,6 +49,8 @@ export function computeReplyDismissDelayMs(reply: string): number {
  * même fil. Rien de dupliqué côté main — le widget n'est qu'une deuxième porte d'entrée sur le Chat.
  */
 export default function ChatWidget({ inactive = false }: { inactive?: boolean }): JSX.Element {
+  // Étape 588 : une question du pilotage en cours (pilotCursor.ts) remplace les boutons du widget.
+  const pilotQuestion = usePilotQuestion()
   const [input, setInput] = useState('')
   const [question, setQuestion] = useState<string | null>(null)
   const [reply, setReply] = useState('')
@@ -425,9 +427,10 @@ export default function ChatWidget({ inactive = false }: { inactive?: boolean })
               )}
             </div>
           )}
-          {/* Étape 588 : la question « Oui / Non » du pilotage, dans le widget lui-même (Léo : « dans le truc noir »). */}
-          <PilotQuestion />
-          <div className="chat-widget__actions">
+          {/* Étape 588 : la question « Oui / Non » du pilotage, dans le widget lui-même et SEULE (Léo : « il n'y a que la
+              demande ») — « Arrêter » et « Ouvrir le Chat » reviennent une fois répondu. */}
+          <PilotQuestion confirm={pilotQuestion} />
+          {!pilotQuestion && <div className="chat-widget__actions">
             {/* Étape 551 : comme dans le Chat, une réponse en cours s'arrête d'ici, sans ouvrir la grande fenêtre. */}
             {sending && (
               <button className="chat-widget__action chat-widget__action--stop" onClick={() => window.jaris.cancelChat()}>
@@ -437,7 +440,7 @@ export default function ChatWidget({ inactive = false }: { inactive?: boolean })
             <button className="chat-widget__action" onClick={() => window.jaris.openSettings()}>
               {t('widget.chat.open')}
             </button>
-          </div>
+          </div>}
         </div>
       )}
     </div>

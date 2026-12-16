@@ -14526,6 +14526,11 @@ input.reply-ui__field-input {
 .pilot-confirm--inline {
   position: static;
   flex: 0 0 auto;
+  /* La demande et ses deux boutons sur une ligne quand ça tient, comme la rangée de boutons habituelle du widget. */
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 12px;
   padding: 0;
   border: 0;
   border-radius: 0;
@@ -14547,6 +14552,22 @@ input.reply-ui__field-input {
   font-size: 14px;
   line-height: 1.35;
   overflow-wrap: anywhere;
+}
+
+.pilot-confirm--inline .pilot-confirm__question {
+  flex: 1 1 180px;
+}
+
+.pilot-confirm--inline .pilot-confirm__actions {
+  margin-left: auto;
+}
+
+/* Mêmes boutons que ceux du widget (« Arrêter », « Ouvrir le Chat ») : petite pilule, « Oui » plein. */
+.pilot-confirm--inline .pilot-confirm__actions button {
+  min-width: 0;
+  height: auto;
+  padding: 5px 14px;
+  font-size: 0.8rem;
 }
 
 .pilot-confirm__actions {

@@ -1064,9 +1064,14 @@ for (const scheme of ['light', 'dark']) {
       const box = await card.boundingBox()
       assert.ok(box.y + box.height <= after, `question (${box.y + box.height}) dans la hauteur demandée (${after})`)
       assert.ok(box.x >= 0 && box.x + box.width <= 460)
+      // Léo : « quand tu demandes un truc, il n'y a pas Arrêter et Ouvrir le Chat, il n'y a que la demande ».
+      assert.equal(await page.locator('.chat-widget__actions').count(), 0, 'Arrêter et Ouvrir le Chat cachés pendant la question')
       if (process.env.PILOT_CURSOR_SHOTS) await page.screenshot({ path: join(process.env.PILOT_CURSOR_SHOTS, `widget-chat-${scheme}.png`), clip: { x: 0, y: 0, width: 460, height: Math.min(400, after) } })
       await page.click('.pilot-confirm__no')
       assert.equal(JSON.stringify(await page.evaluate(() => window.__pilotAnswers)), '[false]')
+      // Une fois répondu, les boutons habituels reviennent.
+      await page.evaluate(() => window.__emitPilot({ confirm: null }))
+      await page.locator('.chat-widget__action--stop').waitFor()
     }, scheme)
   })
 }

@@ -45,18 +45,18 @@ function QuestionCard({ confirm, inline }: { confirm: NonNullable<PilotCursorSta
 }
 
 /** La question en cours, reçue du processus principal (`null` = aucune). */
-function usePilotQuestion(initial?: PilotCursorState): PilotCursorState['confirm'] {
+export function usePilotQuestion(initial?: PilotCursorState): PilotCursorState['confirm'] {
   const [state, setState] = useState<PilotCursorState>(initial ?? { confirm: null })
   useEffect(() => window.jaris?.onPilotCursor?.(setState), [])
   return state.confirm
 }
 
 /**
- * Léo : « mets la popup dans le truc noir, pourquoi en faire un autre » — la question s'affiche DANS le widget
- * (vocal ou Chat), sous ce qu'il montre déjà. Rien quand il n'y a pas de question.
+ * Léo : « mets la popup dans le truc noir » puis « quand tu demandes un truc, il n'y a pas Arrêter et Ouvrir le Chat,
+ * il n'y a que la demande » — la question s'affiche DANS le widget, à la place de ses boutons habituels (le widget
+ * qui l'affiche les cache, voir ChatWidget.tsx). Rien quand il n'y a pas de question.
  */
-export function PilotQuestion({ initial }: { initial?: PilotCursorState }): JSX.Element | null {
-  const confirm = usePilotQuestion(initial)
+export function PilotQuestion({ confirm }: { confirm: PilotCursorState['confirm'] }): JSX.Element | null {
   return confirm ? <QuestionCard confirm={confirm} inline /> : null
 }
 
