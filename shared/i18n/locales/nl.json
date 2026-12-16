@@ -204,6 +204,8 @@
   "changelog.title": "Nieuw",
   "changelog.version": "Versie {version}",
   "changelog.latest": "Nieuw",
+  "changelog.v01040.title": "Jaris laat zien waar hij klikt",
+  "changelog.v01040.pilot": "Als Jaris het scherm bestuurt, laat een cyaan muisaanwijzer zien waar hij gaat klikken. Voor versturen, verwijderen, betalen of een wachtwoord typen vraagt hij het je in de widget. Raak de muis aan of druk twee keer op Escape: hij stopt.",
   "changelog.v01030.title": "Kies zelf je modellen",
   "changelog.v01030.models": "Opties → Modellen: ‘Aanbevolen’ laat Jaris kiezen, ‘Aangepast’ laat je voor elke rol elk model uit de catalogus kiezen, met een badge die laat zien of het goed draait op je pc.",
   "changelog.v01023.title": "Verbind je telefoon met één klik",

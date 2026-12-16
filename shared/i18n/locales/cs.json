@@ -205,6 +205,8 @@
   "changelog.title": "Novinky",
   "changelog.version": "Verze {version}",
   "changelog.latest": "Nové",
+  "changelog.v01040.title": "Jaris ti ukáže, kam klikne",
+  "changelog.v01040.pilot": "Když Jaris ovládá obrazovku, azurový kurzor ukazuje, kam klikne. Před odesláním, smazáním, placením nebo zadáním hesla se tě zeptá ve widgetu. Dotkni se myši nebo dvakrát stiskni Escape: zastaví se.",
   "changelog.v01030.title": "Vyber si modely sám",
   "changelog.v01030.models": "Možnosti → Modely: „Doporučené“ nechá vybrat Jarise, „Vlastní“ ti umožní zvolit pro každou roli libovolný model z katalogu, s odznakem, který ukazuje, zda na tvém PC běží dobře.",
   "changelog.v01023.title": "Připoj telefon jedním kliknutím",

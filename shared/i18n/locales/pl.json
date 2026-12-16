@@ -206,6 +206,8 @@
   "changelog.title": "Nowości",
   "changelog.version": "Wersja {version}",
   "changelog.latest": "Nowe",
+  "changelog.v01040.title": "Jaris pokazuje, gdzie klika",
+  "changelog.v01040.pilot": "Gdy Jaris steruje ekranem, błękitny kursor pokazuje, gdzie kliknie. Przed wysłaniem, usunięciem, zapłatą lub wpisaniem hasła pyta cię w widżecie. Dotknij myszy lub naciśnij dwa razy Escape: zatrzyma się.",
   "changelog.v01030.title": "Wybierz modele samodzielnie",
   "changelog.v01030.models": "Opcje → Modele: „Zalecane” pozwala Jarisowi wybrać, „Własne” pozwala wybrać dowolny model z katalogu dla każdej roli, z plakietką pokazującą, czy dobrze działa na twoim komputerze.",
   "changelog.v01023.title": "Połącz telefon jednym kliknięciem",

@@ -204,6 +204,8 @@
   "changelog.title": "Nyheter",
   "changelog.version": "Version {version}",
   "changelog.latest": "Nytt",
+  "changelog.v01040.title": "Jaris visar var den klickar",
+  "changelog.v01040.pilot": "När Jaris styr skärmen visar en cyan muspekare var den ska klicka. Innan den skickar, tar bort, betalar eller skriver ett lösenord frågar den dig i widgeten. Rör musen eller tryck två gånger på Escape: den stannar.",
   "changelog.v01030.title": "Välj dina modeller själv",
   "changelog.v01030.models": "Alternativ → Modeller: ”Rekommenderat” låter Jaris välja, ”Anpassat” låter dig välja vilken modell som helst i katalogen för varje roll, med en etikett som visar om den fungerar bra på din dator.",
   "changelog.v01023.title": "Anslut telefonen med ett klick",

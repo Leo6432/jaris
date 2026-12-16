@@ -14872,3 +14872,31 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
   gros permis, hors catalogue ignoré), test-local-speed.mjs, nouveau test-model-selection-ui.mjs (760 et 1280 px : deux
   choix, 5 listes, 3 groupes, trop gros choisi et enregistré, listes alignées, pas de débordement ; mord sans le filtre
   Vision). Capture validée par Léo. Pas vérifié sur un vrai PC Windows.
+
+- **Étape 588 (v0.104.0), la souris de Jaris et la sécurité du pilotage d'écran (Léo, à propos de Freefall —
+  github.com/walidboulanouar/freefall, MIT, alternative libre au Skydive d'OpenAI : « on peut prendre des choses sur
+  eux ? »)**. Repris en IDÉES (Freefall est pour Mac, en Swift/Python) :
+  - **Une souris visible** : `pilotCursor.ts` + `PilotCursor.tsx` (`?mode=cursor&part=arrow`) — flèche cyan au contour
+    blanc, fenêtre transparente, cliquable au travers, invisible aux captures (`setContentProtection` : le modèle ne la
+    voit jamais), qui glisse (320 ms, ralentie à l'arrivée) jusqu'à la cible juste avant chaque clic/écriture. Léo a
+    refusé l'orbe d'abord proposée (« une orbe en plus du widget, c'est trop ; je veux une souris »).
+  - **Accord avant ce qui ne s'annule pas** (`pilotSafety.ts`, pur, testé) : envoyer, supprimer, payer/acheter,
+    écrire un mot de passe — reconnus au NOM du bouton/champ (mot entier, accents ignorés, listes en 24 langues : le nom
+    vient de l'application pilotée), et Entrée dans une tâche qui « envoie ». « Effacer » n'en est pas (touche C de la
+    Calculatrice, vue par les tests de l'étape 263). Sans « Oui », la tâche s'arrête (« je n'ai rien fait ») ; sans écran
+    pour demander (tests), c'est non. La question ne montre jamais le texte tapé.
+  - **La question est DANS le widget** (vocal et Chat, `PilotQuestion`), seule : « Arrêter » et « Ouvrir le Chat » se
+    cachent le temps de la question (Léo : « mets la popup dans le truc noir », « pas un carré dans un carré, pas de
+    point », « il n'y a que la demande »). Le widget, transparent aux clics pendant le pilotage, redevient cliquable le
+    temps de la question (`pilotQuestionOpen`, jamais pendant un geste emprunté). Grande fenêtre ouverte (widget caché) :
+    la même question seule, en haut au centre (`placeConfirm`).
+  - **Reprise de main** : sur l'écran de Léo (premier plan), un geste à lui pendant que Jaris réfléchissait
+    (`powerMonitor.getSystemIdleTime`, marge 1,5 s, `userTookOver`) arrête la tâche ; en arrière-plan, non (Léo travaille
+    ailleurs, c'est voulu).
+  - **Échap deux fois** (moins d'une seconde) arrête tout ; Échap pendant la question = « Non » ; un Échap seul est
+    rendu à l'application ; les Échap de Jaris lui-même passent par `ownInput` (raccourci global retiré le temps du geste).
+  - Tests : test-computer-use.mjs (+10 : règles multilingues, flèche AVANT le clic, Oui/Non/sans écran, mot de passe,
+    Entrée, reprise de main premier plan/arrière-plan, Échap ×2, place de la question ; mordent sans la question ou sans
+    la reprise de main), nouveau test-pilot-cursor-ui.mjs (flèche, question seule), test-chat-widget-ui.mjs (+4 : question
+    dans les deux widgets, deux thèmes, sans cadre ni point, boutons habituels cachés puis revenus), test-pilot-windows.mjs.
+    11 textes en 24 langues. Captures (montages) validées par Léo. **Pas vérifié sur un vrai Windows.**

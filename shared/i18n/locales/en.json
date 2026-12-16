@@ -204,6 +204,8 @@
   "changelog.title": "What's new",
   "changelog.version": "Version {version}",
   "changelog.latest": "New",
+  "changelog.v01040.title": "Jaris shows you where it clicks",
+  "changelog.v01040.pilot": "When Jaris controls the screen, a cyan mouse pointer shows where it will click. Before sending, deleting, paying or typing a password, it asks you in the widget. Touch the mouse or press Escape twice: it stops.",
   "changelog.v01030.title": "Choose your models yourself",
   "changelog.v01030.models": "Options → Models: \"Recommended\" lets Jaris choose, \"Custom\" lets you pick any model in the catalog for each role, with a badge showing whether it runs well on your PC.",
   "changelog.v01023.title": "Connect your phone in one click",

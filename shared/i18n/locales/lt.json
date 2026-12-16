@@ -205,6 +205,8 @@
   "changelog.title": "Naujienos",
   "changelog.version": "Versija {version}",
   "changelog.latest": "Nauja",
+  "changelog.v01040.title": "Jaris rodo, kur spusteli",
+  "changelog.v01040.pilot": "Kai Jaris valdo ekraną, žydras pelės žymeklis rodo, kur jis spustels. Prieš siųsdamas, trindamas, mokėdamas ar įvesdamas slaptažodį, jis paklausia tavęs valdiklyje. Paliesk pelę arba du kartus paspausk Escape: jis sustoja.",
   "changelog.v01030.title": "Pasirink modelius pats",
   "changelog.v01030.models": "Parinktys → Modeliai: „Rekomenduojami“ leidžia rinktis Jarisui, „Pasirinktiniai“ leidžia kiekvienam vaidmeniui pasirinkti bet kurį katalogo modelį, o ženklelis rodo, ar jis gerai veikia tavo kompiuteryje.",
   "changelog.v01023.title": "Prijunk telefoną vienu paspaudimu",

@@ -204,6 +204,8 @@
   "changelog.title": "Újdonságok",
   "changelog.version": "{version}. verzió",
   "changelog.latest": "Új",
+  "changelog.v01040.title": "Jaris megmutatja, hova kattint",
+  "changelog.v01040.pilot": "Amikor Jaris irányítja a képernyőt, egy ciánkék egérmutató mutatja, hova fog kattintani. Küldés, törlés, fizetés vagy jelszó beírása előtt megkérdez a widgetben. Érintsd meg az egeret, vagy nyomd meg kétszer az Escape-et: leáll.",
   "changelog.v01030.title": "Válaszd ki magad a modelleket",
   "changelog.v01030.models": "Beállítások → Modellek: az „Ajánlott” esetén Jaris választ, az „Egyéni” esetén minden szerepkörhöz bármelyik modellt kiválaszthatod a katalógusból, egy jelvénnyel, amely mutatja, jól fut-e a gépeden.",
   "changelog.v01023.title": "Csatlakoztasd a telefonod egy kattintással",

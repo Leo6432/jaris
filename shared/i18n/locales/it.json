@@ -204,6 +204,8 @@
   "changelog.title": "Novità",
   "changelog.version": "Versione {version}",
   "changelog.latest": "Nuovo",
+  "changelog.v01040.title": "Jaris ti mostra dove clicca",
+  "changelog.v01040.pilot": "Quando Jaris controlla lo schermo, un puntatore ciano mostra dove sta per cliccare. Prima di inviare, eliminare, pagare o scrivere una password, te lo chiede nel widget. Tocca il mouse o premi Esc due volte: si ferma.",
   "changelog.v01030.title": "Scegli tu i tuoi modelli",
   "changelog.v01030.models": "Opzioni → Modelli: «Consigliato» lascia scegliere a Jaris, «Personalizzato» ti permette di prendere qualsiasi modello del catalogo per ogni ruolo, con un badge che indica se gira bene sul tuo PC.",
   "changelog.v01023.title": "Collega il telefono con un clic",

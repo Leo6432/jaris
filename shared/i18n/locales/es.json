@@ -204,6 +204,8 @@
   "changelog.title": "Novedades",
   "changelog.version": "Versión {version}",
   "changelog.latest": "Nuevo",
+  "changelog.v01040.title": "Jaris te muestra dónde hace clic",
+  "changelog.v01040.pilot": "Cuando Jaris controla la pantalla, un puntero cian muestra dónde va a hacer clic. Antes de enviar, eliminar, pagar o escribir una contraseña, te pregunta en el widget. Toca el ratón o pulsa Escape dos veces: se detiene.",
   "changelog.v01030.title": "Elige tú mismo tus modelos",
   "changelog.v01030.models": "Opciones → Modelos: «Recomendado» deja que Jaris elija, «Personalizado» te permite tomar cualquier modelo del catálogo para cada función, con una insignia que indica si funciona bien en tu PC.",
   "changelog.v01023.title": "Conecta tu teléfono con un clic",

@@ -204,6 +204,8 @@
   "changelog.title": "Nyheder",
   "changelog.version": "Version {version}",
   "changelog.latest": "Ny",
+  "changelog.v01040.title": "Jaris viser dig, hvor den klikker",
+  "changelog.v01040.pilot": "Når Jaris styrer skærmen, viser en cyan musemarkør, hvor den vil klikke. Før den sender, sletter, betaler eller skriver en adgangskode, spørger den dig i widgetten. Rør musen eller tryk to gange på Escape: den stopper.",
   "changelog.v01030.title": "Vælg selv dine modeller",
   "changelog.v01030.models": "Indstillinger → Modeller: »Anbefalet« lader Jaris vælge, »Tilpasset« lader dig vælge en hvilken som helst model fra kataloget til hver rolle, med et mærke, der viser, om den kører godt på din pc.",
   "changelog.v01023.title": "Forbind din telefon med ét klik",

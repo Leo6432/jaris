@@ -204,6 +204,8 @@
   "changelog.title": "Uutta",
   "changelog.version": "Versio {version}",
   "changelog.latest": "Uusi",
+  "changelog.v01040.title": "Jaris näyttää, mihin se napsauttaa",
+  "changelog.v01040.pilot": "Kun Jaris ohjaa näyttöä, syaani osoitin näyttää, mihin se napsauttaa. Ennen lähettämistä, poistamista, maksamista tai salasanan kirjoittamista se kysyy sinulta widgetissä. Kosketa hiirtä tai paina kahdesti Esc: se pysähtyy.",
   "changelog.v01030.title": "Valitse mallit itse",
   "changelog.v01030.models": "Asetukset → Mallit: ”Suositeltu” antaa Jarisin valita, ”Mukautettu” antaa sinun valita jokaiseen rooliin minkä tahansa luettelon mallin, ja merkki kertoo, toimiiko se hyvin tietokoneellasi.",
   "changelog.v01023.title": "Yhdistä puhelin yhdellä napsautuksella",

@@ -204,6 +204,8 @@
   "changelog.title": "Novidades",
   "changelog.version": "Versão {version}",
   "changelog.latest": "Novo",
+  "changelog.v01040.title": "O Jaris mostra onde ele clica",
+  "changelog.v01040.pilot": "Quando o Jaris controla a tela, um ponteiro ciano mostra onde ele vai clicar. Antes de enviar, excluir, pagar ou digitar uma senha, ele pergunta a você no widget. Toque no mouse ou aperte Esc duas vezes: ele para.",
   "changelog.v01030.title": "Escolha você mesmo seus modelos",
   "changelog.v01030.models": "Opções → Modelos: “Recomendado” deixa o Jaris escolher, “Personalizado” permite que você escolha qualquer modelo do catálogo para cada função, com um selo que mostra se ele roda bem no seu PC.",
   "changelog.v01023.title": "Conecte seu celular com um clique",

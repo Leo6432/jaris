@@ -204,6 +204,8 @@
   "changelog.title": "Neuigkeiten",
   "changelog.version": "Version {version}",
   "changelog.latest": "Neu",
+  "changelog.v01040.title": "Jaris zeigt dir, wo es klickt",
+  "changelog.v01040.pilot": "Wenn Jaris den Bildschirm steuert, zeigt ein cyanfarbener Mauszeiger, wo es klicken wird. Vor dem Senden, Löschen, Bezahlen oder Eingeben eines Passworts fragt es dich im Widget. Berühre die Maus oder drücke zweimal Escape: Es hört auf.",
   "changelog.v01030.title": "Wähle deine Modelle selbst",
   "changelog.v01030.models": "Optionen → Modelle: „Empfohlen“ lässt Jaris wählen, „Benutzerdefiniert“ lässt dich für jede Rolle ein beliebiges Modell aus dem Katalog nehmen, mit einem Abzeichen, das zeigt, ob es gut auf deinem PC läuft.",
   "changelog.v01023.title": "Dein Handy mit einem Klick verbinden",

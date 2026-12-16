@@ -205,6 +205,8 @@
   "changelog.title": "Novosti",
   "changelog.version": "Verzija {version}",
   "changelog.latest": "Novo",
+  "changelog.v01040.title": "Jaris ti pokazuje gdje klikne",
+  "changelog.v01040.pilot": "Kad Jaris upravlja zaslonom, cijan pokazivač pokazuje gdje će kliknuti. Prije slanja, brisanja, plaćanja ili upisa lozinke pita te u widgetu. Dotakni miš ili dvaput pritisni Escape: zaustavlja se.",
   "changelog.v01030.title": "Sam odaberi svoje modele",
   "changelog.v01030.models": "Opcije → Modeli: „Preporučeno” prepušta izbor Jarisu, „Prilagođeno” ti omogućuje da za svaku ulogu odabereš bilo koji model iz kataloga, uz oznaku koja pokazuje radi li dobro na tvom računalu.",
   "changelog.v01023.title": "Poveži telefon jednim klikom",

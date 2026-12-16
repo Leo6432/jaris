@@ -214,6 +214,8 @@ export const fr = {
   "changelog.title": "Nouveautés",
   "changelog.version": "Version {version}",
   "changelog.latest": "Nouveau",
+  "changelog.v01040.title": "Jaris te montre où il clique",
+  "changelog.v01040.pilot": "Quand Jaris pilote l'écran, une flèche de souris cyan montre où il va cliquer. Avant d'envoyer, supprimer, payer ou écrire un mot de passe, il te demande dans le widget. Touche la souris ou appuie deux fois sur Échap : il s'arrête.",
   "changelog.v01030.title": "Choisis tes modèles toi-même",
   "changelog.v01030.models": "Options → Modèles : « Recommandé » laisse Jaris choisir, « Personnalisé » te laisse prendre n'importe quel modèle du catalogue pour chaque rôle, avec un badge qui dit s'il tourne bien sur ton PC.",
   "changelog.v01023.title": "Connecter ton téléphone en un clic",

@@ -204,6 +204,8 @@
   "changelog.title": "Uudised",
   "changelog.version": "Versioon {version}",
   "changelog.latest": "Uus",
+  "changelog.v01040.title": "Jaris näitab, kuhu ta klõpsab",
+  "changelog.v01040.pilot": "Kui Jaris juhib ekraani, näitab tsüaansinine kursor, kuhu ta klõpsab. Enne saatmist, kustutamist, maksmist või parooli sisestamist küsib ta sinult vidinas. Puuduta hiirt või vajuta kaks korda Escape: ta peatub.",
   "changelog.v01030.title": "Vali mudelid ise",
   "changelog.v01030.models": "Valikud → Mudelid: „Soovitatud” laseb Jarisel valida, „Kohandatud” laseb sul iga rolli jaoks valida kataloogist mis tahes mudeli, ja märk näitab, kas see töötab sinu arvutis hästi.",
   "changelog.v01023.title": "Ühenda telefon ühe klõpsuga",

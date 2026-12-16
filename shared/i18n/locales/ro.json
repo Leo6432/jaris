@@ -205,6 +205,8 @@
   "changelog.title": "Noutăți",
   "changelog.version": "Versiunea {version}",
   "changelog.latest": "Nou",
+  "changelog.v01040.title": "Jaris îți arată unde dă clic",
+  "changelog.v01040.pilot": "Când Jaris controlează ecranul, un cursor cyan arată unde va da clic. Înainte să trimită, să șteargă, să plătească sau să scrie o parolă, te întreabă în widget. Atinge mouse-ul sau apasă de două ori Escape: se oprește.",
   "changelog.v01030.title": "Alege-ți singur modelele",
   "changelog.v01030.models": "Opțiuni → Modele: „Recomandat” îl lasă pe Jaris să aleagă, „Personalizat” îți permite să alegi orice model din catalog pentru fiecare rol, cu o insignă care arată dacă rulează bine pe PC-ul tău.",
   "changelog.v01023.title": "Conectează telefonul cu un clic",

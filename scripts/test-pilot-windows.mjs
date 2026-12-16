@@ -45,7 +45,8 @@ test('main.ts : gestes enregistrés au démarrage ; la grande fenêtre se replie
   // Étape 263 : aussi le temps d'un geste emprunté en arrière-plan.
   assert.match(guard, /const guarded = pilotTasks > 0 \|\| pilotBorrowing/)
   assert.match(guard, /setContentProtection\(guarded\)/)
-  assert.match(guard, /setIgnoreMouseEvents\(guarded\)/)
+  // Étape 588 : cliquable le temps d'une question « Oui / Non » du pilotage, mais jamais pendant un geste emprunté.
+  assert.match(guard, /setIgnoreMouseEvents\(guarded && \(pilotBorrowing \|\| !pilotQuestionOpen\)\)/)
   assert.match(guard, /function setPilotBorrowGuard\(on: boolean\): void \{\s+pilotBorrowing = on\s+applyPilotWidgetGuard\(\)/)
   // À la fin, le widget redevient cliquable et visible aux captures (compteur, pour deux tâches qui se chevauchent).
   const back = main.slice(main.indexOf('function bringJarisBackAfterPilot'), main.indexOf('function bringJarisBackAfterPilot') + 200)
