@@ -1482,6 +1482,8 @@
   "dl.incomplete": "Lataus jäi kesken: {received} vastaanotettu, {total} ilmoitettu. Tarkista internetyhteytesi ja yritä sitten uudelleen.",
   "upd.githubHttp": "GitHub vastasi HTTP {status}.",
   "upd.storeFailed": "Microsoft Store ei pystynyt kertomaan, onko Jarisille päivitystä: {error}",
+  "upd.storePackage": "Windowsin näkemä paketti: {package} (alkuperä: {signature}).",
+  "upd.storeNoPackage": "Windows ei näe pakettia tälle tarkistukselle.",
   "upd.githubUnexpected": "Odottamaton vastaus GitHubilta: tunnistettavaa versiota ei ole.",
   "upd.none": "Päivityksiä ei ole saatavilla.",
   "upd.noInstaller": "Uusi versio ({version}) on olemassa, mutta sen GitHub-julkaisuun ei ole liitetty asennusohjelmaa.",

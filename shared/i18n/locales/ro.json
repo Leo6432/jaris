@@ -1503,6 +1503,8 @@
   "dl.incomplete": "Descărcare incompletă: {received} primiți din {total} anunțați. Verifică-ți conexiunea la internet, apoi încearcă din nou.",
   "upd.githubHttp": "GitHub a răspuns HTTP {status}.",
   "upd.storeFailed": "Microsoft Store nu a putut spune dacă există o actualizare pentru Jaris: {error}",
+  "upd.storePackage": "Pachet văzut de Windows: {package} (origine: {signature}).",
+  "upd.storeNoPackage": "Windows nu vede niciun pachet pentru această verificare.",
   "upd.githubUnexpected": "Răspuns GitHub neașteptat: nicio versiune recunoscută.",
   "upd.none": "Nicio actualizare disponibilă.",
   "upd.noInstaller": "Există o versiune nouă ({version}), dar nu are niciun program de instalare atașat la Release-ul ei de pe GitHub.",

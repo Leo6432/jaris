@@ -105,9 +105,25 @@ export const STORE_UPDATES_URL = 'ms-windows-store://downloadsandupdates'
  * le message n'apparaît que quand la mise à jour est vraiment téléchargeable. PowerShell lancé par Jaris hérite de
  * l'identité du paquet (application empaquetée « full trust »). Toute erreur est rendue en JSON, jamais un plantage.
  */
+/**
+ * Étape 595 (capture de Léo, version Store 0.105.0 : « Le Microsoft Store n'a pas pu dire s'il a une mise à jour pour
+ * Jaris : Exception de HRESULT : 0x803F6101 ») : d'après la table de Microsoft (« Error codes for Store operations »),
+ * 0x803F6101 = « The specified app could not be found » — le Store ne reconnaît pas l'application qui pose la question.
+ * Deux causes possibles, impossibles à départager d'ici : PowerShell n'hérite PAS de l'identité du paquet de Jaris
+ * (l'hypothèse de l'étape 512 serait fausse), ou cette installation ne vient pas du Store (.msix ouvert à la main).
+ * Le script dit donc ce que Windows voit : le nom de famille du paquet (`package`, absent sans identité) et l'origine
+ * de sa signature (`signature` : Store, Developer, System, Enterprise, None) — affichés avec l'erreur.
+ */
 export const STORE_UPDATE_SCRIPT = `
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+$package = $null
+$signature = $null
+try {
+  $current = [Windows.ApplicationModel.Package, Windows.ApplicationModel, ContentType = WindowsRuntime]::Current
+  $package = "$($current.Id.FamilyName)"
+  $signature = "$($current.SignatureKind)"
+} catch { }
 try {
   Add-Type -AssemblyName System.Runtime.WindowsRuntime
   $asTask = [System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {
@@ -121,23 +137,30 @@ try {
   $task = $asTask.MakeGenericMethod($listType).Invoke($null, @($operation))
   if (-not $task.Wait(60000)) { throw 'no answer from the Microsoft Store after 60 s' }
   $versions = @($task.Result | ForEach-Object { $v = $_.Package.Id.Version; "$($v.Major).$($v.Minor).$($v.Build)" })
-  [pscustomobject]@{ updates = $versions } | ConvertTo-Json -Compress
+  [pscustomobject]@{ updates = $versions; package = $package; signature = $signature } | ConvertTo-Json -Compress
 } catch {
   $e = $_.Exception
   while ($e.InnerException) { $e = $e.InnerException }
-  [pscustomobject]@{ error = $e.Message } | ConvertTo-Json -Compress
+  [pscustomobject]@{ error = $e.Message; package = $package; signature = $signature } | ConvertTo-Json -Compress
 }
 `
 
 type PowerShellRunner = (script: string, env?: NodeJS.ProcessEnv, idleMs?: number) => Promise<{ error: string | null; stdout: string }>
 
 /** Lit la réponse du script : `{"updates":[…]}` ou `{"error":"…"}` (dernière ligne JSON de la sortie). */
-export function parseStoreAnswer(stdout: string): { updates: string[] } | { error: string } | null {
+export function parseStoreAnswer(stdout: string): { updates: string[] } | { error: string; package?: string; signature?: string } | null {
   const line = stdout.trim().split(/\r?\n/).reverse().find((l) => l.trim().startsWith('{'))
   if (!line) return null
   try {
-    const data = JSON.parse(line) as { updates?: unknown; error?: unknown }
-    if (typeof data.error === 'string') return { error: data.error }
+    const data = JSON.parse(line) as { updates?: unknown; error?: unknown; package?: unknown; signature?: unknown }
+    if (typeof data.error === 'string') {
+      // Étape 595 : ce que Windows voit du paquet (absent quand PowerShell n'a pas l'identité de Jaris).
+      return {
+        error: data.error,
+        ...(typeof data.package === 'string' && data.package ? { package: data.package } : {}),
+        ...(typeof data.signature === 'string' && data.signature ? { signature: data.signature } : {})
+      }
+    }
     if (data.updates === undefined || data.updates === null) return { updates: [] }
     // Étape 520 (audit) : PowerShell 5.1 emballe parfois un tableau en {"value":[…],"Count":n} (ConvertTo-Json).
     const wrapped = data.updates as { value?: unknown }
@@ -156,7 +179,12 @@ export async function checkStoreUpdate(run: PowerShellRunner = runPowerShellScri
   const { error, stdout } = await run(STORE_UPDATE_SCRIPT, undefined, 90_000)
   const answer = parseStoreAnswer(stdout)
   if (error || !answer) return { status: null, error: t('upd.storeFailed', { error: error ?? (stdout.trim() || '?') }) }
-  if ('error' in answer) return { status: null, error: t('upd.storeFailed', { error: answer.error }) }
+  if ('error' in answer) {
+    const seen = answer.package
+      ? t('upd.storePackage', { package: answer.package, signature: answer.signature ?? '?' })
+      : t('upd.storeNoPackage')
+    return { status: null, error: `${t('upd.storeFailed', { error: answer.error })} ${seen}` }
+  }
   let latest = currentParts
   for (const version of answer.updates) {
     const parts = parseSemver(version)

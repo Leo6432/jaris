@@ -239,6 +239,13 @@ test('étape 512 : version Store — Release sur GitHub mais rien dans le Store 
     const failed = await checkForUpdate()
     assert.equal(failed.status, null)
     assert.match(failed.error, /Microsoft Store.*Le service du Store est indisponible\./)
+    assert.match(failed.error, /Windows ne voit aucun paquet/, 'étape 595 : sans identité de paquet, l’écran le dit')
+    // Étape 595 (capture de Léo : 0x803F6101 = « application introuvable ») : ce que Windows voit du paquet est affiché
+    // avec l'erreur — de quoi savoir si PowerShell a l'identité de Jaris et si l'installation vient du Store.
+    storeRun = async () => ({ error: null, stdout: '{"error":"Exception de HRESULT : 0x803F6101","package":"Leo.Jaris_abc123","signature":"Store"}' })
+    const notFound = (await checkForUpdate()).error
+    assert.match(notFound, /0x803F6101/)
+    assert.match(notFound, /Paquet vu par Windows : Leo\.Jaris_abc123 \(origine : Store\)\./)
     storeRun = async () => ({ error: 'PowerShell ne répond plus depuis 90 s.', stdout: '' })
     assert.match((await checkForUpdate()).error, /PowerShell ne répond plus/)
   } finally {
@@ -251,6 +258,12 @@ test('étape 512 : la réponse du Store est lue sans jamais planter', () => {
   assert.deepEqual(parseStoreAnswer('{"updates":[]}'), { updates: [] })
   assert.deepEqual(parseStoreAnswer('{"updates":null}'), { updates: [] })
   assert.deepEqual(parseStoreAnswer('{"error":"x"}'), { error: 'x' })
+  // Étape 595 : le script dit aussi le paquet vu par Windows (`null` sans identité : rien d'ajouté).
+  assert.deepEqual(parseStoreAnswer('{"error":"x","package":null,"signature":null}'), { error: 'x' })
+  assert.deepEqual(parseStoreAnswer('{"error":"x","package":"Fam_1","signature":"Developer"}'), { error: 'x', package: 'Fam_1', signature: 'Developer' })
+  assert.deepEqual(parseStoreAnswer('{"updates":[],"package":"Fam_1","signature":"Store"}'), { updates: [] })
+  assert.match(STORE_UPDATE_SCRIPT, /\[Windows\.ApplicationModel\.Package, Windows\.ApplicationModel, ContentType = WindowsRuntime\]::Current/)
+  assert.match(STORE_UPDATE_SCRIPT, /SignatureKind/)
   assert.equal(parseStoreAnswer(''), null)
   assert.equal(parseStoreAnswer('{pas du json'), null)
   // Étape 520 (audit) : PowerShell 5.1 emballe parfois le tableau ; la sortie est en UTF-8 (message d'erreur accentué).
@@ -264,6 +277,9 @@ test('étape 512 : sur Windows, le script du Store est du PowerShell valide et r
   const answer = parseStoreAnswer(out)
   assert.ok(answer, `réponse illisible : ${out}`)
   // Hors du paquet (la CI), le Store répond en général par une erreur — rendue en JSON, jamais un plantage du script.
+  // Étape 595 : écrite dans le journal de la CI — c'est l'erreur d'un PowerShell SANS identité de paquet, à comparer à
+  // celle que Léo voit dans la version Store (0x803F6101).
+  console.log(`[étape 595] réponse du Store hors paquet : ${JSON.stringify(answer)}`)
   if ('error' in answer) assert.ok(answer.error.length > 0)
   else assert.ok(Array.isArray(answer.updates))
 })

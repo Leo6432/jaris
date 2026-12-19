@@ -1503,6 +1503,8 @@
   "dl.incomplete": "Neúplné stiahnutie: prijaté {received} z ohlásených {total}. Skontroluj pripojenie na internet a skús to znova.",
   "upd.githubHttp": "GitHub odpovedal HTTP {status}.",
   "upd.storeFailed": "Microsoft Store nedokázal zistiť, či má pre Jaris aktualizáciu: {error}",
+  "upd.storePackage": "Balík, ktorý vidí Windows: {package} (pôvod: {signature}).",
+  "upd.storeNoPackage": "Windows pre túto kontrolu nevidí žiadny balík.",
   "upd.githubUnexpected": "Neočakávaná odpoveď GitHubu: nebola rozpoznaná žiadna verzia.",
   "upd.none": "Žiadna aktualizácia nie je k dispozícii.",
   "upd.noInstaller": "Existuje nová verzia ({version}), ale k jej vydaniu na GitHube nie je priložený žiadny inštalátor.",

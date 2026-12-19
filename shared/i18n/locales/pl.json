@@ -1524,6 +1524,8 @@
   "dl.incomplete": "Niepełne pobieranie: odebrano {received} z zapowiedzianych {total}. Sprawdź połączenie z internetem i spróbuj ponownie.",
   "upd.githubHttp": "GitHub odpowiedział HTTP {status}.",
   "upd.storeFailed": "Microsoft Store nie mógł ustalić, czy jest aktualizacja Jarisa: {error}",
+  "upd.storePackage": "Pakiet widziany przez Windows: {package} (pochodzenie: {signature}).",
+  "upd.storeNoPackage": "Windows nie widzi żadnego pakietu dla tego sprawdzenia.",
   "upd.githubUnexpected": "Nieoczekiwana odpowiedź GitHuba: nie rozpoznano żadnej wersji.",
   "upd.none": "Brak dostępnych aktualizacji.",
   "upd.noInstaller": "Istnieje nowa wersja ({version}), ale do jej wydania na GitHubie nie dołączono instalatora.",

@@ -1503,6 +1503,8 @@
   "dl.incomplete": "Nepotpuno preuzimanje: primljeno {received} od najavljenih {total}. Provjeri internetsku vezu, zatim pokušaj ponovno.",
   "upd.githubHttp": "GitHub je odgovorio HTTP {status}.",
   "upd.storeFailed": "Microsoft Store nije mogao reći ima li ažuriranje za Jaris: {error}",
+  "upd.storePackage": "Paket koji vidi Windows: {package} (podrijetlo: {signature}).",
+  "upd.storeNoPackage": "Windows ne vidi nijedan paket za ovu provjeru.",
   "upd.githubUnexpected": "Neočekivan odgovor GitHuba: nije prepoznata nijedna verzija.",
   "upd.none": "Nema dostupnih ažuriranja.",
   "upd.noInstaller": "Postoji nova verzija ({version}), ali uz njezino izdanje na GitHubu nije priložen instalacijski program.",

@@ -1524,6 +1524,8 @@
   "dl.incomplete": "Неполная загрузка: получено {received} из заявленных {total}. Проверь подключение к интернету и попробуй снова.",
   "upd.githubHttp": "GitHub ответил HTTP {status}.",
   "upd.storeFailed": "Microsoft Store не смог сообщить, есть ли обновление для Jaris: {error}",
+  "upd.storePackage": "Пакет, который видит Windows: {package} (источник: {signature}).",
+  "upd.storeNoPackage": "Windows не видит пакета для этой проверки.",
   "upd.githubUnexpected": "Неожиданный ответ GitHub: ни одна версия не распознана.",
   "upd.none": "Обновлений нет.",
   "upd.noInstaller": "Есть новая версия ({version}), но к её выпуску на GitHub не приложен установщик.",

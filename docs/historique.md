@@ -15038,3 +15038,26 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
   - Tests : test-update-watch.mjs (raté retenté à la passe suivante, prévenu une fois, pas de boucle) ;
     test-ollama-update-progress.mjs (+3 : ménage au lancement, secours sur l'ancienne, version en attente jamais
     effacée ; 2 échecs avant de prévenir ; mordent sans le secours ni le ménage). **Pas vérifié sur un vrai Windows.**
+
+- **Étape 595 (v0.106.2), version Store : « 0x803F6101 » à la recherche d'une mise à jour — diagnostic, pas encore de
+  correctif (capture de Léo, Options → Général, version Store 0.105.0 : « Vérification impossible : Le Microsoft Store
+  n'a pas pu dire s'il a une mise à jour pour Jaris : Exception de HRESULT : 0x803F6101 »)**. Première observation
+  réelle de la vérification par le Store (étape 512, jamais essayée en vrai) : elle ÉCHOUE. C'est donc bien pour ça que
+  Léo n'était jamais prévenu sur le Store (en plus des causes de l'étape 593).
+  - Source primaire (learn.microsoft.com, « Error codes for Store operations », table « In-app purchase error
+    codes ») : 0x803F6101 = « The specified app could not be found. The app may no longer be available in the Store, or
+    you might have provided the wrong Store ID for the app. » La page de `GetAppAndOptionalStorePackageUpdatesAsync`
+    ne dit pas quels processus peuvent l'appeler ; elle limite les vérifications à 1 par 30 min et 10 par 24 h (notre
+    passe de 4 h reste dessous) et annonce un délai de quelques heures après la certification.
+  - Deux hypothèses, NON départagées (Léo ne sait plus s'il a installé depuis le Store ou en ouvrant le .msix) :
+    (a) le PowerShell lancé par Jaris n'a pas l'identité du paquet (l'affirmation de l'étape 512 serait fausse) ;
+    (b) l'installation ne vient pas du Store (.msix ouvert à la main : le Store ne la connaît pas).
+  - Règle « construire l'outil qui rend la cause observable » : le script (`STORE_UPDATE_SCRIPT`) lit
+    `Windows.ApplicationModel.Package.Current` et rend `package` (nom de famille, absent sans identité) et `signature`
+    (`SignatureKind` : Store, Developer…) ; l'erreur affichée se termine par « Paquet vu par Windows : X (origine :
+    Store). » ou « Windows ne voit aucun paquet pour cette vérification. » (2 textes, 24 langues). La CI Windows écrit
+    dans son journal la réponse du script HORS paquet (« [étape 595] … ») : à comparer au code de Léo.
+  - **Suite** : lire la nouvelle phrase chez Léo (capture), puis seulement corriger. Aucun paquet → il faut interroger
+    le Store depuis le processus de Jaris lui-même (pas PowerShell). Paquet + « Developer » → installation manuelle,
+    rien à corriger pour les vrais utilisateurs du Store. Paquet + « Store » → chercher ailleurs (identité du Store).
+  - Tests : test-app-updater.mjs (phrase avec et sans paquet, réponse lue, script). Non vérifié sur un vrai Windows.

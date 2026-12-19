@@ -1482,6 +1482,8 @@
   "dl.incomplete": "Ελλιπής λήψη: ελήφθησαν {received} από τα {total} που ανακοινώθηκαν. Έλεγξε τη σύνδεσή σου στο διαδίκτυο και δοκίμασε ξανά.",
   "upd.githubHttp": "Το GitHub απάντησε HTTP {status}.",
   "upd.storeFailed": "Το Microsoft Store δεν μπόρεσε να πει αν υπάρχει ενημέρωση για το Jaris: {error}",
+  "upd.storePackage": "Πακέτο που βλέπουν τα Windows: {package} (προέλευση: {signature}).",
+  "upd.storeNoPackage": "Τα Windows δεν βλέπουν κανένα πακέτο για αυτόν τον έλεγχο.",
   "upd.githubUnexpected": "Απρόσμενη απάντηση του GitHub: δεν αναγνωρίστηκε καμία έκδοση.",
   "upd.none": "Καμία διαθέσιμη ενημέρωση.",
   "upd.noInstaller": "Υπάρχει νέα έκδοση ({version}), αλλά δεν έχει επισυναφθεί πρόγραμμα εγκατάστασης στη δημοσίευσή της στο GitHub.",
