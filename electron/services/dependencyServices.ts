@@ -14,7 +14,9 @@ import {
   installedEngine,
   latestEngineVersion,
   noteFailedEngineUpdate,
+  olderEngineVersion,
   readyEngineUpdate,
+  removeOlderEngineVersions,
   removeOtherEngineVersions,
   setCurrentEngine,
   spawnEngine,
@@ -136,6 +138,12 @@ let embedded: InstalledEngine | null = null
  * le disque, version qui ne démarre pas) — l'écran reprend alors son bandeau et son bouton « Mettre à jour ».
  */
 let autoFailed = false
+/**
+ * Étape 594 (Léo : « il réessaie automatiquement après ou pas ? ») : un téléchargement raté (Internet coupé) est
+ * retenté à la vérification suivante ; on ne prévient qu'au DEUXIÈME échec de suite, pas pour une simple coupure.
+ */
+export const AUTO_UPDATE_FAILURES_BEFORE_WARNING = 2
+let autoFailures = 0
 
 /** Compare la version en service à la dernière publiée, et le diffuse (bouton « Mettre à jour » d'Options). */
 async function checkOllamaFreshness(): Promise<void> {
@@ -188,10 +196,13 @@ async function prepareOllamaUpdateInner(): Promise<{ ready: string } | { error: 
     const waiting = await readyEngineUpdate(root, current.version)
     if (waiting && !isVersionOlder(waiting.version, latest)) return { ready: waiting.version }
     const fresh = await installEngineVersion(await engineRelease(latest), () => {}, { root })
+    autoFailures = 0
+    autoFailed = false
     await checkOllamaFreshness()
     return { ready: fresh.version }
   } catch (err) {
-    autoFailed = true
+    autoFailures += 1
+    if (autoFailures >= AUTO_UPDATE_FAILURES_BEFORE_WARNING) autoFailed = true
     await checkOllamaFreshness()
     return { error: err instanceof Error ? err.message : String(err) }
   }
@@ -497,6 +508,27 @@ async function ensureOllamaRunningOnce(log: LogFn): Promise<void> {
     log(t('dep.ollamaAutoStart'))
     const outcome = await startEmbedded(found, log)
     log(outcome.up ? t('dep.ollamaStarted') : startFailedMessage(outcome))
+    // Étape 594 : PC éteint au milieu d'une bascule — l'ancienne version est peut-être restée sur le disque.
+    const root = await engineRoot().catch(() => null)
+    if (root && outcome.up) {
+      // La version en service a démarré pour de bon : les plus anciennes ne servent plus (une plus récente, déjà
+      // téléchargée pour le prochain lancement, est gardée).
+      await removeOlderEngineVersions(root, found.version)
+    } else if (root) {
+      // Elle ne démarre pas, et la version d'avant est encore là : Jaris repart dessus plutôt que rester sans Ollama.
+      const previous = await olderEngineVersion(root, found.version).catch(() => null)
+      if (previous) {
+        await stopEmbeddedProcess()
+        await setCurrentEngine(root, previous.version).catch(() => {})
+        const again = await startEmbedded(previous, log)
+        log(again.up ? t('dep.ollamaStarted') : startFailedMessage(again))
+        if (again.up) {
+          autoFailed = true
+          await noteFailedEngineUpdate(root, found.version)
+          await rm(found.dir, { recursive: true, force: true }).catch(() => {})
+        }
+      }
+    }
     void checkOllamaFreshness()
     return
   }

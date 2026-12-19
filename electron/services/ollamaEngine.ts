@@ -317,6 +317,32 @@ export async function readyEngineUpdate(root: string, currentVersion: string): P
 }
 
 /**
+ * Étape 594 (Léo : « et s'il éteint son PC avant qu'il désinstalle ? ») : le PC peut s'éteindre entre « la nouvelle
+ * version est notée » et « l'ancienne est effacée ». L'ancienne reste alors sur le disque : elle sert de secours si la
+ * nouvelle ne démarre pas (`olderEngineVersion`), et elle est effacée dès que la nouvelle a démarré pour de bon
+ * (`removeOlderEngineVersions` — qui garde une version plus récente déjà téléchargée, en attente du prochain lancement).
+ */
+export async function olderEngineVersion(root: string, currentVersion: string): Promise<InstalledEngine | null> {
+  const versions = join(root, 'versions')
+  let best: string | null = null
+  for (const entry of await readdir(versions).catch(() => [] as string[])) {
+    if (!isValidEngineVersion(entry) || !isEngineVersionOlder(entry, currentVersion)) continue
+    if (!existsSync(join(versions, entry, 'ollama.exe'))) continue
+    if (!best || isEngineVersionOlder(best, entry)) best = entry
+  }
+  return best ? { version: best, dir: join(versions, best), exe: join(versions, best, 'ollama.exe') } : null
+}
+
+export async function removeOlderEngineVersions(root: string, keep: string): Promise<void> {
+  const versions = join(root, 'versions')
+  for (const entry of await readdir(versions).catch(() => [] as string[])) {
+    if (entry === keep) continue
+    const waiting = isValidEngineVersion(entry) && isEngineVersionOlder(keep, entry) && existsSync(join(versions, entry, 'ollama.exe'))
+    if (!waiting) await rm(join(versions, entry), { recursive: true, force: true }).catch(() => {})
+  }
+}
+
+/**
  * Une version qui n'a pas démarré ici (antivirus, processeur…) : notée pour ne pas la retélécharger (1,6 Go) à chaque
  * vérification. Une version plus récente sera essayée normalement.
  */

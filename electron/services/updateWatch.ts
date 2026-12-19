@@ -54,8 +54,10 @@ export function createUpdateWatch(deps: UpdateWatchDeps): UpdateWatch {
   // Une notification par version annoncée et par lancement : jamais la même deux fois, mais une plus récente repasse.
   const announced: Record<UpdateKind, string | null> = { app: null, ollama: null }
   let running = false
-  // Un téléchargement automatique par version et par lancement (1,6 Go : jamais en boucle).
-  let prepared: string | null = null
+  // Étape 594 : un essai de téléchargement par PASSE de vérification (au lancement, puis toutes les quelques heures) —
+  // un raté (Internet coupé) est donc retenté à la passe suivante, sans jamais boucler : l'état rediffusé après un
+  // échec ne relance rien.
+  let prepareAllowed = true
 
   function announce(kind: UpdateKind, current: string | null | undefined, latest: string | null | undefined, outdated: boolean): void {
     if (!outdated || !latest) return
@@ -77,19 +79,22 @@ export function createUpdateWatch(deps: UpdateWatchDeps): UpdateWatch {
     },
     ollamaStatus(status) {
       if (!status || !status.outdated || !status.latest) return
-      // L'Ollama de Jaris se met à jour tout seul : rien à annoncer tant que ça marche.
-      if (status.embedded && !status.autoFailed) {
-        if (status.ready || prepared === status.latest) return
-        prepared = status.latest
-        void deps
-          .prepareOllama()
-          .then((result) => {
-            if (result && 'error' in result) deps.onError?.('ollama', result.error)
-          })
-          .catch((err) => deps.onError?.('ollama', err instanceof Error ? err.message : String(err)))
+      // L'Ollama de Windows n'est jamais mis à jour tout seul : on prévient, comme avant.
+      if (!status.embedded) {
+        announce('ollama', status.current, status.latest, status.outdated)
         return
       }
-      announce('ollama', status.current, status.latest, status.outdated)
+      // L'Ollama de Jaris se met à jour tout seul : rien à annoncer tant que ça marche. `autoFailed` (plusieurs échecs
+      // de suite, ou une version qui ne démarre pas) : on prévient — et on continue d'essayer aux passes suivantes.
+      if (status.autoFailed) announce('ollama', status.current, status.latest, status.outdated)
+      if (status.ready || !prepareAllowed) return
+      prepareAllowed = false
+      void deps
+        .prepareOllama()
+        .then((result) => {
+          if (result && 'error' in result) deps.onError?.('ollama', result.error)
+        })
+        .catch((err) => deps.onError?.('ollama', err instanceof Error ? err.message : String(err)))
     },
     async recheck() {
       if (running) return
@@ -105,6 +110,7 @@ export function createUpdateWatch(deps: UpdateWatchDeps): UpdateWatch {
           deps.onError?.('app', err instanceof Error ? err.message : String(err))
         }
         try {
+          prepareAllowed = true
           await deps.checkOllama()
         } catch (err) {
           deps.onError?.('ollama', err instanceof Error ? err.message : String(err))

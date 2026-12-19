@@ -476,10 +476,52 @@ test('étape 593 : le bouton « Mettre à jour » se sert de la version déjà t
   const failed = await bad.services.prepareOllamaUpdate()
   assert.match(failed.error, /0\.40\.5/)
   assert.equal(bad.machine.running, '0.40.4')
+  // Étape 594 : un premier raté (Internet coupé) ne dérange personne ; au deuxième de suite, l'écran prévient.
+  assert.equal(bad.services.getOllamaVersionStatus().autoFailed, false)
+  assert.match((await bad.services.prepareOllamaUpdate()).error, /0\.40\.5/, 'retenté à la vérification suivante')
   assert.equal(bad.services.getOllamaVersionStatus().autoFailed, true)
   // Jaris qui utilise l'Ollama de Windows : rien d'automatique (il ne le met pas à jour tout seul).
   const windows = setupMachine({ latest: '0.40.5', windowsOllama: true })
   assert.equal(await windows.services.prepareOllamaUpdate(), null)
   bad.machine.cleanup()
   windows.machine.cleanup()
+})
+
+// Étape 594 (Léo : « et s'il éteint son PC avant qu'il désinstalle ? ») : PC éteint au milieu d'une bascule — la nouvelle
+// version est notée dans current.json, l'ancienne est encore sur le disque.
+test('étape 594 : PC éteint avant l’effacement de l’ancienne version — effacée au lancement suivant, une fois la nouvelle démarrée', async () => {
+  const { machine, services } = setupMachine({ installed: '0.40.5', latest: '0.40.5' })
+  mkdirSync(join(machine.engineDir, 'versions', '0.40.4'), { recursive: true })
+  writeFileSync(join(machine.engineDir, 'versions', '0.40.4', 'ollama.exe'), 'ollama 0.40.4')
+  mkdirSync(join(machine.engineDir, 'versions', '0.40.6.partial'), { recursive: true })
+  machine.running = null
+  await services.ensureOllamaRunning(() => {})
+  assert.equal(machine.running, '0.40.5')
+  assert.deepEqual(machine.versions(), ['0.40.5'], 'l’ancienne version et le reste d’un téléchargement coupé sont effacés')
+  machine.cleanup()
+})
+
+test('étape 594 : PC éteint pendant la bascule vers une version qui ne démarre pas — Jaris repart sur l’ancienne, encore là', async () => {
+  const { machine, services } = setupMachine({ installed: '0.40.5', latest: '0.40.5', broken: ['0.40.5'] })
+  mkdirSync(join(machine.engineDir, 'versions', '0.40.4'), { recursive: true })
+  writeFileSync(join(machine.engineDir, 'versions', '0.40.4', 'ollama.exe'), 'ollama 0.40.4')
+  machine.running = null
+  await services.ensureOllamaRunning(() => {})
+  assert.equal(machine.running, '0.40.4', 'jamais sans Ollama tant qu’une version qui marche est sur le disque')
+  assert.equal(machine.current(), '0.40.4')
+  assert.deepEqual(machine.versions(), ['0.40.4'])
+  assert.equal(await services.prepareOllamaUpdate(), null, 'la version fautive n’est pas retéléchargée')
+  machine.cleanup()
+})
+
+test('étape 594 : une version téléchargée pour le prochain lancement n’est pas effacée par le ménage', async () => {
+  const { machine, services } = setupMachine({ installed: '0.40.4', latest: '0.40.5' })
+  await services.ensureOllamaRunning(() => {})
+  await services.prepareOllamaUpdate()
+  // Relance du serveur en cours de session (« Retester la configuration » après un arrêt d'Ollama).
+  machine.running = null
+  await services.ensureOllamaRunning(() => {})
+  assert.deepEqual(machine.versions(), ['0.40.4', '0.40.5'])
+  assert.equal(machine.running, '0.40.4')
+  machine.cleanup()
 })

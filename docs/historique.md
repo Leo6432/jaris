@@ -15019,3 +15019,22 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
     sans la note d'échec) ; test-window-chrome-ui.mjs (bandeaux suivis après le montage, pas de bandeau pour l'Ollama
     de Jaris sauf échec, ligne des versions sur une ligne à 760 et 1280 px). **Pas vérifié sur un vrai Windows** :
     ni la notification, ni la bascule réelle d'Ollama, ni la réponse du Store.
+
+- **Étape 594 (v0.106.1), mise à jour automatique d'Ollama : nouvel essai, et PC éteint au milieu (Léo : « il réessaie
+  automatiquement après ou pas ? » — « ok » à ma proposition ; « il garde l'ancienne version, et désinstalle quand il
+  est sûr ? », « et s'il éteint son PC avant qu'il désinstalle ? »)**.
+  - **Nouvel essai** : un téléchargement raté n'était retenté qu'au lancement suivant de Jaris, et la notification
+    partait dès le premier raté. Maintenant : un essai par PASSE de vérification (lancement, puis toutes les 4 h ;
+    `prepareAllowed` dans updateWatch.ts — l'état rediffusé après un échec ne relance rien, pas de boucle), et l'écran
+    ne prévient qu'au 2e échec de suite (`AUTO_UPDATE_FAILURES_BEFORE_WARNING`, dependencyServices.ts). Une version qui
+    ne DÉMARRE pas reste notée et n'est jamais retéléchargée.
+  - **PC éteint au milieu d'une bascule** (trou trouvé en répondant à Léo ; il existait déjà pour le bouton manuel
+    depuis l'étape 346) : `current.json` disait la nouvelle version, l'ancienne restait sur le disque. Deux défauts :
+    (1) si la nouvelle ne démarrait pas, Jaris restait sans Ollama alors que l'ancienne était là ; (2) si elle
+    démarrait, l'ancienne (2,4 Go) n'était jamais effacée. Maintenant, au démarrage (`ensureOllamaRunningOnce`) :
+    version en service démarrée → `removeOlderEngineVersions` (garde une version plus récente déjà téléchargée, efface
+    les restes `.partial`) ; elle ne démarre pas → `olderEngineVersion` : Jaris repart sur la plus récente des
+    anciennes, la fautive est effacée et notée (seulement si l'ancienne a bien démarré).
+  - Tests : test-update-watch.mjs (raté retenté à la passe suivante, prévenu une fois, pas de boucle) ;
+    test-ollama-update-progress.mjs (+3 : ménage au lancement, secours sur l'ancienne, version en attente jamais
+    effacée ; 2 échecs avant de prévenir ; mordent sans le secours ni le ménage). **Pas vérifié sur un vrai Windows.**

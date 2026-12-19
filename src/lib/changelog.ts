@@ -42,7 +42,7 @@ import release01030 from '@/assets/changelog/0.103.0.webp'
 import release01040 from '@/assets/changelog/0.104.0.webp'
 import release01041 from '@/assets/changelog/0.104.1.webp'
 import release01052 from '@/assets/changelog/0.105.2.webp'
-import release01060 from '@/assets/changelog/0.106.0.webp'
+import release01061 from '@/assets/changelog/0.106.1.webp'
 
 /**
  * Étape 546 (Léo : « en bas à gauche, ajoute un changelog avec toutes les mises à jour, avec une image, pour présenter, et
@@ -63,10 +63,11 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  // Étape 594 : la 0.106.1 (nouvel essai toutes les 4 h, PC éteint au milieu) garde l'entrée de la 0.106.0.
   {
-    version: '0.106.0',
+    version: '0.106.1',
     date: '2026-12-19',
-    image: release01060,
+    image: release01061,
     title: 'changelog.v01060.title',
     items: ['changelog.v01060.ollama', 'changelog.v01060.notify', 'changelog.v01060.versions']
   },

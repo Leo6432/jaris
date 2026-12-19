@@ -73,41 +73,55 @@ test('grande fenêtre devant : le bandeau suffit ; fenêtre refermée sans mise 
   assert.deepEqual(state.notes, ['app 0.105.2 -> 0.106.0'])
 })
 
-test('l’Ollama de Jaris se met à jour tout seul : téléchargé une fois par version, personne n’est dérangé', async () => {
+test('l’Ollama de Jaris se met à jour tout seul : un téléchargement par passe, personne n’est dérangé', async () => {
   const { state, watch } = setup()
   watch.ollamaStatus(null)
   watch.ollamaStatus({ current: '0.40.21', latest: null, outdated: false, embedded: true })
   watch.ollamaStatus({ current: '0.40.21', latest: '0.40.21', outdated: false, embedded: true })
   assert.equal(state.prepares, 0, 'à jour : rien à télécharger')
-  state.ollama = { current: '0.40.21', latest: '0.40.24', outdated: true, embedded: true }
+  const late = { current: '0.40.21', latest: '0.40.24', outdated: true, embedded: true }
+  watch.ollamaStatus(late)
+  watch.ollamaStatus(late)
+  watch.ollamaStatus(late)
+  assert.equal(state.prepares, 1, 'l’état rediffusé ne relance pas le téléchargement de 1,6 Go')
+  // Téléchargée : elle attend le prochain lancement de Jaris — rien à annoncer, rien à refaire aux passes suivantes.
+  state.ollama = { ...late, ready: '0.40.24' }
   await watch.recheck()
   await watch.recheck()
-  assert.equal(state.prepares, 1, 'un seul téléchargement de 1,6 Go par version')
-  // Téléchargée : elle attend le prochain lancement de Jaris — toujours rien à annoncer.
-  watch.ollamaStatus({ current: '0.40.21', latest: '0.40.24', outdated: true, embedded: true, ready: '0.40.24' })
-  assert.deepEqual(state.notes, [])
-  // Une version plus récente sort : nouveau téléchargement.
-  watch.ollamaStatus({ current: '0.40.21', latest: '0.40.25', outdated: true, embedded: true })
-  assert.equal(state.prepares, 2)
+  assert.equal(state.prepares, 1)
   assert.deepEqual(state.notes, [])
 })
 
-test('Ollama : prévenu seulement si la mise à jour automatique échoue, ou pour l’Ollama de Windows', async () => {
+test('étape 594 : un téléchargement raté est retenté à la passe suivante ; prévenu seulement quand le service le dit', async () => {
   const { state, watch } = setup()
-  state.prepare = { error: 'Pas assez de place sur le disque C:.' }
-  watch.ollamaStatus({ current: '0.40.21', latest: '0.40.24', outdated: true, embedded: true })
+  const late = { current: '0.40.21', latest: '0.40.24', outdated: true, embedded: true }
+  state.prepare = { error: 'connexion coupée' }
+  watch.ollamaStatus(late)
   await new Promise((resolve) => setImmediate(resolve))
-  assert.deepEqual(state.errors, ['ollama: Pas assez de place sur le disque C:.'], 'la vraie raison est gardée')
-  // Le service rediffuse alors l'état avec « autoFailed » : la notification passe, sans nouveau téléchargement.
-  watch.ollamaStatus({ current: '0.40.21', latest: '0.40.24', outdated: true, embedded: true, autoFailed: true })
-  watch.ollamaStatus({ current: '0.40.21', latest: '0.40.24', outdated: true, embedded: true, autoFailed: true })
-  assert.deepEqual(state.notes, ['ollama 0.40.21 -> 0.40.24'])
+  watch.ollamaStatus(late) // le service rediffuse l'état après l'échec : pas de boucle
   assert.equal(state.prepares, 1)
+  assert.deepEqual(state.errors, ['ollama: connexion coupée'], 'la vraie raison est gardée')
+  assert.deepEqual(state.notes, [], 'une simple coupure ne dérange personne')
+  // Passe suivante (4 h plus tard) : nouvel essai. Deuxième échec : le service marque « autoFailed », on prévient.
+  state.ollama = late
+  await watch.recheck()
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.equal(state.prepares, 2)
+  watch.ollamaStatus({ ...late, autoFailed: true })
+  watch.ollamaStatus({ ...late, autoFailed: true })
+  assert.deepEqual(state.notes, ['ollama 0.40.21 -> 0.40.24'], 'prévenu une seule fois')
+  // … et il continue d'essayer : la passe d'après réussit.
+  state.prepare = { ready: '0.40.24' }
+  state.ollama = { ...late, autoFailed: true }
+  await watch.recheck()
+  assert.equal(state.prepares, 3)
+})
 
-  const windows = setup()
-  windows.watch.ollamaStatus({ current: '0.40.21', latest: '0.40.24', outdated: true, embedded: false })
-  assert.equal(windows.state.prepares, 0, 'Jaris ne met pas à jour tout seul l’Ollama de Windows')
-  assert.deepEqual(windows.state.notes, ['ollama 0.40.21 -> 0.40.24'])
+test('Ollama de Windows : jamais mis à jour tout seul, on prévient comme avant', async () => {
+  const { state, watch } = setup()
+  watch.ollamaStatus({ current: '0.40.21', latest: '0.40.24', outdated: true, embedded: false })
+  assert.equal(state.prepares, 0)
+  assert.deepEqual(state.notes, ['ollama 0.40.21 -> 0.40.24'])
 })
 
 test('vérification impossible : personne n’est dérangé, la vraie raison est gardée, la suivante repart', async () => {
