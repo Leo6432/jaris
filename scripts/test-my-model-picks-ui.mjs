@@ -158,7 +158,7 @@ test('les nombres suivent la langue : « 17.7 » et « 7.8 GB » en anglais, « 
       // de la source suivent aussi la langue.
       const notes = await page.$$eval('.capacity-scan__tier-intelligence', (tds) => tds.map((td) => td.textContent?.trim()))
       assert.deepEqual(JSON.parse(JSON.stringify(notes)), ['Score 6', 'Score 13', 'Score 18', 'Score 9.5', 'Score 14'])
-      assert.equal(spaces(await page.textContent('.scores-source')), 'Scores: Artificial Analysis Intelligence Index v5.0.2, taken on December 19, 2026 — artificialanalysis.ai')
+      assert.equal(spaces(await page.textContent('.scores-source')), 'Scores: Artificial Analysis Intelligence Index v5.0.2, taken on December 9, 2026 — artificialanalysis.ai')
     },
     760,
     undefined,

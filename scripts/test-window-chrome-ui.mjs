@@ -445,7 +445,7 @@ test('Classement : un bouton direct de la barre (plus de « … » ni de Duel) ;
     assert.deepEqual([box.width, box.height], [video.width, video.height], 'même taille que les autres modes')
     await ranking.click()
     await page.waitForSelector('.options-page--models .options-menu__model-overview')
-    assert.equal(await page.locator('.options-page--models tbody tr').count(), 1, 'le tableau de tous les modèles')
+    assert.equal(await page.locator('.options-page--models tbody tr:not(.options-menu__model-row--future)').count(), 1, 'le tableau de tous les modèles')
     assert.equal(await ranking.getAttribute('aria-current'), 'page', 'Classement marqué comme l’écran affiché')
     assert.equal(await page.$eval('.app-header__title', (el) => el.textContent || el.dataset.label), 'Classement des modèles')
   })

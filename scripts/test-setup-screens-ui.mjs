@@ -159,10 +159,12 @@ for (const [width, height] of [[1000, 760], [760, 760], [1920, 1080]]) {
           range.selectNodeContents(td)
           const rects = [...range.getClientRects()]
           return {
-            text: td.textContent,
+            text: td.textContent.replace(/Ollama$/, ''), // étape 590 : le badge « Ollama » suit le nom
             clipped: td.scrollWidth > td.clientWidth + 1 || getComputedStyle(td).textOverflow === 'ellipsis',
             inside: rects.every((r) => r.left >= card.left - 0.5 && r.right <= card.right + 0.5),
-            lines: rects.length,
+            // Étape 590 : le badge « Ollama » suit le nom — on compte les LIGNES (hauteurs de milieu distinctes), pas les
+            // rectangles : nom et badge sur la même ligne = 1.
+            lines: rects.map((r) => (r.top + r.bottom) / 2).sort((x, y) => x - y).filter((mid, i, all) => i === 0 || mid - all[i - 1] > 6).length,
             width: Math.round(td.getBoundingClientRect().width)
           }
         })

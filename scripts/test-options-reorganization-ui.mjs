@@ -627,7 +627,7 @@ test('étape 331 : la version compressée s’affiche en entier sous chaque nom,
         continue
       }
       // Étape 521 : IQ4_NL, la version PC d'Inkling 2 Mini (son NVFP4 était la version Mac, quand il était « futur »).
-      assert.match(row.badge ?? '', /^(Q4_K_M|Q8_0|Q2_0|IQ4_NL)$/, `${row.title} : version absente`)
+      assert.match(row.badge ?? '', /^(Q4_K_M|Q8_0|Q2_0|IQ4_NL|Q4_K_S)$/, `${row.title} : version absente`)
       assert.ok(row.inside, `${row.title} : version coupée ou cachée`)
       assert.equal(row.border, 'solid', `${row.title} : badge non habillé par le CSS`)
     }
