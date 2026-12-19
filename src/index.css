@@ -852,6 +852,38 @@ body.body--splash {
   color: var(--hud-text-faint);
 }
 
+/* Étape 590 : la ligne des étiquettes sous le nom (version compressée, puis « Ollama » pour un modèle de sa
+   bibliothèque — rien pour un fichier chargé depuis Hugging Face). */
+.options-menu__tags {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 2px;
+}
+
+.options-menu__tags:empty {
+  display: none;
+}
+
+.options-menu__tags .options-menu__quant {
+  margin-top: 0;
+}
+
+.model-source-badge {
+  display: inline-block;
+  padding: 0 5px;
+  border: 1px solid rgba(var(--hud-accent-rgb), 0.28);
+  border-radius: 4px;
+  background: rgba(var(--hud-accent-rgb), 0.08);
+  font-size: 12px;
+  color: var(--hud-text);
+  white-space: nowrap;
+}
+
+.capacity-scan__tier-model .model-source-badge {
+  margin-left: 6px;
+}
+
 /* Étape 371 : nombre de duels sous les points, discret, aligné à droite comme le chiffre. */
 /*
  * Étape 378 : la note d'un modèle passe du rouge (très peu de duels, encore incertaine) au vert (assez de duels pour

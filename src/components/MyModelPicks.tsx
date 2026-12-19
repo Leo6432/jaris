@@ -3,6 +3,7 @@ import type { ModelOverviewEntry, MyModelPicks as MyModelPicksData } from '../..
 import { formatModelName } from '../lib/formatModelName'
 import { PILOT_MODEL_LABEL } from '../../shared/pilotModel'
 import { formatDecimal, t } from '@/lib/i18n'
+import { ModelSourceBadge } from './ModelSourceBadge'
 import type { MessageKey } from '../../shared/i18n'
 import { shownSpeed, speedSourceLabel } from '../lib/shownSpeed'
 import { imageDownloadGb } from '../../shared/imageModel'
@@ -111,6 +112,7 @@ export default function MyModelPicks({ picks, title = t('picks.title'), onDelete
                     <td className="capacity-scan__tier-slot">{label}</td>
                     <td className="capacity-scan__tier-model" title={entry.model}>
                       {formatModelName(entry.model)}
+                      <ModelSourceBadge model={entry.model} />
                     </td>
                     {/* « — » si rien n'est publié : aligné en colonne dans le tableau large, masqué quand la carte passe sur
                         deux lignes par rôle (il n'y a plus de colonne pour lui donner un sens, voir index.css). */}

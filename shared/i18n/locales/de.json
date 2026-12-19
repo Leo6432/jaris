@@ -828,6 +828,8 @@
   "models.all.label": "Alle Modelle von Jaris",
   "models.candidates": "Alle Kandidatenmodelle",
   "models.quant.title": "Von Jaris heruntergeladene komprimierte Version: Q4 ist die leichteste, Q8 ist näher am Original.",
+  "models.source.ollama": "Ollama",
+  "models.source.ollama.title": "Modell aus der offiziellen Ollama-Bibliothek.",
   "models.search.none": "Kein Modell passt zu „{query}“.",
   "models.col.model": "Modell",
   "models.col.used": "Von Jaris genutzt",

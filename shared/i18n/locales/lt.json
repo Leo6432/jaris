@@ -838,6 +838,8 @@
   "models.all.label": "Visi Jaris modeliai",
   "models.candidates": "Visi modeliai kandidatai",
   "models.quant.title": "Jaris atsisiųsta suspausta versija: Q4 yra lengviausia, Q8 artimesnė originalui.",
+  "models.source.ollama": "Ollama",
+  "models.source.ollama.title": "Modelis iš oficialios „Ollama“ bibliotekos.",
   "models.search.none": "Joks modelis neatitinka „{query}“.",
   "models.col.model": "Modelis",
   "models.col.used": "Naudoja Jaris",

@@ -828,6 +828,8 @@
   "models.all.label": "Jaris összes modellje",
   "models.candidates": "Az összes jelölt modell",
   "models.quant.title": "A Jaris által letöltött tömörített változat: a Q4 a legkönnyebb, a Q8 közelebb áll az eredetihez.",
+  "models.source.ollama": "Ollama",
+  "models.source.ollama.title": "Modell az Ollama hivatalos könyvtárából.",
   "models.search.none": "Egyetlen modell sem egyezik ezzel: „{query}”.",
   "models.col.model": "Modell",
   "models.col.used": "Jaris használja",

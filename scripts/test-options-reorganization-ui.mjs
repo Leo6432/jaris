@@ -634,6 +634,38 @@ test('étape 331 : la version compressée s’affiche en entier sous chaque nom,
   })
 })
 
+// Étape 590 (Léo : « ajoute un petit badge au modèle quand c'est Ollama, et quand c'est Hugging Face rien »).
+test('étape 590 : badge « Ollama » sur un modèle de la bibliothèque d’Ollama, rien sur un fichier Hugging Face', options, async () => {
+  for (const width of [1200, 760]) {
+    await withOptions(async (page) => {
+      await page.setViewportSize({ width, height: 800 })
+      await page.evaluate(() => {
+        const e = (model) => ({ model, vramGb: 8, category: 'Puissant', readsImages: false, usedIn: [], intelligence: 20, localSpeed: null, localSpeedKind: null, quantization: 'Q4_K_M' })
+        window.__overviewEntries = [e('hf.co/meta-models/Muse-Glimmer-1.5-30B-GGUF:latest'), e('nemotron-3.5-lightning:30b'), e('hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M'), e('lfm3:1.7b')]
+      })
+      await openRanking(page)
+      await page.waitForSelector('.options-page--models tbody tr')
+      const rows = await page.evaluate(() => [...document.querySelectorAll('.options-page--models tbody tr:not(.options-menu__model-row--future)')].map((tr) => {
+        const cell = tr.querySelector('.options-menu__model-name')
+        const badge = cell.querySelector('.model-source-badge')
+        const quant = cell.querySelector('.options-menu__quant')
+        const c = cell.getBoundingClientRect()
+        const b = badge?.getBoundingClientRect()
+        const q = quant.getBoundingClientRect()
+        return { model: cell.title, badge: badge?.textContent ?? null, title: badge?.title ?? null, visible: !!b && b.width > 20 && b.right <= c.right + 0.5, sameLine: !!b && Math.abs(b.top - q.top) < 1, height: Math.round(c.height) }
+      }))
+      assert.deepEqual(rows.map((r) => [r.model.startsWith('hf.co/'), r.badge]), [[true, null], [false, 'Ollama'], [true, null], [false, 'Ollama']], `largeur ${width}`)
+      for (const row of rows.filter((r) => r.badge)) {
+        assert.ok(row.visible, `${row.model} : badge coupé ou caché (largeur ${width})`)
+        assert.ok(row.sameLine, `${row.model} : badge pas sur la ligne de la version compressée`)
+        assert.match(row.title, /Ollama/)
+      }
+      // Le badge ne grandit pas la ligne : mêmes hauteurs avec et sans (noms sur une ligne).
+      if (width === 1200) assert.equal(new Set(rows.map((r) => r.height)).size, 1, JSON.stringify(rows.map((r) => r.height)))
+    })
+  }
+})
+
 test('dans une fenêtre étroite, le tableau défile DANS sa carte : le fond arrondi ne s’arrête plus au milieu', options, async () => {
   await withOptions(async (page) => {
     // Étape 446 : à 760 px toutes les colonnes tiennent désormais. Étape 533 : huit colonnes au lieu de onze, 620 px ne
@@ -767,7 +799,7 @@ test('étape 533 : plus de « Modèles à tester » dans le Classement, le test 
     assert.equal(await page.locator('.options-page--models .ugi-source').count(), 0, 'plus de source UGI')
     const source = page.locator('.options-page--models .scores-source')
     assert.equal(await source.count(), 1)
-    assert.equal((await source.textContent()).replace(/[\u00a0\u202f]/g, ' '), 'Notes : Artificial Analysis Intelligence Index v5.0.2, relevées le 9 décembre 2026 — artificialanalysis.ai')
+    assert.equal((await source.textContent()).replace(/[\u00a0\u202f]/g, ' '), 'Notes : Artificial Analysis Intelligence Index v5.0.2, relevées le 19 décembre 2026 — artificialanalysis.ai')
     assert.equal(await source.locator('a').getAttribute('href'), 'https://artificialanalysis.ai')
     // Sous le tableau, pas au-dessus : on lit d'abord les notes, puis d'où elles viennent.
     const [tableBottom, sourceTop] = await page.evaluate(() => [

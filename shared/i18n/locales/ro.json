@@ -838,6 +838,8 @@
   "models.all.label": "Toate modelele lui Jaris",
   "models.candidates": "Toate modelele candidate",
   "models.quant.title": "Versiune comprimată descărcată de Jaris: Q4 este cea mai ușoară, Q8 este mai aproape de original.",
+  "models.source.ollama": "Ollama",
+  "models.source.ollama.title": "Model din biblioteca oficială Ollama.",
   "models.search.none": "Niciun model nu corespunde cu „{query}”.",
   "models.col.model": "Model",
   "models.col.used": "Folosit de Jaris",

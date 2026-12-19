@@ -838,6 +838,8 @@
   "models.all.label": "Všechny modely Jarise",
   "models.candidates": "Všechny kandidátní modely",
   "models.quant.title": "Komprimovaná verze, kterou Jaris stahuje: Q4 je nejlehčí, Q8 je blíže originálu.",
+  "models.source.ollama": "Ollama",
+  "models.source.ollama.title": "Model z oficiální knihovny Ollama.",
   "models.search.none": "Výrazu „{query}“ neodpovídá žádný model.",
   "models.col.model": "Model",
   "models.col.used": "Používá Jaris",

@@ -5,6 +5,7 @@ import { ScoresSource, tableUpdatedDate } from './ScoresSource'
 import SpeedTest from './SpeedTest'
 import { filterModels } from '../lib/filterModels'
 import { formatDecimal, t } from '@/lib/i18n'
+import { ModelSourceBadge } from './ModelSourceBadge'
 import type { MessageKey } from '../../shared/i18n'
 import { FUTURE_MODELS } from '../../shared/futureModels'
 import { publishedSpeedGpu, shownSpeed, speedSourceLabel } from '../lib/shownSpeed'
@@ -344,11 +345,15 @@ export default function ModelsRanking({ active = true }: { active?: boolean }): 
                                 <td className="options-menu__model-name" title={entry.model}>
                                   {formatModelName(entry.model, { quant: false })}
                                   {/* Étape 331 : la version compressée réellement téléchargée, pour tous les modèles. */}
-                                  {entry.quantization && (
-                                    <span className="options-menu__quant" title={t('models.quant.title')}>
-                                      {entry.quantization}
-                                    </span>
-                                  )}
+                                  <span className="options-menu__tags">
+                                    {entry.quantization && (
+                                      <span className="options-menu__quant" title={t('models.quant.title')}>
+                                        {entry.quantization}
+                                      </span>
+                                    )}
+                                    {/* Étape 590 : « Ollama » pour un modèle de sa bibliothèque, rien pour Hugging Face. */}
+                                    <ModelSourceBadge model={entry.model} />
+                                  </span>
                                   {/* Étape 556 : « lit les images » a sa colonne (coche ou croix), plus répété ici. */}
                                   <span className="options-menu__model-meta">
                                     {entry.category ? t(CATEGORY_LABELS[entry.category]) : '—'}

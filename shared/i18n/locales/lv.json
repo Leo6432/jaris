@@ -838,6 +838,8 @@
   "models.all.label": "Visi Jaris modeļi",
   "models.candidates": "Visi kandidātmodeļi",
   "models.quant.title": "Jaris lejupielādētā saspiestā versija: Q4 ir vieglākā, Q8 ir tuvāk oriģinālam.",
+  "models.source.ollama": "Ollama",
+  "models.source.ollama.title": "Modelis no oficiālās Ollama bibliotēkas.",
   "models.search.none": "Neviens modelis neatbilst „{query}”.",
   "models.col.model": "Modelis",
   "models.col.used": "Izmanto Jaris",

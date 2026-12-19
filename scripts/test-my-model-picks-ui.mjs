@@ -124,8 +124,10 @@ test("une seule carte pour la machine détectée, sans aucun \"Palier N\"", opti
 test('chaque rôle affiche son modèle, sa vitesse mesurée et sa note Artificial Analysis ("—" sans mesure ni note)', options, async () => {
   await withPreview(async (page) => {
     const rows = await page.$$eval('.capacity-scan__tier-table tr:not(.capacity-scan__tier-upgrade)', (trs) =>
-      trs.map((tr) => [...tr.querySelectorAll('td')].map((td) => td.textContent?.trim()))
+      trs.map((tr) => [...tr.querySelectorAll('td')].map((td) => td.textContent?.trim().replace(/Ollama$/, '')))
     )
+    // Étape 590 : badge « Ollama » après le nom d'un modèle de la bibliothèque d'Ollama (retiré de la lecture ci-dessus).
+    assert.ok((await page.$$eval('.capacity-scan__tier-model .model-source-badge', (b) => b.map((x) => x.textContent))).every((x) => x === 'Ollama'))
     // Étape 555 : quatre cases par ligne, pas une de plus (la colonne des duels et celle d'UGI ont disparu).
     assert.deepEqual(JSON.parse(JSON.stringify(rows)), [
       ['Faible', 'qwen3:1.7b', '—', 'Note 6'],
@@ -156,7 +158,7 @@ test('les nombres suivent la langue : « 17.7 » et « 7.8 GB » en anglais, « 
       // de la source suivent aussi la langue.
       const notes = await page.$$eval('.capacity-scan__tier-intelligence', (tds) => tds.map((td) => td.textContent?.trim()))
       assert.deepEqual(JSON.parse(JSON.stringify(notes)), ['Score 6', 'Score 13', 'Score 18', 'Score 9.5', 'Score 14'])
-      assert.equal(spaces(await page.textContent('.scores-source')), 'Scores: Artificial Analysis Intelligence Index v5.0.2, taken on December 9, 2026 — artificialanalysis.ai')
+      assert.equal(spaces(await page.textContent('.scores-source')), 'Scores: Artificial Analysis Intelligence Index v5.0.2, taken on December 19, 2026 — artificialanalysis.ai')
     },
     760,
     undefined,
@@ -297,7 +299,7 @@ test('chaque rôle montre sa note Artificial Analysis (Code compris), « — » 
     const text = await page.$eval('.capacity-scan__tiers', (el) => el.textContent ?? '')
     assert.doesNotMatch(text, /UGI|Duels|calcul|Questions|Demandes|\d+\/78|\d+\/48/)
     // La source est citée, avec un lien vers Artificial Analysis — visible, pas seulement en infobulle.
-    assert.equal(spaces(await page.textContent('.scores-source')), 'Notes : Artificial Analysis Intelligence Index v5.0.2, relevées le 9 décembre 2026 — artificialanalysis.ai')
+    assert.equal(spaces(await page.textContent('.scores-source')), 'Notes : Artificial Analysis Intelligence Index v5.0.2, relevées le 19 décembre 2026 — artificialanalysis.ai')
     assert.deepEqual(
       await page.$eval('.scores-source a', (a) => [a.getAttribute('href'), a.getAttribute('target'), a.getAttribute('rel')]),
       ['https://artificialanalysis.ai', '_blank', 'noreferrer']
@@ -367,7 +369,7 @@ test('carte sur deux lignes par rôle : aucun « — » orphelin, les vraies val
   for (const width of [760, 560]) {
     await withPreview(async (page) => {
       const visible = await page.$$eval('.capacity-scan__tier-table td', (tds) =>
-        tds.filter((td) => td.getClientRects().length > 0).map((td) => td.textContent.trim())
+        tds.filter((td) => td.getClientRects().length > 0).map((td) => td.textContent.trim().replace(/Ollama$/, ''))
       )
       assert.ok(!visible.includes('—'), `à ${width} px, un « — » seul reste visible : ${JSON.stringify(visible)}`)
       // Étape 555 : les notes d'Artificial Analysis à la place des points de duel.
@@ -378,7 +380,7 @@ test('carte sur deux lignes par rôle : aucun « — » orphelin, les vraies val
       const code = await page.$$eval('.capacity-scan__tier-table tr', (trs) =>
         trs
           .filter((tr) => tr.querySelector('.capacity-scan__tier-slot')?.textContent === 'Code')
-          .map((tr) => [...tr.querySelectorAll('td')].filter((td) => td.getClientRects().length > 0).map((td) => td.textContent.trim()))
+          .map((tr) => [...tr.querySelectorAll('td')].filter((td) => td.getClientRects().length > 0).map((td) => td.textContent.trim().replace(/Ollama$/, '')))
       )
       assert.deepEqual(JSON.parse(JSON.stringify(code)), [['Code', 'qwen2.5-coder:14b', 'Note 14']])
     }, width)

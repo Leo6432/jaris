@@ -848,6 +848,8 @@
   "models.all.label": "Vsi modeli Jarisa",
   "models.candidates": "Vsi kandidatni modeli",
   "models.quant.title": "Stisnjena različica, ki jo prenese Jaris: Q4 je najlažja, Q8 je bližje izvirniku.",
+  "models.source.ollama": "Ollama",
+  "models.source.ollama.title": "Model iz uradne knjižnice Ollama.",
   "models.search.none": "Izrazu „{query}“ ne ustreza noben model.",
   "models.col.model": "Model",
   "models.col.used": "Uporablja Jaris",

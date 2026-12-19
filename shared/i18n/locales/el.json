@@ -828,6 +828,8 @@
   "models.all.label": "Όλα τα μοντέλα του Jaris",
   "models.candidates": "Όλα τα υποψήφια μοντέλα",
   "models.quant.title": "Συμπιεσμένη έκδοση που κατεβάζει το Jaris: η Q4 είναι η πιο ελαφριά, η Q8 είναι πιο κοντά στο πρωτότυπο.",
+  "models.source.ollama": "Ollama",
+  "models.source.ollama.title": "Μοντέλο από την επίσημη βιβλιοθήκη του Ollama.",
   "models.search.none": "Κανένα μοντέλο δεν ταιριάζει με «{query}».",
   "models.col.model": "Μοντέλο",
   "models.col.used": "Χρησιμοποιείται από τον Jaris",

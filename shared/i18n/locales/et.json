@@ -828,6 +828,8 @@
   "models.all.label": "Kõik Jarise mudelid",
   "models.candidates": "Kõik kandidaatmudelid",
   "models.quant.title": "Jarise allalaaditud tihendatud versioon: Q4 on kõige kergem, Q8 on originaalile lähemal.",
+  "models.source.ollama": "Ollama",
+  "models.source.ollama.title": "Mudel Ollama ametlikust teegist.",
   "models.search.none": "Päringule „{query}“ ei vasta ükski mudel.",
   "models.col.model": "Mudel",
   "models.col.used": "Jaris kasutab",

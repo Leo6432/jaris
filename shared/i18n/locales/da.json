@@ -828,6 +828,8 @@
   "models.all.label": "Alle Jaris' modeller",
   "models.candidates": "Alle kandidatmodeller",
   "models.quant.title": "Komprimeret version, som Jaris henter: Q4 er den letteste, Q8 er tættere på originalen.",
+  "models.source.ollama": "Ollama",
+  "models.source.ollama.title": "Model fra Ollamas officielle bibliotek.",
   "models.search.none": "Ingen model matcher “{query}”.",
   "models.col.model": "Model",
   "models.col.used": "Bruges af Jaris",

@@ -848,6 +848,8 @@
   "models.all.label": "Усі моделі Jaris",
   "models.candidates": "Усі моделі-кандидати",
   "models.quant.title": "Стиснена версія, яку завантажує Jaris: Q4 найлегша, Q8 ближча до оригіналу.",
+  "models.source.ollama": "Ollama",
+  "models.source.ollama.title": "Модель з офіційної бібліотеки Ollama.",
   "models.search.none": "Жодна модель не відповідає «{query}».",
   "models.col.model": "Модель",
   "models.col.used": "Використовується Jaris",

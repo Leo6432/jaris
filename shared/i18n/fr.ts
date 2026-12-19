@@ -838,6 +838,8 @@ export const fr = {
   "models.all.label": "Tous les modèles de Jaris",
   "models.candidates": "Tous les modèles candidats",
   "models.quant.title": "Version compressée téléchargée par Jaris : Q4 est la plus légère, Q8 est plus proche de l'original.",
+  "models.source.ollama": "Ollama",
+  "models.source.ollama.title": "Modèle pris dans la bibliothèque officielle d'Ollama.",
   "models.search.none": "Aucun modèle ne correspond à « {query} ».",
   "models.col.model": "Modèle",
   "models.col.used": "Utilisé par Jaris",

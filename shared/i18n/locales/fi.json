@@ -828,6 +828,8 @@
   "models.all.label": "Kaikki Jarisin mallit",
   "models.candidates": "Kaikki ehdokasmallit",
   "models.quant.title": "Jarisin lataama pakattu versio: Q4 on kevyin, Q8 on lähempänä alkuperäistä.",
+  "models.source.ollama": "Ollama",
+  "models.source.ollama.title": "Malli Ollaman virallisesta kirjastosta.",
   "models.search.none": "Mikään malli ei vastaa hakua ”{query}”.",
   "models.col.model": "Malli",
   "models.col.used": "Jarisin käytössä",
