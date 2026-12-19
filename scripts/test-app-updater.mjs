@@ -58,7 +58,7 @@ const spawned = []
 let storeRun = async () => ({ error: null, stdout: '{"updates":[]}' })
 const storeScripts = []
 
-const { checkForUpdate, updateApp, parseStoreAnswer, STORE_UPDATE_SCRIPT } = loadModule('../electron/services/appUpdater.ts', (id) => {
+const { checkForUpdate, updateApp, parseStoreAnswer, storeCatalogVersions, STORE_CATALOG_URL, STORE_UPDATE_SCRIPT } = loadModule('../electron/services/appUpdater.ts', (id) => {
   if (id.endsWith('/inputControl')) {
     return {
       runPowerShellScript: (script, env, idleMs) => {
@@ -217,6 +217,8 @@ test('étape 512 : version Store — Release sur GitHub mais rien dans le Store 
   let githubAsked = 0
   globalThis.fetch = (url) => {
     if (new URL(String(url)).hostname === 'api.github.com') githubAsked++
+    // Étape 596 : le catalogue du Store passe d'abord ; injoignable ici, pour vérifier l'ancienne question (secours).
+    if (new URL(String(url)).hostname === 'displaycatalog.mp.microsoft.com') return Promise.reject(new Error('catalogue injoignable'))
     return realFetch(url)
   }
   storeRun = async () => ({ error: null, stdout: '{"updates":[]}' })
@@ -251,6 +253,67 @@ test('étape 512 : version Store — Release sur GitHub mais rien dans le Store 
   } finally {
     delete process.windowsStore
     globalThis.fetch = realFetch
+  }
+})
+
+// Étape 596 (capture de Léo : 0x803F6101 ; la CI reçoit le MÊME code hors paquet → PowerShell n'a pas l'identité de
+// Jaris) : la version Store lit le catalogue public du Microsoft Store. Forme de la réponse relevée pour de vrai le
+// 19/12/2026 (deux entrées pour le même paquet, un nom de famille sans version).
+const catalogBody = (...fullNames) => ({
+  Product: {
+    ProductId: '9MW4KQRBLSPD',
+    DisplaySkuAvailabilities: [
+      { Sku: { Properties: { Packages: fullNames.map((PackageFullName) => ({ PackageFullName, PackageFamilyName: 'Moulard.Jaris_5g9va5hqem6jc', Version: '455266533376' })) } } },
+      { Sku: { Properties: { Packages: fullNames.map((PackageFullName) => ({ PackageFullName })) } } }
+    ]
+  }
+})
+
+test('étape 596 : version Store — la version publiée est lue dans le catalogue du Store, sans PowerShell ni GitHub', async () => {
+  reset()
+  process.windowsStore = true
+  const realFetch = globalThis.fetch
+  const asked = []
+  let answer = () => ({ ok: true, status: 200, json: async () => catalogBody('Moulard.Jaris_0.9.2.0_x64__5g9va5hqem6jc') })
+  globalThis.fetch = async (url) => {
+    asked.push(String(url))
+    return answer()
+  }
+  storeRun = async () => ({ error: null, stdout: '{"error":"Exception de HRESULT : 0x803F6101"}' })
+  storeScripts.length = 0
+  try {
+    // Le Store publie une version plus récente : annoncée (Jaris est en 0.8.1 dans ces tests).
+    assert.deepEqual(await checkForUpdate(), { status: { current: '0.8.1', latest: '0.9.2', outdated: true }, error: null })
+    assert.deepEqual(asked, [STORE_CATALOG_URL])
+    assert.match(STORE_CATALOG_URL, /^https:\/\/displaycatalog\.mp\.microsoft\.com\/v7\.0\/products\/9MW4KQRBLSPD\?/)
+    assert.equal(storeScripts.length, 0, 'PowerShell (qui n’a pas l’identité du paquet) n’est plus lancé quand le catalogue répond')
+    // Le Store en est à la même version, ou à une plus ancienne (installation en avance) : rien à annoncer.
+    answer = () => ({ ok: true, status: 200, json: async () => catalogBody('Moulard.Jaris_0.8.1.0_x64__5g9va5hqem6jc') })
+    assert.deepEqual((await checkForUpdate()).status, { current: '0.8.1', latest: '0.8.1', outdated: false })
+    answer = () => ({ ok: true, status: 200, json: async () => catalogBody('Moulard.Jaris_0.7.0.0_x64__5g9va5hqem6jc') })
+    assert.deepEqual((await checkForUpdate()).status, { current: '0.8.1', latest: '0.8.1', outdated: false }, 'jamais une version plus vieille que celle installée')
+    // Catalogue injoignable ET PowerShell en échec : les deux vraies raisons, jamais une annonce.
+    answer = () => ({ ok: false, status: 503, json: async () => ({}) })
+    const failed = await checkForUpdate()
+    assert.equal(failed.status, null)
+    assert.match(failed.error, /HTTP 503/)
+    assert.match(failed.error, /0x803F6101/)
+    assert.equal(storeScripts.length, 1, 'l’ancienne question ne sert plus que de secours')
+    // Réponse sans paquet de Jaris (fiche retirée, forme changée) : dit, jamais une annonce.
+    answer = () => ({ ok: true, status: 200, json: async () => catalogBody('Autre.Appli_9.9.9.0_x64__abc') })
+    assert.match((await checkForUpdate()).error, /Moulard\.Jaris/)
+  } finally {
+    delete process.windowsStore
+    globalThis.fetch = realFetch
+  }
+})
+
+test('étape 596 : les versions du catalogue — seulement les paquets de Jaris, jamais un plantage sur une forme inattendue', () => {
+  assert.deepEqual(storeCatalogVersions(catalogBody('Moulard.Jaris_0.106.0.0_x64__5g9va5hqem6jc')), ['0.106.0'])
+  assert.deepEqual(storeCatalogVersions(catalogBody('Moulard.Jaris_0.105.2.0_x64__5g9va5hqem6jc', 'Moulard.Jaris_0.106.0.0_arm64__5g9va5hqem6jc')).sort(), ['0.105.2', '0.106.0'])
+  assert.deepEqual(storeCatalogVersions(catalogBody('Moulard.JarisPro_9.0.0.0_x64__x', 'Moulard.Jaris_5g9va5hqem6jc')), [], 'ni un autre paquet, ni un nom de famille sans version')
+  for (const odd of [null, undefined, 'texte', {}, { Product: null }, { Product: { DisplaySkuAvailabilities: 'x' } }, { Product: { DisplaySkuAvailabilities: [null, { Sku: null }, { Sku: { Properties: { Packages: [null, {}, { PackageFullName: 5 }] } } }] } }]) {
+    assert.deepEqual(storeCatalogVersions(odd), [])
   }
 })
 

@@ -145,6 +145,62 @@ try {
 }
 `
 
+/**
+ * Étape 596 — la vraie cause de l'étape 595, mesurée : la CI Windows lance ce même script HORS de tout paquet et reçoit
+ * EXACTEMENT le code de Léo (« Exception from HRESULT: 0x803F6101 »). Le PowerShell lancé par Jaris n'a donc pas
+ * l'identité de son paquet (l'affirmation de l'étape 512 était fausse) : `StoreContext` ne pourra jamais répondre par
+ * ce chemin. La version Store demande maintenant au CATALOGUE public du Microsoft Store (celui que l'application
+ * Store interroge elle-même), qui ne demande aucune identité et ne liste que les paquets certifiés ET publiés — la
+ * garantie voulue à l'étape 512 (jamais d'annonce avant la validation de Microsoft). Vérifié pour de vrai d'ici le
+ * 19/12/2026 : il rend « Moulard.Jaris_0.106.0.0_x64__… » pour les marchés FR, US, DE et JP, et 404 pour un
+ * identifiant inconnu. Rien de personnel n'est envoyé : l'identifiant public de Jaris sur le Store, un pays.
+ */
+export const STORE_PRODUCT_ID = '9MW4KQRBLSPD'
+export const STORE_PACKAGE_NAME = 'Moulard.Jaris'
+export const STORE_CATALOG_URL = `https://displaycatalog.mp.microsoft.com/v7.0/products/${STORE_PRODUCT_ID}?market=US&languages=en-US`
+
+/** Les versions de Jaris publiées sur le Store (« 0.106.0 »), lues dans les noms complets des paquets du catalogue. */
+export function storeCatalogVersions(body: unknown): string[] {
+  const found = new Set<string>()
+  const product = (body as { Product?: { DisplaySkuAvailabilities?: unknown } } | null)?.Product
+  const skus = Array.isArray(product?.DisplaySkuAvailabilities) ? product.DisplaySkuAvailabilities : []
+  for (const entry of skus) {
+    const packages = (entry as { Sku?: { Properties?: { Packages?: unknown } } } | null)?.Sku?.Properties?.Packages
+    for (const item of Array.isArray(packages) ? packages : []) {
+      const name = (item as { PackageFullName?: unknown } | null)?.PackageFullName
+      if (typeof name !== 'string') continue
+      // « Moulard.Jaris_0.106.0.0_x64__5g9va5hqem6jc » : nom du paquet, version en quatre nombres (le 4e vaut 0).
+      const match = /^([^_]+)_(\d+)\.(\d+)\.(\d+)\.\d+_/.exec(name)
+      if (match && match[1] === STORE_PACKAGE_NAME) found.add(`${match[2]}.${match[3]}.${match[4]}`)
+    }
+  }
+  return [...found]
+}
+
+/** La version que le Microsoft Store publie vraiment, lue dans son catalogue (aucune identité de paquet requise). */
+export async function checkStoreCatalog(fetchImpl: typeof fetch = fetch): Promise<{ status: AppVersionStatus | null; error: string | null }> {
+  try {
+    const response = await fetchImpl(STORE_CATALOG_URL, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(15_000) })
+    if (!response.ok) return { status: null, error: t('upd.storeFailed', { error: `HTTP ${response.status}` }) }
+    const versions = storeCatalogVersions(await response.json())
+    const currentVersion = app.getVersion()
+    const currentParts = parseSemver(currentVersion) ?? [0, 0, 0]
+    let latest: [number, number, number] | null = null
+    for (const version of versions) {
+      const parts = parseSemver(version)
+      if (parts && (!latest || isNewer(parts, latest))) latest = parts
+    }
+    if (!latest) return { status: null, error: t('upd.storeFailed', { error: `no ${STORE_PACKAGE_NAME} package in the Store catalogue answer` }) }
+    // Une installation plus récente que le Store (version en cours de certification) n'est jamais « en retard ».
+    const shown = isNewer(latest, currentParts) ? latest : currentParts
+    cachedDownloadUrl = null
+    cachedStatus = { current: currentVersion, latest: shown.join('.'), outdated: isNewer(latest, currentParts) }
+    return { status: cachedStatus, error: null }
+  } catch (err) {
+    return { status: null, error: t('upd.storeFailed', { error: err instanceof Error ? err.message : String(err) }) }
+  }
+}
+
 type PowerShellRunner = (script: string, env?: NodeJS.ProcessEnv, idleMs?: number) => Promise<{ error: string | null; stdout: string }>
 
 /** Lit la réponse du script : `{"updates":[…]}` ou `{"error":"…"}` (dernière ligne JSON de la sortie). */
@@ -196,7 +252,14 @@ export async function checkStoreUpdate(run: PowerShellRunner = runPowerShellScri
 }
 
 export async function checkForUpdate(): Promise<{ status: AppVersionStatus | null; error: string | null }> {
-  if (process.windowsStore === true) return checkStoreUpdate()
+  if (process.windowsStore === true) {
+    // Étape 596 : le catalogue du Store d'abord (la seule voie qui répond) ; s'il est injoignable, l'ancienne question
+    // posée par PowerShell — et, si elle échoue aussi, les DEUX raisons, pour un vrai diagnostic.
+    const catalog = await checkStoreCatalog()
+    if (catalog.status) return catalog
+    const asked = await checkStoreUpdate()
+    return asked.status ? asked : { status: null, error: [catalog.error, asked.error].filter(Boolean).join(' ') }
+  }
   try {
     const response = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, {
       headers: { Accept: 'application/vnd.github+json' },

@@ -15061,3 +15061,27 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
     le Store depuis le processus de Jaris lui-même (pas PowerShell). Paquet + « Developer » → installation manuelle,
     rien à corriger pour les vrais utilisateurs du Store. Paquet + « Store » → chercher ailleurs (identité du Store).
   - Tests : test-app-updater.mjs (phrase avec et sans paquet, réponse lue, script). Non vérifié sur un vrai Windows.
+
+- **Étape 596 (v0.106.3), version Store : la mise à jour est enfin annoncée — lecture du catalogue public du Store**.
+  Suite de l'étape 595, cause MESURÉE : la CI Windows (0.106.2) a écrit « [étape 595] réponse du Store hors paquet :
+  {"error":"Exception from HRESULT: 0x803F6101"} » — exactement le code de Léo, et sans `package`. Un PowerShell sans
+  identité de paquet reçoit donc cette erreur, et celui que Jaris lance est dans ce cas : l'affirmation de l'étape 512
+  (« un PowerShell lancé par une appli empaquetée full trust hérite de son identité ») était FAUSSE et n'avait jamais
+  été vérifiée. `StoreContext` ne peut pas répondre par ce chemin ; l'annonce d'une mise à jour n'a donc jamais marché
+  dans la version Store depuis l'étape 512. Leçon (déjà dans CLAUDE.md) : une hypothèse sur Windows non mesurée reste
+  une hypothèse — et le diagnostic affiché + la ligne dans le journal de la CI l'ont tranchée en une publication.
+  - Correctif (`appUpdater.ts`) : `checkStoreCatalog` lit `https://displaycatalog.mp.microsoft.com/v7.0/products/
+    9MW4KQRBLSPD?market=US&languages=en-US` (le catalogue que l'application Store interroge ; identifiant de Jaris dans
+    docs/microsoft-store.md) et prend la version dans `Product.DisplaySkuAvailabilities[].Sku.Properties.Packages[].
+    PackageFullName` (« Moulard.Jaris_0.106.0.0_x64__5g9va5hqem6jc » → 0.106.0 ; `storeCatalogVersions`). Aucune
+    identité requise, rien de personnel envoyé, et seuls les paquets certifiés ET publiés y figurent (la garantie de
+    l'étape 512 est gardée : jamais d'annonce pendant la certification). Vérifié pour de vrai d'ici (curl, 19/12) :
+    FR/US/DE/JP rendent 0.106.0, un identifiant inconnu rend 404 ; le code a été essayé sur cette vraie réponse.
+    Réserve : ce point d'accès n'est pas documenté officiellement par Microsoft pour les tiers ; s'il change, l'écran
+    le dira (« aucun paquet Moulard.Jaris dans la réponse ») et l'ancienne question par PowerShell reste en secours
+    (les deux raisons sont alors affichées).
+  - Outil : `gh api "…/actions/runs?head_sha=<SHA COMPLET>"` — avec un SHA court, la liste est vide (mes boucles
+    d'attente ne voyaient donc pas un échec de la CI ; à écrire avec `git rev-parse HEAD`).
+  - Tests : test-app-updater.mjs (+2 : version publiée lue sans PowerShell ni GitHub, même version/plus ancienne = rien,
+    catalogue en panne = les deux raisons, forme inattendue ; mord sans le catalogue). Non vérifié sur un vrai Windows
+    — à confirmer par Léo : « Rechercher une mise à jour » ne doit plus afficher d'erreur.
