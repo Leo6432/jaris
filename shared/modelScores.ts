@@ -19,7 +19,7 @@ export const SCORES_SOURCE = {
   name: 'Artificial Analysis Intelligence Index v5.0.2',
   url: 'https://artificialanalysis.ai',
   /** Date du relevé des notes (« Notes : …, relevées le … » sous les tableaux). */
-  readOn: '2026-12-19'
+  readOn: '2026-12-09'
 } as const
 
 /**
@@ -31,7 +31,7 @@ export const SCORES_SOURCE = {
  * le test échoue, mettre `on` à la date du jour (et SCORES_SOURCE.readOn si ce sont les notes), puis les empreintes
  * qu'il donne.
  */
-export const TABLE_UPDATED = { on: '2026-12-19', scores: 'dd466e5c4268', speeds: '8d9979307c2e' } as const
+export const TABLE_UPDATED = { on: '2026-12-09', scores: '958cfbd8041a', speeds: '8d9979307c2e' } as const
 
 export interface ModelScore {
   /** Nom du modèle chez Artificial Analysis (pour relire la note). */
@@ -50,8 +50,6 @@ export const MODEL_SCORES: Readonly<Record<string, ModelScore>> = {
   'hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M': { sourceName: 'K2 Horizon 3.7B', intelligence: 8 },
   'hf.co/IFM/K2-Horizon-0.9B-GGUF:Q4_K_M': { sourceName: 'K2 Horizon 0.9B', intelligence: 3 },
   'muse-glimmer:30b': { sourceName: 'Muse Glimmer (high)', intelligence: 6 },
-  // Étape 590 : capture de Léo du 19/12 (page « Muse Glimmer 1.5 », seule variante publiée : xhigh).
-  'hf.co/meta-models/Muse-Glimmer-1.5-30B-GGUF:latest': { sourceName: 'Muse Glimmer 1.5 (xhigh)', intelligence: 31 },
   'lfm3:1.7b': { sourceName: 'LFM3-1.7B', intelligence: 6 },
   'nemotron-3.5-lightning:30b': { sourceName: 'Nemotron 3.5 Lightning', intelligence: 6 },
   'gemma4:e4b': { sourceName: 'Gemma 4 E4B', intelligence: 5 },

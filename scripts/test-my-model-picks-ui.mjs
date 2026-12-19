@@ -299,7 +299,7 @@ test('chaque rôle montre sa note Artificial Analysis (Code compris), « — » 
     const text = await page.$eval('.capacity-scan__tiers', (el) => el.textContent ?? '')
     assert.doesNotMatch(text, /UGI|Duels|calcul|Questions|Demandes|\d+\/78|\d+\/48/)
     // La source est citée, avec un lien vers Artificial Analysis — visible, pas seulement en infobulle.
-    assert.equal(spaces(await page.textContent('.scores-source')), 'Notes : Artificial Analysis Intelligence Index v5.0.2, relevées le 19 décembre 2026 — artificialanalysis.ai')
+    assert.equal(spaces(await page.textContent('.scores-source')), 'Notes : Artificial Analysis Intelligence Index v5.0.2, relevées le 9 décembre 2026 — artificialanalysis.ai')
     assert.deepEqual(
       await page.$eval('.scores-source a', (a) => [a.getAttribute('href'), a.getAttribute('target'), a.getAttribute('rel')]),
       ['https://artificialanalysis.ai', '_blank', 'noreferrer']

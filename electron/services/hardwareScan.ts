@@ -100,10 +100,6 @@ const MEDIUM_CANDIDATES: ModelCandidate[] = [
 // - inkling-2-mini:26b-a5b-iq4_NL (Thinking Machines, Apache 2.0, MoE, étape 521) : tag officiel GGUF, 18,27 Go
 //   (modèle + lecteur d'images), « requires 0.40.18 ». Les autres tags sont au format MLX (Mac seulement).
 // - muse-glimmer:30b (Meta, Apache 2.0, étape 333) : dense 30 Md + lecteur d'images, Q4_K_M, 18,2 Go.
-// - Muse Glimmer 1.5 30B (Meta, Apache 2.0, étape 590, note 31 donnée par Léo — capture d'Artificial Analysis) : pas
-//   encore dans la bibliothèque d'Ollama, pris sur Hugging Face dans le dépôt GGUF de Meta lui-même. Lu dans le
-//   registre : un seul fichier « INT4-Q4_K » (15,69 Go, sha256:ded20b3bb3e9…) + lecteur d'images (1,66 Go), donc
-//   17,4 Go ; seul le tag `latest` y répond (pas de tag de quantification).
 // - qwen3.8:27b (Alibaba) : 17,7 Go, outils + réflexion + images.
 const LARGE_CANDIDATES: ModelCandidate[] = [
   { model: 'qwen4:35b-a3b', vramGb: 37.0 },
@@ -114,8 +110,7 @@ const LARGE_CANDIDATES: ModelCandidate[] = [
   { model: 'gemma4:26b', vramGb: 18.7 },
   { model: 'inkling-2-mini:26b-a5b-iq4_NL', vramGb: 18.3 },
   { model: 'muse-glimmer:30b', vramGb: 18.2 },
-  { model: 'qwen3.8:27b', vramGb: 17.7 },
-  { model: 'hf.co/meta-models/Muse-Glimmer-1.5-30B-GGUF:latest', vramGb: 17.4 }
+  { model: 'qwen3.8:27b', vramGb: 17.7 }
 ]
 
 /**
@@ -135,7 +130,6 @@ const LARGE_RAM_OFFLOAD_MODELS = new Set([
   'inkling-2-mini:26b-a5b-iq4_NL',
   'muse-glimmer:30b',
   'qwen3.8:27b',
-  'hf.co/meta-models/Muse-Glimmer-1.5-30B-GGUF:latest',
   'north-mini-code-1.0'
 ])
 
@@ -153,7 +147,6 @@ const VISION_CANDIDATES: ModelCandidate[] = [
   { model: 'inkling-2-mini:26b-a5b-iq4_NL', vramGb: 18.3 },
   { model: 'muse-glimmer:30b', vramGb: 18.2 },
   { model: 'qwen3.8:27b', vramGb: 17.7 },
-  { model: 'hf.co/meta-models/Muse-Glimmer-1.5-30B-GGUF:latest', vramGb: 17.4 },
   { model: 'gemma4:e4b', vramGb: 6.6 },
   { model: 'lfm3-vl:2b', vramGb: 1.5 }
 ]
@@ -231,9 +224,6 @@ export const MIN_OLLAMA_VERSION: Record<string, string> = {
   'hf.co/openbmb/MiniCPM5-15B-A2.5B-GGUF:Q4_K_M': '0.40.21',
   'hf.co/IFM/K2-Horizon-MoVA-36B-A4B-GGUF:Q4_K_M': '0.40.19',
   'qwen4:35b-a3b': '0.40.21',
-  // Étape 590 : Muse Glimmer 1.5 — plan mémoire lu par le llama.cpp d'Ollama 0.40.21, le seul essayé ; plus ancien non
-  // vérifié, donc pas proposé avant.
-  'hf.co/meta-models/Muse-Glimmer-1.5-30B-GGUF:latest': '0.40.21',
   // Étape 572 : Nanbeige4.3-3B (architecture `nanbeige`) chargé par 0.40.19 et 0.40.21, plus ancien non vérifié.
   'hf.co/Nanbeige/Nanbeige4.3-3B-GGUF:Q4_K_M': '0.40.19',
   // Étape 521 : Inkling 2 Mini déclare « requires 0.40.18 » (configuration du tag dans le registre) : son architecture
@@ -877,7 +867,6 @@ export const MODEL_QUANTIZATION: Record<string, string> = {
   'north-mini-code-1.0': 'Q4_K_M',
   'qwen3.8:27b': 'Q4_K_M',
   'muse-glimmer:30b': 'Q4_K_M',
-  'hf.co/meta-models/Muse-Glimmer-1.5-30B-GGUF:latest': 'Q4_K_S',
   'inkling-2-mini:26b-a5b-iq4_NL': 'IQ4_NL',
   'hf.co/bartowski/Nanbeige_Nanbeige4.3-33B-GGUF:Q4_K_M': 'Q4_K_M',
   'gemma4:e4b': 'Q4_K_M',
@@ -923,8 +912,6 @@ export const MODEL_MEMORY_16K_GB: Record<string, number> = {
   'gemma4:e4b': 7.8, // 7,81
   'hf.co/IFM/K2-Horizon-7B-GGUF:Q4_K_M': 8.4, // 8,36
   'hf.co/openbmb/MiniCPM5-15B-A2.5B-GGUF:Q4_K_M': 9.9, // 9,91
-  // Étape 590 : mesuré le 19/12 avec le llama.cpp d'Ollama 0.40.21 (muse-glimmer:30b remesuré à côté : 19,50, inchangé).
-  'hf.co/meta-models/Muse-Glimmer-1.5-30B-GGUF:latest': 16.9, // 16,85
   'muse-glimmer:30b': 19.5, // 19,50
   'qwen3.8:27b': 19.6, // 19,62
   'inkling-2-mini:26b-a5b-iq4_NL': 19.8, // 19,82

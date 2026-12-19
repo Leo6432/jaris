@@ -37,5 +37,14 @@ export interface FutureModel {
  * Ollama sait la charger. Volontairement en « futur » : à tester et ajouter EN MÊME TEMPS qu'Inkling 2 Mini.
  * Étape 521 (Léo : « oui fais-le ») : Ollama 0.40.18 fait tourner Inkling 2 Mini sur PC (tag GGUF `26b-a5b-iq4_NL`) —
  * Inkling et Nanbeige4.3-33B deviennent de vrais candidats (hardwareScan.ts), à analyser par Léo.
+ * Étape 590 (Léo : « ajoute muse glimmer 1.5 ») : Muse Glimmer 1.5 30B (Meta, Apache 2.0, note 31 sur la capture
+ * d'Artificial Analysis de Léo du 19/12). Pas dans la bibliothèque d'Ollama ; GGUF de Meta sur Hugging Face
+ * (`hf.co/meta-models/Muse-Glimmer-1.5-30B-GGUF:latest`, Q4_K_S 15,69 Go + lecteur d'images 1,66 Go = 17,4 Go, lu dans
+ * le registre). Téléchargé et CHARGÉ pour de vrai avec Ollama 0.40.21 puis 0.40.24 (la dernière) : refus net,
+ * « load_hparams: unknown projector type: muse-glimmer-1.5 » — Ollama ne connaît pas encore son lecteur d'images.
+ * Donc « futur », comme Inkling à l'étape 510 : un candidat qui ne se charge pas serait choisi puis planterait.
+ * À rendre vrai candidat (hardwareScan.ts + note dans modelScores.ts) dès qu'une version d'Ollama le charge.
  */
-export const FUTURE_MODELS: FutureModel[] = []
+export const FUTURE_MODELS: FutureModel[] = [
+  { model: 'hf.co/meta-models/Muse-Glimmer-1.5-30B-GGUF:latest', vramGb: 17.4, readsImages: true, quantization: 'Q4_K_S' }
+]

@@ -301,7 +301,6 @@ const MIN_OLLAMA_VERSION = {
   'hf.co/openbmb/MiniCPM5-15B-A2.5B-GGUF:Q4_K_M': '0.40.21',
   'hf.co/IFM/K2-Horizon-MoVA-36B-A4B-GGUF:Q4_K_M': '0.40.19',
   'qwen4:35b-a3b': '0.40.21',
-  'hf.co/meta-models/Muse-Glimmer-1.5-30B-GGUF:latest': '0.40.21',
   // Étape 572 : voir MIN_OLLAMA_VERSION dans hardwareScan.ts.
   'hf.co/Nanbeige/Nanbeige4.3-3B-GGUF:Q4_K_M': '0.40.19',
   // Étape 521 : voir MIN_OLLAMA_VERSION dans hardwareScan.ts.
@@ -369,7 +368,6 @@ const RAM_OFFLOAD_MODELS = new Set([
   'hf.co/openbmb/MiniCPM5-15B-A2.5B-GGUF:Q4_K_M',
   'qwen3.8:27b',
   'muse-glimmer:30b',
-  'hf.co/meta-models/Muse-Glimmer-1.5-30B-GGUF:latest',
   'inkling-2-mini:26b-a5b-iq4_NL',
   'hf.co/bartowski/Nanbeige_Nanbeige4.3-33B-GGUF:Q4_K_M',
   'gemma4:26b',
@@ -395,7 +393,6 @@ const MODELS = [
   'hf.co/IFM/K2-Horizon-32B-GGUF:Q4_K_M',
   'qwen3.8:27b',
   'muse-glimmer:30b',
-  'hf.co/meta-models/Muse-Glimmer-1.5-30B-GGUF:latest',
   'inkling-2-mini:26b-a5b-iq4_NL',
   'hf.co/bartowski/Nanbeige_Nanbeige4.3-33B-GGUF:Q4_K_M',
   'gemma4:26b',
@@ -426,7 +423,6 @@ const VISION_CANDIDATES = [
   { model: 'gemma4:26b', vramGb: 18.7 },
   { model: 'qwen3.8:27b', vramGb: 17.7 },
   { model: 'muse-glimmer:30b', vramGb: 18.2 },
-  { model: 'hf.co/meta-models/Muse-Glimmer-1.5-30B-GGUF:latest', vramGb: 17.4 },
   { model: 'inkling-2-mini:26b-a5b-iq4_NL', vramGb: 18.3 },
   // qwen3.5/gemma4:e4b sont nativement multimodaux (déjà dans MEDIUM_CANDIDATES) : testés ici pour savoir
   // si réutiliser le modèle de conversation déjà chargé tient tête à un modèle vision dédié — voir le
@@ -483,7 +479,6 @@ const MODEL_SIZE_HINTS = {
   'hf.co/IFM/K2-Horizon-32B-GGUF:Q4_K_M': 21.1,
   'qwen3.8:27b': 17.7,
   'muse-glimmer:30b': 18.2,
-  'hf.co/meta-models/Muse-Glimmer-1.5-30B-GGUF:latest': 17.4,
   'inkling-2-mini:26b-a5b-iq4_NL': 18.3,
   'hf.co/bartowski/Nanbeige_Nanbeige4.3-33B-GGUF:Q4_K_M': 20.8,
   'gemma4:26b': 18.7,
@@ -527,7 +522,6 @@ const LARGE_TIER_MODELS = new Set([
   'hf.co/IFM/K2-Horizon-MoVA-36B-A4B-GGUF:Q4_K_M',
   'qwen3.8:27b',
   'muse-glimmer:30b',
-  'hf.co/meta-models/Muse-Glimmer-1.5-30B-GGUF:latest',
   'inkling-2-mini:26b-a5b-iq4_NL',
   'hf.co/bartowski/Nanbeige_Nanbeige4.3-33B-GGUF:Q4_K_M',
   'gemma4:26b',

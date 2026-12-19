@@ -14912,3 +14912,48 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
   pendant la réflexion sans réponse ni relance, arrêt pendant la parole, rien à arrêter au repos ; sans l'arrêt, Jaris
   relance en boucle et le test ne finit plus), test-voice-wake-notice-ui.mjs (+1 : occupé = arrêt sans écoute, repos =
   écoute). Pas vérifié sur un vrai Windows.
+
+- **Étape 590 (v0.105.0), harnais du mode Code : banc de mesure, boucle « teste et corrige », skills ; badge « Ollama » ;
+  Muse Glimmer 1.5 en « futur » (Léo : « on se concentre sur le harness ce matin », « et aussi des skills, non ? »,
+  « ajoute muse glimmer 1.5, et ajoute un petit badge au modèle quand c'est ollama, et quand c'est hugging face rien »)**.
+  - **Banc de mesure** (`scripts/code-bench/`, `node scripts/code-bench/run.mjs --host … --model … --label …`) : 23 petites
+    tâches de code avec des tests CACHÉS (le modèle ne les voit pas), jouées par le VRAI agent du dépôt (repoAgent.ts
+    empaqueté par esbuild) contre un vrai Ollama. Options `--tasks`, `--think`, `--timeout`, `--out`, `--rounds`. Une
+    tâche = un dossier neuf ; le score = tests cachés verts. test-code-bench.mjs vérifie les tâches (solution de
+    référence verte, squelette rouge).
+  - **Boucle « teste et corrige »** (`projectTests.ts` + repoAgent.ts) : la consigne « lance les tests » (étape 562) était
+    oubliée par un petit modèle, ou les tests échouaient et il annonçait « terminé ». Maintenant l'agent trouve la
+    commande de tests du projet (`detectTestCommand` : npm test, cargo, go, pytest — seulement des signes sûrs), la lance
+    LUI-MÊME avant « finish » et refuse de terminer tant qu'elle échoue (3 refus au plus, `MAX_TEST_REFUSALS`, puis il
+    rend la main en disant que les tests échouent). Sortie trop longue : l'essentiel est gardé.
+  - **Promesse sans action** (`PROMISE_NUDGE`) : « je vais corriger… » sans aucune action = une relance, pas une fin.
+  - **Modification en un seul bloc étiqueté** (`splitLabelledEdit`, editMatch.ts) : « Passage actuel … Nouveau passage … »
+    mis d'un bloc dans `old_text` est séparé au lieu d'être refusé (vu en vrai sur le banc).
+  - **Accolade finale oubliée** (`parseLenientJson`) : 3 tâches du banc étaient interrompues (« 3 essais illisibles »)
+    parce que le modèle oubliait l'accolade de fin de son action. Les accolades/crochets restés ouverts À LA FIN sont
+    refermés ; chaîne coupée ou fermeture qui ne correspond pas = toujours une erreur.
+  - **Skills** (`shared/codeSkills.ts`, `electron/services/codeSkills.ts`) : une dizaine de fiches de consignes par type
+    de tâche. Au plus 2 chargées d'office quand la demande y correspond (`matchSkills`, `MAX_AUTO_SKILLS`), les autres
+    listées en une ligne et lues par l'outil `use_skill`. Léo ajoute les siennes : un fichier texte dans le dossier
+    « code-skills » de ses données (dans `OWNED_ENTRIES` ; bouton dans le menu du mode Code, IPC `openCodeSkillsFolder`).
+    Jamais pour l'assistant d'exploration.
+  - **Mesure (qwen3.5:4b, sans réflexion, Ollama 0.40.21, une seule passe)** : ancien harnais **14/23** ; nouveau
+    harnais avant le correctif de l'accolade 14/23 (6 gagnées, 6 perdues dont 3 par l'accolade) ; les 9 ratées rejouées
+    avec le correctif : 5 passent (duree, pile, temperature, bissextile, motdepasse), soit **19/23**. Réserve : 2 des 5
+    gains sont un DEUXIÈME essai (bruit possible de 1 à 2 tâches) → entre 17 et 19. Échecs restants : csv (délai de
+    1500 s), mots, compte, remise (tests visibles verts, tests cachés rouges : solution incomplète).
+    Piège vécu : ne jamais lancer `npm test` pendant une mesure (processus tué faute de mémoire).
+  - **Badge « Ollama »** (`ModelSourceBadge.tsx`) : dans le Classement et « Mes modèles », un petit badge neutre pour les
+    modèles de la bibliothèque d'Ollama, rien pour les fichiers Hugging Face (`hf.co/…`). Validé par Léo sur capture.
+    2 textes en 24 langues.
+  - **Muse Glimmer 1.5** (note 31 sur la capture de Léo) : pas dans la bibliothèque d'Ollama, GGUF de Meta sur Hugging
+    Face (17,4 Go avec le lecteur d'images). Téléchargé puis CHARGÉ pour de vrai : Ollama 0.40.21 et 0.40.24 (la
+    dernière) refusent — « load_hparams: unknown projector type: muse-glimmer-1.5 ». D'abord ajouté comme vrai candidat
+    (le plan mémoire se calculait), puis retiré avant publication : rangé dans `FUTURE_MODELS` (rayé, jamais choisi),
+    comme Inkling à l'étape 510. Leçon (déjà dans CLAUDE.md) : « téléchargé » et « plan mémoire lu » ne veulent pas dire
+    « se charge » — toujours une vraie réponse du modèle avant de l'ajouter. À refaire quand Ollama saura le lire
+    (hardwareScan.ts, benchmark-models.mjs, modelScores.ts + date du tableau).
+  - Tests : test-code-bench, test-code-skills, test-repo-agent-tools (commande de tests), test-repo-agent (+ accolade, bloc étiqueté, boucle
+    de tests, promesse), test-options-reorganization-ui (badge à 1200 et 760 px ; Muse 1.5 en futur et absent des
+    listes de candidats), test-my-model-picks-ui. **Pas vérifié sur un vrai Windows.**
+  - Mode Live : mis de côté (branche locale `live-wip-591`), à reprendre ensuite, entièrement à la voix.
