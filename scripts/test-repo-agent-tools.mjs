@@ -11,10 +11,14 @@ import { loadTsModule } from './load-ts-module.mjs'
  */
 const lineDiff = loadTsModule('shared/lineDiff.ts')
 const scriptSyntax = loadTsModule('electron/services/scriptSyntax.ts', { vm })
+const projectTests = loadTsModule('electron/services/projectTests.ts')
+const codeSkills = loadTsModule('shared/codeSkills.ts')
 const agent = loadTsModule('electron/services/repoAgent.ts', {
   '../../shared/lineDiff': lineDiff,
   './scriptSyntax': scriptSyntax,
-  './editMatch': loadTsModule('electron/services/editMatch.ts')
+  './editMatch': loadTsModule('electron/services/editMatch.ts'),
+  './projectTests': projectTests,
+  '../../shared/codeSkills': codeSkills
 })
 
 const call = (name, args) => ({ function: { name, arguments: args } })
@@ -329,4 +333,185 @@ test('étape 563 : mémoire presque pleine → le modèle résume, et le résum�
   const heavy = after.filter((message) => message.content.includes('x'.repeat(3000))).length
   assert.ok(heavy <= 2, `${heavy} vieilles lectures encore en mémoire`)
   assert.equal(after[1].content, 'lis tout', 'la demande a disparu')
+})
+
+// --- Étape 590 : la boucle « teste et corrige » (projectTests.ts) ---
+
+const PROJECT = {
+  'package.json': '{ "name": "p", "scripts": { "test": "node --test" } }',
+  'src/math.js': 'export const add = (a, b) => a - b\n',
+  'test/math.test.js': "import { add } from '../src/math.js'\n"
+}
+/** Fausses commandes : `outcomes` rend les résultats dans l'ordre ; chaque commande lancée est notée. */
+function commands(outcomes) {
+  const ran = []
+  return { ran, runCommand: async (command) => { ran.push(command); return outcomes.shift() ?? { output: 'ok', exitCode: 0, timedOut: false } } }
+}
+const FAIL = { output: 'not ok 1 - add\n  expected: 3\n  actual: -1\n# fail 1', exitCode: 1, timedOut: false }
+const PASS = { output: '# pass 1\n# fail 0', exitCode: 0, timedOut: false }
+const fix = (text) => call('edit_file', { path: 'src/math.js', old_text: text, new_text: 'a + b' })
+
+test('étape 590 : la commande de tests d’un projet — seulement des signes sûrs', async () => {
+  const detect = (files) => projectTests.detectTestCommand(Object.keys(files), async (path) => files[path])
+  assert.equal(await detect(PROJECT), 'npm test')
+  assert.equal(await detect({ 'package.json': '{ "scripts": { "test": "echo \\"Error: no test specified\\" && exit 1" } }' }), null, 'le texte par défaut de npm')
+  assert.equal(await detect({ 'package.json': '{ "scripts": { "build": "tsc" } }' }), null)
+  assert.equal(await detect({ 'package.json': '{ cassé' }), null)
+  assert.equal(await detect({ 'index.html': '<p>' }), null)
+  assert.equal(await detect({ 'Cargo.toml': '' }), 'cargo test')
+  assert.equal(await detect({ 'go.mod': '' }), 'go test ./...')
+  assert.equal(await detect({ 'pyproject.toml': '', 'tests/test_app.py': '' }), 'python -m pytest -q')
+  assert.equal(await detect({ 'tests/test_app.py': '' }), null, 'des fichiers test_ sans projet Python déclaré')
+  // Dans un sous-dossier : on ne devine pas.
+  assert.equal(await detect({ 'app/package.json': '{ "scripts": { "test": "vitest" } }' }), null)
+})
+
+test('étape 590 : reconnaître une commande de tests ; garder le début et la fin d’une longue sortie', () => {
+  for (const command of ['npm test', 'npm run test', 'pnpm test', 'yarn test', 'npx vitest run', 'node --test', 'python -m pytest -q', 'python3 -m unittest', 'cargo test', 'go test ./...', 'cd app && npm test', 'pytest tests/']) {
+    assert.equal(projectTests.isTestCommand(command), true, command)
+  }
+  for (const command of ['npm run build', 'npm install', 'node index.js', 'npm run test:e2e-setup', 'git status', 'ls test', 'echo test']) {
+    assert.equal(projectTests.isTestCommand(command), false, command)
+  }
+  assert.equal(projectTests.isTestCommand('make check', 'make check'), true, 'la commande du projet')
+  assert.equal(projectTests.testOutputExcerpt('court'), 'court')
+  const long = 'DEBUT' + 'x'.repeat(9000) + 'FIN'
+  const excerpt = projectTests.testOutputExcerpt(long)
+  assert.ok(excerpt.startsWith('DEBUT') && excerpt.endsWith('FIN') && excerpt.length < 4000 && /caractères coupés/.test(excerpt))
+})
+
+test('étape 590 : fichiers changés sans relancer les tests → lancés AVANT « terminé » ; s’ils échouent, finish est refusé avec leur sortie', async () => {
+  const shell = commands([FAIL, PASS])
+  const app = setup(PROJECT, [
+    reply(call('read_file', { path: 'src/math.js' })),
+    reply(call('edit_file', { path: 'src/math.js', old_text: 'a - b', new_text: 'a * b' }), call('finish', { summary: 'corrigé' })),
+    reply(call('read_file', { path: 'src/math.js' })),
+    reply(fix('a * b'), call('finish', { summary: 'corrigé pour de bon' }))
+  ], { runCommand: shell.runCommand })
+  const outcome = await agent.runRepoAgent('add(1, 2) renvoie -1', app.deps)
+  assert.deepEqual(shell.ran, ['npm test', 'npm test'], 'lancés avant chaque « terminé », sans que le modèle le demande')
+  const refusal = results(app.seen[2]).at(-1)
+  // Un second « terminé » sans rien changer serait refusé lui aussi : les tests connus en échec ne sont pas oubliés.
+  assert.match(refusal, /^Résultat de finish : refusé, les tests du projet échouent \(`npm test`, code de retour 1\)/)
+  assert.match(refusal, /expected: 3[\s\S]*corrige le CODE/)
+  assert.equal(outcome.summary, 'corrigé pour de bon')
+  assert.equal(outcome.limitReached, false)
+  assert.deepEqual(app.activity.filter((a) => a.kind === 'command').map((a) => a.exitCode), [1, 0], 'les deux lancements sont montrés à l’utilisateur')
+})
+
+test('étape 590 : tests déjà relancés (et réussis) par le modèle après son dernier changement → pas relancés une seconde fois', async () => {
+  const shell = commands([PASS])
+  const app = setup(PROJECT, [
+    reply(call('read_file', { path: 'src/math.js' })),
+    reply(fix('a - b')),
+    reply(call('run_command', { command: 'npm test' })),
+    reply(call('finish', { summary: 'ok' }))
+  ], { runCommand: shell.runCommand })
+  assert.equal((await agent.runRepoAgent('corrige add', app.deps)).summary, 'ok')
+  assert.deepEqual(shell.ran, ['npm test'])
+})
+
+test('étape 590 : le modèle voit les tests échouer puis dit « terminé » sans rien corriger (vu en vrai) → refusé', async () => {
+  const shell = commands([FAIL, PASS])
+  const app = setup(PROJECT, [
+    reply(call('read_file', { path: 'src/math.js' })),
+    reply(call('run_command', { command: 'npm test' })),
+    { role: 'assistant', content: 'Je vais vérifier si le fichier a été modifié à propos.' },
+    reply(fix('a - b')),
+    reply(call('finish', { summary: 'corrigé' }))
+  ], { runCommand: shell.runCommand })
+  const outcome = await agent.runRepoAgent('add(1, 2) renvoie -1', app.deps)
+  assert.equal(outcome.summary, 'corrigé')
+  // L'annonce sans action est relancée (aucun fichier changé), puis le correctif est vérifié par les tests.
+  assert.match(app.seen[3].at(-1).content, /tu ne l'as pas fait : aucun fichier n'a changé/)
+  assert.deepEqual(shell.ran, ['npm test', 'npm test'])
+  assert.equal(app.staged.get('src/math.js'), 'export const add = (a, b) => a + b\n')
+})
+
+test('étape 590 : tests toujours en échec après 3 refus → la main est rendue, mais le résumé le DIT', async () => {
+  const shell = commands([FAIL, FAIL, FAIL, FAIL])
+  const edit = (from, to) => reply(call('edit_file', { path: 'src/math.js', old_text: from, new_text: to }), call('finish', { summary: 'fait' }))
+  const app = setup(PROJECT, [
+    reply(call('read_file', { path: 'src/math.js' })),
+    edit('a - b', 'a * b'), edit('a * b', 'a / b'), edit('a / b', 'a % b'), edit('a % b', 'a ** b')
+  ], { runCommand: shell.runCommand })
+  const outcome = await agent.runRepoAgent('corrige add', app.deps)
+  assert.equal(shell.ran.length, 4)
+  assert.match(outcome.summary, /^fait\n\nAttention : les tests du projet \(`npm test`\) échouent encore\./)
+  assert.equal(outcome.limitReached, false)
+})
+
+test('étape 590 : rien n’est lancé sans raison — question seule, projet sans tests, refus de l’utilisateur, tests qui ne rendent pas la main', async () => {
+  // Une question : aucun fichier changé, aucun test lancé.
+  let shell = commands([])
+  let app = setup(PROJECT, [reply(call('read_file', { path: 'src/math.js' })), reply(call('finish', { summary: 'add soustrait' }))], { runCommand: shell.runCommand })
+  await agent.runRepoAgent('que fait add ?', app.deps)
+  assert.deepEqual(shell.ran, [])
+
+  // Pas de tests dans le projet.
+  shell = commands([])
+  app = setup({ 'src/math.js': PROJECT['src/math.js'] }, [reply(call('read_file', { path: 'src/math.js' })), reply(fix('a - b'), call('finish', { summary: 'ok' }))], { runCommand: shell.runCommand })
+  await agent.runRepoAgent('corrige', app.deps)
+  assert.deepEqual(shell.ran, [])
+
+  // L'utilisateur refuse la commande : le travail se termine, et on ne redemande pas.
+  let asked = 0
+  app = setup(PROJECT, [reply(call('read_file', { path: 'src/math.js' })), reply(fix('a - b'), call('finish', { summary: 'ok' }))], { runCommand: async () => { asked += 1; return { refused: true } } })
+  assert.equal((await agent.runRepoAgent('corrige', app.deps)).summary, 'ok')
+  assert.equal(asked, 1)
+  assert.equal(app.activity.at(-1).refused, true)
+
+  // Des tests en mode « watch » (arrêtés faute de sortie) : aucun verdict, finish accepté.
+  shell = commands([{ output: 'watching…', exitCode: null, timedOut: true }])
+  app = setup(PROJECT, [reply(call('read_file', { path: 'src/math.js' })), reply(fix('a - b'), call('finish', { summary: 'ok' }))], { runCommand: shell.runCommand })
+  assert.equal((await agent.runRepoAgent('corrige', app.deps)).summary, 'ok')
+
+  // Sans commandes possibles (pas d'accord possible) : comme avant.
+  app = setup(PROJECT, [reply(call('read_file', { path: 'src/math.js' })), reply(fix('a - b'), call('finish', { summary: 'ok' }))])
+  assert.equal((await agent.runRepoAgent('corrige', app.deps)).summary, 'ok')
+})
+
+test('étape 590 : une annonce (« Je vais… ») n’est pas une réponse ; une vraie réponse à une question passe', () => {
+  for (const text of ['Je vais vérifier si le fichier a été modifié.', "Je m'apprête à corriger la boucle.", "Let me look at the file.", "I'll fix the loop now."]) {
+    assert.equal(projectTests.looksLikePromise(text), true, text)
+  }
+  for (const text of ['La fonction add soustrait au lieu d’additionner.', 'Corrigé : la boucle allait un cran trop loin.', "Le projet est un site en React. Je vais plus loin : il utilise Vite.", '']) {
+    assert.equal(projectTests.looksLikePromise(text), false, text)
+  }
+})
+
+// --- Étape 590 : les fiches de consignes (« skills », shared/codeSkills.ts) ---
+
+test('étape 590 : la fiche qui correspond à la demande est donnée d’office, les autres en une ligne ; use_skill en lit une autre', async () => {
+  const all = codeSkills.mergeSkills([])
+  const app = setup(PROJECT, [
+    reply(call('use_skill', { name: 'tests-js' })),
+    reply(call('use_skill', { name: 'bug' })),
+    reply(call('use_skill', { name: 'inconnue' })),
+    reply(call('finish', { summary: 'ok' }))
+  ], { skills: all })
+  await agent.runRepoAgent('add(1, 2) renvoie -1 au lieu de 3, corrige le bug', app.deps)
+  const system = app.seen[0][0].content
+  assert.match(system, /Fiche « bug » — suis-la pour ce travail :\nMéthode pour corriger un bug/)
+  assert.doesNotMatch(system, /Fiche « tests-js »/, 'les autres fiches ne sont pas données en entier')
+  assert.match(system, /Autres fiches de consignes[^\n]*\n(- [a-z0-9-]+ : [^\n]+\n?)+/)
+  assert.match(system, /- tests-js : /)
+  assert.doesNotMatch(system, /\n- bug : /, 'celle déjà donnée n’est pas relistée')
+  assert.match(system, /- use_skill\b/, 'l’outil est proposé')
+  const [read, already, unknown] = results(app.seen[3])
+  assert.match(read, /^Résultat de use_skill :\nFiche « tests-js » — suis-la pour ce travail :\nTests JavaScript/)
+  assert.match(already, /déjà dans tes consignes/)
+  assert.match(unknown, /Fiche inconnue : inconnue\. Fiches disponibles : .*tests-js/)
+  // L'utilisateur voit quelles fiches ont servi.
+  assert.deepEqual(app.activity.filter((a) => a.kind === 'skill').map((a) => a.path), ['bug', 'tests-js'])
+})
+
+test('étape 590 : sans fiches, rien ne change ; l’assistant d’exploration n’en reçoit jamais', async () => {
+  let app = setup(PROJECT, [reply(call('finish', { summary: 'ok' }))])
+  await agent.runRepoAgent('corrige le bug', app.deps)
+  assert.doesNotMatch(app.seen[0][0].content, /Fiche «|use_skill|Autres fiches/)
+  app = setup(PROJECT, [reply(call('finish', { summary: 'ok' }))], { skills: codeSkills.mergeSkills([]), explorer: true })
+  await agent.runRepoAgent('corrige le bug', app.deps)
+  assert.doesNotMatch(app.seen[0][0].content, /Fiche «|use_skill|Autres fiches/)
+  assert.deepEqual(app.activity, [])
 })

@@ -4,6 +4,8 @@ import type { CodeActivity, CodeLiveWrite, CodeNarration } from '../../shared/ip
 import { replyLanguageName, t } from '../../shared/i18n'
 import { brokenScriptAfterChange, isSyntaxCheckedFile, type InlineScriptProblem } from './scriptSyntax'
 import { isEditFailure, planEdit } from './editMatch'
+import { matchSkills, type CodeSkill } from '../../shared/codeSkills'
+import { detectTestCommand, isTestCommand, looksLikePromise, testOutputExcerpt } from './projectTests'
 
 /**
  * L'agent qui travaille sur un dépôt GitHub (étape 277) : le modèle Code lit les fichiers dont il a besoin, puis
@@ -83,6 +85,11 @@ export interface RepoAgentDeps {
    * les commandes tournent dans le dossier lui-même. Absent : un dépôt GitHub.
    */
   location?: 'github' | 'folder'
+  /**
+   * Étape 590 : les fiches de consignes (« skills », shared/codeSkills.ts) — celles qui correspondent à la demande sont
+   * données d'office au modèle, les autres sont listées et lues avec use_skill. Absent : pas de fiches.
+   */
+  skills?: CodeSkill[]
 }
 
 export interface RepoAgentOutcome {
@@ -132,6 +139,8 @@ const BINARY_PATH = /\.(png|jpe?g|gif|webp|bmp|ico|icns|svgz|pdf|zip|gz|tgz|bz2|
  * corriger. Ensuite le travail s'arrête comme interrompu (rien n'est enregistré tout seul sur GitHub) et le dit.
  */
 const MAX_SYNTAX_REFUSALS = 2
+/** Étape 590 : nombre de « finish » refusés parce que les tests du projet échouent, avant de rendre la main (avec un avertissement). */
+const MAX_TEST_REFUSALS = 3
 /** Un échec d'outil à renvoyer au modèle (et à compter), à distinguer d'une vraie panne. */
 class ToolFailure extends Error {}
 const REMOVED_CONTENT = '[Contenu retiré pour libérer de la mémoire — relis le fichier avec read_file si tu en as encore besoin.]'
@@ -254,6 +263,15 @@ export const REPO_TOOLS: OllamaTool[] = [
   {
     type: 'function',
     function: {
+      name: 'use_skill',
+      description:
+        "Lit une fiche de consignes (une méthode pour un type de travail : la liste des fiches est plus bas). À faire AVANT de commencer, si une fiche correspond à ce qu'on te demande. name : le nom de la fiche.",
+      parameters: { type: 'object', properties: { name: { type: 'string' } }, required: ['name'] }
+    }
+  },
+  {
+    type: 'function',
+    function: {
       name: 'finish',
       description: 'Termine le travail. summary : ce que tu as changé, dans la langue de l\'utilisateur, en 1 à 4 phrases (ou la réponse à la question posée).',
       parameters: { type: 'object', properties: { summary: { type: 'string' } }, required: ['summary'] }
@@ -267,9 +285,11 @@ const WEB_TOOLS = new Set(['web_search', 'web_fetch'])
 /** Ce que l'assistant d'exploration peut faire (étape 562) : chercher et lire, jamais modifier ni déléguer. */
 const EXPLORER_TOOLS = new Set(['glob', 'grep', 'list_files', 'read_file', 'web_search', 'web_fetch', 'finish'])
 
-function availableTools(deps: Pick<RepoAgentDeps, 'webFetch' | 'webSearch' | 'explorer' | 'runCommand'>): OllamaTool[] {
+function availableTools(deps: Pick<RepoAgentDeps, 'webFetch' | 'webSearch' | 'explorer' | 'runCommand'>, listedSkills = 0): OllamaTool[] {
   return REPO_TOOLS.filter((tool) => {
     if (deps.explorer && !EXPLORER_TOOLS.has(tool.function.name)) return false
+    // Étape 590 : proposé seulement s'il reste des fiches à lire (celles de la demande sont déjà données).
+    if (tool.function.name === 'use_skill') return listedSkills > 0
     if (tool.function.name === 'web_fetch') return deps.webFetch !== undefined
     if (tool.function.name === 'web_search') return deps.webSearch !== undefined
     if (tool.function.name === 'run_command') return deps.runCommand !== undefined
@@ -512,7 +532,12 @@ function where(deps: Pick<RepoAgentDeps, 'location' | 'repoName' | 'branch'>): s
   return deps.location === 'folder' ? `le dossier « ${deps.repoName} », sur le PC de l'utilisateur` : `le dépôt GitHub ${deps.repoName} (branche ${deps.branch})`
 }
 
-function buildSystemPrompt(deps: RepoAgentDeps, tools: OllamaTool[], projectInstructions: { path: string; text: string } | null): string {
+function buildSystemPrompt(
+  deps: RepoAgentDeps,
+  tools: OllamaTool[],
+  projectInstructions: { path: string; text: string } | null,
+  skills: { loaded: CodeSkill[]; listed: CodeSkill[] } = { loaded: [], listed: [] }
+): string {
   const paths = deps.listPaths()
   const listed = paths.slice(0, MAX_LISTED_PATHS)
   const pending = deps.pendingSummary()
@@ -553,6 +578,11 @@ function buildSystemPrompt(deps: RepoAgentDeps, tools: OllamaTool[], projectInst
     toolProtocol(tools),
     projectInstructions
       ? `Consignes du projet (${projectInstructions.path}, écrites par son auteur) :\n${projectInstructions.text}`
+      : '',
+    // Étape 590 : les fiches qui correspondent à la demande, en entier ; les autres en une ligne (use_skill les lit).
+    ...skills.loaded.map((entry) => `Fiche « ${entry.id} » — suis-la pour ce travail :\n${entry.body}`),
+    skills.listed.length > 0
+      ? `Autres fiches de consignes (si l'une correspond à ton travail, lis-la avec use_skill AVANT de commencer) :\n${skills.listed.map((entry) => `- ${entry.id} : ${entry.description}`).join('\n')}`
       : '',
     pending.length > 0 ? `Changements déjà préparés (pas encore enregistrés) :\n${pending.join('\n')}` : '',
     // Dépôt vide (étape 279) : une liste vide sans explication pousse un petit modèle à chercher des fichiers
@@ -782,6 +812,10 @@ export function createLiveWriteTracker(emit: (live: CodeLiveWrite | null) => voi
 
 const NUDGE =
   "Tu n'as utilisé aucun outil. Écris tes appels dans un bloc ```action : read_file pour lire les fichiers utiles, puis edit_file/write_file pour faire le changement demandé, et termine par finish."
+
+/** Étape 590 : le modèle a annoncé ce qu'il allait faire (« Je vais vérifier… ») sans le faire. */
+const PROMISE_NUDGE =
+  "Tu as écrit ce que tu comptes faire, mais tu ne l'as pas fait : aucun fichier n'a changé. Fais-le maintenant avec tes outils (read_file, puis edit_file ou write_file), dans un bloc ```action. Si la demande était une simple question, réponds-y avec finish."
 
 const TOOL_NAMES = new Set(REPO_TOOLS.map((tool) => tool.function.name))
 
@@ -1054,9 +1088,14 @@ export async function runRepoAgent(request: string, deps: RepoAgentDeps): Promis
   const maxTurns = deps.maxTurns ?? DEFAULT_MAX_TURNS
   const maxHistoryChars = deps.maxHistoryChars ?? DEFAULT_MAX_HISTORY_CHARS
   const readPaths = new Set<string>()
-  const tools = availableTools(deps)
+  // Étape 590 : les fiches (« skills ») — jamais pour l'assistant d'exploration, qui ne fait que chercher.
+  const allSkills = deps.explorer ? [] : (deps.skills ?? [])
+  const loadedSkills = matchSkills(allSkills, request, deps.listPaths())
+  const listedSkills = allSkills.filter((entry) => !loadedSkills.includes(entry))
+  for (const entry of loadedSkills) deps.onActivity?.({ kind: 'skill', path: entry.id })
+  const tools = availableTools(deps, listedSkills.length)
   const messages: OllamaMessage[] = [
-    { role: 'system', content: buildSystemPrompt(deps, tools, await readProjectInstructions(deps)) },
+    { role: 'system', content: buildSystemPrompt(deps, tools, await readProjectInstructions(deps), { loaded: loadedSkills, listed: listedSkills }) },
     { role: 'user', content: requestWithHistory(request, deps.history) }
   ]
   /** Étape 561 : la liste de tâches du modèle (todo_write) ; un « finish » avec des tâches pas faites est refusé une fois. */
@@ -1078,6 +1117,20 @@ export async function runRepoAgent(request: string, deps: RepoAgentDeps): Promis
    */
   const changedScripts = new Set<string>((deps.stagedPaths?.() ?? []).filter(isSyntaxCheckedFile))
   let syntaxRefusals = 0
+  /**
+   * Étape 590 — la boucle « teste et corrige » (projectTests.ts). `testCommand` : la commande de tests du projet
+   * (`undefined` = pas encore cherchée, `null` = aucune). `lastTests` : le dernier lancement (par le modèle ou par
+   * nous). `changedSinceTests` : un fichier a changé depuis. `testsOff` : l'utilisateur a refusé la commande, ou elle
+   * ne rend jamais la main (mode « watch ») — on ne redemande plus.
+   */
+  let testCommand: string | null | undefined
+  let lastTests: { command: string; ok: boolean; exitCode: number | null; output: string } | null = null
+  let changedSinceTests = false
+  let anyChange = false
+  let testsOff = false
+  let testRefusals = 0
+  let testsStillFailing: string | null = null
+  let promiseNudged = false
 
   /**
    * Bug vu en vrai dans le mode Code : un fichier livré avec `function toggleAlarm(false) {` (« Unexpected token
@@ -1103,10 +1156,57 @@ export async function runRepoAgent(request: string, deps: RepoAgentDeps): Promis
     }
     return broken
   }
+  /**
+   * Étape 590 : avant « terminé », les tests du projet. Lancés par NOUS si le modèle a changé des fichiers sans les
+   * relancer ensuite (toujours par `deps.runCommand` : l'utilisateur donne son accord comme pour toute commande) ; et
+   * s'ils échouent — ou si le modèle les a vus échouer puis n'a rien corrigé —, « finish » est refusé avec la sortie
+   * des tests. `true` : refusé, le modèle doit corriger.
+   */
+  const failingTestsBlock = async (): Promise<boolean> => {
+    testsStillFailing = null
+    if (!deps.runCommand || deps.explorer || testsOff) return false
+    if (anyChange && (changedSinceTests || !lastTests)) {
+      if (testCommand === undefined) testCommand = await detectTestCommand(deps.listPaths(), deps.readFile)
+      if (!testCommand) return false
+      const result = await deps.runCommand(testCommand)
+      if ('refused' in result) {
+        deps.onActivity?.({ kind: 'command', path: testCommand, refused: true })
+        testsOff = true
+        return false
+      }
+      deps.onActivity?.({ kind: 'command', path: testCommand, exitCode: result.exitCode })
+      if (result.timedOut) {
+        // Des tests qui ne rendent jamais la main (mode « watch ») : aucun verdict à en tirer, on ne les relance plus.
+        testsOff = true
+        return false
+      }
+      lastTests = { command: testCommand, ok: result.exitCode === 0, exitCode: result.exitCode, output: result.output }
+      changedSinceTests = false
+    }
+    if (!lastTests || lastTests.ok) return false
+    if (testRefusals >= MAX_TEST_REFUSALS) {
+      // On rend la main plutôt que de tourner sans fin, mais jamais en silence : le résumé le dira à l'utilisateur.
+      testsStillFailing = lastTests.command
+      return false
+    }
+    testRefusals += 1
+    messages.push({
+      role: 'user',
+      content:
+        `Résultat de finish : refusé, les tests du projet échouent (\`${lastTests.command}\`, code de retour ${lastTests.exitCode ?? '?'}) :\n` +
+        `${testOutputExcerpt(lastTests.output)}\n` +
+        "Lis l'erreur, corrige le CODE (pas les tests, sauf s'ils sont eux-mêmes faux), puis rappelle finish. Les tests seront relancés."
+    })
+    return true
+  }
+  /** Le résumé final, avec l'avertissement si les tests échouent encore (étape 590). */
+  const withTestWarning = (summary: string): string =>
+    testsStillFailing ? `${summary}\n\n${t('repo.testsStillFailing', { command: testsStillFailing })}` : summary
+
   /** `null` : le travail peut se terminer. Sinon le résultat à rendre (abandon) ou `'retry'` (le modèle corrige). */
   const blockFinish = async (): Promise<RepoAgentOutcome | 'retry' | null> => {
     const broken = await brokenScripts()
-    if (broken.length === 0) return null
+    if (broken.length === 0) return (await failingTestsBlock()) ? 'retry' : null
     if (syntaxRefusals >= MAX_SYNTAX_REFUSALS) {
       const { path, problem } = broken[0]
       return { summary: t('repo.brokenScript', { path, line: problem.fileLine ?? '?', message: problem.message }), limitReached: true }
@@ -1264,6 +1364,7 @@ export async function runRepoAgent(request: string, deps: RepoAgentDeps): Promis
         }
         const updated = plan.updated
         deps.writeFile(path, updated)
+        anyChange = changedSinceTests = true
         if (isSyntaxCheckedFile(path)) changedScripts.add(path)
         deps.onActivity?.({ kind: 'edit', path, ...lineStats(content, updated) })
         return (plan.count > 1 ? `Modifié : ${path} (${plan.count} passages remplacés).` : `Modifié : ${path}.`) + (await checkAfterChange(path, updated))
@@ -1275,6 +1376,7 @@ export async function runRepoAgent(request: string, deps: RepoAgentDeps): Promis
         if (existing === null) throw new ToolFailure(`${path} est un fichier binaire ou trop lourd : il ne peut pas être réécrit.`)
         if (existing !== undefined && !readPaths.has(path)) throw new ToolFailure(`${path} existe déjà : lis-le d'abord avec read_file, puis utilise plutôt edit_file.`)
         deps.writeFile(path, args.content)
+        anyChange = changedSinceTests = true
         readPaths.add(path)
         if (isSyntaxCheckedFile(path)) changedScripts.add(path)
         deps.onActivity?.({ kind: existing === undefined ? 'create' : 'rewrite', path, ...lineStats(existing ?? null, args.content) })
@@ -1285,6 +1387,7 @@ export async function runRepoAgent(request: string, deps: RepoAgentDeps): Promis
         const existing = await deps.readFile(path)
         if (existing === undefined) throw new ToolFailure(`Fichier introuvable : ${path}.`)
         deps.writeFile(path, null)
+        anyChange = changedSinceTests = true
         changedScripts.delete(path)
         deps.onActivity?.({ kind: 'delete', path })
         return `Supprimé : ${path}.`
@@ -1295,13 +1398,29 @@ export async function runRepoAgent(request: string, deps: RepoAgentDeps): Promis
         if (!command) throw new ToolFailure('command est vide : écris la commande à lancer.')
         if (command.length > 2000) throw new ToolFailure('Commande trop longue (2 000 caractères au plus).')
         const result = await deps.runCommand(command)
+        if (testCommand === undefined) testCommand = await detectTestCommand(deps.listPaths(), deps.readFile)
+        const testing = isTestCommand(command, testCommand)
         if ('refused' in result) {
           deps.onActivity?.({ kind: 'command', path: command, refused: true })
+          // Étape 590 : l'utilisateur ne veut pas de tests ici — on ne les relancera pas de nous-mêmes avant « finish ».
+          if (testing) testsOff = true
           return "L'utilisateur a refusé cette commande. Ne la relance pas : continue sans, ou termine en expliquant ce qu'il faudrait lancer."
         }
         deps.onActivity?.({ kind: 'command', path: command, exitCode: result.exitCode })
+        if (testing && !result.timedOut) {
+          lastTests = { command, ok: result.exitCode === 0, exitCode: result.exitCode, output: result.output }
+          changedSinceTests = false
+        }
         const status = result.timedOut ? ' (arrêtée : plus rien écrit pendant 2 minutes)' : ''
         return `Code de retour : ${result.exitCode ?? '?'}${status}\n${result.output.trim() || '(aucune sortie)'}`
+      }
+      case 'use_skill': {
+        const wanted = typeof args.name === 'string' ? args.name.trim().toLowerCase() : ''
+        const entry = allSkills.find((candidate) => candidate.id === wanted)
+        if (!entry) throw new ToolFailure(`Fiche inconnue : ${wanted || '(vide)'}. Fiches disponibles : ${allSkills.map((candidate) => candidate.id).join(', ')}.`)
+        if (loadedSkills.includes(entry)) return `La fiche « ${entry.id} » est déjà dans tes consignes, plus haut : suis-la.`
+        deps.onActivity?.({ kind: 'skill', path: entry.id })
+        return `Fiche « ${entry.id} » — suis-la pour ce travail :\n${entry.body}`
       }
       case 'explore': {
         const task = typeof args.task === 'string' ? args.task.trim() : ''
@@ -1415,6 +1534,12 @@ export async function runRepoAgent(request: string, deps: RepoAgentDeps): Promis
         messages.push({ role: 'user', content: NUDGE })
         continue
       }
+      // Étape 590 : « Je vais vérifier… » sans aucune action ni aucun changement — une annonce, pas un travail fini.
+      if (!anyChange && !promiseNudged && !deps.explorer && looksLikePromise(reply.content ?? '')) {
+        promiseNudged = true
+        messages.push({ role: 'user', content: PROMISE_NUDGE })
+        continue
+      }
       const blocked = await blockFinish()
       if (blocked === 'retry') continue
       if (blocked) {
@@ -1423,7 +1548,7 @@ export async function runRepoAgent(request: string, deps: RepoAgentDeps): Promis
       }
       // Sa réponse devient le résumé, affiché à part : la même phrase ne s'affiche pas deux fois.
       showNarration('')
-      return { summary: cleanSummary(reply.content), limitReached: false }
+      return { summary: withTestWarning(cleanSummary(reply.content)), limitReached: false }
     }
 
     usedTools = true
@@ -1468,7 +1593,7 @@ export async function runRepoAgent(request: string, deps: RepoAgentDeps): Promis
         messages.push({ role: 'user', content: "Résultat de finish : refusé, tu n'as pas encore vu le résultat de tes lectures juste au-dessus. Lis-le, fais le travail demandé, puis rappelle finish." })
         continue
       }
-      if (['list_files', 'read_file', 'grep', 'glob', 'web_search', 'web_fetch', 'explore', 'run_command'].includes(name)) batchLookedUp = true
+      if (['list_files', 'read_file', 'grep', 'glob', 'web_search', 'web_fetch', 'explore', 'run_command', 'use_skill'].includes(name)) batchLookedUp = true
       if (name === 'finish' && batchFailed) {
         // Constaté avec qwen2.5-coder:7b : lecture, modification et « finish » envoyés d'un coup, la
         // modification échoue (passage deviné avant d'avoir lu le fichier)… et le résumé annonçait quand même
@@ -1486,7 +1611,7 @@ export async function runRepoAgent(request: string, deps: RepoAgentDeps): Promis
         // Sans résumé, le texte de la réponse sert de résumé — sauf s'il ne contenait que l'appel écrit en JSON.
         const summary = typeof args.summary === 'string' && args.summary.trim() ? args.summary.trim() : structured.length > 0 ? reply.content.trim() : ''
         showNarration('')
-        return { summary: cleanSummary(summary), limitReached: false }
+        return { summary: withTestWarning(cleanSummary(summary)), limitReached: false }
       }
       let result: string
       try {

@@ -6,6 +6,7 @@ import { readFileWithRetries, writeFileAtomic } from './atomicFile'
 import type { RepoAgentResult, RepoChange, RepoFileContent, RepoView } from '../../shared/ipc'
 import { GenerationStoppedError, createModelStepRunner, describeImageForCode, isAbortError, readModelMaxContext, resolveCodeModel, withImageDescription } from './codeGenerator'
 import { getProfile } from './profileStore'
+import { loadCodeSkills } from './codeSkills'
 import { runRepoAgent } from './repoAgent'
 import { AGENT_NUM_CTX, agentThink, findPreviewEntry, historyBudgetChars, type CommandAnswer, type RunGithubAgentOptions } from './githubSession'
 import {
@@ -175,6 +176,8 @@ export async function runLocalFolderAgent(fullName: string, request: string, opt
       signal: options.signal,
       maxHistoryChars: historyBudgetChars(Math.min(AGENT_NUM_CTX, modelMax && modelMax > 0 ? modelMax : AGENT_NUM_CTX)),
       history: options.history,
+      // Étape 590 : les fiches de consignes (« skills ») — celles de l'utilisateur et celles fournies.
+      skills: await loadCodeSkills(),
       webFetch: options.webFetch,
       webSearch: options.webSearch,
       commandShell: commandShell('').label,

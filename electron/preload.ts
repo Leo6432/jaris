@@ -250,6 +250,7 @@ const api = {
   answerCodeCommand: (id: string, answer: CodeCommandAnswer): void => ipcRenderer.send(IPC_CHANNELS.codeCommandAnswer, id, answer),
   // Étape 563 : choisir le dossier d'un projet du PC (rend son nom `local:<chemin>`, ou null).
   pickCodeFolder: (): Promise<string | null> => invoke(IPC_CHANNELS.pickCodeFolder),
+  openCodeSkillsFolder: (): Promise<void> => invoke(IPC_CHANNELS.openCodeSkillsFolder),
   cancelCodeGen: (): void => ipcRenderer.send(IPC_CHANNELS.cancelCodeGen),
   codeGenWriteNow: (): void => ipcRenderer.send(IPC_CHANNELS.codeGenWriteNow),
   // Étape 277 : GitHub dans le mode Code. L'arrêt d'un travail en cours passe par cancelCodeGen.

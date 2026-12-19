@@ -24,7 +24,7 @@ const realGithub = loadTsModule('electron/services/github.ts', {
 const lineDiff = loadTsModule('shared/lineDiff.ts')
 /** Le VRAI contrôle de syntaxe (compile sans exécuter) : un « finish » ne passe pas sur un JavaScript qui ne compile pas. */
 const scriptSyntax = loadTsModule('electron/services/scriptSyntax.ts', { vm })
-const repoAgent = loadTsModule('electron/services/repoAgent.ts', { '../../shared/lineDiff': lineDiff, './scriptSyntax': scriptSyntax, './editMatch': loadTsModule('electron/services/editMatch.ts') })
+const repoAgent = loadTsModule('electron/services/repoAgent.ts', { '../../shared/lineDiff': lineDiff, './scriptSyntax': scriptSyntax, './editMatch': loadTsModule('electron/services/editMatch.ts'), './projectTests': loadTsModule('electron/services/projectTests.ts'), '../../shared/codeSkills': loadTsModule('shared/codeSkills.ts') })
 
 class GenerationStoppedError extends Error {}
 
@@ -207,6 +207,8 @@ function setup({ clientId = 'cid', token = null, files = { 'README.md': '# Proje
     },
     './ollama': { getModelThinking: async () => null },
     './profileStore': { getProfile: async () => ({}) },
+    // Étape 590 : pas de fiches de consignes dans ces tests (testées à part, test-code-skills.mjs).
+    './codeSkills': { loadCodeSkills: async () => [] },
     './repoAgent': agent,
     './scriptSyntax': scriptSyntax
   })

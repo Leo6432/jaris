@@ -907,7 +907,8 @@ export interface CodeActivity {
    * Étape 561 : `search` (grep ou glob : `path` = le motif), `web` (recherche ou page lue : `path` = la recherche ou
    * l'adresse) et `todo` (la liste de tâches de l'agent, dans `todos`) en plus des actions sur un fichier.
    */
-  kind: 'read' | 'edit' | 'create' | 'rewrite' | 'delete' | 'search' | 'web' | 'todo' | 'command'
+  kind: 'read' | 'edit' | 'create' | 'rewrite' | 'delete' | 'search' | 'web' | 'todo' | 'command' | 'skill'
+  /** Le fichier ; ou le motif, l'adresse, la commande ; ou le nom de la fiche de consignes utilisée (`skill`, étape 590). */
   path: string
   /** Lignes ajoutées et retirées (absentes pour une lecture ou une suppression). */
   added?: number
@@ -1298,6 +1299,8 @@ export const IPC_CHANNELS = {
   codeCommandAnswer: 'jaris:code-command-answer',
   // Étape 563 : choisir un dossier du PC pour le mode Code (dialogue natif, ouvert par le main).
   pickCodeFolder: 'jaris:pick-code-folder',
+  // Étape 590 : ouvre le dossier des fiches de consignes (« skills ») du mode Code.
+  openCodeSkillsFolder: 'jaris:open-code-skills-folder',
   /** main -> renderer : avancement EN DIRECT de l'étape en cours (étape 99) — voir CodeGenProgress. */
   codeGenProgress: 'jaris:code-gen-progress',
   /** renderer -> main : arrête la génération en cours (bouton "Arrêter", étape 99). */

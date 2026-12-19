@@ -170,6 +170,7 @@ import { appendJournal, getJournalPath } from './services/requestJournal'
 import { getProfile, patchProfile, saveProfile } from './services/profileStore'
 import { setPilotWindowHooks } from './services/pilotWindows'
 import { setPilotCompanionHooks } from './services/pilotCompanion'
+import { ensureCodeSkillsDir } from './services/codeSkills'
 import { createPilotCursor } from './services/pilotCursor'
 import { DOCUMENT_EXTENSIONS, extractDocumentFromBytes, extractDocumentText, isDocumentName, type DocumentText } from './services/documentText'
 import {
@@ -2749,6 +2750,11 @@ app.whenReady().then(async () => {
     isLocalFolderName(fullName) ? openLocalFolder(fullName) : openGithubRepo(fullName, branch)
   )
   // Étape 563 : choisir le dossier d'un projet (dialogue natif, même garde dialogOpen que les autres).
+  // Étape 590 : le dossier où l'utilisateur dépose ses fiches de consignes (« skills ») du mode Code.
+  ipcMain.handle(IPC_CHANNELS.openCodeSkillsFolder, async (): Promise<void> => {
+    const failure = await shell.openPath(await ensureCodeSkillsDir())
+    if (failure) throw new Error(failure)
+  })
   ipcMain.handle(IPC_CHANNELS.pickCodeFolder, async (): Promise<string | null> => {
     const dialogOptions = { properties: ['openDirectory' as const], title: t('code.folder.pickTitle') }
     dialogOpen = true

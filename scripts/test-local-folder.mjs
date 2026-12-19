@@ -16,7 +16,9 @@ const editMatch = loadTsModule('electron/services/editMatch.ts')
 const repoAgent = loadTsModule('electron/services/repoAgent.ts', {
   '../../shared/lineDiff': loadTsModule('shared/lineDiff.ts'),
   './scriptSyntax': loadTsModule('electron/services/scriptSyntax.ts', { vm }),
-  './editMatch': editMatch
+  './editMatch': editMatch,
+  './projectTests': loadTsModule('electron/services/projectTests.ts'),
+  '../../shared/codeSkills': loadTsModule('shared/codeSkills.ts')
 })
 const folder = loadTsModule('electron/services/localFolder.ts', { 'fs/promises': fsPromises, path: nodePath, './repoAgent': repoAgent })
 const names = loadTsModule('shared/localFolderName.ts')
@@ -124,6 +126,7 @@ function loadSession(dataRoot, replies) {
     './atomicFile': atomic,
     './codeGenerator': codeGenerator,
     './profileStore': { getProfile: async () => null },
+    './codeSkills': { loadCodeSkills: async () => [] },
     './repoAgent': repoAgent,
     './githubSession': {
       AGENT_NUM_CTX: 32768,

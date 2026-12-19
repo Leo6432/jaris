@@ -214,6 +214,7 @@ declare global {
       answerCodeCommand: (id: string, answer: CodeCommandAnswer) => void
       /** Étape 563 : choisir le dossier d'un projet du PC — son nom `local:<chemin>`, ou null si annulé. */
       pickCodeFolder: () => Promise<string | null>
+      openCodeSkillsFolder: () => Promise<void>
       cancelCodeGen: () => void
       codeGenWriteNow: () => void
       // Étape 277 : GitHub dans le mode Code (le jeton ne quitte jamais le main).

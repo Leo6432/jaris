@@ -107,6 +107,8 @@ window.jaris = {
   },
   // Étape 563 : la fenêtre de choix d'un dossier (null = annulée).
   pickCodeFolder: () => Promise.resolve(window.__nextFolder ?? null),
+  // Étape 590 : le dossier des fiches de consignes (« skills »).
+  openCodeSkillsFolder: () => { window.__skillsOpened = (window.__skillsOpened ?? 0) + 1; return Promise.resolve() },
   pickImageFile: () => Promise.resolve(window.__nextPickedFile ?? null),
   githubRunAgent: (fullName, request, imageBase64) => {
     window.__calls.run.push(imageBase64 ? [fullName, request, imageBase64] : [fullName, request])
@@ -1126,5 +1128,31 @@ test('vue « Code » : ce que Jaris vient de changer est relu et signalé, et la
     await page.waitForFunction(() => document.querySelectorAll('.code-preview__changes-tab').length === 0)
     assert.equal(await page.getAttribute('.code-preview__code-tab', 'aria-pressed'), 'true')
     await page.waitForFunction(() => document.querySelectorAll('.code-browser__badge').length === 0)
+  })
+})
+
+// Étape 590 (Léo : « et aussi des skills, non ? ») : les fiches de consignes du mode Code — on trouve où ajouter les
+// siennes (menu « + »), et la conversation dit quelle fiche l'agent a suivie.
+test('étape 590 : « Mes fiches (skills) » dans le menu « + » ouvre leur dossier ; une fiche suivie s’affiche', options, async () => {
+  await withPage(async (page) => {
+    await page.click('.composer__plus')
+    const item = page.locator('.composer__menu-item:has-text("Mes fiches (skills)")')
+    await item.waitFor()
+    // Dans le menu, sous « Ouvrir un dossier », entièrement visible.
+    const box = await item.boundingBox()
+    assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= 1280 && box.y + box.height <= 860, JSON.stringify(box))
+    await item.click()
+    await page.waitForFunction(() => window.__skillsOpened === 1)
+
+    await connectAndOpen(page)
+    await page.fill('.composer textarea', 'corrige le bug du score')
+    await page.click('.composer__send')
+    await page.waitForFunction(() => window.__calls.run.length === 1)
+    await page.evaluate(() => window.__emitActivity({ kind: 'skill', path: 'bug' }))
+    const row = page.locator('.code-chat__activity--skill')
+    await row.waitFor()
+    assert.equal(await row.textContent(), 'Fiche suiviebug')
+    assert.equal(await row.locator('svg').count(), 1)
+    await page.evaluate(() => window.__finishAgent())
   })
 })

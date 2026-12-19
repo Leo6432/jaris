@@ -12,7 +12,7 @@ import vm from 'node:vm'
 const lineDiff = loadTsModule('shared/lineDiff.ts')
 /** Le VRAI contrôle de syntaxe (compile sans exécuter) : un « finish » ne passe pas sur un JavaScript qui ne compile pas. */
 const scriptSyntax = loadTsModule('electron/services/scriptSyntax.ts', { vm })
-const agent = loadTsModule('electron/services/repoAgent.ts', { '../../shared/lineDiff': lineDiff, './scriptSyntax': scriptSyntax, './editMatch': loadTsModule('electron/services/editMatch.ts') })
+const agent = loadTsModule('electron/services/repoAgent.ts', { '../../shared/lineDiff': lineDiff, './scriptSyntax': scriptSyntax, './editMatch': loadTsModule('electron/services/editMatch.ts'), './projectTests': loadTsModule('electron/services/projectTests.ts'), '../../shared/codeSkills': loadTsModule('shared/codeSkills.ts') })
 
 function call(name, args) {
   return { function: { name, arguments: args } }
@@ -154,7 +154,8 @@ test('étape 281 : AUCUN outil déclaré à Ollama, les appels sont demandés en
   // Étape 561 : les outils du web ne sont proposés que si Jaris peut aller sur le web ; étape 562 : les commandes, que si
   // Léo peut donner son accord (ce faux pont ne peut ni l'un ni l'autre).
   for (const tool of agent.REPO_TOOLS) {
-    const optional = tool.function.name.startsWith('web_') || tool.function.name === 'run_command'
+    // Étape 590 : use_skill, que s'il reste des fiches de consignes à lire (aucune ici).
+    const optional = tool.function.name.startsWith('web_') || tool.function.name === 'run_command' || tool.function.name === 'use_skill'
     assert.equal(system.includes(`- ${tool.function.name}(`), !optional, `outil ${optional ? 'proposé à tort' : 'absent des consignes'} : ${tool.function.name}`)
   }
 })

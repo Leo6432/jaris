@@ -65,7 +65,8 @@ const ACTIVITY_VERB: Record<CodeActivity['kind'], MessageKey> = {
   search: 'code.activity.search',
   web: 'code.activity.web',
   todo: 'code.activity.todo',
-  command: 'code.activity.command'
+  command: 'code.activity.command',
+  skill: 'code.activity.skill'
 }
 
 /**
@@ -159,6 +160,9 @@ function ActivityRow({ activity, readPaths }: { activity: CodeActivity; readPath
           <path d="M4 5h16v14H4Zm3 4 3 3-3 3m5 0h5" />
         ) : activity.kind === 'web' ? (
           <path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm-9 9h18M12 3c2.5 2.5 3.5 5.5 3.5 9s-1 6.5-3.5 9c-2.5-2.5-3.5-5.5-3.5-9s1-6.5 3.5-9Z" />
+        ) : activity.kind === 'skill' ? (
+          // Étape 590 : une fiche de consignes (« skill ») suivie par l'agent — une liste cochée.
+          <path d="M6 4h12v16H6Zm3 5 1.5 1.5L13 8m-4 7 1.5 1.5L13 14m3-5h0m0 6h0" />
         ) : activity.kind === 'delete' ? (
           <path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" />
         ) : (
@@ -344,6 +348,15 @@ function WorkedLine({ durationMs, stopped }: { durationMs: number; stopped?: boo
 }
 
 /** Icônes de la barre de l'aperçu (étape 284) ; le dossier sert aussi au menu « + » et à la puce d'un dossier du PC (étape 563). */
+/** Étape 590 : les fiches de consignes (« skills ») : une liste cochée. */
+function SkillsIcon(): JSX.Element {
+  return (
+    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M6 4h12v16H6Zm3 5 1.5 1.5L13 8m-4 7 1.5 1.5L13 14" />
+    </svg>
+  )
+}
+
 function FolderIcon(): JSX.Element {
   return (
     <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -1226,7 +1239,11 @@ export default function CodePanel(): JSX.Element {
               onAttachmentChange={setAttachment}
               onError={setError}
               // Étape 563 : travailler sur un dossier du PC, comme OpenCode et pi.
-              addItems={[{ id: 'folder', label: t('code.folder.open'), icon: <FolderIcon />, onSelect: () => void openFolder() }]}
+              addItems={[
+                { id: 'folder', label: t('code.folder.open'), icon: <FolderIcon />, onSelect: () => void openFolder() },
+                // Étape 590 : les fiches de consignes (« skills ») — le dossier où ajouter les siennes.
+                { id: 'skills', label: t('code.skills.open'), icon: <SkillsIcon />, onSelect: () => void window.jaris.openCodeSkillsFolder().catch((err) => setError(ipcErrorMessage(err))) }
+              ]}
               rows={3}
               inline
             />

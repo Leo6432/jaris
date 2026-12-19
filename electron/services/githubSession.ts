@@ -20,6 +20,7 @@ import {
 } from './github'
 import { getModelThinking, type ThinkLevel } from './ollama'
 import { getProfile } from './profileStore'
+import { loadCodeSkills } from './codeSkills'
 import { runRepoAgent } from './repoAgent'
 import {
   MAX_ARCHIVE_BYTES,
@@ -611,6 +612,8 @@ export async function runGithubAgent(fullName: string, request: string, options:
       // Le budget de l'historique suit la fenêtre FIXE (étape 561), pas la limite du modèle.
       maxHistoryChars: historyBudgetChars(Math.min(AGENT_NUM_CTX, modelMax && modelMax > 0 ? modelMax : AGENT_NUM_CTX)),
       history: options.history,
+      // Étape 590 : les fiches de consignes (« skills ») — celles de l'utilisateur et celles fournies.
+      skills: await loadCodeSkills(),
       webFetch: options.webFetch,
       webSearch: options.webSearch,
       commandShell: commandShell('').label,

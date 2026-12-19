@@ -147,7 +147,9 @@ export const OWNED_ENTRIES = [
   // Copies de secours d'un profil, d'une conversation, des rappels ou de la langue abîmés (atomicFile.ts, étape 325).
   UNREADABLE_DATA_DIR,
   // Étape 563 : les dossiers du PC que Léo a choisis pour le mode Code (folderSession.ts) — les seuls que Jaris ouvre.
-  'code-folders.json'
+  'code-folders.json',
+  // Étape 590 : les fiches de consignes (« skills ») du mode Code écrites par l'utilisateur (codeSkills.ts).
+  'code-skills'
 ]
 
 /**
@@ -248,6 +250,7 @@ export const REBRANCH_RULES: Record<string, RebranchRule> = {
   [UNREADABLE_DATA_DIR]: 'keep-both',
   // Une liste perdue ne coûte qu'un nouveau choix du dossier : celle de la racine gagne.
   'code-folders.json': 'destination-wins',
+  'code-skills': 'keep-both',
   ...Object.fromEntries(KEPT_AT_DESTINATION_ENTRIES.map((entry) => [entry, 'keep-destination' as const]))
 }
 
