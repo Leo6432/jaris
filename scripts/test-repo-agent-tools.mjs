@@ -515,3 +515,23 @@ test('étape 590 : sans fiches, rien ne change ; l’assistant d’exploration n
   assert.doesNotMatch(app.seen[0][0].content, /Fiche «|use_skill|Autres fiches/)
   assert.deepEqual(app.activity, [])
 })
+
+test('étape 590 : edit_file avec l’ancien et le nouveau passage dans UN seul bloc étiqueté (vu en vrai) → appliqué du premier coup', async () => {
+  const text = [
+    'Je corrige add.',
+    '```action',
+    '{"name": "edit_file", "arguments": {"path": "src/math.js"}}',
+    '```',
+    '```javascript',
+    '// Passage actuel (à remplacer) :',
+    'export const add = (a, b) => a - b',
+    '',
+    '// Nouveau passage :',
+    'export const add = (a, b) => a + b',
+    '```'
+  ].join('\n')
+  const app = setup(PROJECT, [reply(call('read_file', { path: 'src/math.js' })), { role: 'assistant', content: text }, reply(call('finish', { summary: 'ok' }))])
+  await agent.runRepoAgent('corrige add', app.deps)
+  assert.equal(app.staged.get('src/math.js'), 'export const add = (a, b) => a + b\n')
+  assert.match(results(app.seen[2]).at(-1), /^Résultat de edit_file :\nModifié : src\/math\.js\./)
+})

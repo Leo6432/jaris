@@ -6,7 +6,7 @@ import { loadTsModule } from './load-ts-module.mjs'
  * Étape 561 : retrouver le passage à remplacer même recopié imparfaitement par un petit modèle (editMatch.ts). Chaque
  * cas reproduit une erreur de recopie réelle ou documentée (Aider, OpenCode) ; un passage ambigu n'est JAMAIS deviné.
  */
-const { planEdit, isEditFailure, stripLineNumbers, closestLines } = loadTsModule('electron/services/editMatch.ts')
+const { planEdit, isEditFailure, stripLineNumbers, closestLines, splitLabelledEdit } = loadTsModule('electron/services/editMatch.ts')
 
 const ok = (result) => {
   assert.equal(isEditFailure(result), false, JSON.stringify(result))
@@ -103,4 +103,43 @@ test('Python : un bloc recopié trop indenté est remis au bon niveau', () => {
   const py = 'def f():\n    if ok:\n        run()\n    return 1\n'
   const result = ok(planEdit(py, '        if ok:\n            run()', '        if ok:\n            run()\n            log()'))
   assert.equal(result.updated, 'def f():\n    if ok:\n        run()\n        log()\n    return 1\n')
+})
+
+// Étape 590 — vu en vrai avec qwen3.5:4b (banc de mesure) : l'ancien passage et le nouveau dans UN seul bloc.
+test('étape 590 : un seul bloc avec « Passage actuel » puis « Nouveau passage » → découpé ; du vrai code ne l’est jamais', () => {
+  const real = [
+    '// Passage actuel (à remplacer) :',
+    'export function formatDuration(totalSeconds) {',
+    "  parts.push(seconds + ' s')",
+    '}',
+    '',
+    '// Nouveau passage :',
+    'export function formatDuration(totalSeconds) {',
+    "  if (hours > 0) parts.push(hours + ' h')",
+    '}',
+    ''
+  ].join('\n')
+  assert.equal(JSON.stringify(splitLabelledEdit(real)), JSON.stringify({
+    oldText: "export function formatDuration(totalSeconds) {\n  parts.push(seconds + ' s')\n}",
+    newText: "export function formatDuration(totalSeconds) {\n  if (hours > 0) parts.push(hours + ' h')\n}"
+  }))
+  // Autres étiquettes courantes, dans d'autres langages et langues.
+  assert.equal(JSON.stringify(splitLabelledEdit('# Avant :\nx = 1\n# Après :\nx = 2')), JSON.stringify({ oldText: 'x = 1', newText: 'x = 2' }))
+  assert.equal(JSON.stringify(splitLabelledEdit('OLD:\na\nNEW:\nb')), JSON.stringify({ oldText: 'a', newText: 'b' }))
+  assert.equal(JSON.stringify(splitLabelledEdit('<!-- Ancien -->\n<p>a</p>\n<!-- Nouveau -->\n<p>b</p>')), JSON.stringify({ oldText: '<p>a</p>', newText: '<p>b</p>' }))
+  // La forme d'Aider.
+  assert.equal(JSON.stringify(splitLabelledEdit('<<<<<<< SEARCH\nold()\n=======\nnew()\n>>>>>>> REPLACE')), JSON.stringify({ oldText: 'old()', newText: 'new()' }))
+  // Un remplacement vide (suppression du passage) reste possible.
+  assert.equal(JSON.stringify(splitLabelledEdit('// Ancien :\nlog(x)\n// Nouveau :\n')), JSON.stringify({ oldText: 'log(x)', newText: '' }))
+
+  // Jamais sur un passage ordinaire : un commentaire qui n'est pas une étiquette en tête, du code qui contient
+  // « old » ou « new », une seule étiquette, une étiquette qui n'est pas la première ligne.
+  for (const code of [
+    'const oldValue = 1\nconst newValue = 2',
+    '// Calcule le total\nfunction total() {}\n// Nouveau : arrondi\nreturn 1',
+    '// Passage actuel :\nfoo()',
+    'foo()\n// Ancien :\na\n// Nouveau :\nb',
+    '// avant de commencer, on vérifie que la liste est triée et que chaque élément est bien un nombre entier positif\na\n// après\nb',
+    ''
+  ]) assert.equal(splitLabelledEdit(code), null, code)
 })

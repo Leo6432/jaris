@@ -300,3 +300,44 @@ export function planEdit(content: string, find: string, replacement: string, rep
 }
 
 export const isEditFailure = (result: EditPlan | EditFailure): result is EditFailure => 'reason' in result
+
+/**
+ * Étape 590 — vu en vrai avec qwen3.5:4b (banc de mesure, tâche « duree ») : le modèle écrit sa modification dans UN
+ * seul bloc, l'ancien passage puis le nouveau, séparés par des lignes d'étiquette (« // Passage actuel (à remplacer) : »
+ * … « // Nouveau passage : »), au lieu de deux blocs. Refusé, il relisait le fichier et recommençait pareil : quatre
+ * tours perdus, ou l'abandon (« 3 essais illisibles »). On reconnaît cette forme — et celle d'Aider
+ * (`<<<<<<< SEARCH` / `=======` / `>>>>>>> REPLACE`) — et on la découpe. `null` : pas cette forme.
+ *
+ * Une étiquette est une ligne COURTE, seule, qui ne peut pas être du code : un commentaire (ou rien) puis des mots
+ * comme « passage actuel », « ancien », « avant », « old », « search » pour la première, « nouveau », « après »,
+ * « new », « replace » pour la seconde. La première doit être la toute première ligne non vide du bloc.
+ */
+const LABEL_PREFIX = String.raw`^\s*(?:\/\/+|#+|--+|\/\*+|<!--|\*+)?\s*`
+const LABEL_SUFFIX = String.raw`[^\n]{0,40}?\s*(?:\*\/|-->)?\s*:?\s*$`
+const OLD_LABEL = new RegExp(`${LABEL_PREFIX}(?:passage actuel|code actuel|texte actuel|actuel|ancien(?:ne)?(?: passage| code| version)?|avant|à remplacer|old(?: text| code| passage)?|current(?: text| code)?|before|original|search|find)\\b${LABEL_SUFFIX}`, 'i')
+const NEW_LABEL = new RegExp(`${LABEL_PREFIX}(?:nouveau(?: passage| code| texte)?|nouvelle(?: version)?|après|remplacement|remplacer par|new(?: text| code| passage)?|after|replace(?:ment| with)?|updated)\\b${LABEL_SUFFIX}`, 'i')
+
+export function splitLabelledEdit(block: string): { oldText: string; newText: string } | null {
+  const lines = block.split('\n')
+  // Forme d'Aider.
+  const search = lines.findIndex((line) => /^<{5,}\s*(SEARCH|ORIGINAL)?\s*$/i.test(line.trim()))
+  if (search !== -1 && lines.slice(0, search).every((line) => !line.trim())) {
+    const middle = lines.findIndex((line, index) => index > search && /^={5,}$/.test(line.trim()))
+    const end = lines.findIndex((line, index) => index > middle && /^>{5,}\s*(REPLACE|UPDATED)?\s*$/i.test(line.trim()))
+    if (middle !== -1 && end !== -1) return { oldText: lines.slice(search + 1, middle).join('\n'), newText: lines.slice(middle + 1, end).join('\n') }
+  }
+  const first = lines.findIndex((line) => line.trim() !== '')
+  if (first === -1 || lines[first].length > 80 || !OLD_LABEL.test(lines[first])) return null
+  const second = lines.findIndex((line, index) => index > first + 1 && line.length <= 80 && NEW_LABEL.test(line) && !OLD_LABEL.test(line))
+  if (second === -1) return null
+  const trimBlank = (part: string[]): string => {
+    let start = 0
+    let end = part.length
+    while (start < end && !part[start].trim()) start += 1
+    while (end > start && !part[end - 1].trim()) end -= 1
+    return part.slice(start, end).join('\n')
+  }
+  const oldText = trimBlank(lines.slice(first + 1, second))
+  const newText = trimBlank(lines.slice(second + 1))
+  return oldText ? { oldText, newText } : null
+}

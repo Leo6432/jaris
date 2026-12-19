@@ -3,7 +3,7 @@ import { diffLines } from '../../shared/lineDiff'
 import type { CodeActivity, CodeLiveWrite, CodeNarration } from '../../shared/ipc'
 import { replyLanguageName, t } from '../../shared/i18n'
 import { brokenScriptAfterChange, isSyntaxCheckedFile, type InlineScriptProblem } from './scriptSyntax'
-import { isEditFailure, planEdit } from './editMatch'
+import { isEditFailure, planEdit, splitLabelledEdit } from './editMatch'
 import { matchSkills, type CodeSkill } from '../../shared/codeSkills'
 import { detectTestCommand, isTestCommand, looksLikePromise, testOutputExcerpt } from './projectTests'
 
@@ -969,6 +969,16 @@ function callsFromBlocks(text: string): OllamaToolCall[] {
       calls.push(call)
       for (const key of rawKeysOf(call)) waiting.push({ call, key })
     }
+  }
+  // Étape 590 : l'ancien passage ET le nouveau écrits dans un seul bloc, séparés par des étiquettes (« Passage
+  // actuel » … « Nouveau passage ») — on les sépare au lieu de refuser (editMatch.ts, splitLabelledEdit).
+  for (const call of calls) {
+    const args = call.function.arguments as Record<string, unknown>
+    if (call.function.name !== 'edit_file' || typeof args.old_text !== 'string' || typeof args.new_text === 'string') continue
+    const split = splitLabelledEdit(args.old_text)
+    if (!split) continue
+    args.old_text = split.oldText
+    args.new_text = split.newText
   }
   return calls
 }
