@@ -172,6 +172,12 @@ test('appels en blocs ```action : bloc complet, ouverture manquante (vue avec qw
   const raw = '```action\n{"name": "write_file", "arguments": {"path": "i.html", "content": "<h1>\n\tSalut\n</h1>"}}\n```'
   assert.equal(agent.extractTextToolCalls(raw)[0].function.arguments.content, '<h1>\n\tSalut\n</h1>')
   assert.equal(agent.parseLenientJson('{"a": "x"y"}'), undefined, 'un guillemet non échappé reste une erreur, rien n’est deviné')
+  // Étape 590 (banc, qwen3.5:4b, trois tâches interrompues) : l'accolade finale oubliée est refermée.
+  const noBrace = '```action\n{"name": "edit_file", "arguments": {"path": "src/year.js", "old_text": "return year % 4 === 0\\n}", "new_text": "return a\\n}"}\n```'
+  assert.deepEqual(agent.extractTextToolCalls(noBrace).map((c) => [c.function.name, c.function.arguments.old_text, c.function.arguments.new_text]), [['edit_file', 'return year % 4 === 0\n}', 'return a\n}']])
+  assert.deepEqual(agent.parseLenientJson('{"a": [1, {"b": 2'), { a: [1, { b: 2 }] })
+  assert.equal(agent.parseLenientJson('{"a": "pas fini'), undefined, 'une chaîne coupée n’est jamais complétée')
+  assert.equal(agent.parseLenientJson('{"a": 1]'), undefined, 'une fermeture qui ne correspond pas reste une erreur')
 })
 
 // Étape 307, Léo : « Jaris n'arrive pas à écrire ses actions correctement (3 essais illisibles) » pour un Cookie Clicker.

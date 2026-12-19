@@ -823,6 +823,9 @@ const TOOL_NAMES = new Set(REPO_TOOLS.map((tool) => tool.function.name))
  * JSON.parse, en tolérant les retours à la ligne et tabulations écrits TELS QUELS dans une chaîne : un modèle qui
  * écrit un fichier entier dans "content" le fait souvent, et le JSON strict refuserait tout le fichier. Rien
  * d'autre n'est deviné (un guillemet non échappé reste une erreur). `undefined` si illisible.
+ * Étape 590 (vu trois fois sur le banc avec qwen3.5:4b : `{"name": …, "arguments": {… "new_text": "…"}` puis la fin
+ * du bloc, l'accolade finale oubliée, et le modèle réécrivait trois fois la même action « illisible ») : les
+ * accolades et crochets restés ouverts À LA FIN sont refermés — seulement quand le texte s'arrête hors d'une chaîne.
  */
 export function parseLenientJson(text: string): unknown {
   try {
@@ -833,6 +836,8 @@ export function parseLenientJson(text: string): unknown {
   let out = ''
   let inString = false
   let escaped = false
+  const open: string[] = []
+  let balanced = true
   for (const char of text) {
     if (inString) {
       if (escaped) escaped = false
@@ -849,10 +854,20 @@ export function parseLenientJson(text: string): unknown {
         continue
       }
     } else if (char === '"') inString = true
+    else if (char === '{' || char === '[') open.push(char === '{' ? '}' : ']')
+    else if (char === '}' || char === ']') {
+      if (open.pop() !== char) balanced = false
+    }
     out += char
   }
   try {
     return JSON.parse(out)
+  } catch {
+    // Troisième chance ci-dessous.
+  }
+  if (inString || !balanced || open.length === 0) return undefined
+  try {
+    return JSON.parse(out + open.reverse().join(''))
   } catch {
     return undefined
   }
