@@ -205,6 +205,8 @@
   "changelog.title": "Naujienos",
   "changelog.version": "Versija {version}",
   "changelog.latest": "Nauja",
+  "changelog.v01051.title": "Mistral 5 Nano: būsimas modelis",
+  "changelog.v01051.mistral": "„Mistral 5 Nano (Preview)“ rodomas reitingo apačioje kaip būsimas modelis. Jaris jį pasiūlys, kai tik „Ollama“ galės jį paleisti sistemoje „Windows“.",
   "changelog.v01050.title": "Kodo režimas: Jaris testuoja ir taiso prieš sakydamas „baigta“",
   "changelog.v01050.tests": "Prieš baigdamas Jaris pats paleidžia projekto testus ir taiso, kol jie nepavyksta.",
   "changelog.v01050.skills": "Nurodymų kortelės („skills“) veda modelį pagal prašomą darbą. Savas pridėkite iš kodo režimo meniu.",

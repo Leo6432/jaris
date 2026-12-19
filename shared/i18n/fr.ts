@@ -214,6 +214,8 @@ export const fr = {
   "changelog.title": "Nouveautés",
   "changelog.version": "Version {version}",
   "changelog.latest": "Nouveau",
+  "changelog.v01051.title": "Mistral 5 Nano : futur modèle",
+  "changelog.v01051.mistral": "Mistral 5 Nano (Preview) apparaît en bas du Classement comme futur modèle. Jaris le proposera dès qu'Ollama saura le faire tourner sur Windows.",
   "changelog.v01050.title": "Mode Code : Jaris teste et corrige avant de dire « terminé »",
   "changelog.v01050.tests": "Avant de finir, Jaris lance lui-même les tests du projet et corrige tant qu'ils échouent.",
   "changelog.v01050.skills": "Des fiches de consignes (« skills ») guident le modèle selon le travail demandé. Ajoute les tiennes depuis le menu du mode Code : « Mes fiches (skills) ».",

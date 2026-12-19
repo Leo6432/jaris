@@ -205,6 +205,8 @@
   "changelog.title": "Novosti",
   "changelog.version": "Verzija {version}",
   "changelog.latest": "Novo",
+  "changelog.v01051.title": "Mistral 5 Nano: budući model",
+  "changelog.v01051.mistral": "Mistral 5 Nano (Preview) pojavljuje se na dnu ljestvice kao budući model. Jaris će ga ponuditi čim ga Ollama bude mogla pokrenuti u sustavu Windows.",
   "changelog.v01050.title": "Način Kod: Jaris testira i ispravlja prije nego što kaže „gotovo“",
   "changelog.v01050.tests": "Prije završetka Jaris sam pokreće testove projekta i ispravlja dok ne prođu.",
   "changelog.v01050.skills": "Kartice s uputama („skills“) vode model ovisno o traženom poslu. Dodaj svoje iz izbornika načina Kod.",

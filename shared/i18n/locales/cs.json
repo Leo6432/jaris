@@ -205,6 +205,8 @@
   "changelog.title": "Novinky",
   "changelog.version": "Verze {version}",
   "changelog.latest": "Nové",
+  "changelog.v01051.title": "Mistral 5 Nano: budoucí model",
+  "changelog.v01051.mistral": "Mistral 5 Nano (Preview) se objevuje dole v žebříčku jako budoucí model. Jaris ho nabídne, jakmile ho Ollama dokáže spustit ve Windows.",
   "changelog.v01050.title": "Režim Kód: Jaris testuje a opravuje, než řekne „hotovo“",
   "changelog.v01050.tests": "Před dokončením Jaris sám spustí testy projektu a opravuje, dokud neprojdou.",
   "changelog.v01050.skills": "Karty s pokyny („skills“) vedou model podle zadané práce. Vlastní přidáte z nabídky režimu Kód.",

@@ -204,6 +204,8 @@
   "changelog.title": "Uudised",
   "changelog.version": "Versioon {version}",
   "changelog.latest": "Uus",
+  "changelog.v01051.title": "Mistral 5 Nano: tulevane mudel",
+  "changelog.v01051.mistral": "Mistral 5 Nano (Preview) on edetabeli lõpus tulevase mudelina. Jaris pakub seda kohe, kui Ollama suudab seda Windowsis käivitada.",
   "changelog.v01050.title": "Koodirežiim: Jaris testib ja parandab enne, kui ütleb „valmis“",
   "changelog.v01050.tests": "Enne lõpetamist käivitab Jaris ise projekti testid ja parandab seni, kuni need ebaõnnestuvad.",
   "changelog.v01050.skills": "Juhiskaardid („skills“) suunavad mudelit vastavalt tööle. Lisa enda omad koodirežiimi menüüst.",

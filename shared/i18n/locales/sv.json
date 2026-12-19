@@ -204,6 +204,8 @@
   "changelog.title": "Nyheter",
   "changelog.version": "Version {version}",
   "changelog.latest": "Nytt",
+  "changelog.v01051.title": "Mistral 5 Nano: framtida modell",
+  "changelog.v01051.mistral": "Mistral 5 Nano (Preview) visas längst ned i rankningen som en kommande modell. Jaris erbjuder den så snart Ollama kan köra den på Windows.",
   "changelog.v01050.title": "Kodläge: Jaris testar och rättar innan den säger ”klart”",
   "changelog.v01050.tests": "Innan den avslutar kör Jaris själv projektets tester och rättar så länge de misslyckas.",
   "changelog.v01050.skills": "Instruktionsblad (”skills”) vägleder modellen efter det arbete som efterfrågas. Lägg till egna från kodlägets meny.",

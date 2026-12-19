@@ -204,6 +204,8 @@
   "changelog.title": "Novità",
   "changelog.version": "Versione {version}",
   "changelog.latest": "Nuovo",
+  "changelog.v01051.title": "Mistral 5 Nano: modello futuro",
+  "changelog.v01051.mistral": "Mistral 5 Nano (Preview) compare in fondo alla Classifica come modello futuro. Jaris lo proporrà appena Ollama saprà eseguirlo su Windows.",
   "changelog.v01050.title": "Modalità Codice: Jaris prova e corregge prima di dire «finito»",
   "changelog.v01050.tests": "Prima di finire, Jaris avvia da solo i test del progetto e corregge finché falliscono.",
   "changelog.v01050.skills": "Delle schede di istruzioni («skills») guidano il modello in base al lavoro richiesto. Aggiungi le tue dal menu della modalità Codice.",

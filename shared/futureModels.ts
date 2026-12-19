@@ -44,7 +44,13 @@ export interface FutureModel {
  * « load_hparams: unknown projector type: muse-glimmer-1.5 » — Ollama ne connaît pas encore son lecteur d'images.
  * Donc « futur », comme Inkling à l'étape 510 : un candidat qui ne se charge pas serait choisi puis planterait.
  * À rendre vrai candidat (hardwareScan.ts + note dans modelScores.ts) dès qu'une version d'Ollama le charge.
+ * Étape 591 (Léo : « et tu as ajouté mistral nano comme modèle futur aussi ? » — « oui ») : Mistral 5 Nano (Preview),
+ * 95 Md de paramètres dont environ 6,7 Md actifs (annonce de Mistral). Pas dans la bibliothèque d'Ollama au 19/12 ;
+ * architecture nouvelle, acceptée dans llama.cpp mais pas encore intégrée par Ollama pour Windows (Mac seulement,
+ * ollama/ollama#20649). Aucun tag Ollama : nom annoncé par l'auteur, taille et version `null` (jamais devinées),
+ * `readsImages` non vérifié (la ligne « futur » ne l'affiche pas).
  */
 export const FUTURE_MODELS: FutureModel[] = [
-  { model: 'hf.co/meta-models/Muse-Glimmer-1.5-30B-GGUF:latest', vramGb: 17.4, readsImages: true, quantization: 'Q4_K_S' }
+  { model: 'hf.co/meta-models/Muse-Glimmer-1.5-30B-GGUF:latest', vramGb: 17.4, readsImages: true, quantization: 'Q4_K_S' },
+  { model: 'Mistral 5 Nano (Preview)', vramGb: null, readsImages: false, quantization: null }
 ]

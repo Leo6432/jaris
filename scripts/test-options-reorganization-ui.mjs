@@ -622,7 +622,7 @@ test('étape 331 : la version compressée s’affiche en entier sous chaque nom,
     assert.ok(rows.length > 20, `toutes les lignes attendues : ${rows.length}`)
     for (const row of rows) {
       // Étape 495 : un futur modèle pas encore sur Ollama n'a pas de version compressée (rien à afficher).
-      if (row.title === 'exemple-sans-taille') {
+      if (row.title === 'exemple-sans-taille' || row.title === 'Mistral 5 Nano (Preview)') {
         assert.equal(row.badge, undefined)
         continue
       }
@@ -1144,6 +1144,12 @@ test('« Tous les modèles » : futur modèle sans taille inventée, aligné sur
     assert.equal(row.olala, false, 'Olala mini retiré')
     // Étape 590 : Muse Glimmer 1.5 ne se charge pas encore dans Ollama (0.40.24 essayé) : « futur », jamais candidat.
     assert.equal(row.muse15, true, 'Muse Glimmer 1.5 attendu parmi les futurs modèles')
+    // Étape 591 : Mistral 5 Nano, pas encore sur Ollama — nom entier affiché, taille « — ».
+    const mistral = await page.$$eval('.options-page--models tbody tr.options-menu__model-row--future', (rows) => {
+      const tr = rows.find((r) => r.querySelector('.options-menu__model-name')?.title === 'Mistral 5 Nano (Preview)')
+      return tr && { shown: tr.querySelector('.options-menu__model-name').firstChild.textContent, size: tr.children[1].textContent.trim() }
+    })
+    assert.deepEqual(mistral, { shown: 'Mistral 5 Nano (Preview)', size: '—' })
     for (const file of ['electron/services/hardwareScan.ts', 'shared/modelScores.ts', 'scripts/benchmark-models.mjs']) {
       assert.doesNotMatch(readFileSync(join(fileURLToPath(new URL('..', import.meta.url)), ...file.split('/')), 'utf8'), /Muse-Glimmer-1\.5/, `${file} : pas candidat tant qu’Ollama ne le charge pas`)
     }

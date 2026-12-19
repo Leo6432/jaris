@@ -204,6 +204,8 @@
   "changelog.title": "Újdonságok",
   "changelog.version": "{version}. verzió",
   "changelog.latest": "Új",
+  "changelog.v01051.title": "Mistral 5 Nano: jövőbeli modell",
+  "changelog.v01051.mistral": "A Mistral 5 Nano (Preview) a rangsor alján jelenik meg jövőbeli modellként. Jaris felajánlja, amint az Ollama futtatni tudja Windowson.",
   "changelog.v01050.title": "Kód mód: Jaris tesztel és javít, mielőtt azt mondja, „kész”",
   "changelog.v01050.tests": "Befejezés előtt Jaris maga futtatja a projekt tesztjeit, és addig javít, amíg azok hibásak.",
   "changelog.v01050.skills": "Útmutató lapok („skills”) vezetik a modellt a kért munka szerint. A sajátjaidat a Kód mód menüjéből adhatod hozzá.",

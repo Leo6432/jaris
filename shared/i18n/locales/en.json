@@ -204,6 +204,8 @@
   "changelog.title": "What's new",
   "changelog.version": "Version {version}",
   "changelog.latest": "New",
+  "changelog.v01051.title": "Mistral 5 Nano: future model",
+  "changelog.v01051.mistral": "Mistral 5 Nano (Preview) appears at the bottom of the Ranking as a future model. Jaris will offer it as soon as Ollama can run it on Windows.",
   "changelog.v01050.title": "Code mode: Jaris tests and fixes before saying “done”",
   "changelog.v01050.tests": "Before finishing, Jaris runs the project's tests itself and keeps fixing while they fail.",
   "changelog.v01050.skills": "Instruction sheets (“skills”) guide the model depending on the work requested. Add your own from the Code mode menu: “My skills”.",

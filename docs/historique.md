@@ -14957,3 +14957,10 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
     de tests, promesse), test-options-reorganization-ui (badge à 1200 et 760 px ; Muse 1.5 en futur et absent des
     listes de candidats), test-my-model-picks-ui. **Pas vérifié sur un vrai Windows.**
   - Mode Live : mis de côté (branche locale `live-wip-591`), à reprendre ensuite, entièrement à la voix.
+
+- **Étape 591 (v0.105.1), Mistral 5 Nano en « futur modèle » (Léo : « et tu as ajouté mistral nano comme modèle futur
+  aussi ? » — « oui »)**. `FUTURE_MODELS` : « Mistral 5 Nano (Preview) », sans taille ni version (pas de tag Ollama au
+  19/12 : architecture acceptée dans llama.cpp, intégrée par Ollama pour Mac seulement). Jamais choisi ; à rendre vrai
+  candidat quand Ollama le fait tourner sous Windows ET qu'il répond pour de vrai (leçon de Muse Glimmer 1.5, étape
+  590). Tests d'écran qui comptaient TOUTES les lignes du Classement : ils excluent désormais les lignes « futur ».
+  Test : test-options-reorganization-ui (nom entier, taille « — »). 2 textes en 24 langues.

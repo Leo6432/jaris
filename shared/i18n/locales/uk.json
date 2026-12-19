@@ -206,6 +206,8 @@
   "changelog.title": "Що нового",
   "changelog.version": "Версія {version}",
   "changelog.latest": "Нове",
+  "changelog.v01051.title": "Mistral 5 Nano: майбутня модель",
+  "changelog.v01051.mistral": "Mistral 5 Nano (Preview) з’явилася внизу рейтингу як майбутня модель. Jaris запропонує її, щойно Ollama зможе запускати її у Windows.",
   "changelog.v01050.title": "Режим «Код»: Jaris тестує й виправляє, перш ніж сказати «готово»",
   "changelog.v01050.tests": "Перед завершенням Jaris сам запускає тести проєкту й виправляє код, доки вони не пройдуть.",
   "changelog.v01050.skills": "Картки з інструкціями («skills») спрямовують модель залежно від завдання. Додайте власні через меню режиму «Код».",
