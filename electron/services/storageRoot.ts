@@ -148,7 +148,8 @@ export const OWNED_ENTRIES = [
   UNREADABLE_DATA_DIR,
   // Étape 563 : les dossiers du PC que Léo a choisis pour le mode Code (folderSession.ts) — les seuls que Jaris ouvre.
   'code-folders.json',
-  // Étape 590 : les fiches de consignes (« skills ») du mode Code écrites par l'utilisateur (codeSkills.ts).
+  // Étape 590 : les fiches (« skills ») que l'utilisateur écrivait pour le mode Code. Étape 592 : fonction retirée,
+  // mais ses fichiers à lui restent et suivent « Déplacer » (seul le mode d'emploi est effacé : legacyCleanup.ts).
   'code-skills'
 ]
 

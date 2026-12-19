@@ -14964,3 +14964,17 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
   candidat quand Ollama le fait tourner sous Windows ET qu'il répond pour de vrai (leçon de Muse Glimmer 1.5, étape
   590). Tests d'écran qui comptaient TOUTES les lignes du Classement : ils excluent désormais les lignes « futur ».
   Test : test-options-reorganization-ui (nom entier, taille « — »). 2 textes en 24 langues.
+
+- **Étape 592 (v0.105.2), bouton « Mes fiches (skills) » retiré (Léo : « enlève fiche skill », puis, à la question
+  « le bouton seulement ou tout ? » : « Le bouton seulement »)**. Les fiches ont deux parties : le bouton du menu « + » du
+  mode Code avec le dossier `code-skills` de l'utilisateur (retirés), et les fiches FOURNIES que l'agent charge tout
+  seul (gardées : elles ont compté dans le 19/23 du banc ; les enlever demanderait de remesurer). Retiré : le bouton,
+  l'IPC `openCodeSkillsFolder` (ipc.ts, preload.ts, global.d.ts, main.ts), `electron/services/codeSkills.ts`,
+  `parseUserSkill`, les textes `code.skills.*` (24 langues) et la ligne « Fiche suivie » de la conversation (plus rien
+  ne s'affiche ; l'activité `skill` reste émise). Les sessions donnent `mergeSkills([])` à l'agent.
+  Chez l'utilisateur (`legacyCleanup.ts`, `removeLeftoverCodeSkillsGuide`) : le mode d'emploi `_LISEZ-MOI.txt` déposé
+  par la 0.105.0 est effacé, le dossier aussi s'il est vide ; une fiche écrite par l'utilisateur n'est jamais touchée
+  et `code-skills` reste dans `OWNED_ENTRIES` (elle suit « Déplacer »).
+  Nouveautés : une seule entrée 0.105.2 pour les trois versions du jour (tests, badge, Mistral 5 Nano), sans les skills.
+  Tests : test-code-skills (retrait partout, nettoyage qui garde les fiches de l'utilisateur), test-github-ui (plus de
+  ligne dans le menu « + », fiche suivie invisible).

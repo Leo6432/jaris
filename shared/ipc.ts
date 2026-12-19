@@ -1299,8 +1299,6 @@ export const IPC_CHANNELS = {
   codeCommandAnswer: 'jaris:code-command-answer',
   // Étape 563 : choisir un dossier du PC pour le mode Code (dialogue natif, ouvert par le main).
   pickCodeFolder: 'jaris:pick-code-folder',
-  // Étape 590 : ouvre le dossier des fiches de consignes (« skills ») du mode Code.
-  openCodeSkillsFolder: 'jaris:open-code-skills-folder',
   /** main -> renderer : avancement EN DIRECT de l'étape en cours (étape 99) — voir CodeGenProgress. */
   codeGenProgress: 'jaris:code-gen-progress',
   /** renderer -> main : arrête la génération en cours (bouton "Arrêter", étape 99). */

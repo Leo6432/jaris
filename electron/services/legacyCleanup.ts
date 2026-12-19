@@ -1,5 +1,5 @@
 import { execFile } from 'child_process'
-import { lstat, readFile, readdir, readlink, rm, unlink } from 'fs/promises'
+import { lstat, readFile, readdir, readlink, rm, rmdir, unlink } from 'fs/promises'
 import { join } from 'path'
 
 /**
@@ -208,4 +208,27 @@ export async function removeLeftoverTerminalBench(dataRoot: string, docker: Dock
     await rm(join(dir, name), { recursive: true, force: true }).catch(() => {})
   }
   return !keepTasks
+}
+
+/**
+ * Étape 592 (Léo : « enlève fiche skill ») : le bouton « Mes fiches (skills) » du mode Code, publié en 0.105.0, est
+ * retiré. Il déposait un mode d'emploi (`_LISEZ-MOI.txt`) dans le dossier `code-skills` des données : ce fichier-là est
+ * à Jaris, il est effacé, et le dossier aussi s'il ne reste rien dedans. Les fiches écrites par l'utilisateur sont à
+ * lui : jamais touchées (`rmdir` refuse un dossier non vide).
+ */
+export const RETIRED_CODE_SKILLS_DIR = 'code-skills'
+export const RETIRED_CODE_SKILLS_GUIDE = '_LISEZ-MOI.txt'
+
+export async function removeLeftoverCodeSkillsGuide(dataRoot: string): Promise<boolean> {
+  const dir = join(dataRoot, RETIRED_CODE_SKILLS_DIR)
+  let removed = false
+  try {
+    await rm(join(dir, RETIRED_CODE_SKILLS_GUIDE))
+    removed = true
+  } catch {
+    // Absent : jamais créé, ou déjà effacé.
+  }
+  // Dossier vide seulement : avec une fiche de l'utilisateur dedans, rmdir échoue et tout reste.
+  await rmdir(dir).catch(() => {})
+  return removed
 }

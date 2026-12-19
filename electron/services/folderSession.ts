@@ -6,7 +6,7 @@ import { readFileWithRetries, writeFileAtomic } from './atomicFile'
 import type { RepoAgentResult, RepoChange, RepoFileContent, RepoView } from '../../shared/ipc'
 import { GenerationStoppedError, createModelStepRunner, describeImageForCode, isAbortError, readModelMaxContext, resolveCodeModel, withImageDescription } from './codeGenerator'
 import { getProfile } from './profileStore'
-import { loadCodeSkills } from './codeSkills'
+import { mergeSkills } from '../../shared/codeSkills'
 import { runRepoAgent } from './repoAgent'
 import { AGENT_NUM_CTX, agentThink, findPreviewEntry, historyBudgetChars, type CommandAnswer, type RunGithubAgentOptions } from './githubSession'
 import {
@@ -176,8 +176,9 @@ export async function runLocalFolderAgent(fullName: string, request: string, opt
       signal: options.signal,
       maxHistoryChars: historyBudgetChars(Math.min(AGENT_NUM_CTX, modelMax && modelMax > 0 ? modelMax : AGENT_NUM_CTX)),
       history: options.history,
-      // Étape 590 : les fiches de consignes (« skills ») — celles de l'utilisateur et celles fournies.
-      skills: await loadCodeSkills(),
+      // Étape 590 : les fiches de consignes (« skills ») fournies avec Jaris. Étape 592 : plus de fiches de
+      // l'utilisateur (bouton « Mes fiches » retiré à la demande de Léo).
+      skills: mergeSkills([]),
       webFetch: options.webFetch,
       webSearch: options.webSearch,
       commandShell: commandShell('').label,

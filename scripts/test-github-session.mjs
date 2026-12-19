@@ -208,7 +208,7 @@ function setup({ clientId = 'cid', token = null, files = { 'README.md': '# Proje
     './ollama': { getModelThinking: async () => null },
     './profileStore': { getProfile: async () => ({}) },
     // Étape 590 : pas de fiches de consignes dans ces tests (testées à part, test-code-skills.mjs).
-    './codeSkills': { loadCodeSkills: async () => [] },
+    '../../shared/codeSkills': { mergeSkills: () => [] },
     './repoAgent': agent,
     './scriptSyntax': scriptSyntax
   })

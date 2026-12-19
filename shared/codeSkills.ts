@@ -3,8 +3,9 @@
  * de tâche, comme les skills de Claude Code ou les règles de Cursor. Un petit modèle travaille mieux avec des
  * consignes précises, mais TOUTES les lui donner remplirait sa mémoire : une fiche n'est chargée que quand elle sert
  * — toute seule si la demande y correspond (`matchSkills`), sinon à la demande du modèle (outil use_skill, la liste
- * des fiches tient en une ligne chacune). Une dizaine sont fournies ; l'utilisateur ajoute les siennes en déposant
- * un fichier texte dans le dossier « code-skills » de ses données (`parseUserSkill`).
+ * des fiches tient en une ligne chacune). Une dizaine sont fournies. Étape 592 (Léo : « enlève fiche skill ») : le
+ * bouton « Mes fiches » et le dossier de fiches de l'utilisateur sont retirés ; les fiches fournies restent (elles
+ * ont compté dans la mesure du banc).
  *
  * Module pur, sans import : le choix des fiches se teste seul. Les fiches sont en français, comme les consignes de
  * l'agent (repoAgent.ts) ; ce sont des consignes pour le modèle, pas des textes d'écran.
@@ -25,9 +26,6 @@ export interface CodeSkill {
 
 /** Au plus deux fiches chargées d'office : au-delà, elles se dilueraient et rempliraient la mémoire. */
 export const MAX_AUTO_SKILLS = 2
-/** Taille maximale d'une fiche de l'utilisateur (le reste est coupé) et nombre de fiches lues. */
-export const USER_SKILL_MAX_CHARS = 6000
-export const USER_SKILLS_MAX = 40
 
 /** Sans accents ni majuscules, pour comparer une demande aux mots des fiches. */
 export function foldText(text: string): string {
@@ -212,45 +210,9 @@ export const BUILTIN_CODE_SKILLS: CodeSkill[] = [
 ]
 
 /**
- * Une fiche écrite par l'utilisateur, dans un fichier texte (.md ou .txt). Le nom du fichier donne son nom. Lignes
- * facultatives en tête : un titre « # … », « description: … », « quand: mot, autre mot » (les mots de la demande qui
- * la chargent toute seule). Le reste est la fiche. `null` : fichier vide.
+ * Les fiches fournies, précédées de fiches en plus (une fiche en plus remplace celle du même nom). Étape 592 : le
+ * dossier de fiches de l'utilisateur est retiré (Léo) — Jaris appelle `mergeSkills([])`.
  */
-export function parseUserSkill(fileName: string, text: string): CodeSkill | null {
-  const id = foldText(fileName.replace(/\.(md|txt)$/i, ''))
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 40)
-  if (!id) return null
-  const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/)
-  let title = ''
-  let description = ''
-  let words: string[] = []
-  let start = 0
-  for (; start < lines.length; start += 1) {
-    const line = lines[start].trim()
-    if (!line) continue
-    const heading = /^#+\s*(.+)$/.exec(line)
-    const described = /^description\s*:\s*(.+)$/i.exec(line)
-    const when = /^(quand|when)\s*:\s*(.+)$/i.exec(line)
-    if (heading && !title) title = heading[1].trim()
-    else if (described) description = described[1].trim()
-    else if (when) words = when[2].split(',').map((word) => foldText(word).trim()).filter(Boolean)
-    else break
-  }
-  const body = lines.slice(start).join('\n').trim().slice(0, USER_SKILL_MAX_CHARS)
-  if (!body) return null
-  const escaped = words.map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+'))
-  return {
-    id,
-    description: (description || title || id).slice(0, 160),
-    ...(escaped.length > 0 ? { request: new RegExp(`(?<![a-z0-9])(${escaped.join('|')})(?![a-z0-9])`) } : {}),
-    body,
-    source: 'user'
-  }
-}
-
-/** Les fiches fournies et celles de l'utilisateur ; une fiche de l'utilisateur remplace celle du même nom. */
 export function mergeSkills(user: CodeSkill[]): CodeSkill[] {
   const ids = new Set(user.map((entry) => entry.id))
   return [...user, ...BUILTIN_CODE_SKILLS.filter((entry) => !ids.has(entry.id))]

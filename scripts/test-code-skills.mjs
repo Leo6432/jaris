@@ -1,15 +1,17 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import * as fsPromises from 'node:fs/promises'
 import path from 'node:path'
 import test from 'node:test'
+import { fileURLToPath } from 'node:url'
 import { loadTsModule } from './load-ts-module.mjs'
 
 /**
  * Étape 590 (Léo : « et aussi des skills, non ? ») : les fiches de consignes du mode Code — une dizaine fournies,
- * chargées seulement quand la demande y correspond (au plus deux), celles de l'utilisateur lues dans un dossier.
+ * chargées seulement quand la demande y correspond (au plus deux). Étape 592 : plus de fiches de l'utilisateur.
  */
+const projectRoot = fileURLToPath(new URL('..', import.meta.url))
 const skills = loadTsModule('shared/codeSkills.ts')
 const ids = (list) => list.map((entry) => entry.id)
 const match = (request, paths = []) => ids(skills.matchSkills(skills.BUILTIN_CODE_SKILLS, request, paths))
@@ -49,56 +51,36 @@ test('le type des fichiers du projet ne charge une fiche que si la demande chang
   assert.deepEqual(match('corrige le bug du score', ['app.py']), ['bug', 'python'], 'les mots de la demande passent avant le type de fichiers')
 })
 
-test('fiche de l’utilisateur : nom du fichier, lignes facultatives en tête, mots « quand », fichier vide ignoré', () => {
-  const full = skills.parseUserSkill('Mon Projet.md', '\uFEFF# Mon projet\r\ndescription: Les règles de mon projet\r\nquand: projet, site vitrine\r\n\r\nToujours en français.\r\nFonctions courtes.\r\n')
-  assert.equal(full.id, 'mon-projet')
-  assert.equal(full.description, 'Les règles de mon projet')
-  assert.equal(full.body, 'Toujours en français.\nFonctions courtes.', 'fins de ligne de Windows et marque d’ordre des octets retirées')
-  assert.equal(full.source, 'user')
-  assert.equal(full.request.test('refais mon site  vitrine'), true)
-  assert.equal(full.request.test('un projecteur'), false, 'mot entier seulement')
+// Étape 592 (Léo : « enlève fiche skill ») : plus de bouton ni de dossier de fiches de l'utilisateur ; les fiches
+// fournies restent. Le mode d'emploi déposé par la 0.105.0 est effacé, jamais une fiche écrite par l'utilisateur.
+test('étape 592 : bouton et dossier des fiches retirés partout ; mode d’emploi effacé, fiches de l’utilisateur gardées', async () => {
+  const read = (...parts) => readFileSync(path.join(projectRoot, ...parts), 'utf8')
+  assert.equal(existsSync(path.join(projectRoot, 'electron', 'services', 'codeSkills.ts')), false)
+  for (const parts of [['shared', 'ipc.ts'], ['electron', 'preload.ts'], ['electron', 'main.ts'], ['src', 'global.d.ts'], ['src', 'components', 'CodePanel.tsx']]) {
+    assert.doesNotMatch(read(...parts), /openCodeSkillsFolder|code\.skills\./, parts.join('/'))
+  }
+  assert.doesNotMatch(read('shared', 'i18n', 'fr.ts'), /"code\.skills\.|changelog\.v01050\.skills/)
+  assert.equal(typeof skills.parseUserSkill, 'undefined')
+  for (const file of ['folderSession.ts', 'githubSession.ts']) assert.match(read('electron', 'services', file), /skills: mergeSkills\(\[\]\)/, `${file} : fiches fournies toujours données à l’agent`)
 
-  const bare = skills.parseUserSkill('règles.txt', 'Pas de var.\n')
-  assert.deepEqual([bare.id, bare.description, bare.body, bare.request], ['regles', 'regles', 'Pas de var.', undefined])
-  assert.equal(skills.parseUserSkill('when.md', 'when: api\n\nRègle.').request.test('mon api'), true, '« when: » marche aussi')
-  assert.equal(skills.parseUserSkill('vide.md', '# Titre seul\n'), null)
-  assert.equal(skills.parseUserSkill('.md', 'texte'), null)
-  assert.equal(skills.parseUserSkill('long.md', 'x'.repeat(20000)).body.length, skills.USER_SKILL_MAX_CHARS)
-})
-
-test('une fiche de l’utilisateur remplace celle du même nom et passe devant à pertinence égale', () => {
-  const mine = skills.parseUserSkill('bug.md', 'quand: bug\n\nMa méthode à moi.')
-  const merged = skills.mergeSkills([mine])
-  assert.equal(merged.filter((entry) => entry.id === 'bug').length, 1)
-  assert.equal(merged.find((entry) => entry.id === 'bug').body, 'Ma méthode à moi.')
-  assert.equal(merged.length, skills.BUILTIN_CODE_SKILLS.length)
-  const extra = skills.parseUserSkill('maison.md', 'quand: bug\n\nRègles de la maison.')
-  assert.deepEqual(ids(skills.matchSkills(skills.mergeSkills([extra]), 'corrige le bug', [])), ['maison', 'bug'])
-})
-
-test('dossier des fiches : .md et .txt lus, mode d’emploi (« _ ») et autres fichiers ignorés, dossier absent = aucune', async () => {
+  const cleanup = loadTsModule('electron/services/legacyCleanup.ts', {
+    child_process: { execFile: () => { throw new Error('jamais appelé dans ce test') } },
+    'fs/promises': fsPromises,
+    path
+  })
   const root = mkdtempSync(path.join(tmpdir(), 'jaris-skills-'))
   try {
-    const service = loadTsModule('electron/services/codeSkills.ts', {
-      'node:fs/promises': fsPromises,
-      'node:path': path,
-      '../../shared/codeSkills': skills,
-      '../../shared/i18n': { t: (key, values) => `${key} ${values?.builtin ?? ''}` },
-      './dataLocation': { getDataRoot: () => root }
-    })
-    assert.deepEqual(await service.readUserSkills(), [], 'dossier absent')
-    const dir = await service.ensureCodeSkillsDir()
-    assert.equal(dir, path.join(root, 'code-skills'))
-    assert.deepEqual(await service.readUserSkills(), [], 'le mode d’emploi n’est pas une fiche')
-    writeFileSync(path.join(dir, 'b-regles.md'), 'quand: site\n\nRègle B.')
-    writeFileSync(path.join(dir, 'a-style.txt'), 'Règle A.')
-    writeFileSync(path.join(dir, 'image.png'), 'PNG')
-    writeFileSync(path.join(dir, 'vide.md'), '')
-    mkdirSync(path.join(dir, 'dossier.md'))
-    assert.deepEqual(ids(await service.readUserSkills()), ['a-style', 'b-regles'])
-    const all = await service.loadCodeSkills()
-    assert.deepEqual(ids(all).slice(0, 2), ['a-style', 'b-regles'])
-    assert.equal(all.length, skills.BUILTIN_CODE_SKILLS.length + 2)
+    const dir = path.join(root, 'code-skills')
+    assert.equal(await cleanup.removeLeftoverCodeSkillsGuide(root), false, 'dossier absent : rien à faire')
+    mkdirSync(dir)
+    writeFileSync(path.join(dir, '_LISEZ-MOI.txt'), 'guide')
+    assert.equal(await cleanup.removeLeftoverCodeSkillsGuide(root), true)
+    assert.equal(existsSync(dir), false, 'dossier vide retiré avec le mode d’emploi')
+    mkdirSync(dir)
+    writeFileSync(path.join(dir, '_LISEZ-MOI.txt'), 'guide')
+    writeFileSync(path.join(dir, 'mes-regles.md'), 'Règle à moi.')
+    await cleanup.removeLeftoverCodeSkillsGuide(root)
+    assert.deepEqual(readdirSync(dir), ['mes-regles.md'], 'la fiche de l’utilisateur reste')
   } finally {
     rmSync(root, { recursive: true, force: true })
   }

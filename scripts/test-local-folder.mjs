@@ -126,7 +126,7 @@ function loadSession(dataRoot, replies) {
     './atomicFile': atomic,
     './codeGenerator': codeGenerator,
     './profileStore': { getProfile: async () => null },
-    './codeSkills': { loadCodeSkills: async () => [] },
+    '../../shared/codeSkills': { mergeSkills: () => [] },
     './repoAgent': repoAgent,
     './githubSession': {
       AGENT_NUM_CTX: 32768,
