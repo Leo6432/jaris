@@ -614,6 +614,12 @@ export interface OllamaVersionStatus {
   outdated: boolean
   /** Étape 336 : vrai quand Jaris utilise son propre Ollama, faux tant qu'il utilise celui installé sur Windows. */
   embedded: boolean
+  /**
+   * Étape 593 : Jaris met son Ollama à jour tout seul. `ready` : version déjà téléchargée, utilisée au prochain
+   * lancement de Jaris. `autoFailed` : la mise à jour automatique a échoué (le bandeau et le bouton reprennent la main).
+   */
+  ready?: string | null
+  autoFailed?: boolean
 }
 
 /**
@@ -1367,6 +1373,8 @@ export const IPC_CHANNELS = {
   wakeTestHeard: 'jaris:wake-test-heard',
   /** renderer <-> main : version de Jaris comparée à la dernière Release GitHub stable (étape 20). */
   getAppVersionStatus: 'jaris:get-app-version-status',
+  // Étape 593 : l'état de Jaris vient d'être relu (vérification périodique, bouton d'Options) — le bandeau suit.
+  appVersionStatusChanged: 'jaris:app-version-status-changed',
   /** renderer -> main : télécharge et lance l'installeur de la dernière version, puis ferme Jaris. */
   updateApp: 'jaris:update-app',
   /** main -> renderer : avancement de ce téléchargement, au fil de l'eau (étape 98). */

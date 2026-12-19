@@ -288,6 +288,53 @@ export async function installEngineVersion(
   }
 }
 
+/** « 0.40.4-rc1 » compte comme 0.40.4 : seule la partie chiffrée est comparée. */
+export function isEngineVersionOlder(version: string, other: string): boolean {
+  const parts = (v: string): number[] => v.split('.').map((p) => parseInt(p, 10) || 0)
+  const a = parts(version)
+  const b = parts(other)
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    const diff = (a[i] ?? 0) - (b[i] ?? 0)
+    if (diff !== 0) return diff < 0
+  }
+  return false
+}
+
+/**
+ * Étape 593 (Léo : « quand tu mets à jour Jaris, ça met à jour Ollama, pour n'avoir qu'un truc à mettre à jour ») : une
+ * version plus récente que celle en service, déjà téléchargée À CÔTÉ (dossier complet, avec son ollama.exe — jamais
+ * un `.partial`), prête à être utilisée au prochain lancement de Jaris. La plus récente s'il y en a plusieurs.
+ */
+export async function readyEngineUpdate(root: string, currentVersion: string): Promise<InstalledEngine | null> {
+  const versions = join(root, 'versions')
+  let best: string | null = null
+  for (const entry of await readdir(versions).catch(() => [] as string[])) {
+    if (!isValidEngineVersion(entry) || !isEngineVersionOlder(currentVersion, entry)) continue
+    if (!existsSync(join(versions, entry, 'ollama.exe'))) continue
+    if (!best || isEngineVersionOlder(best, entry)) best = entry
+  }
+  return best ? { version: best, dir: join(versions, best), exe: join(versions, best, 'ollama.exe') } : null
+}
+
+/**
+ * Une version qui n'a pas démarré ici (antivirus, processeur…) : notée pour ne pas la retélécharger (1,6 Go) à chaque
+ * vérification. Une version plus récente sera essayée normalement.
+ */
+const FAILED_UPDATE_FILE = 'failed-update.json'
+
+export async function failedEngineUpdate(root: string): Promise<string | null> {
+  try {
+    const data = JSON.parse(await readFile(join(root, FAILED_UPDATE_FILE), 'utf-8')) as { version?: unknown }
+    return typeof data.version === 'string' && isValidEngineVersion(data.version) ? data.version : null
+  } catch {
+    return null
+  }
+}
+
+export async function noteFailedEngineUpdate(root: string, version: string): Promise<void> {
+  await writeFile(join(root, FAILED_UPDATE_FILE), JSON.stringify({ version }), 'utf-8').catch(() => {})
+}
+
 /** Efface toutes les versions sauf `keep` (et les restes d'une décompression interrompue). */
 export async function removeOtherEngineVersions(root: string, keep: string): Promise<void> {
   const versions = join(root, 'versions')

@@ -77,6 +77,11 @@ const known = {
   // Étape 437 : la page Machine et sa pastille (les vues émises par le main passent par __machineEmit).
   machineGet: async () => ({ saved: null, connected: false, connecting: false, version: null, error: null, freeDiskGb: null, busy: null }),
   onMachineChanged: (cb) => { (window.__machineListeners ||= []).push(cb); return () => {} },
+  // Étape 593 : l'état des versions — rien de lu au montage (vérification pas finie), puis diffusé par le main.
+  getAppVersionStatus: async () => null,
+  getOllamaVersionStatus: async () => null,
+  onAppVersionStatus: (cb) => { window.__appStatus = cb; return () => {} },
+  onOllamaVersionStatus: (cb) => { window.__ollamaStatus = cb; return () => {} },
   // Étape 541 : les tâches planifiées, tenues ici comme le ferait le main (ce que l'écran envoie est gardé dans __saved).
   scheduledTasksList: async () => ({ tasks: window.__tasks || [], running: null }),
   scheduledTasksSave: async (draft) => {
@@ -796,3 +801,70 @@ test('étape 553 : « Nouvelle conversation » en échec — la vraie raison s�
     assert.equal(await page.locator('[role="alert"]:has-text("disque plein")').count(), 0)
   }, { flags: { createFails: true } })
 })
+
+// Étape 593 (Léo : « on n'est pas prévenu quand il y a une mise à jour sur le Microsoft Store, et quand il faut mettre à
+// jour Ollama », « quand tu mets à jour Jaris, ça met à jour Ollama », « mets version Jaris et version Ollama, la
+// vraie ») : les bandeaux suivent chaque état diffusé par le main (lu une seule fois au montage, il arrivait trop tôt) ;
+// l'Ollama de Jaris se met à jour tout seul, donc sans bandeau sauf échec ; la ligne du bas dit les versions installées.
+test('étape 593 : bandeaux de mise à jour suivis après le montage ; Ollama de Jaris sans bandeau sauf échec ; vraies versions en bas', options, async () => {
+  await withPage(async (page) => {
+    await page.waitForFunction(() => typeof window.__appStatus === 'function' && typeof window.__ollamaStatus === 'function')
+    const banners = () => page.$$eval('.app__new-models p', (els) => els.map((el) => el.textContent.trim()))
+    const statusLine = () => page.$eval('.panel__status', (el) => el.textContent.trim())
+    assert.deepEqual(await banners(), [], 'rien tant qu’aucune mise à jour n’est connue')
+    assert.doesNotMatch(await statusLine(), /Ollama/, 'pas de version d’Ollama inventée avant qu’il ait répondu')
+
+    // L'Ollama de Jaris a une version de retard : il se met à jour tout seul, aucun bandeau ; la ligne du bas dit la
+    // version QUI TOURNE (0.40.21), jamais la dernière publiée.
+    await page.evaluate(() => window.__ollamaStatus({ current: '0.40.21', latest: '0.40.24', outdated: true, embedded: true }))
+    await page.waitForFunction(() => /Ollama 0\.40\.21/.test(document.querySelector('.panel__status').textContent))
+    assert.doesNotMatch(await statusLine(), /0\.40\.24/)
+    await page.evaluate(() => window.__ollamaStatus({ current: '0.40.21', latest: '0.40.24', outdated: true, embedded: true, ready: '0.40.24' }))
+    await page.waitForTimeout(150)
+    assert.deepEqual(await banners(), [], 'téléchargée, en attente du prochain lancement : toujours rien à faire')
+    // La mise à jour automatique a échoué : le bandeau reprend la main.
+    await page.evaluate(() => window.__ollamaStatus({ current: '0.40.21', latest: '0.40.24', outdated: true, embedded: true, autoFailed: true }))
+    await page.waitForFunction(() => document.querySelectorAll('.app__new-models p').length === 1)
+    assert.match((await banners())[0], /Ollama 0\.40\.21 .*0\.40\.24/)
+
+    await page.evaluate(() => window.__appStatus({ current: '0.105.2', latest: '0.106.0', outdated: true }))
+    await page.waitForFunction(() => document.querySelectorAll('.app__new-models p').length === 2)
+    // Version Store ou installeur : la phrase change, les deux versions (installée, nouvelle) y sont toujours.
+    assert.match((await banners())[1], /^Jaris .*0\.105\.2/)
+    assert.match((await banners())[1], /0\.106\.0/)
+    // « Fermer » cache CETTE version ; la même rediffusée (vérification suivante) ne la ramène pas…
+    await page.locator('.app__new-models', { hasText: '0.106.0' }).locator('button').click()
+    await page.evaluate(() => window.__appStatus({ current: '0.105.2', latest: '0.106.0', outdated: true }))
+    await page.waitForTimeout(150)
+    assert.equal((await banners()).length, 1, 'bandeau fermé : la même version ne revient pas')
+    // … mais une version plus récente prévient de nouveau.
+    await page.evaluate(() => window.__appStatus({ current: '0.105.2', latest: '0.107.0', outdated: true }))
+    await page.waitForFunction(() => [...document.querySelectorAll('.app__new-models p')].some((el) => el.textContent.includes('0.107.0')))
+    // Mise à jour faite : le bandeau part tout seul, et la ligne du bas suit la nouvelle version.
+    await page.evaluate(() => window.__ollamaStatus({ current: '0.40.24', latest: '0.40.24', outdated: false, embedded: true }))
+    await page.waitForFunction(() => ![...document.querySelectorAll('.app__new-models p')].some((el) => el.textContent.includes('Ollama')))
+    assert.match(await statusLine(), /Ollama 0\.40\.24/)
+  })
+})
+
+for (const width of [760, 1280]) {
+  test(`étape 593 : la ligne « Local · version de Jaris · version d’Ollama » tient dans le panneau (${width} px)`, options, async () => {
+    await withPage(async (page) => {
+      await page.waitForFunction(() => typeof window.__ollamaStatus === 'function')
+      await page.evaluate(() => window.__ollamaStatus({ current: '0.40.24', latest: '0.40.24', outdated: false, embedded: true }))
+      await page.waitForFunction(() => /Ollama 0\.40\.24/.test(document.querySelector('.panel__status').textContent))
+      const box = await page.$eval('.panel__status', (el) => {
+        const parent = el.closest('nav').getBoundingClientRect()
+        const r = el.getBoundingClientRect()
+        const range = document.createRange()
+        range.selectNodeContents(el)
+        const lines = new Set([...range.getClientRects()].filter((rect) => rect.width > 8).map((rect) => Math.round(rect.top / 6))).size
+        return { hidden: el.hidden || r.width === 0, inside: r.left >= parent.left - 0.5 && r.right <= parent.right + 0.5, clipped: el.scrollWidth > el.clientWidth + 1, lines, text: el.textContent.trim() }
+      })
+      if (box.hidden) return // panneau replié à cette largeur : la ligne n'est pas affichée
+      assert.match(box.text, /^Local · v\d+\.\d+\.\d+ · Ollama 0\.40\.24$/)
+      assert.ok(box.inside && !box.clipped, JSON.stringify(box))
+      assert.equal(box.lines, 1, 'sur une seule ligne')
+    }, { width })
+  })
+}

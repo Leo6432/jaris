@@ -9,9 +9,12 @@ import {
   engineModelsDir,
   engineRelease,
   engineRoot,
+  failedEngineUpdate,
   installEngineVersion,
   installedEngine,
   latestEngineVersion,
+  noteFailedEngineUpdate,
+  readyEngineUpdate,
   removeOtherEngineVersions,
   setCurrentEngine,
   spawnEngine,
@@ -128,6 +131,12 @@ export async function refreshLocalOllamaVersion(): Promise<string | null> {
  */
 let embedded: InstalledEngine | null = null
 
+/**
+ * Étape 593 : la mise à jour automatique de l'Ollama de Jaris a échoué pendant ce lancement (téléchargement, place sur
+ * le disque, version qui ne démarre pas) — l'écran reprend alors son bandeau et son bouton « Mettre à jour ».
+ */
+let autoFailed = false
+
 /** Compare la version en service à la dernière publiée, et le diffuse (bouton « Mettre à jour » d'Options). */
 async function checkOllamaFreshness(): Promise<void> {
   try {
@@ -135,17 +144,98 @@ async function checkOllamaFreshness(): Promise<void> {
     // injoignable ne laissaient rien en cache, et Options affichait « Vérification de la version… » sans fin.
     const current = await readLocalOllamaVersion()
     const latest = await latestEngineVersion()
+    // Étape 593 : une version déjà téléchargée, qui servira au prochain lancement de Jaris.
+    const ready = embedded ? await readyEngineUpdate(await engineRoot(), embedded.version).catch(() => null) : null
     cachedOllamaVersionStatus = {
       current,
       latest,
       outdated: Boolean(current && latest && isVersionOlder(current, latest)),
-      embedded: embedded !== null
+      embedded: embedded !== null,
+      ready: ready?.version ?? null,
+      autoFailed
     }
     const status = cachedOllamaVersionStatus
     for (const listener of ollamaVersionListeners) listener(status)
   } catch {
     // Ne doit jamais empêcher Jaris de démarrer.
   }
+}
+
+/**
+ * Étape 593 (Léo : « quand tu mets à jour Jaris, ça met à jour Ollama, pour n'avoir qu'un truc à mettre à jour », puis
+ * « B » : toujours le plus récent, tout seul) : télécharge la dernière version de l'Ollama de Jaris À CÔTÉ de celle en
+ * service, sans toucher à `current.json` ni au serveur — aucune réponse en cours n'est coupée. Elle est prise au
+ * prochain lancement de Jaris (`ensureOllamaRunningOnce`), avec retour à l'ancienne si elle ne démarre pas.
+ * Rien à faire : Jaris utilise l'Ollama de Windows, tout est à jour, la version est déjà prête, ou elle a déjà échoué
+ * sur ce PC. `null` : rien à faire ; sinon la version prête, ou la vraie raison de l'échec.
+ */
+let preparing: Promise<{ ready: string } | { error: string } | null> | null = null
+
+export function prepareOllamaUpdate(): Promise<{ ready: string } | { error: string } | null> {
+  if (!preparing) preparing = prepareOllamaUpdateInner().finally(() => (preparing = null))
+  return preparing
+}
+
+async function prepareOllamaUpdateInner(): Promise<{ ready: string } | { error: string } | null> {
+  if (!embedded || updating) return null
+  try {
+    const latest = await latestEngineVersion()
+    if (!latest) return null
+    const root = await engineRoot()
+    const current = await installedEngine(root)
+    if (!current || !isVersionOlder(current.version, latest)) return null
+    if ((await failedEngineUpdate(root)) === latest) return null
+    const waiting = await readyEngineUpdate(root, current.version)
+    if (waiting && !isVersionOlder(waiting.version, latest)) return { ready: waiting.version }
+    const fresh = await installEngineVersion(await engineRelease(latest), () => {}, { root })
+    await checkOllamaFreshness()
+    return { ready: fresh.version }
+  } catch (err) {
+    autoFailed = true
+    await checkOllamaFreshness()
+    return { error: err instanceof Error ? err.message : String(err) }
+  }
+}
+
+/**
+ * Au lancement de Jaris seulement (aucun serveur lancé par ce Jaris) : une version téléchargée en arrière-plan prend
+ * le relais. Même prudence que le bouton d'Options : notée AVANT de démarrer, son numéro vérifié, et seulement alors
+ * les autres versions sont effacées. Elle ne démarre pas : retour à celle qui marchait, la fautive est effacée et
+ * notée (jamais retéléchargée). Renvoie le moteur à démarrer normalement, ou `null` si la nouvelle tourne déjà.
+ */
+let launchSwitchTried = false
+
+async function switchToReadyEngine(found: InstalledEngine, log: LogFn): Promise<InstalledEngine | null> {
+  if (launchSwitchTried || ollamaProcessStartedByJaris) return found
+  launchSwitchTried = true
+  const root = await engineRoot().catch(() => null)
+  const fresh = root ? await readyEngineUpdate(root, found.version).catch(() => null) : null
+  if (!root || !fresh) return found
+  try {
+    await setCurrentEngine(root, fresh.version)
+  } catch {
+    // Windows refuse d'écrire (antivirus) : l'ancienne reste en service, la nouvelle attend le prochain lancement.
+    return found
+  }
+  log(t('dep.ollamaAutoStart'))
+  const outcome = await startEmbedded(fresh, log).catch((err): StartOutcome => ({ up: false, reason: err instanceof Error ? err.message : String(err) }))
+  if (outcome.up && (await readLocalOllamaVersion()) === fresh.version) {
+    await removeOtherEngineVersions(root, fresh.version)
+    log(t('ollamaEngine.updated', { version: fresh.version }))
+    return null
+  }
+  log(startFailedMessage(outcome) || t('ollamaEngine.switchFailed', { version: fresh.version }))
+  autoFailed = true
+  await stopEmbeddedProcess()
+  await setCurrentEngine(root, found.version).catch(() => {})
+  await noteFailedEngineUpdate(root, fresh.version)
+  await rm(fresh.dir, { recursive: true, force: true }).catch(() => {})
+  return found
+}
+
+/** Étape 593 : refait la comparaison maintenant (surveillance périodique, updateWatch.ts) ; le résultat est diffusé. */
+export async function recheckOllamaVersion(): Promise<void> {
+  await checkOllamaFreshness()
 }
 
 /**
@@ -329,6 +419,8 @@ export function updateOllama(onProgress?: OllamaUpdateProgress, log: LogFn = () 
 }
 
 async function updateOllamaInner(onProgress: OllamaUpdateProgress | undefined, log: LogFn): Promise<OllamaUpdateResult> {
+  // Étape 593 : un téléchargement automatique en cours finit d'abord (jamais deux écritures du même dossier).
+  if (preparing) await preparing.catch(() => null)
   const latest = await latestEngineVersion()
   if (!latest) return { success: false, message: t('ollamaEngine.noLatest') }
   const root = await engineRoot()
@@ -337,8 +429,12 @@ async function updateOllamaInner(onProgress: OllamaUpdateProgress | undefined, l
     await checkOllamaFreshness()
     return { success: true, message: t('options.ollama.upToDate', { current: previous.version }) }
   }
-  const release = await engineRelease(latest)
-  const fresh = await installEngineVersion(release, (progress) => onProgress?.(engineProgressToUpdate(progress)), { root })
+  // Étape 593 : la version déjà téléchargée en arrière-plan sert telle quelle (pas de second téléchargement de 1,6 Go).
+  const waiting = previous ? await readyEngineUpdate(root, previous.version).catch(() => null) : null
+  const fresh =
+    waiting && waiting.version === latest
+      ? waiting
+      : await installEngineVersion(await engineRelease(latest), (progress) => onProgress?.(engineProgressToUpdate(progress)), { root })
   onProgress?.({ phase: 'install', receivedBytes: 0, totalBytes: null, percent: 100 })
   // Étape 346 : la nouvelle version est notée AVANT d'arrêter l'ancienne. Un refus de Windows (antivirus) laisse alors
   // l'ancienne tourner, au lieu de laisser Jaris sans Ollama.
@@ -363,6 +459,7 @@ async function updateOllamaInner(onProgress: OllamaUpdateProgress | undefined, l
     return { success: false, message: t('ollamaEngine.switchFailed', { version: fresh.version }) }
   }
   await removeOtherEngineVersions(root, fresh.version)
+  autoFailed = false
   await checkOllamaFreshness()
   return {
     success: true,
@@ -385,7 +482,13 @@ export function ensureOllamaRunning(log: LogFn): Promise<void> {
 let ensuring: Promise<void> | null = null
 
 async function ensureOllamaRunningOnce(log: LogFn): Promise<void> {
-  const found = await installedEngine().catch(() => null)
+  const installed = await installedEngine().catch(() => null)
+  // Étape 593 : au lancement, une version téléchargée en arrière-plan prend le relais (`null` : elle tourne déjà).
+  const found = installed ? await switchToReadyEngine(installed, log) : null
+  if (installed && !found) {
+    void checkOllamaFreshness()
+    return
+  }
   if (found) {
     if (embedded?.version === found.version && ollamaProcessStartedByJaris && (await isUp(`${ENGINE_HOST}/api/tags`))) {
       void checkOllamaFreshness()

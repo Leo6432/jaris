@@ -46,6 +46,8 @@ import {
   ensureOllamaInstalled,
   ensureOllamaRunning,
   getOllamaVersionStatus,
+  recheckOllamaVersion,
+  prepareOllamaUpdate,
   getLocalOllamaVersion,
   refreshLocalOllamaVersion,
   isOllamaInstalled,
@@ -179,7 +181,8 @@ import {
   wasLaunchedAtLogin,
   STORE_STARTUP_SETTINGS_URL
 } from './services/launchAtStartup'
-import { STORE_UPDATES_URL, checkAppFreshness, checkForUpdate, getAppVersionStatus, getInstalledVersion, updateApp } from './services/appUpdater'
+import { STORE_UPDATES_URL, checkAppFreshness, checkForUpdate, getAppVersionStatus, getInstalledVersion, getStartupCheckError, updateApp } from './services/appUpdater'
+import { createUpdateWatch } from './services/updateWatch'
 import { isPermissionAllowed } from './services/permissions'
 import { isSameDocument, isWebUrl } from './services/navigationGuard'
 import { isSearchContents, searchWebDetailed } from './services/webSearch'
@@ -1910,9 +1913,38 @@ app.whenReady().then(async () => {
     callback(isPermissionAllowed(permission))
   })
 
-  // Un seul check par lancement (comme checkOllamaFreshness) : la version installée ne change pas pendant
-  // que Jaris tourne, pas la peine de refaire l'appel réseau à chaque ouverture d'un onglet Options.
-  void checkAppFreshness()
+  // Étape 593 (Léo : « on n'est pas prévenu quand il y a une mise à jour ») : la vérification du démarrage ne suffit
+  // pas — Jaris reste ouvert des jours. Elle est refaite toutes les quelques heures (updateWatch.ts), et une
+  // notification Windows prévient quand la grande fenêtre (seule à montrer les bandeaux) n'est pas devant.
+  const updateErrorLine = (what: string, error: string): string => `${new Date().toISOString()} Mise à jour (${what}) — vérification automatique impossible : ${error}`
+  const updateWatch = createUpdateWatch({
+    checkApp: () => checkForUpdate(),
+    checkOllama: () => recheckOllamaVersion(),
+    prepareOllama: () => prepareOllamaUpdate(),
+    bannerVisible: () => Boolean(fullWindow && !fullWindow.isDestroyed() && fullWindow.isVisible() && !fullWindow.isMinimized()),
+    onAppStatus: (status) => broadcast(IPC_CHANNELS.appVersionStatusChanged, status),
+    // La vraie raison reste lisible (journal des demandes) : la vérification du Store n'a jamais pu être essayée ici.
+    onError: (kind, error) => void appendJournal([updateErrorLine(kind === 'app' ? 'Jaris' : 'Ollama', error)]),
+    notify: (kind, current, latest) => {
+      if (!Notification.isSupported()) return
+      const store = process.windowsStore === true
+      const body = kind === 'ollama' ? t('app.ollamaOutdated', { current, latest }) : t(store ? 'app.jarisOutdatedStore' : 'app.jarisOutdated', { current, latest })
+      const updateNotice = new Notification({ title: 'Jaris', body })
+      // Un clic mène là où la mise à jour se fait : le Microsoft Store, sinon Jaris (bandeau, Options → Général).
+      updateNotice.on('click', () => {
+        if (kind === 'app' && store) void shell.openExternal(STORE_UPDATES_URL)
+        else showFullWindow()
+      })
+      updateNotice.show()
+    }
+  })
+  onOllamaVersionStatus((status) => updateWatch.ollamaStatus(status))
+  void checkAppFreshness().then(async () => {
+    const error = getStartupCheckError()
+    if (error) void appendJournal([updateErrorLine('Jaris', error)])
+    updateWatch.appStatus(await getAppVersionStatus())
+  })
+  updateWatch.start()
 
   ipcMain.handle(IPC_CHANNELS.setupStatus, () => lastSetupStatus)
   ipcMain.handle(IPC_CHANNELS.getStartupState, () => startup.state())
@@ -2189,7 +2221,12 @@ app.whenReady().then(async () => {
     )
   )
   ipcMain.handle(IPC_CHANNELS.getAppVersion, () => getInstalledVersion())
-  ipcMain.handle(IPC_CHANNELS.checkForUpdate, () => checkForUpdate())
+  // Étape 593 : le résultat du bouton « Rechercher une mise à jour » met aussi le bandeau de la fenêtre à jour.
+  ipcMain.handle(IPC_CHANNELS.checkForUpdate, async () => {
+    const result = await checkForUpdate()
+    if (result.status) broadcast(IPC_CHANNELS.appVersionStatusChanged, result.status)
+    return result
+  })
   ipcMain.handle(IPC_CHANNELS.getModelsLocationStatus, () => getStorageStatus())
   ipcMain.handle(IPC_CHANNELS.chooseModelsLocation, async () => {
     const dialogOptions = {

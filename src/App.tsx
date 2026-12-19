@@ -260,9 +260,9 @@ export default function App(): JSX.Element {
   useEffect(() => window.jaris.onShownImage?.((image) => setShownImage(image && image.target === 'voice' ? image.dataUrl : null)), [])
   const [appMode, setAppMode] = useState<AppMode>('voice')
   const [ollamaVersionStatus, setOllamaVersionStatus] = useState<OllamaVersionStatus | null>(null)
-  const [ollamaPopupDismissed, setOllamaPopupDismissed] = useState(false)
+  const [ollamaPopupDismissed, setOllamaPopupDismissed] = useState<string | null>(null)
   const [appVersionStatus, setAppVersionStatus] = useState<AppVersionStatus | null>(null)
-  const [appPopupDismissed, setAppPopupDismissed] = useState(false)
+  const [appPopupDismissed, setAppPopupDismissed] = useState<string | null>(null)
   // Design v2 : colonne de liste repliable (bouton en haut de la colonne, ou en haut à gauche de l'écran une
   // fois repliée), et emplacements qu'elle prête à l'écran affiché (shellContext.ts).
   // Étape 571 : la recherche de tout Jaris — ouverte ou non, et les listes inscrites par chaque écran (Workspace).
@@ -590,6 +590,9 @@ export default function App(): JSX.Element {
   useEffect(() => {
     if (MODE !== 'full' || !capacityScanDone) return
     window.jaris.getOllamaVersionStatus().then(setOllamaVersionStatus)
+    // Étape 593 : lu une seule fois, l'état arrivait parfois AVANT la fin de la vérification (bandeau jamais affiché),
+    // et une version sortie pendant que Jaris tourne n'était jamais annoncée. Chaque nouvel état est suivi.
+    return window.jaris.onOllamaVersionStatus(setOllamaVersionStatus)
   }, [capacityScanDone])
 
   // Popup "Jaris pas à jour" (étape 20) : même principe que celui d'Ollama juste au-dessus — visible
@@ -598,6 +601,8 @@ export default function App(): JSX.Element {
   useEffect(() => {
     if (MODE !== 'full' || !capacityScanDone) return
     window.jaris.getAppVersionStatus().then(setAppVersionStatus)
+    // Étape 593 : la vérification est refaite toutes les quelques heures (updateWatch.ts) — le bandeau suit.
+    return window.jaris.onAppVersionStatus(setAppVersionStatus)
   }, [capacityScanDone])
 
   useEffect(() => {
@@ -972,7 +977,9 @@ export default function App(): JSX.Element {
               />
               <div className="panel__status" hidden={!panelOpen}>
                 <span className="panel__status-dot" />
-                {t('app.local')}{appVersion ? ` · v${appVersion}` : ''}
+                {/* Étape 593 (Léo : « mets version Jaris et version Ollama, la vraie ») : les versions INSTALLÉES ici — celle de
+                    Jaris, et celle de l'Ollama qui répond — jamais la dernière publiée. */}
+                {t('app.local')}{appVersion ? ` · v${appVersion}` : ''}{ollamaVersionStatus?.current ? ` · Ollama ${ollamaVersionStatus.current}` : ''}
               </div>
             </div>
             )}
@@ -998,16 +1005,19 @@ export default function App(): JSX.Element {
               </div>
             )}
 
-            {ollamaVersionStatus?.outdated && !ollamaPopupDismissed && (
+            {/* Étape 593 : « Fermer » vaut pour CETTE version ; une plus récente réaffiche le bandeau. */}
+            {/* L'Ollama de Jaris se met à jour tout seul (téléchargé en fond, pris au prochain lancement) : le bandeau ne
+                revient que si ça a échoué, ou pour l'Ollama de Windows. */}
+            {ollamaVersionStatus?.outdated && !ollamaVersionStatus.ready && (!ollamaVersionStatus.embedded || ollamaVersionStatus.autoFailed) && ollamaPopupDismissed !== (ollamaVersionStatus.latest ?? '') && (
               <div className="app__new-models">
                 <p>
                   {t('app.ollamaOutdated', { current: ollamaVersionStatus.current ?? '', latest: ollamaVersionStatus.latest ?? '' })}
                 </p>
-                <button onClick={() => setOllamaPopupDismissed(true)}>{t('common.close')}</button>
+                <button onClick={() => setOllamaPopupDismissed(ollamaVersionStatus.latest ?? '')}>{t('common.close')}</button>
               </div>
             )}
 
-            {appVersionStatus?.outdated && !appPopupDismissed && (
+            {appVersionStatus?.outdated && appPopupDismissed !== (appVersionStatus.latest ?? '') && (
               <div className="app__new-models">
                 <p>
                   {/* Onglet "Mise à jour", pas "Modèles" : celui de Jaris a son propre onglet depuis qu'il a
@@ -1015,7 +1025,7 @@ export default function App(): JSX.Element {
                       quelqu'un sur un onglet où le bouton n'est pas est une autre façon de "ne rien faire". */}
                   {t(window.jaris.storeBuild ? 'app.jarisOutdatedStore' : 'app.jarisOutdated', { current: appVersionStatus.current, latest: appVersionStatus.latest ?? '' })}
                 </p>
-                <button onClick={() => setAppPopupDismissed(true)}>{t('common.close')}</button>
+                <button onClick={() => setAppPopupDismissed(appVersionStatus.latest ?? '')}>{t('common.close')}</button>
               </div>
             )}
 

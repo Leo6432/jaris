@@ -1394,7 +1394,10 @@ export default function OptionsMenu({ embedded = false, navSlot = null }: Option
                         : t('options.ollama.windowsDown')
                       : !ollamaVersionStatus.current
                         ? t('options.ollama.down')
-                        : ollamaVersionStatus.outdated
+                        : ollamaVersionStatus.ready
+                          ? // Étape 593 : déjà téléchargée par Jaris, prise à son prochain lancement.
+                            t('options.ollama.embeddedReady', { current: ollamaVersionStatus.current, latest: ollamaVersionStatus.ready })
+                          : ollamaVersionStatus.outdated
                           ? t('options.ollama.embeddedOutdated', { current: ollamaVersionStatus.current, latest: ollamaVersionStatus.latest ?? '' })
                           : ollamaVersionStatus.latest
                             ? t('options.ollama.embeddedCurrent', { current: ollamaVersionStatus.current })

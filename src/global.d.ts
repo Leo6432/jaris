@@ -125,6 +125,7 @@ declare global {
       updateOllama: () => Promise<{ success: boolean; message: string }>
       onOllamaVersionStatus: (cb: (status: OllamaVersionStatus) => void) => () => void
       getAppVersionStatus: () => Promise<AppVersionStatus | null>
+      onAppVersionStatus: (cb: (status: AppVersionStatus) => void) => () => void
       updateApp: () => Promise<{ success: boolean; message: string }>
       // Étape 98 : avancement du téléchargement de l'installeur, sans lequel le bouton "Mettre à jour"
       // restait figé plusieurs minutes sans rien dire ("on ne sait pas quand c'est terminé", Léo).

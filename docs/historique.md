@@ -14978,3 +14978,44 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
   Nouveautés : une seule entrée 0.105.2 pour les trois versions du jour (tests, badge, Mistral 5 Nano), sans les skills.
   Tests : test-code-skills (retrait partout, nettoyage qui garde les fiches de l'utilisateur), test-github-ui (plus de
   ligne dans le menu « + », fiche suivie invisible).
+
+- **Étape 593 (v0.106.0), mises à jour : prévenir pour Jaris, Ollama mis à jour tout seul, vraies versions affichées
+  (Léo : « on n'est pas prévenu quand il y a une mise à jour sur le Microsoft Store, et quand il faut mettre à jour
+  Ollama », « tu peux pas faire en sorte que quand tu mets à jour Jaris, ça met à jour Ollama, pour n'avoir qu'un truc à
+  mettre à jour », choix « B » = Ollama toujours au plus récent, « et mets version Jaris et version Ollama, la vraie »)**.
+  - **Causes lues dans le code** : (1) une seule vérification par lancement (`checkAppFreshness`), or Jaris reste ouvert
+    des jours ; (2) les bandeaux ne sont que dans la grande fenêtre, jamais dans le widget ; (3) App.tsx lisait l'état
+    d'Ollama UNE fois au montage, parfois avant la fin de la comparaison avec GitHub (`null` → jamais de bandeau), sans
+    s'abonner à `onOllamaVersionStatus` (seul OptionsMenu le faisait).
+  - **`updateWatch.ts`** (module pur) : vérification refaite toutes les 4 h (`UPDATE_RECHECK_MS`), notification Windows
+    une fois par version et par lancement, sauf si la grande fenêtre est devant (son bandeau suffit — la version n'est
+    alors PAS retenue : fenêtre refermée, la passe suivante notifie). Clic : Microsoft Store (version Store) ou la
+    fenêtre de Jaris. Nouveau canal `appVersionStatusChanged` (`onAppVersionStatus`) ; App.tsx suit les deux états ;
+    « Fermer » un bandeau vaut pour CETTE version (une plus récente le réaffiche). Le bouton « Rechercher une mise à
+    jour » met aussi le bandeau à jour.
+  - **Observabilité** : une vérification automatique qui échoue écrit sa vraie raison dans le journal des demandes
+    (« Mise à jour (Jaris) — vérification automatique impossible : … »). La vérification par le Store (étape 512,
+    PowerShell + StoreContext) n'a toujours JAMAIS pu être vérifiée en usage réel : si Léo n'est pas prévenu sur la
+    version Store, lire cette ligne du journal avant tout correctif.
+  - **Ollama mis à jour tout seul** (`prepareOllamaUpdate`, `switchToReadyEngine`, dependencyServices.ts ;
+    `readyEngineUpdate`, `failedEngineUpdate`, ollamaEngine.ts) : quand Jaris a SON Ollama et qu'une version plus
+    récente existe, elle est téléchargée À CÔTÉ en arrière-plan, sans toucher à `current.json` ni au serveur — aucune
+    réponse en cours n'est coupée, et un `ensureOllamaRunning` en cours de session ne bascule pas. Elle est prise au
+    LANCEMENT SUIVANT de Jaris (donc aussi après une mise à jour de Jaris) : notée, démarrée, numéro vérifié, puis
+    seulement les autres versions sont effacées. Elle ne démarre pas → retour à celle qui marchait, la fautive est
+    effacée et notée dans `failed-update.json` (jamais retéléchargée ; une plus récente sera essayée). « Prête » =
+    un dossier `versions/<v>` complet plus récent que `current.json` (pas de fichier d'état en plus). Le bouton
+    « Mettre à jour » d'Options reste (bascule immédiate) et réutilise la version déjà téléchargée.
+    Pourquoi pas une bascule immédiate : aucun signal fiable « Jaris ne fait rien » (chat, voix, agent de code, tests de
+    modèles, pilotage appellent tous Ollama séparément) — arrêter le serveur couperait une réponse.
+    Statut `OllamaVersionStatus` : `ready` (version en attente) et `autoFailed`. Bandeau et notification d'Ollama
+    seulement si la mise à jour automatique a échoué, ou pour l'Ollama de Windows (jamais mis à jour tout seul).
+    Options : « {latest} est téléchargée, Jaris l'utilisera à son prochain lancement » (24 langues).
+  - **Versions** : la ligne du bas du panneau dit « Local · v0.106.0 · Ollama 0.40.24 » — `app.getVersion()` et la
+    version de l'Ollama QUI RÉPOND (`/api/version`), jamais la dernière publiée ; rien tant qu'Ollama n'a pas répondu.
+  - Tests : nouveau test-update-watch.mjs (passes périodiques, une notification par version, fenêtre devant, échecs,
+    Ollama automatique, branchement) ; test-ollama-update-progress.mjs (+4 sur la machine simulée : téléchargement sans
+    rien couper, bascule au lancement suivant, version qui ne démarre pas, bouton manuel ; mordent sans la bascule et
+    sans la note d'échec) ; test-window-chrome-ui.mjs (bandeaux suivis après le montage, pas de bandeau pour l'Ollama
+    de Jaris sauf échec, ligne des versions sur une ligne à 760 et 1280 px). **Pas vérifié sur un vrai Windows** :
+    ni la notification, ni la bascule réelle d'Ollama, ni la réponse du Store.

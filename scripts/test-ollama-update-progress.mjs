@@ -76,8 +76,9 @@ const sha = (text) => createHash('sha256').update(text).digest('hex')
  * La fausse machine : `running` est la version d'Ollama qui répond sur le port de Jaris, `broken` les versions qui
  * ne démarrent jamais, `latest` la dernière publiée sur GitHub.
  */
-function setupMachine({ latest = '0.40.5', installed = null, broken = [], corrupt = false, windowsOllama = false, tarError = null, free = undefined, exitCodes = {} } = {}) {
-  const root = mkdtempSync(join(tmpdir(), 'jaris-ollama-engine-'))
+// Étape 593 : `reuseRoot` = le même disque au lancement SUIVANT de Jaris (services neufs, plus aucun Ollama en route).
+function setupMachine({ latest = '0.40.5', installed = null, broken = [], corrupt = false, windowsOllama = false, tarError = null, free = undefined, exitCodes = {}, reuseRoot = null } = {}) {
+  const root = reuseRoot ?? mkdtempSync(join(tmpdir(), 'jaris-ollama-engine-'))
   const localAppData = join(root, 'local')
   const machine = { root, localAppData, latest, broken, running: null, downloads: [], spawns: [], host: 'http://127.0.0.1:11434' }
   const engineDir = join(localAppData, 'Jaris', 'ollama-engine')
@@ -397,4 +398,88 @@ test('étape 568 : Ollama qui tourne sans répondre → attendu en disant le tem
   assert.equal(ticks[0], "Démarrage d'Ollama… 10 s")
   assert.match(messages.at(-1), /ne démarre pas\. Il tourne mais ne répond toujours pas après 180 s\./)
   machine.cleanup()
+})
+
+// Étape 593 (Léo : « quand tu mets à jour Jaris, ça met à jour Ollama, pour n'avoir qu'un truc à mettre à jour », puis
+// « B ») : Jaris télécharge le nouvel Ollama en arrière-plan sans rien couper, et le prend à son lancement suivant.
+test('étape 593 : nouvelle version téléchargée en arrière-plan — rien n’est coupé, rien ne bascule pendant que Jaris tourne', async () => {
+  const { machine, services } = setupMachine({ installed: '0.40.4', latest: '0.40.5' })
+  await services.ensureOllamaRunning(() => {})
+  const spawns = machine.spawns.length
+  assert.deepEqual(await services.prepareOllamaUpdate(), { ready: '0.40.5' })
+  assert.equal(machine.running, '0.40.4', 'le serveur en service continue de répondre')
+  assert.equal(machine.current(), '0.40.4', 'current.json n’est pas touché')
+  assert.equal(machine.spawns.length, spawns, 'aucun serveur relancé')
+  assert.deepEqual(machine.versions(), ['0.40.4', '0.40.5'])
+  const status = services.getOllamaVersionStatus()
+  assert.deepEqual([status.current, status.outdated, status.ready, status.autoFailed], ['0.40.4', true, '0.40.5', false])
+  // Une vérification suivante, ou un « Retester la configuration », ne retélécharge rien et ne bascule pas.
+  assert.deepEqual(await services.prepareOllamaUpdate(), { ready: '0.40.5' })
+  await services.ensureOllamaRunning(() => {})
+  assert.equal(machine.downloads.length, 1, 'un seul téléchargement de 1,6 Go')
+  assert.equal(machine.running, '0.40.4')
+  assert.equal(machine.spawns.length, spawns)
+  machine.cleanup()
+})
+
+test('étape 593 : au lancement suivant de Jaris, la version téléchargée prend le relais et l’ancienne est effacée', async () => {
+  const first = setupMachine({ installed: '0.40.4', latest: '0.40.5' })
+  await first.services.ensureOllamaRunning(() => {})
+  await first.services.prepareOllamaUpdate()
+  const { machine, services } = setupMachine({ latest: '0.40.5', reuseRoot: first.machine.root })
+  await services.ensureOllamaRunning(() => {})
+  assert.equal(machine.running, '0.40.5')
+  assert.equal(machine.current(), '0.40.5')
+  assert.deepEqual(machine.versions(), ['0.40.5'])
+  assert.deepEqual(machine.spawns.map((entry) => entry.version), ['0.40.5'], 'lancée directement, sans passer par l’ancienne')
+  await services.recheckOllamaVersion()
+  const status = services.getOllamaVersionStatus()
+  assert.deepEqual([status.current, status.outdated, status.ready], ['0.40.5', false, null])
+  assert.equal(await services.prepareOllamaUpdate(), null, 'à jour : rien à télécharger')
+  machine.cleanup()
+})
+
+test('étape 593 : la version téléchargée ne démarre pas — retour à celle qui marchait, jamais retéléchargée', async () => {
+  const first = setupMachine({ installed: '0.40.4', latest: '0.40.5' })
+  await first.services.ensureOllamaRunning(() => {})
+  await first.services.prepareOllamaUpdate()
+  const { machine, services } = setupMachine({ latest: '0.40.5', broken: ['0.40.5'], reuseRoot: first.machine.root })
+  const lines = []
+  await services.ensureOllamaRunning((line) => lines.push(line))
+  assert.equal(machine.running, '0.40.4', 'Jaris ne reste jamais sans Ollama')
+  assert.equal(machine.current(), '0.40.4')
+  assert.deepEqual(machine.versions(), ['0.40.4'], 'la version fautive est effacée, jamais l’autre')
+  assert.ok(lines.some((line) => /ne (démarre|répond)/i.test(line) || /0\.40\.5/.test(line)), `la raison est dite : ${lines.join(' | ')}`)
+  await services.recheckOllamaVersion()
+  assert.equal(services.getOllamaVersionStatus().autoFailed, true, 'l’écran reprend son bandeau et son bouton')
+  assert.equal(await services.prepareOllamaUpdate(), null, 'pas de nouveau téléchargement de la version qui échoue')
+  assert.equal(machine.downloads.length, 0)
+  // Une version PLUS récente sera essayée normalement.
+  machine.latest = '0.40.6'
+  ZIP_CONTENT['0.40.6'] = 'paquet officiel 0.40.6'
+  assert.deepEqual(await services.prepareOllamaUpdate(), { ready: '0.40.6' })
+  machine.cleanup()
+})
+
+test('étape 593 : le bouton « Mettre à jour » se sert de la version déjà téléchargée ; échec du téléchargement = vraie raison', async () => {
+  const { machine, services } = setupMachine({ installed: '0.40.4', latest: '0.40.5' })
+  await services.ensureOllamaRunning(() => {})
+  await services.prepareOllamaUpdate()
+  const result = await services.updateOllama()
+  assert.equal(result.success, true, result.message)
+  assert.equal(machine.running, '0.40.5')
+  assert.equal(machine.downloads.length, 1, 'pas de second téléchargement')
+  machine.cleanup()
+
+  const bad = setupMachine({ installed: '0.40.4', latest: '0.40.5', corrupt: true })
+  await bad.services.ensureOllamaRunning(() => {})
+  const failed = await bad.services.prepareOllamaUpdate()
+  assert.match(failed.error, /0\.40\.5/)
+  assert.equal(bad.machine.running, '0.40.4')
+  assert.equal(bad.services.getOllamaVersionStatus().autoFailed, true)
+  // Jaris qui utilise l'Ollama de Windows : rien d'automatique (il ne le met pas à jour tout seul).
+  const windows = setupMachine({ latest: '0.40.5', windowsOllama: true })
+  assert.equal(await windows.services.prepareOllamaUpdate(), null)
+  bad.machine.cleanup()
+  windows.machine.cleanup()
 })

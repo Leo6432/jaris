@@ -153,6 +153,7 @@ const api = {
     invoke(IPC_CHANNELS.updateOllama),
   onOllamaVersionStatus: (cb: (status: OllamaVersionStatus) => void) => subscribe(IPC_CHANNELS.ollamaVersionStatusChanged, cb),
   getAppVersionStatus: (): Promise<AppVersionStatus | null> => invoke(IPC_CHANNELS.getAppVersionStatus),
+  onAppVersionStatus: (cb: (status: AppVersionStatus) => void) => subscribe(IPC_CHANNELS.appVersionStatusChanged, cb),
   updateApp: (): Promise<{ success: boolean; message: string }> => invoke(IPC_CHANNELS.updateApp),
   onUpdateProgress: (cb: (progress: UpdateProgress) => void) => subscribe(IPC_CHANNELS.updateProgress, cb),
   getAppVersion: (): Promise<string> => invoke(IPC_CHANNELS.getAppVersion),

@@ -30,6 +30,12 @@ const REPO = 'Leo6432/jaris'
 let cachedStatus: AppVersionStatus | null = null
 let cachedDownloadUrl: string | null = null
 let freshnessCheck: Promise<void> | null = null
+/** Étape 593 : la raison du dernier échec de la vérification du démarrage (journal), `null` si elle a abouti. */
+let startupCheckError: string | null = null
+
+export function getStartupCheckError(): string | null {
+  return startupCheckError
+}
 
 /**
  * Attend la vérification en cours si `checkAppFreshness` n'a pas encore fini (appelée en `void` au
@@ -72,7 +78,9 @@ function isNewer(a: [number, number, number], b: [number, number, number]): bool
  * l'erreur au lieu de l'avaler.
  */
 export function checkAppFreshness(): Promise<void> {
-  freshnessCheck = checkForUpdate().then(() => undefined)
+  freshnessCheck = checkForUpdate().then((result) => {
+    startupCheckError = result.error
+  })
   return freshnessCheck
 }
 
