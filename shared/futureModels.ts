@@ -50,7 +50,7 @@ export interface FutureModel {
  * ollama/ollama#20649). Aucun tag Ollama : nom annoncé par l'auteur, taille et version `null` (jamais devinées),
  * `readsImages` non vérifié (la ligne « futur » ne l'affiche pas).
  * Étape 598 : Ollama 0.40.25 (public le 20/12) ajoute les deux à sa bibliothèque. Muse Glimmer 1.5 quitte cette liste
- * (vrai modèle du catalogue, en choix manuel seulement : hardwareScan.ts, `MANUAL_ONLY_MODELS`). Mistral 5 Nano y reste
+ * (vrai modèle du catalogue, choisi tout seul depuis l'étape 599 : hardwareScan.ts). Mistral 5 Nano y reste
  * avec ses vraies valeurs, lues dans le registre : tag GGUF `95b-a7b-q4_K_M`, 53 016 193 764 octets, texte seulement
  * (les tags `nvfp4` et `mlx-bf16` sont au format MLX, Mac). 53 Go : impossible à lancer sur la machine de mesure
  * (15 Go de RAM, 35 Go de disque) comme sur le PC de Léo (8 Go de carte, 32 Go de RAM) — personne ne l'a vu répondre,

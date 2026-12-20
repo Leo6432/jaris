@@ -17,10 +17,12 @@ const CANDIDATES = [
   { model: 'utilise:8b', sizeGb: 5 }
 ]
 
-function setup({ installed = ['petit:1b'], tooBig = ['gros:70b'], speeds = {}, refuseThink = [], stallOn = null, stored = {}, tooNew = [], profile = null, stallLoad = null, cutOff = [] } = {}) {
-  const calls = { pulled: [], deleted: [], preloaded: [], questions: [], unloaded: [], saved: [] }
+function setup({ installed = ['petit:1b'], tooBig = ['gros:70b'], speeds = {}, refuseThink = [], stallOn = null, stored = {}, tooNew = [], profile = null, stallLoad = null, cutOff = [], loaded = null } = {}) {
+  const calls = { pulled: [], deleted: [], preloaded: [], questions: [], unloaded: [], saved: [], memory: [] }
   const ollama = {
     listInstalledModels: async () => [...installed],
+    // Étape 599 : ce qu'Ollama dit des modèles chargés (`/api/ps`) — `null` : il ne répond pas.
+    loadedOllamaModels: async () => (typeof loaded === 'function' ? loaded(calls) : loaded),
     unloadOllamaModels: async () => [],
     fitToModelContext: async (_model, numCtx) => numCtx,
     preloadModel: async (model, numCtx, _timeout, signal) => {
@@ -44,8 +46,9 @@ function setup({ installed = ['petit:1b'], tooBig = ['gros:70b'], speeds = {}, r
   }
   const store = {
     getSpeedResults: () => stored,
-    saveSpeedResult: async (model, speed) => {
+    saveSpeedResult: async (model, speed, _testedAt, memory) => {
       calls.saved.push([model, speed])
+      calls.memory.push([model, memory ?? null])
     }
   }
   const realFetch = globalThis.fetch
@@ -296,4 +299,47 @@ test('étape 520 : une réponse coupée (Ollama arrêté en route) le dit — pa
   } finally {
     restore()
   }
+})
+
+// Étape 599 (Léo : « je vais devoir mesurer la vitesse de glimmer comme tous les modèles, mais tu peux en même temps
+// mesurer le poids ? ») : la mémoire que le modèle prend une fois chargé est relevée pendant le test et part dans le
+// fichier que Léo envoie.
+test('étape 599 : le test de vitesse relève aussi la mémoire réelle du modèle chargé, avant de le décharger', async () => {
+  // Ollama liste le modèle sous son nom complet ; la lecture doit se faire AVANT le déchargement.
+  const { runner, calls, restore } = setup({
+    installed: ['petit:1b', 'moyen:4b'],
+    loaded: (seen) => (seen.unloaded.includes('petit:1b') ? [] : [{ model: 'petit:1b', vramGb: 1.234, sizeGb: 1.96 }, { model: 'autre:2b', vramGb: 9, sizeGb: 9 }])
+  })
+  try {
+    await runner.runSpeedTest(['petit:1b'], () => {})
+    assert.deepEqual(calls.memory, [['petit:1b', { memoryGb: 2, vramGb: 1.2, numCtx: localSpeed.SPEED_TEST_OPTIONS.num_ctx }]], 'au dixième de Go, avec la fenêtre de contexte du test')
+  } finally {
+    restore()
+  }
+  // Ollama ne répond pas, ou ne liste pas ce modèle : la vitesse est gardée, aucune mémoire inventée.
+  for (const loaded of [null, [], [{ model: 'autre:2b', vramGb: 9, sizeGb: 9 }]]) {
+    const run = setup({ installed: ['petit:1b'], loaded })
+    try {
+      assert.deepEqual(await run.runner.runSpeedTest(['petit:1b'], () => {}), { tested: 1 })
+      assert.deepEqual(run.calls.memory, [['petit:1b', null]])
+    } finally {
+      run.restore()
+    }
+  }
+})
+
+test('étape 599 : la mémoire relevée est gardée dans le fichier des vitesses, un ancien fichier reste lisible', () => {
+  const read = localSpeed.parseSpeedTestFile({
+    version: localSpeed.SPEED_TEST_VERSION,
+    results: {
+      'avec:1b': { speed: 50, testedAt: '2026-12-20T10:00:00.000Z', memoryGb: 19.4, vramGb: 7.1, numCtx: 8192 },
+      'sans-carte:1b': { speed: 5, testedAt: '2026-12-20T10:00:00.000Z', memoryGb: 3.2, vramGb: 0, numCtx: 8192 },
+      'ancien:1b': { speed: 40, testedAt: '2026-11-23T10:00:00.000Z' },
+      'faux:1b': { speed: 40, testedAt: '2026-12-20T10:00:00.000Z', memoryGb: 'beaucoup', vramGb: -3, numCtx: 0 }
+    }
+  })
+  assert.equal(JSON.stringify(read['avec:1b']), JSON.stringify({ speed: 50, testedAt: '2026-12-20T10:00:00.000Z', memoryGb: 19.4, vramGb: 7.1, numCtx: 8192 }))
+  assert.equal(read['sans-carte:1b'].vramGb, 0, 'sans carte graphique, 0 Go sur la carte est une vraie mesure')
+  assert.equal(JSON.stringify(read['ancien:1b']), JSON.stringify({ speed: 40, testedAt: '2026-11-23T10:00:00.000Z' }))
+  assert.equal(JSON.stringify(read['faux:1b']), JSON.stringify({ speed: 40, testedAt: '2026-12-20T10:00:00.000Z' }), 'une valeur invalide n’est jamais gardée')
 })

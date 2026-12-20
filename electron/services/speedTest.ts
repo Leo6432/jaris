@@ -1,5 +1,5 @@
 import { config, runWithLocalOllama } from '../config'
-import { deleteModel, fetchOllamaVersion, fitToModelContext, listInstalledModels, preloadModel, pullModelIfMissing, unloadOllamaModels } from './ollama'
+import { deleteModel, fetchOllamaVersion, fitToModelContext, listInstalledModels, loadedOllamaModels, preloadModel, pullModelIfMissing, unloadOllamaModels } from './ollama'
 import { detectGpu, getSpeedTestCandidateSizes, modelsNeedingNewerOllama } from './hardwareScan'
 import { detectRamGb } from './systemResources'
 import { getProfile } from './profileStore'
@@ -143,7 +143,11 @@ async function ask(model: string, prompt: string, numCtx: number, signal: AbortS
 }
 
 /** La vitesse d'un modèle : chargé d'abord (jamais compté), puis les mêmes questions que pour tous les autres. */
-async function measure(model: string, signal: AbortSignal, onEvent: (event: SpeedTestEvent) => void): Promise<number> {
+async function measure(
+  model: string,
+  signal: AbortSignal,
+  onEvent: (event: SpeedTestEvent) => void
+): Promise<{ speed: number; memory: { memoryGb: number; vramGb: number; numCtx: number } | null }> {
   const numCtx = await fitToModelContext(model, SPEED_TEST_OPTIONS.num_ctx)
   const loaded = await preloadModel(model, numCtx, LOAD_TIMEOUT_MS, signal)
   if (signal.aborted) throw new DOMException('stopped', 'AbortError')
@@ -158,7 +162,20 @@ async function measure(model: string, signal: AbortSignal, onEvent: (event: Spee
   }
   const result = median(speeds)
   if (result === null) throw new Error(t('speed.tooShort'))
-  return result
+  return { speed: result, memory: await loadedMemory(model, numCtx) }
+}
+
+/**
+ * Étape 599 : la mémoire que ce modèle occupe pendant qu'il est chargé (Ollama, `/api/ps`), au dixième de Go — lue
+ * juste après ses questions, avant de le décharger. `null` si Ollama ne répond pas ou ne le liste pas : jamais une
+ * valeur devinée.
+ */
+async function loadedMemory(model: string, numCtx: number): Promise<{ memoryGb: number; vramGb: number; numCtx: number } | null> {
+  const loaded = await loadedOllamaModels().catch(() => null)
+  const entry = loaded?.find((m) => speedKey(m.model) === speedKey(model))
+  if (!entry || !(entry.sizeGb > 0)) return null
+  const round = (value: number): number => Math.round(value * 10) / 10
+  return { memoryGb: round(entry.sizeGb), vramGb: round(entry.vramGb), numCtx }
 }
 
 /** Décharge un modèle tout de suite (keep_alive 0, méthode documentée par Ollama) : le suivant a toute la carte. */
@@ -216,8 +233,8 @@ async function runModels(
           continue
         }
         try {
-          const speed = await measure(model, controller.signal, onEvent)
-          await saveSpeedResult(model, speed)
+          const { speed, memory } = await measure(model, controller.signal, onEvent)
+          await saveSpeedResult(model, speed, undefined, memory)
           tested++
           onEvent({ type: 'done', model, speed })
         } catch (err) {

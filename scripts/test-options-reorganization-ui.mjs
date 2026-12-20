@@ -1143,10 +1143,9 @@ test('« Tous les modèles » : futur modèle sans taille inventée, aligné sur
     assert.equal(row.oldFuture, false, 'Inkling et Nanbeige ne sont plus des futurs modèles')
     assert.equal(row.olala, false, 'Olala mini retiré')
     // Étape 590 puis 598 : Muse Glimmer 1.5 a quitté les futurs modèles (bibliothèque d'Ollama 0.40.25 — vrai modèle du
-    // catalogue, en choix manuel seulement : test-hardwarescan-memory). Mistral 5 Nano y reste, avec ses vraies valeurs
+    // catalogue : test-hardwarescan-memory). Mistral 5 Nano y reste, avec ses vraies valeurs
     // lues dans le registre (53 Go, Q4_K_M) : personne n'a pu le voir répondre.
     assert.equal(row.muse15, false, 'Muse Glimmer 1.5 n’est plus un futur modèle')
-    assert.match(readFileSync(join(fileURLToPath(new URL('..', import.meta.url)), 'electron', 'services', 'hardwareScan.ts'), 'utf8'), /MANUAL_ONLY_MODELS: ReadonlySet<string> = new Set\(\['muse-glimmer-1\.5:30b-q4_K'\]\)/)
     const mistral = await page.$$eval('.options-page--models tbody tr.options-menu__model-row--future', (rows) => {
       const tr = rows.find((r) => r.querySelector('.options-menu__model-name')?.title === 'mistral-5-nano:95b-a7b-q4_K_M')
       return tr && { size: tr.children[1].textContent.trim().replace(/[\u00a0\u202f]/g, ' '), quant: tr.querySelector('.options-menu__quant')?.textContent, badge: tr.querySelector('.options-menu__future-badge')?.textContent }

@@ -15138,3 +15138,30 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
   - Tests : test-hardwarescan-memory.mjs (meilleure note fictive et Ollama 0.40.25 sur 4 machines : jamais choisi tout
     seul, absent de « Recommandé », présent au catalogue, accepté en Personnalisé pour Élevé/Vision/Code ; mord sans
     l'exclusion), test-options-reorganization-ui.mjs (Mistral futur 53 Go, Muse plus futur), dates des notes.
+
+- **Étape 599 (v0.107.1), Muse Glimmer 1.5 choisi tout seul, et la mémoire réelle relevée pendant le test de vitesse
+  (Léo : « mais pourquoi tu veux que je vérifie le modèle, il est sorti sur Ollama, il ne peut pas ne pas
+  fonctionner ? », « oui » à « le passer en automatique tout de suite ? » ; « pour le poids, il y a des personnes qui
+  ont publié ça sur Internet, non ? » ; « je vais devoir mesurer la vitesse de glimmer comme tous les modèles, mais tu
+  peux en même temps mesurer le poids ? »)**. Décision explicite de Léo, qui l'emporte sur son choix « Je teste sur mon
+  PC » de l'étape 598 (0.107.0, publiée une heure plus tôt avec `MANUAL_ONLY_MODELS`) : je lui ai dit ce qui n'avait pas
+  été vu (les outils dans Jaris, la mémoire réelle), il a choisi de le publier.
+  - `MANUAL_ONLY_MODELS` et son exclusion dans `computeModelPicks` sont retirés (pas de mécanisme mort) : Muse Glimmer
+    1.5 est un candidat normal de Élevé / Vision / Code, écarté seulement avant Ollama 0.40.25 (`MIN_OLLAMA_VERSION`).
+    Sur le PC de Léo (8 Go de carte, 32 Go de RAM) il devient Élevé, Vision et Code.
+  - Mémoire : 19,2 Go (somme des fichiers du registre) au lieu de 18,8 — estimation plus prudente, PAS une mesure.
+    Recherche web : aucun chiffre mesuré avec Ollama ; des guides tiers (certains visiblement générés) donnent
+    « 17,4 Go + 1,9 Go » pour le Q4_K et son brouillon, et 21,9 à 23 Go avec un contexte de 128K à 262K (Jaris : 16K).
+    Même ordre de grandeur, rien de plus sûr.
+  - **Mémoire relevée par le test de vitesse** (`speedTest.ts` `loadedMemory`, `shared/localSpeed.ts`, `speedStore.ts`) :
+    après les questions d'un modèle et AVANT de le décharger, Jaris lit `/api/ps` (`loadedOllamaModels`) et garde
+    `memoryGb` (total), `vramGb` (sur la carte) et `numCtx` (fenêtre du test) avec la vitesse, au dixième de Go. Le
+    fichier « Préparer le fichier à m'envoyer » les contient donc. Ollama muet ou modèle non listé : rien n'est gardé
+    (jamais une valeur devinée) ; un ancien fichier sans ces champs reste lisible ; une valeur invalide est ignorée.
+    Attention pour l'exploiter : c'est la mémoire au contexte DU TEST (`SPEED_TEST_OPTIONS.num_ctx`), pas forcément
+    celui de `MODEL_MEMORY_16K_GB` — comparer à contexte égal avant de corriger la table.
+  - Tests : test-hardwarescan-memory.mjs (choisi chez Léo avec 0.40.25, jamais avec 0.40.24, jamais sur un petit PC),
+    test-hardwarescan-single-pool.mjs (choix attendus), test-speed-test.mjs (+2 : mémoire relevée avant le
+    déchargement, Ollama muet, fichier ancien/invalide). Nouveautés réécrites en 24 langues.
+    **Non vérifié en usage réel** : personne n'a encore vu Muse Glimmer 1.5 répondre dans Jaris — premier retour de
+    Léo à lire avant toute autre décision sur ce modèle.

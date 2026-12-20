@@ -107,8 +107,11 @@ const MEDIUM_CANDIDATES: ModelCandidate[] = [
 //   Face, sha256:ded20b3bb3e9…) + lecteur d'images 1,66 Go + modèle brouillon « draft » 1,88 Go (décodage spéculatif
 //   « dflash »). Les tags `nvfp4` et `mlx-bf16` sont au format MLX (Mac). `/api/show` : Q4_K_S, completion + vision +
 //   tools + thinking. Chargé avec 0.40.25 : l'erreur du lecteur d'images a disparu, mais la machine de mesure (15 Go de
-//   RAM) est tuée faute de mémoire avant la première réponse — JAMAIS VU RÉPONDRE. D'où `MANUAL_ONLY_MODELS` : au
-//   catalogue (Classement, choix « Personnalisé »), jamais choisi tout seul, le temps que Léo l'essaie sur son PC.
+//   RAM) est tuée faute de mémoire avant la première réponse — jamais vu répondre ICI. Étape 598 (0.107.0) : d'abord
+//   en « choix manuel seulement ». Étape 599 (Léo : « il est sorti sur Ollama, il ne peut pas ne pas fonctionner » ;
+//   « oui » à « le passer en automatique tout de suite ? ») : candidat normal, choisi tout seul dès Ollama 0.40.25.
+//   Décision de Léo, prise en connaissance du risque (outils dans Jaris et mémoire réelle non vus) : à revoir à son
+//   premier retour d'usage.
 // - qwen3.8:27b (Alibaba) : 17,7 Go, outils + réflexion + images.
 const LARGE_CANDIDATES: ModelCandidate[] = [
   { model: 'qwen4:35b-a3b', vramGb: 37.0 },
@@ -931,8 +934,11 @@ export const MODEL_MEMORY_16K_GB: Record<string, number> = {
   'hf.co/openbmb/MiniCPM5-15B-A2.5B-GGUF:Q4_K_M': 9.9, // 9,91
   // Étape 590 : 16,85 mesuré le 19/12 avec le llama.cpp d'Ollama 0.40.21 pour le modèle et son lecteur d'images
   // (muse-glimmer:30b remesuré à côté : 19,50, inchangé). Étape 598 : le tag de la bibliothèque ajoute un modèle
-  // brouillon de 1,88 Go, que la machine de mesure n'a pas pu charger (pas assez de RAM) : compté à sa taille de fichier.
-  'muse-glimmer-1.5:30b-q4_K': 18.8, // 16,85 mesuré + 1,88 (fichier du modèle brouillon, non mesuré)
+  // brouillon de 1,88 Go, que la machine de mesure n'a pas pu charger (pas assez de RAM). Étape 599 : la somme des
+  // fichiers du registre (19,2 Go), plus prudente que 16,85 + 1,88 = 18,7 — des guides publiés donnent le même ordre
+  // (« 17,4 Go + 1,9 Go » pour le Q4_K et son brouillon ; 21,9 à 23 Go avec un contexte de 128K à 262K, bien au-delà
+  // des 16K de Jaris). Estimation, PAS une mesure : à remplacer par la mesure de `/api/ps` chez Léo.
+  'muse-glimmer-1.5:30b-q4_K': 19.2,
   'muse-glimmer:30b': 19.5, // 19,50
   'qwen3.8:27b': 19.6, // 19,62
   'inkling-2-mini:26b-a5b-iq4_NL': 19.8, // 19,82
@@ -1246,9 +1252,6 @@ function computeModelPicks(
 } {
   const budgetGb = vramGb !== null ? Math.max(0, vramGb - GPU_RESERVED_GB) : 0
   const tooNewForOllama = modelsTooNewForChoice()
-  // Étape 598 : un modèle « choix manuel seulement » n'est jamais pris tout seul — même règle, au seul endroit par où
-  // passent tous les choix automatiques (premier choix, « Recommandé », modèle en service gardé).
-  exclude = new Set([...exclude, ...MANUAL_ONLY_MODELS])
   // Budget élargi pour les candidats "Puissant" qui tolèrent de déborder sur la RAM (voir
   // LARGE_RAM_OFFLOAD_MODELS) : VRAM (déjà amputée de la réservation STT) + RAM (moins la marge pour
   // l'OS/les autres logiciels) — jamais pour les autres candidats, qui doivent tenir entièrement en VRAM
@@ -1437,14 +1440,6 @@ function computeModelPicks(
     code: pickRole(SIZED, true, bestNote, current.code, avoidSlow)
   }
 }
-
-/**
- * Étape 598 (Léo, à la question « comment vérifier Muse Glimmer 1.5 ? » : « Je teste sur mon PC ») : modèles au
- * catalogue mais JAMAIS choisis tout seuls — visibles dans le Classement et proposés en « Personnalisé », où Léo les
- * essaie. Personne ne les reçoit sans l'avoir demandé tant qu'ils n'ont pas été vus répondre (règle : « téléchargé »
- * ne veut pas dire « relisible »). À vider quand le modèle est vérifié.
- */
-export const MANUAL_ONLY_MODELS: ReadonlySet<string> = new Set(['muse-glimmer-1.5:30b-q4_K'])
 
 /** Étape 587 : « Recommandé » = l'ancien réglage Équilibré (les trois choix de mémoire sont remplacés). */
 const RECOMMENDED_MEMORY: MemoryMode = 'balanced'

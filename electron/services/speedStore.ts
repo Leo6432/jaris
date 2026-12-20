@@ -60,9 +60,15 @@ export function getSpeedResults(): SpeedTestResults {
 }
 
 /** Enregistre la vitesse d'un modèle testé (speedTest.ts) : remplace son ancien résultat. */
-export async function saveSpeedResult(model: string, speed: number, testedAt = new Date().toISOString()): Promise<void> {
+export async function saveSpeedResult(
+  model: string,
+  speed: number,
+  testedAt = new Date().toISOString(),
+  // Étape 599 : la mémoire réelle du modèle chargé, relevée pendant le test (absente si Ollama n'a pas répondu).
+  memory?: { memoryGb: number; vramGb: number; numCtx: number } | null
+): Promise<void> {
   await loadOnce()
-  results = { ...results, [speedKey(model)]: { speed, testedAt } }
+  results = { ...results, [speedKey(model)]: { speed, testedAt, ...(memory ?? {}) } }
   speeds = speedsOf(results)
   await save()
 }

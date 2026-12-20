@@ -150,31 +150,30 @@ test('étape 587 : le catalogue — tous les modèles, du plus léger au plus lo
   for (const role of ['flash', 'medium', 'large', 'vision', 'code']) assert.ok(catalog.recommended[role], role)
 })
 
-// Étape 598 (Léo, sur Muse Glimmer 1.5 que la machine de mesure n'a pas pu faire répondre : « Je teste sur mon PC ») :
-// au catalogue, proposé en « Personnalisé », mais jamais choisi tout seul tant qu'il n'a pas été vu répondre.
-test('étape 598 : Muse Glimmer 1.5 — au catalogue avec sa note, jamais choisi tout seul, accepté en Personnalisé', async () => {
+// Étape 598 puis 599 (Léo : « il est sorti sur Ollama, il ne peut pas ne pas fonctionner », « oui » pour le passer en
+// automatique) : Muse Glimmer 1.5 est un candidat normal — choisi tout seul là où il tient, dès Ollama 0.40.25.
+test('étape 599 : Muse Glimmer 1.5 — choisi tout seul dès Ollama 0.40.25 là où il tient, jamais avec un Ollama plus ancien', async () => {
   const MUSE_15 = 'muse-glimmer-1.5:30b-q4_K'
   // Sa note (31, capture de Léo) est dans le vrai tableau des notes ; les notes de ce fichier de tests sont fictives.
   assert.match(readFileSync(new URL('../shared/modelScores.ts', import.meta.url), 'utf8'), /'muse-glimmer-1\.5:30b-q4_K': \{ sourceName: 'Muse Glimmer 1\.5 \(xhigh\)', intelligence: 31 \}/)
-  for (const machine of [{ vramMib: 8 * 1024, ramGb: 32 }, { vramMib: 24 * 1024, ramGb: 64 }, { vramMib: 48 * 1024, ramGb: 128 }, { vramMib: null, ramGb: 64 }]) {
-    // La MEILLEURE note de tous (fictive, loin devant) et un Ollama assez récent : sans la règle « choix manuel
-    // seulement », c'est lui que Jaris prendrait partout où il tient.
-    const hs = setup({ ...machine, scores: scoresModule({ [K2_TINY]: 6, [K2_SMALL]: 15, [E4B]: 20, [NORTH]: 27, 'gemma4:31b': 39, [MUSE_15]: 99 }) })
-    hs.setOllamaVersionSource(() => '0.40.25')
-    assert.ok(hs.MANUAL_ONLY_MODELS.has(MUSE_15))
-    const auto = await hs.pickBestModelsFromBenchmark(new Set(), null)
-    const chosen = [auto.models.flash, auto.models.medium, auto.models.large, auto.visionModel, auto.codeModel]
-    assert.equal(chosen.includes(MUSE_15), false, `${JSON.stringify(machine)} : choisi tout seul (${chosen.join(', ')})`)
-    const catalog = await hs.getModelCatalog(null)
-    assert.equal(Object.values(catalog.recommended).includes(MUSE_15), false, '« Recommandé » ne le propose pas non plus')
-    const entry = catalog.models.find((m) => m.model === MUSE_15)
-    assert.ok(entry, 'visible dans le catalogue de « Personnalisé »')
-    assert.equal(entry.intelligence, 99)
-    assert.equal(entry.readsImages, true)
-    assert.equal(entry.needGb, 18.8)
-    // La personne le choisit elle-même : accepté pour Élevé, Vision (il lit les images) et Code.
-    const custom = await hs.pickBestModelsFromBenchmark(new Set(), { name: 'Léo', modelChoice: 'custom', customModels: { large: MUSE_15, vision: MUSE_15, code: MUSE_15 } })
-    assert.deepEqual([custom.models.large, custom.visionModel, custom.codeModel], [MUSE_15, MUSE_15, MUSE_15])
-    assert.equal(custom.models.medium, auto.models.medium, 'les rôles sans choix gardent celui de Jaris')
+  const scores = scoresModule({ [K2_TINY]: 6, [K2_SMALL]: 15, [E4B]: 20, [NORTH]: 27, 'gemma4:31b': 39, [MUSE_15]: 99 })
+  const picksOn = async (machine, version) => {
+    const hs = setup({ ...machine, scores })
+    hs.setOllamaVersionSource(() => version)
+    const r = await hs.pickBestModelsFromBenchmark(new Set(), null)
+    return { hs, large: r.models.large, vision: r.visionModel, code: r.codeModel, medium: r.models.medium }
   }
+  // PC de Léo (8 Go de carte, 32 Go de RAM : 7 + 16 = 23 Go pour un modèle fait pour déborder) : 19,2 Go tiennent.
+  const leo = await picksOn({ vramMib: 8 * 1024, ramGb: 32 }, '0.40.25')
+  assert.deepEqual([leo.large, leo.vision, leo.code], [MUSE_15, MUSE_15, MUSE_15])
+  assert.notEqual(leo.medium, MUSE_15, 'Moyen reste sur la carte : pas un modèle de 19 Go')
+  const catalog = await leo.hs.getModelCatalog(null)
+  assert.equal(catalog.models.find((m) => m.model === MUSE_15).needGb, 19.2)
+  assert.equal(catalog.recommended.large, MUSE_15)
+  // Ollama 0.40.24 refuse son lecteur d'images (étape 590) : jamais proposé avant 0.40.25.
+  const old = await picksOn({ vramMib: 8 * 1024, ramGb: 32 }, '0.40.24')
+  assert.equal([old.large, old.vision, old.code].includes(MUSE_15), false)
+  // Petit PC (8 Go de carte, 16 Go de RAM) : il ne tient pas, jamais choisi.
+  const small = await picksOn({ vramMib: 8 * 1024, ramGb: 16 }, '0.40.25')
+  assert.equal([small.large, small.vision, small.code, small.medium].includes(MUSE_15), false)
 })

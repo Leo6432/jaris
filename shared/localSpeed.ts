@@ -43,6 +43,16 @@ export function speedOfAnswer(tokens: number | undefined, durationNs: number | u
 export interface SpeedTestResult {
   speed: number
   testedAt: string
+  /**
+   * Étape 599 (Léo : « je vais devoir mesurer la vitesse de glimmer… tu peux en même temps mesurer le poids ? ») : la
+   * mémoire que le modèle prend VRAIMENT une fois chargé, lue dans Ollama (`/api/ps`) à la fin de ses questions — au
+   * total (`memoryGb`) et sur la carte graphique (`vramGb`), pour la fenêtre de contexte du test (`numCtx`). Absent
+   * pour un test fait avant cette étape, ou si Ollama n'a pas répondu. Sert à corriger les estimations de Jaris
+   * (hardwareScan.ts, MODEL_MEMORY_16K_GB) à partir du fichier que Léo envoie.
+   */
+  memoryGb?: number
+  vramGb?: number
+  numCtx?: number
 }
 export type SpeedTestResults = Record<string, SpeedTestResult>
 
@@ -98,9 +108,17 @@ export function parseSpeedTestFile(value: unknown): SpeedTestResults | null {
   if (file.version !== SPEED_TEST_VERSION || !file.results || typeof file.results !== 'object' || Array.isArray(file.results)) return null
   const results: SpeedTestResults = {}
   for (const [model, entry] of Object.entries(file.results as Record<string, unknown>)) {
-    const { speed, testedAt } = (entry ?? {}) as { speed?: unknown; testedAt?: unknown }
+    const { speed, testedAt, memoryGb, vramGb, numCtx } = (entry ?? {}) as Record<string, unknown>
     if (typeof speed === 'number' && Number.isFinite(speed) && speed > 0 && typeof testedAt === 'string') {
-      results[speedKey(model)] = { speed, testedAt }
+      const positive = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value > 0
+      results[speedKey(model)] = {
+        speed,
+        testedAt,
+        ...(positive(memoryGb) ? { memoryGb } : {}),
+        // Sans carte graphique, 0 Go sur la carte est une vraie mesure.
+        ...(typeof vramGb === 'number' && Number.isFinite(vramGb) && vramGb >= 0 && positive(memoryGb) ? { vramGb } : {}),
+        ...(positive(numCtx) ? { numCtx } : {})
+      }
     }
   }
   return results
