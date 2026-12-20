@@ -82,6 +82,12 @@ const known = {
   getOllamaVersionStatus: async () => null,
   onAppVersionStatus: (cb) => { window.__appStatus = cb; return () => {} },
   onOllamaVersionStatus: (cb) => { window.__ollamaStatus = cb; return () => {} },
+  // Étape 597 : les boutons « Mettre à jour » hors d'Options — le test décide quand la mise à jour finit, et comment.
+  get storeBuild() { return Boolean(flags.store) },
+  openStoreUpdates: async () => { window.__storeOpened = (window.__storeOpened ?? 0) + 1 },
+  updateApp: () => { window.__updateCalls = [...(window.__updateCalls ?? []), 'jaris']; return new Promise((resolve) => { window.__finishUpdate = resolve }) },
+  updateOllama: () => { window.__updateCalls = [...(window.__updateCalls ?? []), 'ollama']; return new Promise((resolve) => { window.__finishUpdate = resolve }) },
+  onUpdateProgress: (cb) => { window.__updateProgress = cb; return () => {} },
   // Étape 541 : les tâches planifiées, tenues ici comme le ferait le main (ce que l'écran envoie est gardé dans __saved).
   scheduledTasksList: async () => ({ tasks: window.__tasks || [], running: null }),
   scheduledTasksSave: async (draft) => {
@@ -802,47 +808,36 @@ test('étape 553 : « Nouvelle conversation » en échec — la vraie raison s�
   }, { flags: { createFails: true } })
 })
 
-// Étape 593 (Léo : « on n'est pas prévenu quand il y a une mise à jour sur le Microsoft Store, et quand il faut mettre à
-// jour Ollama », « quand tu mets à jour Jaris, ça met à jour Ollama », « mets version Jaris et version Ollama, la
-// vraie ») : les bandeaux suivent chaque état diffusé par le main (lu une seule fois au montage, il arrivait trop tôt) ;
-// l'Ollama de Jaris se met à jour tout seul, donc sans bandeau sauf échec ; la ligne du bas dit les versions installées.
-test('étape 593 : bandeaux de mise à jour suivis après le montage ; Ollama de Jaris sans bandeau sauf échec ; vraies versions en bas', options, async () => {
+// Étape 593 (Léo : « on n'est pas prévenu quand il y a une mise à jour… », « mets version Jaris et version Ollama, la
+// vraie ») puis 597 (« ajoute un bouton mise à jour, pas que dans les paramètres », « si tu mets ça là, enlève les
+// popups, ça va faire trop ») : l'écran suit chaque état diffusé par le main (lu une seule fois au montage, il arrivait
+// trop tôt) ; plus AUCUN bandeau de mise à jour, les boutons du panneau les remplacent ; la ligne du bas dit les
+// versions installées.
+test('étapes 593 et 597 : état des versions suivi après le montage ; plus de bandeau de mise à jour ; vraies versions en bas', options, async () => {
   await withPage(async (page) => {
     await page.waitForFunction(() => typeof window.__appStatus === 'function' && typeof window.__ollamaStatus === 'function')
     const banners = () => page.$$eval('.app__new-models p', (els) => els.map((el) => el.textContent.trim()))
+    const buttons = () => page.$$eval('.panel__update', (els) => els.map((el) => el.textContent.trim()))
     const statusLine = () => page.$eval('.panel__status', (el) => el.textContent.trim())
-    assert.deepEqual(await banners(), [], 'rien tant qu’aucune mise à jour n’est connue')
+    assert.deepEqual(await buttons(), [], 'rien tant qu’aucune mise à jour n’est connue')
     assert.doesNotMatch(await statusLine(), /Ollama/, 'pas de version d’Ollama inventée avant qu’il ait répondu')
 
-    // L'Ollama de Jaris a une version de retard : il se met à jour tout seul, aucun bandeau ; la ligne du bas dit la
-    // version QUI TOURNE (0.40.21), jamais la dernière publiée.
+    // L'état arrive APRÈS le montage : la ligne du bas dit la version QUI TOURNE (0.40.21), jamais la dernière publiée.
     await page.evaluate(() => window.__ollamaStatus({ current: '0.40.21', latest: '0.40.24', outdated: true, embedded: true }))
     await page.waitForFunction(() => /Ollama 0\.40\.21/.test(document.querySelector('.panel__status').textContent))
     assert.doesNotMatch(await statusLine(), /0\.40\.24/)
-    await page.evaluate(() => window.__ollamaStatus({ current: '0.40.21', latest: '0.40.24', outdated: true, embedded: true, ready: '0.40.24' }))
-    await page.waitForTimeout(150)
-    assert.deepEqual(await banners(), [], 'téléchargée, en attente du prochain lancement : toujours rien à faire')
-    // La mise à jour automatique a échoué : le bandeau reprend la main.
+    await page.waitForFunction(() => document.querySelectorAll('.panel__update').length === 1)
+    assert.deepEqual(await buttons(), ['Mettre à jour Ollama'])
+    await page.evaluate(() => window.__appStatus({ current: '0.105.2', latest: '0.106.0', outdated: true }))
+    await page.waitForFunction(() => document.querySelectorAll('.panel__update').length === 2)
+    // Aucun bandeau, même quand la mise à jour automatique d'Ollama a échoué : le bouton suffit.
     await page.evaluate(() => window.__ollamaStatus({ current: '0.40.21', latest: '0.40.24', outdated: true, embedded: true, autoFailed: true }))
-    await page.waitForFunction(() => document.querySelectorAll('.app__new-models p').length === 1)
-    assert.match((await banners())[0], /Ollama 0\.40\.21 .*0\.40\.24/)
-
-    await page.evaluate(() => window.__appStatus({ current: '0.105.2', latest: '0.106.0', outdated: true }))
-    await page.waitForFunction(() => document.querySelectorAll('.app__new-models p').length === 2)
-    // Version Store ou installeur : la phrase change, les deux versions (installée, nouvelle) y sont toujours.
-    assert.match((await banners())[1], /^Jaris .*0\.105\.2/)
-    assert.match((await banners())[1], /0\.106\.0/)
-    // « Fermer » cache CETTE version ; la même rediffusée (vérification suivante) ne la ramène pas…
-    await page.locator('.app__new-models', { hasText: '0.106.0' }).locator('button').click()
-    await page.evaluate(() => window.__appStatus({ current: '0.105.2', latest: '0.106.0', outdated: true }))
-    await page.waitForTimeout(150)
-    assert.equal((await banners()).length, 1, 'bandeau fermé : la même version ne revient pas')
-    // … mais une version plus récente prévient de nouveau.
-    await page.evaluate(() => window.__appStatus({ current: '0.105.2', latest: '0.107.0', outdated: true }))
-    await page.waitForFunction(() => [...document.querySelectorAll('.app__new-models p')].some((el) => el.textContent.includes('0.107.0')))
-    // Mise à jour faite : le bandeau part tout seul, et la ligne du bas suit la nouvelle version.
+    await page.waitForTimeout(200)
+    assert.deepEqual(await banners(), [], 'plus de bandeau « pas à jour » dans la fenêtre')
+    assert.deepEqual(await buttons(), ['Mettre à jour Jaris', 'Mettre à jour Ollama'])
+    // Mise à jour faite : le bouton part tout seul, et la ligne du bas suit la nouvelle version.
     await page.evaluate(() => window.__ollamaStatus({ current: '0.40.24', latest: '0.40.24', outdated: false, embedded: true }))
-    await page.waitForFunction(() => ![...document.querySelectorAll('.app__new-models p')].some((el) => el.textContent.includes('Ollama')))
+    await page.waitForFunction(() => document.querySelectorAll('.panel__update').length === 1)
     assert.match(await statusLine(), /Ollama 0\.40\.24/)
   })
 })
@@ -868,3 +863,79 @@ for (const width of [760, 1280]) {
     }, { width })
   })
 }
+
+// Étape 597 (Léo : « ajoute un bouton mise à jour, pas que dans les paramètres, quand il y a une mise à jour de Jaris ou
+// d'Ollama ») : sous la ligne des versions et dans le bandeau, le même bouton qu'Options → Général.
+for (const [width, height] of [[1280, 720], [760, 600]]) {
+  test(`étape 597 : « Mettre à jour Jaris / Ollama » sous la ligne des versions, seulement quand une mise à jour existe (${width}×${height})`, options, async () => {
+    await withPage(async (page) => {
+      await page.waitForFunction(() => typeof window.__appStatus === 'function' && typeof window.__ollamaStatus === 'function' && typeof window.__updateProgress === 'function')
+      assert.equal(await page.locator('.panel__update').count(), 0, 'à jour : aucun bouton')
+      await page.evaluate(() => window.__ollamaStatus({ current: '0.40.24', latest: '0.40.24', outdated: false, embedded: true }))
+      await page.evaluate(() => window.__appStatus({ current: '0.106.3', latest: '0.106.3', outdated: false }))
+      await page.waitForTimeout(150)
+      assert.equal(await page.locator('.panel__update').count(), 0)
+      await page.evaluate(() => window.__ollamaStatus({ current: '0.40.24', latest: '0.40.25', outdated: true, embedded: true }))
+      await page.evaluate(() => window.__appStatus({ current: '0.106.3', latest: '0.107.0', outdated: true }))
+      // Fenêtre étroite : le panneau est replié (icônes seules) — la même action, en icône, avec son nom en infobulle.
+      await page.waitForFunction(() => document.querySelectorAll('.panel__update').length === 2 || document.querySelectorAll('.app-rail .rail__item[title^="Mettre à jour"]').length === 2)
+      if ((await page.locator('.app-rail--open').count()) === 0) {
+        assert.equal(await page.locator('.panel__update').count(), 0)
+        const icons = page.locator('.app-rail .rail__item[title^="Mettre à jour"]')
+        assert.deepEqual(await icons.evaluateAll((els) => els.map((el) => el.title)), ['Mettre à jour Jaris', 'Mettre à jour Ollama'])
+        for (const box of await icons.evaluateAll((els) => els.map((el) => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, svg: el.querySelectorAll('svg').length } }))) {
+          assert.ok(box.svg === 1 && box.w >= 28 && box.h >= 28 && box.x >= 0 && box.y >= 0 && box.x + box.w <= width && box.y + box.h <= height, JSON.stringify(box))
+        }
+        await icons.nth(1).click()
+        await page.waitForFunction(() => (window.__updateCalls ?? []).length === 1)
+        assert.deepEqual(await page.evaluate(() => window.__updateCalls), ['ollama'])
+        return
+      }
+      await page.waitForSelector('.panel__update')
+      const buttons = await page.$$eval('.panel__update', (els) => els.map((el) => {
+        const r = el.getBoundingClientRect()
+        const nav = el.closest('nav').getBoundingClientRect()
+        return { text: el.textContent.trim(), visible: r.width > 0 && r.height >= 28, inside: r.left >= nav.left - 0.5 && r.right <= nav.right + 0.5 && r.bottom <= window.innerHeight + 0.5, clipped: el.scrollWidth > el.clientWidth + 1 }
+      }))
+      assert.deepEqual(buttons.map((b) => b.text), ['Mettre à jour Jaris', 'Mettre à jour Ollama'])
+      for (const b of buttons) assert.ok(b.visible && b.inside && !b.clipped, JSON.stringify(b))
+
+      // Un vrai clic lance la mise à jour d'Ollama ; pendant qu'elle tourne : avancement affiché, pas de double clic.
+      await page.locator('.panel__update', { hasText: 'Ollama' }).click()
+      await page.waitForFunction(() => (window.__updateCalls ?? []).length === 1)
+      assert.deepEqual(await page.evaluate(() => window.__updateCalls), ['ollama'])
+      assert.equal(await page.locator('.panel__update', { hasText: 'Mise à jour en cours' }).count(), 1)
+      await page.evaluate(() => window.__updateProgress({ target: 'ollama', phase: 'download', receivedBytes: 1, totalBytes: 3, percent: 41.6 }))
+      await page.waitForFunction(() => [...document.querySelectorAll('.panel__update')].some((el) => /42\s%/.test(el.textContent)))
+      assert.equal(await page.locator('.panel__update:disabled').count(), 2, 'aucun second lancement pendant la mise à jour')
+      // Échec : la vraie raison est affichée, le bouton revient.
+      // Comme le vrai main : après un échec, l'état relu est toujours « en retard ».
+      await page.evaluate(() => { window.jaris.getOllamaVersionStatus = async () => ({ current: '0.40.24', latest: '0.40.25', outdated: true, embedded: true }) })
+      await page.evaluate(() => window.__finishUpdate({ success: false, message: 'Pas assez de place sur le disque C:.' }))
+      await page.waitForFunction(() => [...document.querySelectorAll('.app__new-models p')].some((el) => el.textContent.includes('Pas assez de place')))
+      await page.waitForFunction(() => document.querySelectorAll('.panel__update:disabled').length === 0)
+      // Réussite : l'état relu dit « à jour », le bouton d'Ollama disparaît, celui de Jaris reste.
+      await page.locator('.panel__update', { hasText: 'Ollama' }).click()
+      await page.waitForFunction(() => (window.__updateCalls ?? []).length === 2)
+      await page.evaluate(() => { window.jaris.getOllamaVersionStatus = async () => ({ current: '0.40.25', latest: '0.40.25', outdated: false, embedded: true }); window.__finishUpdate({ success: true, message: 'ok' }) })
+      await page.waitForFunction(() => document.querySelectorAll('.panel__update').length === 1)
+      assert.equal(await page.locator('.panel__update').textContent(), 'Mettre à jour Jaris')
+      // Jaris (installeur) : le clic lance la mise à jour de Jaris.
+      await page.locator('.panel__update').click()
+      await page.waitForFunction(() => (window.__updateCalls ?? []).length === 3)
+      assert.equal((await page.evaluate(() => window.__updateCalls))[2], 'jaris')
+    }, { width, height })
+  })
+}
+
+test('étape 597 : version Store — le bouton ouvre le Microsoft Store, sans rien télécharger', options, async () => {
+  await withPage(async (page) => {
+    await page.waitForFunction(() => typeof window.__appStatus === 'function')
+    await page.evaluate(() => window.__appStatus({ current: '0.106.3', latest: '0.107.0', outdated: true }))
+    await page.locator('.panel__update').waitFor()
+    assert.equal(await page.locator('.app__new-models').count(), 0, 'pas de bandeau en plus du bouton')
+    await page.locator('.panel__update').click()
+    await page.waitForFunction(() => window.__storeOpened === 1)
+    assert.equal(await page.evaluate(() => (window.__updateCalls ?? []).length), 0, 'aucun installeur téléchargé dans la version Store')
+  }, { flags: { store: true } })
+})

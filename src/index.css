@@ -4712,6 +4712,40 @@ body {
   background: var(--hud-ok);
 }
 
+/* Étape 597 : « Mettre à jour Jaris / Ollama » sous la ligne des versions, quand une mise à jour existe. */
+.panel__updates {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 12px 0;
+}
+
+.panel__update {
+  width: 100%;
+  min-width: 0;
+  padding: 7px 10px;
+  border: 1px solid rgba(var(--hud-accent-rgb), 0.28);
+  border-radius: 10px;
+  background: rgba(var(--hud-accent-rgb), 0.08);
+  color: var(--hud-text);
+  font: inherit;
+  font-size: 13px;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.panel__update:not(:disabled):hover {
+  background: rgba(var(--hud-accent-rgb), 0.16);
+}
+
+.panel__update:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+
 /* Colonne autonome (écran rendu hors de la coque) : mêmes formes. */
 .workspace__side {
   background: var(--jv-side);

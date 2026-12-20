@@ -15085,3 +15085,26 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
   - Tests : test-app-updater.mjs (+2 : version publiée lue sans PowerShell ni GitHub, même version/plus ancienne = rien,
     catalogue en panne = les deux raisons, forme inattendue ; mord sans le catalogue). Non vérifié sur un vrai Windows
     — à confirmer par Léo : « Rechercher une mise à jour » ne doit plus afficher d'erreur.
+
+- **Étape 597 (v0.106.4), boutons « Mettre à jour » hors d'Options (Léo, capture de la ligne « Local · v0.106.3 · Ollama
+  0.40.24 » : « ajoute un bouton mise à jour, pas que dans les paramètres, quand il y a une mise à jour de Jaris ou
+  d'Ollama »)**. Il a aussi refusé ma proposition de basculer Ollama dès que Jaris est au calme (« non c'est bon ») : la
+  bascule reste au lancement suivant ; ce bouton sert à qui la veut tout de suite.
+  - App.tsx : sous la ligne des versions (panneau ouvert), « Mettre à jour Jaris » et/ou « Mettre à jour Ollama »,
+    seulement quand `outdated`, tant que la mise à jour n'est pas faite. `startUpdate` : mêmes appels que les boutons
+    d'Options → Général (`updateApp`, `updateOllama`) ; version Store → `openStoreUpdates` (le Store installe). Pendant
+    la mise à jour : « Mise à jour… 42 % » (`onUpdateProgress`), boutons grisés (pas de double lancement) ; échec →
+    vraie raison dans le bandeau d'erreur ; Ollama réussi → état relu, le bouton part.
+  - **Bandeaux retirés** (Léo, sur capture : « si tu mets ça là, enlève les popups, ça va faire trop ») : plus de
+    bandeau « Jaris pas à jour » ni « Ollama pas à jour » dans la grande fenêtre (ni leur « Fermer » par version, étape
+    593). Leurs textes servent encore aux notifications Windows (widget).
+  - Panneau replié (fenêtre étroite) : la même action en ICÔNE (flèche vers le bas, nom en infobulle), en TÊTE du groupe
+    du bas. D'abord posées tout en bas : à 760×600 elles tombaient sous le pli (y = 586 pour 600 px de haut), trouvé
+    par la mesure du test — or dans ce cas rien d'autre ne prévient (la notification est tue quand la fenêtre est
+    devant).
+  - 3 textes en 24 langues (`app.update.jaris`, `app.update.ollama`, `app.update.progress`). Styles `.panel__updates`,
+    `.panel__update` (palette neutre de Jaris).
+  - Tests : test-window-chrome-ui.mjs (+3 : absents quand tout est à jour, présents/entiers/dans le panneau à 1280 px,
+    icônes visibles et cliquables à 760×600, vrai clic, avancement, échec, réussite, version Store, aucun bandeau).
+    Captures validées par Léo.
+    Pas vérifié sur un vrai Windows.
