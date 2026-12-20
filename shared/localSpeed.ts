@@ -45,7 +45,8 @@ export interface SpeedTestResult {
   testedAt: string
   /**
    * Étape 599 (Léo : « je vais devoir mesurer la vitesse de glimmer… tu peux en même temps mesurer le poids ? ») : la
-   * mémoire que le modèle prend VRAIMENT une fois chargé, lue dans Ollama (`/api/ps`) à la fin de ses questions — au
+   * mémoire que le modèle prend VRAIMENT une fois chargé — étape 600 : MESURÉE (mémoire libre du PC et de la carte
+   * avant et après son chargement, speedTest.ts), plus lue dans Ollama (`/api/ps` annonçait 2,6 Go pour 19 Go) — au
    * total (`memoryGb`) et sur la carte graphique (`vramGb`), pour la fenêtre de contexte du test (`numCtx`). Absent
    * pour un test fait avant cette étape, ou si Ollama n'a pas répondu. Sert à corriger les estimations de Jaris
    * (hardwareScan.ts, MODEL_MEMORY_16K_GB) à partir du fichier que Léo envoie.
@@ -53,7 +54,12 @@ export interface SpeedTestResult {
   memoryGb?: number
   vramGb?: number
   numCtx?: number
+  /** Étape 600 : ce qu'Ollama annonce (`/api/ps`), gardé pour comparer avec la mesure — faux pour certains modèles. */
+  reportedGb?: number
 }
+/** La mémoire relevée pendant le test d'un modèle (étapes 599 et 600). */
+export type SpeedTestMemory = { memoryGb: number; vramGb: number; numCtx: number; reportedGb?: number }
+
 export type SpeedTestResults = Record<string, SpeedTestResult>
 
 /**
@@ -108,7 +114,7 @@ export function parseSpeedTestFile(value: unknown): SpeedTestResults | null {
   if (file.version !== SPEED_TEST_VERSION || !file.results || typeof file.results !== 'object' || Array.isArray(file.results)) return null
   const results: SpeedTestResults = {}
   for (const [model, entry] of Object.entries(file.results as Record<string, unknown>)) {
-    const { speed, testedAt, memoryGb, vramGb, numCtx } = (entry ?? {}) as Record<string, unknown>
+    const { speed, testedAt, memoryGb, vramGb, numCtx, reportedGb } = (entry ?? {}) as Record<string, unknown>
     if (typeof speed === 'number' && Number.isFinite(speed) && speed > 0 && typeof testedAt === 'string') {
       const positive = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value > 0
       results[speedKey(model)] = {
@@ -117,7 +123,8 @@ export function parseSpeedTestFile(value: unknown): SpeedTestResults | null {
         ...(positive(memoryGb) ? { memoryGb } : {}),
         // Sans carte graphique, 0 Go sur la carte est une vraie mesure.
         ...(typeof vramGb === 'number' && Number.isFinite(vramGb) && vramGb >= 0 && positive(memoryGb) ? { vramGb } : {}),
-        ...(positive(numCtx) ? { numCtx } : {})
+        ...(positive(numCtx) ? { numCtx } : {}),
+        ...(positive(reportedGb) && positive(memoryGb) ? { reportedGb } : {})
       }
     }
   }

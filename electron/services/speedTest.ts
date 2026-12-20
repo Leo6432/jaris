@@ -1,12 +1,13 @@
 import { config, runWithLocalOllama } from '../config'
 import { deleteModel, fetchOllamaVersion, fitToModelContext, listInstalledModels, loadedOllamaModels, preloadModel, pullModelIfMissing, unloadOllamaModels } from './ollama'
-import { detectGpu, getSpeedTestCandidateSizes, modelsNeedingNewerOllama } from './hardwareScan'
-import { detectRamGb } from './systemResources'
+import { detectGpu, getLiveGpuStatus, getSpeedTestCandidateSizes, modelsNeedingNewerOllama } from './hardwareScan'
+import { detectFreeRamGb, detectRamGb } from './systemResources'
 import { getProfile } from './profileStore'
 import { getSpeedResults, saveSpeedResult } from './speedStore'
 import { SPEED_TEST_OPTIONS, SPEED_TEST_PROMPTS, SPEED_TEST_VERSION, median, speedKey, speedOfAnswer } from '../../shared/localSpeed'
 import { PUBLISHED_SPEEDS } from '../../shared/publishedSpeeds'
 import type { SpeedTestEvent, SpeedTestModel } from '../../shared/ipc'
+import type { SpeedTestMemory } from '../../shared/localSpeed'
 import { t } from '../../shared/i18n'
 
 /**
@@ -147,9 +148,12 @@ async function measure(
   model: string,
   signal: AbortSignal,
   onEvent: (event: SpeedTestEvent) => void
-): Promise<{ speed: number; memory: { memoryGb: number; vramGb: number; numCtx: number } | null }> {
+): Promise<{ speed: number; memory: SpeedTestMemory | null }> {
   const numCtx = await fitToModelContext(model, SPEED_TEST_OPTIONS.num_ctx)
+  // Étape 600 : la mémoire libre AVANT le chargement (aucun autre modèle n'est chargé), puis juste APRÈS.
+  const before = await freeMemory()
   const loaded = await preloadModel(model, numCtx, LOAD_TIMEOUT_MS, signal)
+  const after = loaded ? await freeMemory() : null
   if (signal.aborted) throw new DOMException('stopped', 'AbortError')
   if (!loaded) throw new Error(t('speed.loadFailed'))
   const speeds: number[] = []
@@ -162,20 +166,36 @@ async function measure(
   }
   const result = median(speeds)
   if (result === null) throw new Error(t('speed.tooShort'))
-  return { speed: result, memory: await loadedMemory(model, numCtx) }
+  return { speed: result, memory: await loadedMemory(model, numCtx, before, after) }
+}
+
+type FreeMemory = { ramGb: number; vramGb: number | null }
+
+/** La mémoire libre maintenant : celle du PC (toujours connue) et celle de la carte (`null` sans carte NVIDIA). */
+async function freeMemory(): Promise<FreeMemory> {
+  const gpu = await getLiveGpuStatus().catch(() => ({ freeVramGb: null }))
+  return { ramGb: detectFreeRamGb(), vramGb: gpu.freeVramGb }
 }
 
 /**
- * Étape 599 : la mémoire que ce modèle occupe pendant qu'il est chargé (Ollama, `/api/ps`), au dixième de Go — lue
- * juste après ses questions, avant de le décharger. `null` si Ollama ne répond pas ou ne le liste pas : jamais une
- * valeur devinée.
+ * Étape 599, corrigée à l'étape 600 (fichier de Léo du 20/12 : Muse Glimmer 1.5, 19 Go de fichiers, relevé à
+ * « 2,6 Go ») : le chiffre venait de `/api/ps`, et le moteur llama-server d'Ollama 0.40.25 y annonce une taille fausse
+ * pour ce modèle (vérifié ici sur qwen3.5:4b : `size_vram` = 2,5 Go sur une machine SANS carte graphique). La mémoire
+ * est donc MESURÉE : ce qui a disparu de la mémoire libre du PC et de la carte entre « avant le chargement » et
+ * « juste après » (aucun autre modèle n'est chargé pendant le test). `memoryGb` = total, `vramGb` = part sur la carte,
+ * au dixième de Go. Ce qu'Ollama annonce est gardé à côté (`reportedGb`), pour comparer — jamais pour décider.
+ * Limite dite : un autre logiciel qui prend ou rend de la mémoire pendant ces secondes fausse la mesure d'autant.
  */
-async function loadedMemory(model: string, numCtx: number): Promise<{ memoryGb: number; vramGb: number; numCtx: number } | null> {
-  const loaded = await loadedOllamaModels().catch(() => null)
-  const entry = loaded?.find((m) => speedKey(m.model) === speedKey(model))
-  if (!entry || !(entry.sizeGb > 0)) return null
+async function loadedMemory(model: string, numCtx: number, before: FreeMemory, after: FreeMemory | null): Promise<SpeedTestMemory | null> {
+  if (!after) return null
   const round = (value: number): number => Math.round(value * 10) / 10
-  return { memoryGb: round(entry.sizeGb), vramGb: round(entry.vramGb), numCtx }
+  const ramGb = Math.max(0, before.ramGb - after.ramGb)
+  const vramGb = before.vramGb !== null && after.vramGb !== null ? Math.max(0, before.vramGb - after.vramGb) : 0
+  const total = round(ramGb + vramGb)
+  // Rien n'a bougé (lecture impossible, modèle déjà en mémoire) : pas une mesure.
+  if (!(total > 0)) return null
+  const listed = (await loadedOllamaModels().catch(() => null))?.find((m) => speedKey(m.model) === speedKey(model))
+  return { memoryGb: total, vramGb: round(vramGb), numCtx, ...(listed && listed.sizeGb > 0 ? { reportedGb: round(listed.sizeGb) } : {}) }
 }
 
 /** Décharge un modèle tout de suite (keep_alive 0, méthode documentée par Ollama) : le suivant a toute la carte. */

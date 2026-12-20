@@ -221,10 +221,10 @@ test('étape 539 : une vitesse publiée par modèle de Jaris, chaque nom est un 
   assert.ok(candidates.size >= 10)
   assert.equal(PUBLISHED.PUBLISHED_SPEEDS['north-mini-code-1.0'], 32.2)
   assert.equal(PUBLISHED.PUBLISHED_SPEEDS['lfm3:1.7b'], 150, 'mesure du 23/11 inchangée')
-  assert.equal(PUBLISHED.PUBLISHED_SPEED_REFERENCE.measuredAt, '2026-12-09')
+  assert.equal(PUBLISHED.PUBLISHED_SPEED_REFERENCE.measuredAt, '2026-12-20')
   assert.equal(PUBLISHED.PUBLISHED_SPEEDS['qwen4:35b-a3b'], 26.1, 'mesure du 05/12 (étape 558)')
-  // Étape 598 : Muse Glimmer 1.5 vient d'arriver (Ollama 0.40.25) — à mesurer par Léo, dit à l'écran (« Vitesse à mesurer »).
-  assert.deepEqual([...PUBLISHED.SPEEDS_TO_MEASURE], ['muse-glimmer-1.5:30b-q4_K'])
+  assert.deepEqual([...PUBLISHED.SPEEDS_TO_MEASURE], [], 'tous les modèles de Jaris ont leur vitesse publiée')
+  assert.equal(PUBLISHED.PUBLISHED_SPEEDS['muse-glimmer-1.5:30b-q4_K'], 4.6, 'mesure du 20/12 (étape 600)')
   assert.equal(PUBLISHED.PUBLISHED_SPEEDS['hf.co/Nanbeige/Nanbeige4.3-3B-GGUF:Q4_K_M'], 57.2, 'mesure du 09/12 (étape 574)')
   assert.equal(PUBLISHED.PUBLISHED_SPEEDS['lfm3-vl:2b'], 192.4, 'mesure du 04/12 (étape 556)')
 })

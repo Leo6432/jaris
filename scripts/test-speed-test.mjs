@@ -17,7 +17,7 @@ const CANDIDATES = [
   { model: 'utilise:8b', sizeGb: 5 }
 ]
 
-function setup({ installed = ['petit:1b'], tooBig = ['gros:70b'], speeds = {}, refuseThink = [], stallOn = null, stored = {}, tooNew = [], profile = null, stallLoad = null, cutOff = [], loaded = null } = {}) {
+function setup({ installed = ['petit:1b'], tooBig = ['gros:70b'], speeds = {}, refuseThink = [], stallOn = null, stored = {}, tooNew = [], profile = null, stallLoad = null, cutOff = [], loaded = null, free = null } = {}) {
   const calls = { pulled: [], deleted: [], preloaded: [], questions: [], unloaded: [], saved: [], memory: [] }
   const ollama = {
     listInstalledModels: async () => [...installed],
@@ -80,9 +80,11 @@ function setup({ installed = ['petit:1b'], tooBig = ['gros:70b'], speeds = {}, r
     './hardwareScan': {
       getSpeedTestCandidateSizes: () => CANDIDATES,
       modelsNeedingNewerOllama: () => new Set(tooNew),
-      detectGpu: async () => ({ name: 'NVIDIA GeForce RTX 3070', vramGb: 8 })
+      detectGpu: async () => ({ name: 'NVIDIA GeForce RTX 3070', vramGb: 8 }),
+      // Étape 600 : mémoire libre de la carte — `free(calls)` la fait dépendre de ce qui est chargé (`null` : pas de carte).
+      getLiveGpuStatus: async () => ({ freeVramGb: free ? free(calls).vramGb : null, tempC: null })
     },
-    './systemResources': { detectRamGb: () => 32 },
+    './systemResources': { detectRamGb: () => 32, detectFreeRamGb: () => (free ? free(calls).ramGb : 20) },
     './profileStore': {
       getProfile: async () => profile?.current ?? { models: { flash: 'utilise:8b', medium: 'utilise:8b', large: 'utilise:8b' }, visionModel: 'utilise:8b' }
     },
@@ -302,29 +304,38 @@ test('étape 520 : une réponse coupée (Ollama arrêté en route) le dit — pa
 })
 
 // Étape 599 (Léo : « je vais devoir mesurer la vitesse de glimmer comme tous les modèles, mais tu peux en même temps
-// mesurer le poids ? ») : la mémoire que le modèle prend une fois chargé est relevée pendant le test et part dans le
-// fichier que Léo envoie.
-test('étape 599 : le test de vitesse relève aussi la mémoire réelle du modèle chargé, avant de le décharger', async () => {
-  // Ollama liste le modèle sous son nom complet ; la lecture doit se faire AVANT le déchargement.
+// mesurer le poids ? ») puis 600 (son fichier du 20/12 : 2,6 Go relevés pour un modèle de 19 Go — le chiffre d'Ollama
+// était faux) : la mémoire est MESURÉE, par ce qui disparaît de la mémoire libre du PC et de la carte au chargement.
+test('étape 600 : la mémoire d’un modèle = mémoire libre du PC et de la carte avant son chargement, moins juste après', async () => {
+  // Carte de 8 Go : 7,5 Go libres, 6,1 Go pris au chargement ; 12,9 Go de RAM pris en plus (le modèle déborde).
+  const free = (seen) => (seen.preloaded.length > seen.unloaded.length ? { ramGb: 37.1, vramGb: 1.4 } : { ramGb: 50, vramGb: 7.5 })
   const { runner, calls, restore } = setup({
-    installed: ['petit:1b', 'moyen:4b'],
-    loaded: (seen) => (seen.unloaded.includes('petit:1b') ? [] : [{ model: 'petit:1b', vramGb: 1.234, sizeGb: 1.96 }, { model: 'autre:2b', vramGb: 9, sizeGb: 9 }])
+    installed: ['petit:1b'],
+    free,
+    // Ce qu'Ollama annonce (faux, comme pour Muse Glimmer 1.5) est gardé à côté, jamais pris pour la mesure.
+    loaded: [{ model: 'petit:1b', vramGb: 2.6, sizeGb: 2.6 }, { model: 'autre:2b', vramGb: 9, sizeGb: 9 }]
   })
   try {
     await runner.runSpeedTest(['petit:1b'], () => {})
-    assert.deepEqual(calls.memory, [['petit:1b', { memoryGb: 2, vramGb: 1.2, numCtx: localSpeed.SPEED_TEST_OPTIONS.num_ctx }]], 'au dixième de Go, avec la fenêtre de contexte du test')
+    assert.deepEqual(calls.memory, [['petit:1b', { memoryGb: 19, vramGb: 6.1, numCtx: localSpeed.SPEED_TEST_OPTIONS.num_ctx, reportedGb: 2.6 }]])
   } finally {
     restore()
   }
-  // Ollama ne répond pas, ou ne liste pas ce modèle : la vitesse est gardée, aucune mémoire inventée.
-  for (const loaded of [null, [], [{ model: 'autre:2b', vramGb: 9, sizeGb: 9 }]]) {
-    const run = setup({ installed: ['petit:1b'], loaded })
-    try {
-      assert.deepEqual(await run.runner.runSpeedTest(['petit:1b'], () => {}), { tested: 1 })
-      assert.deepEqual(run.calls.memory, [['petit:1b', null]])
-    } finally {
-      run.restore()
-    }
+  // Sans carte NVIDIA : tout est en RAM, 0 Go sur la carte ; Ollama muet : la mesure reste, sans chiffre annoncé.
+  const cpu = setup({ installed: ['petit:1b'], free: (seen) => ({ ramGb: seen.preloaded.length > seen.unloaded.length ? 16.75 : 20, vramGb: null }), loaded: null })
+  try {
+    await cpu.runner.runSpeedTest(['petit:1b'], () => {})
+    assert.deepEqual(cpu.calls.memory, [['petit:1b', { memoryGb: 3.3, vramGb: 0, numCtx: localSpeed.SPEED_TEST_OPTIONS.num_ctx }]])
+  } finally {
+    cpu.restore()
+  }
+  // Rien n'a bougé (lecture impossible) : la vitesse est gardée, aucune mémoire inventée — même si Ollama annonce un chiffre.
+  const flat = setup({ installed: ['petit:1b'], loaded: [{ model: 'petit:1b', vramGb: 2.6, sizeGb: 2.6 }] })
+  try {
+    assert.deepEqual(await flat.runner.runSpeedTest(['petit:1b'], () => {}), { tested: 1 })
+    assert.deepEqual(flat.calls.memory, [['petit:1b', null]])
+  } finally {
+    flat.restore()
   }
 })
 
@@ -332,13 +343,13 @@ test('étape 599 : la mémoire relevée est gardée dans le fichier des vitesses
   const read = localSpeed.parseSpeedTestFile({
     version: localSpeed.SPEED_TEST_VERSION,
     results: {
-      'avec:1b': { speed: 50, testedAt: '2026-12-20T10:00:00.000Z', memoryGb: 19.4, vramGb: 7.1, numCtx: 8192 },
+      'avec:1b': { speed: 50, testedAt: '2026-12-20T10:00:00.000Z', memoryGb: 19.4, vramGb: 7.1, numCtx: 8192, reportedGb: 2.6 },
       'sans-carte:1b': { speed: 5, testedAt: '2026-12-20T10:00:00.000Z', memoryGb: 3.2, vramGb: 0, numCtx: 8192 },
       'ancien:1b': { speed: 40, testedAt: '2026-11-23T10:00:00.000Z' },
       'faux:1b': { speed: 40, testedAt: '2026-12-20T10:00:00.000Z', memoryGb: 'beaucoup', vramGb: -3, numCtx: 0 }
     }
   })
-  assert.equal(JSON.stringify(read['avec:1b']), JSON.stringify({ speed: 50, testedAt: '2026-12-20T10:00:00.000Z', memoryGb: 19.4, vramGb: 7.1, numCtx: 8192 }))
+  assert.equal(JSON.stringify(read['avec:1b']), JSON.stringify({ speed: 50, testedAt: '2026-12-20T10:00:00.000Z', memoryGb: 19.4, vramGb: 7.1, numCtx: 8192, reportedGb: 2.6 }))
   assert.equal(read['sans-carte:1b'].vramGb, 0, 'sans carte graphique, 0 Go sur la carte est une vraie mesure')
   assert.equal(JSON.stringify(read['ancien:1b']), JSON.stringify({ speed: 40, testedAt: '2026-11-23T10:00:00.000Z' }))
   assert.equal(JSON.stringify(read['faux:1b']), JSON.stringify({ speed: 40, testedAt: '2026-12-20T10:00:00.000Z' }), 'une valeur invalide n’est jamais gardée')

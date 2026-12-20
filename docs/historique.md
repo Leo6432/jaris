@@ -15165,3 +15165,30 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
     déchargement, Ollama muet, fichier ancien/invalide). Nouveautés réécrites en 24 langues.
     **Non vérifié en usage réel** : personne n'a encore vu Muse Glimmer 1.5 répondre dans Jaris — premier retour de
     Léo à lire avant toute autre décision sur ce modèle.
+
+- **Étape 600 (v0.107.2), fichier de vitesses de Léo du 20/12 : vitesse de Muse Glimmer 1.5, et mémoire « 2,6 Go »
+  fausse → mesurée pour de vrai**. Fichier `jaris-vitesses-2026-12-20.json` (Jaris 0.107.1, Ollama 0.40.25, RTX 3070
+  8 Go, 63 Go de RAM) : `muse-glimmer-1.5:30b-q4_K` = 4,59 tokens/s, `memoryGb` 2,6, `vramGb` 2,6, `numCtx` 16384.
+  - **Première preuve d'usage réel** : Muse Glimmer 1.5 se charge et répond sur le PC de Léo (le test de vitesse a
+    obtenu ses réponses). Ses OUTILS dans Jaris restent non vus.
+  - Vitesse publiée : `PUBLISHED_SPEEDS['muse-glimmer-1.5:30b-q4_K'] = 4.6` (comme les autres 27 à 33 Md qui débordent
+    de sa carte : 3 à 5), `SPEEDS_TO_MEASURE` vide, référence `measuredAt` 2026-12-20, empreinte des vitesses de
+    `TABLE_UPDATED` mise à jour.
+  - **Le relevé de mémoire de l'étape 599 était faux** : 2,6 Go pour 19 Go de fichiers. Cause mesurée ici avec Ollama
+    0.40.25 et qwen3.5:4b sur une machine SANS carte graphique : `/api/ps` annonce `size` 3,94 Go et `size_vram`
+    2,50 Go, alors que le processus llama-server occupe 4,35 à 4,58 Go — le nouveau moteur (« runner: llamacpp »)
+    n'annonce plus la vraie mémoire (son plan « projected to use 1064 MiB of host memory » ignore déjà la part chargée
+    à part). Leçon de CLAUDE.md appliquée trop tard : un chiffre rendu par une bibliothèque doit être confronté à la
+    réalité avant d'être publié comme mesure.
+  - Correctif (`speedTest.ts`) : la mémoire est MESURÉE — mémoire libre du PC (`os.freemem`, `detectFreeRamGb`) et de
+    la carte (`nvidia-smi`, `getLiveGpuStatus`) juste AVANT le chargement, puis juste APRÈS ; `memoryGb` = ce qui a
+    disparu au total, `vramGb` = sur la carte. Essayé pour de vrai : 4,35 Go mesurés pour qwen3.5:4b. Le chiffre
+    d'Ollama est gardé à côté (`reportedGb`) pour comparer. Rien n'a bougé = pas de mesure. Limite : un autre logiciel
+    qui prend ou rend de la mémoire pendant ces secondes fausse d'autant.
+  - À SURVEILLER : `loadedOllamaModels` (étape 456, « le modèle déborde sur le processeur ») lit le même `/api/ps` ;
+    avec le moteur llamacpp ses tailles sont douteuses — à revoir à part.
+  - Léo doit relancer le test de vitesse de Muse Glimmer 1.5 avec cette version pour obtenir son vrai poids ; d'ici
+    là l'estimation de 19,2 Go reste.
+  - Tests : test-speed-test.mjs (mémoire = avant − après, avec et sans carte, chiffre d'Ollama gardé à part, rien
+    n'a bougé = rien), test-local-speed.mjs (vitesse publiée). Demandes de Léo notées pour la suite : retirer la
+    qualité (q4…) des noms du Classement, et refaire le Classement avec un graphique façon Artificial Analysis.

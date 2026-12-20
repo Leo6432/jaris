@@ -1,6 +1,6 @@
 import { exec } from 'child_process'
 import { statfsSync } from 'fs'
-import { homedir, totalmem } from 'os'
+import { freemem, homedir, totalmem } from 'os'
 import { join } from 'path'
 import { promisify } from 'util'
 
@@ -52,6 +52,11 @@ export async function detectVramGb(): Promise<number | null> {
 /** RAM totale de la machine (Go) : contrairement à la VRAM, Node sait la lire directement, sans commande externe. */
 export function detectRamGb(): number {
   return totalmem() / 1024 ** 3
+}
+
+/** Étape 600 : RAM libre maintenant (Go) — relevée avant et après le chargement d'un modèle (speedTest.ts). */
+export function detectFreeRamGb(): number {
+  return freemem() / 1024 ** 3
 }
 
 /**

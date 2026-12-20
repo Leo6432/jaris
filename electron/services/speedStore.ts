@@ -1,7 +1,7 @@
 import { join } from 'path'
 import { UNREADABLE_DATA_DIR, readJsonDataFile, writeFileAtomic } from './atomicFile'
 import { getDataRoot } from './dataLocation'
-import { SPEED_TEST_VERSION, parseSpeedTestFile, speedKey, speedsOf, type SpeedTestResults } from '../../shared/localSpeed'
+import { SPEED_TEST_VERSION, parseSpeedTestFile, speedKey, speedsOf, type SpeedTestMemory, type SpeedTestResults } from '../../shared/localSpeed'
 
 /**
  * Étape 367 : les vitesses des modèles sur ce PC (tokens par seconde, shared/localSpeed.ts), dans le dossier de données
@@ -65,7 +65,7 @@ export async function saveSpeedResult(
   speed: number,
   testedAt = new Date().toISOString(),
   // Étape 599 : la mémoire réelle du modèle chargé, relevée pendant le test (absente si Ollama n'a pas répondu).
-  memory?: { memoryGb: number; vramGb: number; numCtx: number } | null
+  memory?: SpeedTestMemory | null
 ): Promise<void> {
   await loadOnce()
   results = { ...results, [speedKey(model)]: { speed, testedAt, ...(memory ?? {}) } }
