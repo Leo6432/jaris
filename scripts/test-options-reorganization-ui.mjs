@@ -176,12 +176,14 @@ const overrides = {
   },
   // Étape 514 : test de vitesse — deux modèles jamais mesurés (dont un à télécharger), un déjà mesuré.
   getSpeedTestModels: async () => window.__speedModels ?? [
-    { model: 'lfm3:1.7b', sizeGb: 1.2, installed: true, speed: 182.2, testedAt: '2026-11-23T10:00:00Z', published: false },
-    { model: 'qwen3.5:4b', sizeGb: 3.4, installed: true, speed: null, testedAt: null, published: false },
-    { model: 'gemma4:12b', sizeGb: 8.1, installed: false, speed: null, testedAt: null, published: false }
+    { model: 'lfm3:1.7b', sizeGb: 1.2, installed: true, speed: 182.2, testedAt: '2026-11-23T10:00:00Z', published: false, memoryGb: null, memoryPublished: false },
+    { model: 'qwen3.5:4b', sizeGb: 3.4, installed: true, speed: null, testedAt: null, published: false, memoryGb: null, memoryPublished: false },
+    { model: 'gemma4:12b', sizeGb: 8.1, installed: false, speed: null, testedAt: null, published: false, memoryGb: null, memoryPublished: false }
   ],
-  runSpeedTest: (models) => {
-    window.__speedTested = models
+  runSpeedTest: (models, mode) => {
+    // Étape 601 : le même canal sert à la mesure du poids (mode « weigh »).
+    if (mode === 'weigh') window.__weighTested = models
+    else window.__speedTested = models
     return new Promise((resolve) => (window.__finishSpeed = (result) => resolve(result ?? { tested: models.length })))
   },
   stopSpeedTest: async () => { window.__speedStopped = true },
@@ -189,8 +191,10 @@ const overrides = {
     window.__speedExported = (window.__speedExported ?? 0) + 1
     return { saved: true, models: 1 }
   },
+  // Étape 601 : deux abonnés (test de vitesse et mesure du poids), comme le vrai pont — chacun reçoit chaque évènement.
   onSpeedTestEvent: (cb) => {
-    window.__speedEvent = cb
+    window.__speedListeners = [...(window.__speedListeners ?? []), cb]
+    window.__speedEvent = (event) => window.__speedListeners.forEach((listener) => listener(event))
     return () => {}
   },
   getModelOverview: async () => ({
@@ -522,7 +526,7 @@ test('« Tous les modèles » a quitté les Options : c’est l’écran « Clas
     assert.equal(metas[0], 'Faible · Utilisé par Jaris : Rapide, Médium', `catégorie et rôles du premier modèle : ${metas[0]}`)
     assert.equal(metas[1], 'Faible', `modèle non utilisé, qui ne lit pas les images : la catégorie seule (${metas[1]})`)
     assert.equal(metas[2], 'Élevé · Utilisé par Jaris : Vision', `catégorie et rôles : ${metas[2]}`)
-    assert.ok(rows[0][1].includes('3'), `VRAM du premier modèle : ${rows[0][1]}`)
+    assert.ok(rows[0][2].includes('3'), `mémoire du premier modèle : ${rows[0][2]}`)
     // Étape 555 (Léo : « on enlève les scores duel et les duels et le score UGI et on utilise Artificial Analysis ») :
     // Modèle, VRAM, Intelligence, Vitesse. Plus de note UGI ni de quatre colonnes de points de duel (leur nombre de
     // duels, leur teinte rouge → vert et la croix de Duels Vision sont partis avec elles), ni de note de code à part
@@ -530,15 +534,16 @@ test('« Tous les modèles » a quitté les Options : c’est l’écran « Clas
     // croix ou une coche dans le tableau ») : une colonne Images entre Intelligence et Vitesse — cinq colonnes.
     const headers = await page.$$eval('.options-page--models thead th', (els) => els.map((el) => el.textContent?.trim() ?? ''))
     assert.equal(headers.length, 5, `colonnes : ${headers}`)
-    assert.ok(headers[0] === 'Modèle' && headers[1].startsWith('VRAM') && headers[2].startsWith('Intelligence') && headers[3] === 'Images' && headers[4].startsWith('Vitesse'), `colonnes : ${headers}`)
+    // Étape 601 (maquette validée par Léo) : la note d'abord, puis « Mémoire » (l'ancienne « VRAM nécessaire »).
+    assert.ok(headers[0] === 'Modèle' && headers[1].startsWith('Intelligence') && headers[2].startsWith('Mémoire') && headers[3] === 'Images' && headers[4].startsWith('Vitesse'), `colonnes : ${headers}`)
     assert.ok(!headers.some((h) => /UGI|Duels|Omniscience|Terminal|Appel d'outils|Demandes|Code/.test(h)), `anciennes colonnes encore là : ${headers}`)
     // La note dit d'où elle vient, en infobulle sur son titre.
     assert.equal(
-      await page.$eval('.options-page--models thead th:nth-child(3)', (el) => el.title),
+      await page.$eval('.options-page--models thead th:nth-child(2)', (el) => el.title),
       "Intelligence Index v5.0.2 d'Artificial Analysis : la note qui choisit les modèles de tous les rôles, Code compris"
     )
     // Une décimale au plus, sans zéro inutile ; « — » quand Artificial Analysis ne note pas le modèle.
-    assert.deepEqual([rows[0][2], rows[1][2], rows[2][2]], ['13,5', '—', '38,9'])
+    assert.deepEqual([rows[0][1], rows[1][1], rows[2][1]], ['13,5', '—', '38,9'])
     assert.equal(await page.locator('.options-page--models .options-menu__no-vision, .options-page--models .options-menu__duel-points, .options-page--models .options-menu__duel-count').count(), 0, 'plus de croix ni de points de duel')
     // Étape 556 : une coche pour un modèle qui lit les images, une croix sinon, dites en toutes lettres (lecteur d'écran,
     // infobulle) ; le titre de la colonne explique pourquoi elle compte (le rôle Vision).
@@ -801,12 +806,13 @@ test('étape 533 : plus de « Modèles à tester » dans le Classement, le test 
     assert.equal(await source.count(), 1)
     assert.equal((await source.textContent()).replace(/[\u00a0\u202f]/g, ' '), 'Notes : Artificial Analysis Intelligence Index v5.0.2, relevées le 19 décembre 2026 — artificialanalysis.ai')
     assert.equal(await source.locator('a').getAttribute('href'), 'https://artificialanalysis.ai')
-    // Sous le tableau, pas au-dessus : on lit d'abord les notes, puis d'où elles viennent.
-    const [tableBottom, sourceTop] = await page.evaluate(() => [
-      document.querySelector('.options-page--models .options-menu__model-overview').getBoundingClientRect().bottom,
-      document.querySelector('.options-page--models .scores-source').getBoundingClientRect().top
+    // Étape 601 : la source est dans la carte du graphique, juste sous les barres qu'elle explique (plus sous le tableau).
+    const [barsBottom, sourceTop, inChart] = await page.evaluate(() => [
+      document.querySelector('.options-page--models .models-chart__names').getBoundingClientRect().bottom,
+      document.querySelector('.options-page--models .scores-source').getBoundingClientRect().top,
+      Boolean(document.querySelector('.options-page--models .models-chart .scores-source'))
     ])
-    assert.ok(sourceTop >= tableBottom, `la source (${sourceTop}) doit être sous le tableau (${tableBottom})`)
+    assert.ok(inChart && sourceTop >= barsBottom - 1, `la source (${sourceTop}) doit être sous le graphique (${barsBottom})`)
   })
 })
 
@@ -999,7 +1005,7 @@ test('test de vitesse : un nouveau modèle sans vitesse → le bloc revient, pou
     const box = '.options-menu__speed-test'
     await page.waitForSelector(box)
     assert.deepEqual(await page.$$eval(`${box} .options-menu__unscored-list li`, (els) => els.map((el) => el.textContent.split(' : ')[0])), ['nouveau:4b'])
-  }, "window.__speedModels = [{ model: 'lfm3:1.7b', sizeGb: 1.2, installed: false, speed: null, testedAt: null, published: true }, { model: 'nouveau:4b', sizeGb: 3, installed: false, speed: null, testedAt: null, published: false }]")
+  }, "window.__speedModels = [{ model: 'lfm3:1.7b', sizeGb: 1.2, installed: false, speed: null, testedAt: null, published: true }, { model: 'nouveau:4b', sizeGb: 3, installed: false, speed: null, testedAt: null, published: false, memoryGb: null, memoryPublished: false }]")
 })
 
 // Léo, étape 129, sur la première version où SEULS les titres de colonne étaient cliquables : "je voit pas
@@ -1007,31 +1013,25 @@ test('test de vitesse : un nouveau modèle sans vitesse → le bloc revient, pou
 // rien ne le SIGNALAIT : un titre cliquable avait exactement la même police, la même couleur et la même
 // taille qu'un titre normal. Ce test vérifie la COMMANDE VISIBLE, pas seulement le mécanisme — c'est
 // précisément la distinction qui manquait pour attraper le problème avant livraison.
-test('une barre "Trier par" VISIBLE propose les 3 critères, sans avoir à deviner que les titres sont cliquables', options, async () => {
+test('étape 601 : les titres de colonnes trient, flèche toujours visible ; plus de barre « Trier par »', options, async () => {
   await withOptions(async (page) => {
     await openRanking(page)
     await page.waitForSelector('.options-page--models .options-menu__model-overview')
 
-    const chips = await page.$$eval('.options-page--models .options-menu__sort-chip', (els) => els.map((el) => el.textContent?.trim()))
-    // Étape 555 : VRAM, la note d'Artificial Analysis (Intelligence) et la vitesse — plus de note UGI, de duels ni de Code.
-    assert.deepEqual(chips, ['VRAM', 'Intelligence', 'Vitesse', 'Par défaut'], `pastilles de tri attendues : ${chips.join(', ')}`)
+    // Étape 601 (maquette validée par Léo) : plus de pastilles « Trier par » — le tri est sur les titres de colonnes,
+    // chacun avec sa flèche ↕ TOUJOURS visible (sans elle, un titre cliquable ressemble à du texte mort).
+    assert.equal(await page.locator('.options-page--models .options-menu__sort-chip').count(), 0)
+    const buttons = await page.$$eval('.options-page--models thead .options-menu__sort-button', (els) => els.map((el) => el.textContent?.trim()))
+    assert.deepEqual(buttons, ['Intelligence ↕', 'Mémoire ↕', 'Vitesse ↕'], `titres triables attendus : ${buttons.join(', ')}`)
+    const style = await page.$eval('.options-page--models thead .options-menu__sort-button', (el) => getComputedStyle(el).cursor)
+    assert.equal(style, 'pointer', 'le titre doit se signaler comme cliquable')
 
-    // Réellement habillées par le CSS de Jaris (famille des onglets), pas laissées au style par défaut du
-    // navigateur — même piège que le bouton resté gris d'une étape précédente, vérifié par MESURE.
-    const style = await page.$eval('.options-page--models .options-menu__sort-chip', (el) => {
-      const s = getComputedStyle(el)
-      return { radius: s.borderRadius, border: s.borderStyle, cursor: s.cursor }
-    })
-    assert.match(style.radius, /999px|499\.5px/, `pastille sans coins arrondis : ${style.radius}`)
-    assert.equal(style.border, 'solid', 'la pastille doit avoir une vraie bordure visible')
-    assert.equal(style.cursor, 'pointer', 'la pastille doit se signaler comme cliquable')
-
-    // Cliquer une pastille trie pour de vrai, et la pastille active se distingue des autres.
-    await page.locator('.options-menu__sort-chip', { hasText: 'Intelligence' }).first().click()
-    const pressed = await page.$$eval('.options-page--models .options-menu__sort-chip', (els) =>
+    // Cliquer un titre trie pour de vrai, et le titre actif se distingue des autres.
+    await page.locator('.options-menu__sort-button', { hasText: 'Intelligence' }).first().click()
+    const pressed = await page.$$eval('.options-page--models .options-menu__sort-button', (els) =>
       els.filter((el) => el.getAttribute('aria-pressed') === 'true').map((el) => el.textContent?.trim())
     )
-    assert.deepEqual(pressed, ['Intelligence ▼'], `une seule pastille active attendue : ${pressed.join(', ')}`)
+    assert.deepEqual(pressed, ['Intelligence ▼'], `un seul titre actif attendu : ${pressed.join(', ')}`)
     // Et le tableau suit la pastille : la meilleure note en tête.
     const first = await page.$eval('.options-page--models tbody tr .options-menu__model-name', (el) => el.title)
     assert.equal(first, 'gemma4:31b')
@@ -1052,11 +1052,11 @@ test('cliquer une colonne trie "Tous les modèles" ; une seconde fois inverse le
     assert.deepEqual(await models(), ['ministral-3:3b', 'qwen3:1.7b', 'gemma4:31b'], 'ordre par défaut inattendu')
 
     // Premier clic sur "VRAM nécessaire" : croissante par défaut (Léo : "de la moin de vram a la plus").
-    await page.locator('.options-menu__sort-button', { hasText: 'VRAM nécessaire' }).first().click()
+    await page.locator('.options-menu__sort-button', { hasText: 'Mémoire' }).first().click()
     assert.deepEqual(await models(), ['qwen3:1.7b', 'ministral-3:3b', 'gemma4:31b'], 'tri croissant par VRAM attendu au premier clic')
 
     // Second clic sur la MÊME colonne : inverse le sens plutôt que de rester bloqué en croissant.
-    await page.locator('.options-menu__sort-button', { hasText: 'VRAM nécessaire' }).first().click()
+    await page.locator('.options-menu__sort-button', { hasText: 'Mémoire' }).first().click()
     assert.deepEqual(await models(), ['gemma4:31b', 'ministral-3:3b', 'qwen3:1.7b'], 'un second clic doit inverser le sens du tri')
 
     // Étape 533 : la note décroissante par défaut ; un modèle sans note finit toujours en dernier. Étape 555 : c'est
@@ -1077,7 +1077,7 @@ test('tri par note : 0 est une vraie note, « — » toujours en dernier', optio
     await page.waitForSelector('.options-page--models .options-menu__model-overview')
     const models = () =>
       page.$$eval('.options-page--models tbody tr:not(.options-menu__model-row--future)', (rows) => rows.map((tr) => tr.querySelector('.options-menu__model-name')?.title))
-    assert.equal(await page.$eval('.options-page--models tbody tr:nth-child(3) td:nth-child(3)', (td) => td.textContent.trim()), '0')
+    assert.equal(await page.$eval('.options-page--models tbody tr:nth-child(3) td:nth-child(2)', (td) => td.textContent.trim()), '0')
     await page.locator('.options-menu__sort-button', { hasText: 'Intelligence' }).first().click()
     assert.deepEqual(await models(), ['ministral-3:3b', 'gemma4:31b', 'qwen3:1.7b'], 'la meilleure note en tête, 0 avant « — »')
     await page.locator('.options-menu__sort-button', { hasText: 'Intelligence' }).first().click()
@@ -1107,8 +1107,8 @@ test('« Tous les modèles » : un futur modèle reste en bas, rayé, « Futur m
     assert.equal(row.badge, 'Futur modèle')
     assert.match(row.stripes, /repeating-linear-gradient/, `fond rayé attendu : ${row.stripes}`)
     // Le tri ne le remonte jamais : il reste en bas, même trié par VRAM décroissante (8,3 Go dépasse 3 Go).
-    await page.locator('.options-menu__sort-button', { hasText: 'VRAM nécessaire' }).first().click()
-    await page.locator('.options-menu__sort-button', { hasText: 'VRAM nécessaire' }).first().click()
+    await page.locator('.options-menu__sort-button', { hasText: 'Mémoire' }).first().click()
+    await page.locator('.options-menu__sort-button', { hasText: 'Mémoire' }).first().click()
     assert.equal((await last()).title, 'exemple-futur:8b')
     // La recherche le trouve seul, sans afficher « aucun modèle ».
     await page.fill('.options-menu__model-search', 'exemple-futur')
@@ -1134,7 +1134,7 @@ test('« Tous les modèles » : futur modèle sans taille inventée, aligné sur
         olala: rows.some((r) => /olala/i.test(r.textContent)),
         cells: tr.children.length,
         header: document.querySelectorAll('.options-page--models thead th').length,
-        size: tr.children[1].textContent.trim(),
+        size: tr.children[2].textContent.trim(),
         quant: tr.querySelector('.options-menu__quant') !== null,
         badge: tr.querySelector('.options-menu__future-badge')?.textContent
       }
@@ -1148,7 +1148,7 @@ test('« Tous les modèles » : futur modèle sans taille inventée, aligné sur
     assert.equal(row.muse15, false, 'Muse Glimmer 1.5 n’est plus un futur modèle')
     const mistral = await page.$$eval('.options-page--models tbody tr.options-menu__model-row--future', (rows) => {
       const tr = rows.find((r) => r.querySelector('.options-menu__model-name')?.title === 'mistral-5-nano:95b-a7b-q4_K_M')
-      return tr && { size: tr.children[1].textContent.trim().replace(/[\u00a0\u202f]/g, ' '), quant: tr.querySelector('.options-menu__quant')?.textContent, badge: tr.querySelector('.options-menu__future-badge')?.textContent }
+      return tr && { size: tr.children[2].textContent.trim().replace(/[\u00a0\u202f]/g, ' '), quant: tr.querySelector('.options-menu__quant')?.textContent, badge: tr.querySelector('.options-menu__future-badge')?.textContent }
     })
     assert.deepEqual(mistral, { size: '53 Go', quant: 'Q4_K_M', badge: 'Futur modèle' })
     for (const file of ['electron/services/hardwareScan.ts', 'shared/modelScores.ts', 'scripts/benchmark-models.mjs']) {
@@ -1169,18 +1169,18 @@ test('« Tous les modèles » : la recherche est dans la barre des tris et filtr
     const models = () =>
       page.$$eval('.options-page--models tbody tr:not(.options-menu__model-row--future)', (rows) => rows.map((tr) => tr.querySelector('.options-menu__model-name')?.title))
 
-    // À côté des filtres : dans la même barre, sur la même ligne que les pastilles de tri.
+    // Étape 601 : dans la même barre, sur la même ligne que « Mesurer le poids de tous les modèles ».
     const layout = await page.$eval('.options-page--models .options-menu__sort-bar', (bar) => {
       const input = bar.querySelector('.options-menu__model-search')
-      const chip = bar.querySelector('.options-menu__sort-chip')
+      const chip = bar.querySelector('.weigh-test__start')
       if (!input || !chip) return null
       const a = input.getBoundingClientRect()
       const b = chip.getBoundingClientRect()
       const style = getComputedStyle(input)
       return { sameRow: Math.abs(a.top + a.height / 2 - (b.top + b.height / 2)) < 6, radius: parseFloat(style.borderTopLeftRadius) }
     })
-    assert.ok(layout, 'champ de recherche absent de la barre des tris')
-    assert.ok(layout.sameRow, 'la recherche doit être sur la même ligne que les filtres')
+    assert.ok(layout, 'champ de recherche ou bouton du poids absent de la barre')
+    assert.ok(layout.sameRow, 'la recherche doit être sur la même ligne que le bouton du poids')
     assert.ok(layout.radius > 8, `pilule attendue, coins droits du style général des champs : ${layout.radius}px`)
 
     await page.fill('.options-menu__model-search', 'qwen')
@@ -1191,7 +1191,7 @@ test('« Tous les modèles » : la recherche est dans la barre des tris et filtr
 
     // La recherche se combine avec le tri.
     await page.fill('.options-menu__model-search', '3')
-    await page.locator('.options-menu__sort-button', { hasText: 'VRAM nécessaire' }).first().click()
+    await page.locator('.options-menu__sort-button', { hasText: 'Mémoire' }).first().click()
     assert.deepEqual(await models(), ['qwen3:1.7b', 'ministral-3:3b', 'gemma4:31b'])
 
     // Aucun résultat : une phrase, jamais un tableau vide.
@@ -1490,6 +1490,12 @@ test('Classement : titres et valeurs des colonnes chiffrées centrés l’un sou
         if (!node) return center(td)
         const range = document.createRange()
         range.selectNodeContents(node)
+        // Étape 601 : la note a une petite barre à sa gauche — c'est l'ensemble (barre + chiffre) qui est centré.
+        const bar = td.querySelector('.options-menu__score-bar')
+        if (bar) {
+          const [a, b] = [bar.getBoundingClientRect(), range.getBoundingClientRect()]
+          return (Math.min(a.left, b.left) + Math.max(a.right, b.right)) / 2
+        }
         return center(range)
       }
       return headers
@@ -1510,7 +1516,7 @@ test('Classement : titres et valeurs des colonnes chiffrées centrés l’un sou
         })
     })
     // Étape 555 : VRAM, Intelligence, Vitesse.
-    assert.deepEqual(columns.map((c) => c.name.replace(/\s*↕$/, '')), ['VRAM nécessaire', 'Intelligence', 'Images', 'Vitesse'])
+    assert.deepEqual(columns.map((c) => c.name.replace(/\s*↕$/, '')), ['Intelligence', 'Mémoire', 'Images', 'Vitesse'])
     for (const c of columns) {
       assert.ok(Math.abs(c.value - c.cell) <= 3, `${c.name} : valeur décalée dans sa colonne (${c.value} pour un centre à ${c.cell})`)
       assert.ok(Math.abs(c.title - c.cell) <= 3, `${c.name} : titre décalé dans sa colonne (${c.title} pour un centre à ${c.cell})`)
@@ -1705,5 +1711,138 @@ test('étape 547 : Options — air égal en haut et en bas des cartes, choix de 
       [...document.querySelectorAll('.options-menu__model-overview tr:last-child th, .options-menu__model-overview tr:last-child td')].map((cell) => getComputedStyle(cell).borderBottomWidth)
     )
     assert.ok(step.length > 0 && step.every((width) => width === '0px'), `traits sous la dernière ligne : ${step.join(', ')}`)
+  })
+})
+
+// Étape 601 (maquette validée par Léo : « c'est parfait, il doit rester comme ça ») : le graphique du Classement, à la
+// manière d'Artificial Analysis — une barre par modèle noté, du plus grand au plus petit, trois lectures.
+for (const width of [1200, 760]) {
+  test(`étape 601 : le graphique du Classement — barres triées, couleurs selon ce PC, trois onglets, rien qui déborde (${width} px)`, options, async () => {
+    await withOptions(async (page) => {
+      await page.setViewportSize({ width, height: 900 })
+      await page.emulateMedia({ colorScheme: 'dark' })
+      await page.evaluate(() => {
+        const e = (model, vramGb, fit, usedIn, intelligence, speed) => ({ model, vramGb, fit, category: 'Puissant', readsImages: true, usedIn, intelligence, localSpeed: speed, localSpeedKind: speed === null ? null : 'published', quantization: 'Q4_K_M' })
+        window.__overviewEntries = [
+          e('petit:1b', 1.5, 'gpu', [], 3, 200),
+          e('muse-glimmer-1.5:30b-q4_K', 19.2, 'ram', ['Élevé'], 31, 4.6),
+          e('hf.co/IFM/K2-Horizon-MoVA-36B-A4B-GGUF:Q4_K_M', 27.8, 'none', [], 14, null),
+          e('sans-note:9b', 9, 'ram', [], null, 30)
+        ]
+      })
+      await openRanking(page)
+      await page.waitForSelector('.options-page--models .models-chart__col')
+      const read = () =>
+        page.evaluate(() => {
+          const card = document.querySelector('.models-chart').getBoundingClientRect()
+          const cols = [...document.querySelectorAll('.models-chart__col')]
+          const names = [...document.querySelectorAll('.models-chart__name span')]
+          return {
+            values: cols.map((c) => c.querySelector('.models-chart__value').textContent),
+            states: cols.map((c) => c.className.replace('models-chart__col ', '').replace('models-chart__col--', '')),
+            heights: cols.map((c) => Math.round(c.querySelector('.models-chart__bar').getBoundingClientRect().height)),
+            names: names.map((n) => n.textContent),
+            namesInside: names.every((n) => { const r = n.getBoundingClientRect(); return r.bottom <= card.bottom + 0.5 && r.width > 0 }),
+            colors: cols.map((c) => getComputedStyle(c.querySelector('.models-chart__bar')).backgroundColor),
+            docOverflow: document.documentElement.scrollWidth > window.innerWidth,
+            cardInside: card.right <= window.innerWidth + 0.5
+          }
+        })
+      let chart = await read()
+      // Intelligence (par défaut) : du mieux noté au moins bien noté ; un modèle sans note n'a pas de barre.
+      assert.deepEqual(chart.values, ['31', '14', '3'])
+      assert.deepEqual(chart.names, ['muse-glimmer-1.5:30b', 'K2-Horizon-MoVA-36B-A4B', 'petit:1b'], 'noms sans la qualité, dans l’ordre des barres')
+      assert.deepEqual(chart.states, ['used', 'big', 'fits'], 'utilisé par Jaris, trop gros, tourne sur ce PC')
+      assert.ok(chart.heights[0] > chart.heights[1] && chart.heights[1] > chart.heights[2] && chart.heights[2] >= 3, `hauteurs : ${chart.heights}`)
+      assert.equal(new Set(chart.colors).size, 3, `trois couleurs distinctes : ${chart.colors}`)
+      assert.equal(chart.colors[0], 'rgb(51, 230, 200)', 'le turquoise de l’orbe pour les modèles que Jaris utilise')
+      // Thème clair : un turquoise plus soutenu, le même serait illisible sur fond blanc.
+      await page.emulateMedia({ colorScheme: 'light' })
+      assert.equal((await read()).colors[0], 'rgb(11, 138, 120)')
+      await page.emulateMedia({ colorScheme: 'dark' })
+      assert.ok(chart.namesInside, 'les noms en biais restent dans la carte du graphique')
+      assert.ok(!chart.docOverflow && chart.cardInside, 'aucun défilement de côté de la page')
+      // Les trois onglets, un vrai clic : Mémoire puis Vitesse changent les barres.
+      const tabs = page.locator('.models-chart__tab')
+      assert.deepEqual(await tabs.allTextContents(), ['Intelligence', 'Vitesse', 'Mémoire'])
+      await tabs.nth(2).click()
+      chart = await read()
+      assert.deepEqual(chart.values, ['27,8', '19,2', '9', '1,5'], 'Mémoire : tous les modèles, du plus lourd au plus léger')
+      await tabs.nth(1).click()
+      chart = await read()
+      assert.deepEqual(chart.values, ['200', '30', '4,6'], 'Vitesse : un modèle sans vitesse n’a pas de barre')
+      assert.equal(await tabs.nth(1).getAttribute('aria-selected'), 'true')
+      // La recherche ne filtre que le tableau : le graphique garde tous les modèles.
+      await page.fill('.options-menu__model-search', 'petit')
+      assert.equal(await page.locator('.options-page--models tbody tr:not(.options-menu__model-row--future)').count(), 1)
+      assert.equal(await page.locator('.models-chart__col').count(), 3)
+      // Dans le tableau aussi, le nom est sans la qualité ; elle reste dans l'étiquette, le nom complet en infobulle.
+      await page.fill('.options-menu__model-search', 'muse')
+      const row = await page.$eval('.options-page--models tbody tr .options-menu__model-name', (el) => ({ shown: el.firstChild.textContent, title: el.title, quant: el.querySelector('.options-menu__quant')?.textContent }))
+      assert.deepEqual(row, { shown: 'muse-glimmer-1.5:30b', title: 'muse-glimmer-1.5:30b-q4_K', quant: 'Q4_K_M' })
+    })
+  })
+}
+
+// Étape 601 (Léo : « fais-moi un bouton pour tout retester les poids », « poids il fait poids et vitesse fait vitesse ») :
+// le bouton « Mesurer le poids de tous les modèles », son déroulé, et sa disparition quand les poids sont publiés.
+test('étape 601 : « Mesurer le poids de tous les modèles » — confirmation, suivi modèle par modèle, fichier à envoyer', options, async () => {
+  await withOptions(async (page) => {
+    const model = (name, sizeGb, installed, memoryGb = null, memoryPublished = false) => ({ model: name, sizeGb, installed, speed: 50, testedAt: '2026-11-23T10:00:00Z', published: true, memoryGb, memoryPublished })
+    await page.evaluate((list) => { window.__speedModels = list }, [model('petit:1b', 1.2, true), model('gros:30b-q4_K', 19.2, false)])
+    await openRanking(page)
+    const start = page.locator('.weigh-test__start')
+    await start.waitFor()
+    assert.equal(await start.textContent(), 'Mesurer le poids de tous les modèles')
+    // Toutes les vitesses sont publiées : pas de bloc « Tester la vitesse » (vitesse fait vitesse, poids fait poids).
+    assert.equal(await page.locator('.options-menu__speed-test').count(), 0)
+    assert.equal(await page.locator('.weigh-test__export').count(), 0, 'rien de mesuré ici : rien à envoyer')
+    await start.click()
+    const confirm = await page.textContent('.weigh-test__panel')
+    assert.match(confirm, /Poids à mesurer \(2\)/)
+    assert.match(confirm, /Aucune question n'est posée/)
+    assert.match(confirm.replace(/[\u00a0\u202f]/g, ' '), /téléchargés \(≈ 19,2 Go\), un à la fois, puis supprimés/)
+    await page.click('.weigh-test__panel button:has-text("Lancer le test")')
+    await page.waitForFunction(() => Array.isArray(window.__weighTested))
+    assert.deepEqual(await page.evaluate(() => window.__weighTested), ['petit:1b', 'gros:30b-q4_K'])
+    assert.equal(await page.evaluate(() => window.__speedTested ?? null), null, 'aucun test de vitesse lancé')
+    const label = (re) => page.waitForFunction((src) => new RegExp(src).test(document.querySelector('.weigh-test__panel .options-menu__progress-label')?.textContent ?? ''), re.source)
+    await page.evaluate(() => { window.__speedEvent({ type: 'progress', done: 1, total: 2 }); window.__speedEvent({ type: 'weighing', model: 'gros:30b-q4_K' }) })
+    await label(/^Mesure du poids de gros:30b…$/)
+    await page.evaluate(() => {
+      window.__speedEvent({ type: 'weighed', model: 'petit:1b', memoryGb: 2.1, vramGb: 2.1 })
+      window.__speedEvent({ type: 'weighed', model: 'gros:30b-q4_K', memoryGb: 19, vramGb: 6.1 })
+    })
+    await page.waitForFunction(() => document.querySelectorAll('.weigh-test__panel .options-menu__unscored-results li').length === 2)
+    const lines = (await page.locator('.weigh-test__panel .options-menu__unscored-results li').allTextContents()).map((l) => l.replace(/[\u00a0\u202f]/g, ' '))
+    assert.deepEqual(lines, ['petit:1b : 2,1 Go, dont 2,1 Go sur la carte', 'gros:30b : 19 Go, dont 6,1 Go sur la carte'])
+    // Fin : les poids mesurés ici ne sont pas encore publiés — le fichier à envoyer est proposé.
+    await page.evaluate((list) => { window.__speedModels = list; window.__finishSpeed({ tested: 2 }) }, [model('petit:1b', 1.2, true, 2.1), model('gros:30b-q4_K', 19.2, false, 19)])
+    await label(/^Poids mesurés\.$/)
+    await page.locator('.weigh-test__export').waitFor()
+    await page.click('.weigh-test__export')
+    await page.waitForFunction(() => window.__speedExported === 1)
+  })
+})
+
+test('étape 601 : poids publiés pour tous les modèles — le bouton disparaît ; un nouveau modèle le fait revenir pour lui seul', options, async () => {
+  await withOptions(async (page) => {
+    const model = (name, memoryPublished) => ({ model: name, sizeGb: 2, installed: true, speed: 50, testedAt: '2026-11-23T10:00:00Z', published: true, memoryGb: null, memoryPublished })
+    await page.evaluate((list) => { window.__speedModels = list }, [model('a:1b', true), model('b:2b', true)])
+    await openRanking(page)
+    await page.waitForSelector('.options-page--models .options-menu__model-overview')
+    await page.waitForTimeout(200)
+    assert.equal(await page.locator('.weigh-test').count(), 0)
+    assert.equal(await page.locator('.options-menu__model-search').count(), 1, 'la recherche reste')
+  })
+  await withOptions(async (page) => {
+    const model = (name, memoryPublished) => ({ model: name, sizeGb: 2, installed: true, speed: 50, testedAt: '2026-11-23T10:00:00Z', published: true, memoryGb: null, memoryPublished })
+    await page.evaluate((list) => { window.__speedModels = list }, [model('a:1b', true), model('nouveau:3b', false)])
+    await openRanking(page)
+    await page.locator('.weigh-test__start').click()
+    assert.match(await page.textContent('.weigh-test__panel'), /Poids à mesurer \(1\)/)
+    await page.click('.weigh-test__panel button:has-text("Lancer le test")')
+    await page.waitForFunction(() => Array.isArray(window.__weighTested))
+    assert.deepEqual(await page.evaluate(() => window.__weighTested), ['nouveau:3b'])
   })
 })

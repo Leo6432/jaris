@@ -14662,3 +14662,220 @@ input.reply-ui__field-input {
   background: var(--hud-accent-bright);
   color: var(--hud-bg);
 }
+
+/* Étape 601 : le graphique du Classement (maquette validée par Léo), à la manière d'Artificial Analysis. Palette de
+   Jaris : le turquoise de l'orbe (celui de l'icône du mode actif) pour les modèles que Jaris utilise, des gris pour les
+   autres. En thème clair, un turquoise plus soutenu : le même serait illisible sur fond blanc. */
+.options-page--models {
+  --models-accent: #33e6c8;
+}
+
+@media (prefers-color-scheme: light) {
+  .options-page--models {
+    --models-accent: #0b8a78;
+  }
+}
+
+.models-chart {
+  margin: 4px 0 18px;
+  padding: 16px 16px 10px;
+  border: 1px solid var(--hud-border, rgba(255, 255, 255, 0.12));
+  border-radius: 16px;
+  background: var(--hud-panel);
+  min-width: 0;
+}
+
+.models-chart__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+}
+
+.models-chart__tabs {
+  display: flex;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+
+.models-chart__tab {
+  padding: 6px 13px;
+  border: 1px solid rgba(var(--hud-accent-rgb), 0.16);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--hud-text-dim);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.models-chart__tab:hover {
+  color: var(--hud-text);
+}
+
+.models-chart__tab--on {
+  border-color: rgba(var(--hud-accent-rgb), 0.38);
+  background: rgba(var(--hud-accent-rgb), 0.1);
+  color: var(--hud-text);
+}
+
+.models-chart__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--hud-text-dim);
+}
+
+.models-chart__dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: 3px;
+  vertical-align: -1px;
+}
+
+.models-chart__dot--used,
+.models-chart__col--used .models-chart__bar {
+  background: var(--models-accent);
+}
+
+.models-chart__dot--fits,
+.models-chart__col--fits .models-chart__bar {
+  background: rgba(var(--hud-accent-rgb), 0.38);
+}
+
+.models-chart__dot--big,
+.models-chart__col--big .models-chart__bar {
+  background: rgba(var(--hud-accent-rgb), 0.17);
+}
+
+.models-chart__scroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+  min-width: 0;
+}
+
+.models-chart__bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  height: 240px;
+  padding: 24px 4px 0;
+  border-bottom: 1px solid rgba(var(--hud-accent-rgb), 0.16);
+}
+
+.models-chart__col {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+  height: 100%;
+}
+
+.models-chart__value {
+  margin-bottom: 5px;
+  font-family: var(--hud-mono, ui-monospace, monospace);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--hud-text);
+  white-space: nowrap;
+}
+
+.models-chart__col--used .models-chart__value {
+  color: var(--models-accent);
+}
+
+.models-chart__col--big .models-chart__value {
+  color: var(--hud-text-dim);
+}
+
+.models-chart__bar {
+  display: block;
+  width: 100%;
+  max-width: 38px;
+  border-radius: 6px 6px 0 0;
+}
+
+/* Les noms en biais débordent vers la droite et le bas : la place du plus long (« K2-Horizon-MoVA-36B-A4B ») est
+   réservée sous les barres, et à droite du dernier modèle. */
+.models-chart__plot {
+  padding-right: 72px;
+}
+
+.models-chart__names {
+  display: flex;
+  gap: 6px;
+  height: 176px;
+  padding: 8px 4px 0;
+}
+
+.models-chart__name {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.models-chart__name span {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: rotate(52deg);
+  transform-origin: 0 0;
+  font-size: 11.5px;
+  white-space: nowrap;
+  color: var(--hud-text-dim);
+}
+
+.models-chart__name--used span {
+  color: var(--hud-text);
+}
+
+.models-chart .scores-source {
+  margin: 6px 2px 4px;
+}
+
+/* La recherche et, à sa droite, « Mesurer le poids de tous les modèles ». Le panneau de la mesure passe à la ligne. */
+.models-tools {
+  align-items: flex-start;
+}
+
+.weigh-test {
+  display: flex;
+  flex: 1 1 320px;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.weigh-test__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.weigh-test__note {
+  margin: 0;
+}
+
+/* Petite barre de la note, dans le tableau : même échelle et mêmes couleurs que le graphique. */
+.options-menu__score-bar {
+  display: inline-block;
+  height: 6px;
+  margin-right: 8px;
+  border-radius: 3px;
+  background: rgba(var(--hud-accent-rgb), 0.38);
+  vertical-align: middle;
+}
+
+.options-menu__model-row--used .options-menu__score-bar {
+  background: var(--models-accent);
+}
+
+.options-menu__model-row--big .options-menu__score-bar {
+  background: rgba(var(--hud-accent-rgb), 0.17);
+}

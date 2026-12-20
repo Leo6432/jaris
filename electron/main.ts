@@ -2431,12 +2431,13 @@ app.whenReady().then(async () => {
   // Étape 514 (Léo : « un bouton pour tester la vitesse de tous les modèles… les mêmes questions pour tout le monde ») :
   // le test de vitesse (speedTest.ts). Sélection venue de l'écran revérifiée (des noms ; filtrés par runSpeedTest).
   ipcMain.handle(IPC_CHANNELS.getSpeedTestModels, () => getSpeedTestModels())
-  ipcMain.handle(IPC_CHANNELS.runSpeedTest, (event, chosen?: unknown) => {
+  ipcMain.handle(IPC_CHANNELS.runSpeedTest, (event, chosen?: unknown, mode?: unknown) => {
     if (isModelTestRunning()) throw new Error(t('bench.testRunning'))
     const models = Array.isArray(chosen) ? chosen.filter((m): m is string => typeof m === 'string') : []
+    // Étape 601 : `weigh` = mesurer le poids au lieu de la vitesse ; toute autre valeur venue de l'écran = vitesse.
     return runSpeedTest(models, (progress) => {
       if (!event.sender.isDestroyed()) event.sender.send(IPC_CHANNELS.speedTestEvent, progress)
-    })
+    }, mode === 'weigh' ? 'weigh' : 'speed')
   })
   ipcMain.handle(IPC_CHANNELS.stopSpeedTest, () => stopSpeedTest())
   // Étape 516 : le fichier des vitesses à m'envoyer, enregistré où Léo veut (dialogue natif gardé, comme les tests).

@@ -67,7 +67,7 @@ test('étape 514 : le magasin garde les vitesses du test ; l’ancien fichier de
   const store = load()
   await store.loadModelSpeeds()
   assert.deepEqual(store.getMeasuredSpeeds(), {}, 'anciennes mesures (questions différentes) : jamais relues')
-  assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')), { version: speed.SPEED_TEST_VERSION, results: {} }, 'et effacées')
+  assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')), { version: speed.SPEED_TEST_VERSION, results: {}, memory: {} }, 'et effacées')
   await store.saveSpeedResult('qwen3.5:4b', 61.5, '2026-11-23T10:00:00.000Z')
   assert.deepEqual(store.getMeasuredSpeeds(), { 'qwen3.5:4b': 61.5 })
   const after = load()

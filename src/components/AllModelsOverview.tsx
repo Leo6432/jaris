@@ -3,6 +3,7 @@ import type { ModelCategory, ModelOverviewEntry, ModelOverviewResult } from '../
 import { formatModelName } from '../lib/formatModelName'
 import { ScoresSource, tableUpdatedDate } from './ScoresSource'
 import SpeedTest from './SpeedTest'
+import WeighTest from './WeighTest'
 import { filterModels } from '../lib/filterModels'
 import { formatDecimal, t } from '@/lib/i18n'
 import { ModelSourceBadge } from './ModelSourceBadge'
@@ -80,19 +81,11 @@ const DEFAULT_SORT_DIR: Record<SortKey, 'asc' | 'desc'> = {
 }
 
 const SORT_LABELS: Record<SortKey, MessageKey> = {
-  vramGb: 'models.sort.vram',
+  // Étape 601 : « Mémoire », comme l'onglet du graphique (la colonne dit ce que le modèle prend, carte ET RAM).
+  vramGb: 'models.chart.memory',
   intelligence: 'models.sort.intelligence',
   localSpeed: 'models.sort.speed'
 }
-
-/** Libellés COURTS pour la barre "Trier par" (étape 129). */
-const SORT_CHIP_LABELS: Record<SortKey, MessageKey> = {
-  vramGb: 'models.chip.vram',
-  intelligence: 'models.sort.intelligence',
-  localSpeed: 'models.chip.speed'
-}
-
-const SORT_KEYS: SortKey[] = ['vramGb', 'intelligence', 'localSpeed']
 
 /**
  * Étape 367 : vitesse du test sur CE PC, sinon (étape 517) celle publiée par Jaris ; « — » sans l'une ni l'autre.
@@ -131,8 +124,15 @@ function ImagesCell({ readsImages }: { readsImages: boolean | undefined }): JSX.
 }
 
 /** Étape 555 : une note d'Artificial Analysis, « — » quand le modèle n'en a pas. */
-function ScoreCell({ value }: { value: number | null }): JSX.Element {
-  return <td className="options-menu__col-num">{value === null ? '—' : formatDecimal(value)}</td>
+function ScoreCell({ value, max = 0 }: { value: number | null; max?: number }): JSX.Element {
+  if (value === null) return <td className="options-menu__col-num">—</td>
+  return (
+    <td className="options-menu__col-num">
+      {/* Étape 601 : une petite barre à gauche du chiffre, à l'échelle de la meilleure note (comme le graphique). */}
+      {max > 0 && <span className="options-menu__score-bar" style={{ width: `${Math.round((value / max) * 64)}px` }} aria-hidden="true" />}
+      {formatDecimal(value)}
+    </td>
+  )
 }
 
 function sortValue(entry: ModelOverviewEntry, key: SortKey): number | null {
@@ -169,60 +169,69 @@ function SortButton({ sortKey, sort, onSort }: { sortKey: SortKey; sort: SortSta
 }
 
 /**
- * Barre "Trier par" visible AU-DESSUS des tableaux (étape 129) — la vraie réponse à "je voit pas de truc
- * pour filtrés" : des pastilles évidemment cliquables, dans la famille visuelle déjà utilisée par les
- * onglets d'Options (`.options-menu__tab`, fond cyan translucide quand actif), plutôt qu'un titre de colonne
- * qui ressemble à du texte mort. "Par défaut" ramène à l'ordre d'origine (par VRAM croissante, celui que
- * renvoie déjà getModelOverview) sans avoir à deviner quel sens de tri annule quoi.
+ * Étape 601 (maquette validée par Léo : « c'est parfait, il doit rester comme ça ») : le graphique du Classement, à la
+ * manière d'Artificial Analysis — une barre par modèle, du plus grand au plus petit, la valeur au-dessus, le nom en
+ * biais dessous. Trois lectures : Intelligence (par défaut), Vitesse, Mémoire. La couleur dit ce que le modèle donne sur
+ * CE PC : utilisé par Jaris (accent), il tourne (gris), trop gros (gris sombre). Un modèle sans valeur n'a pas de barre.
+ * Fenêtre étroite : le graphique défile de côté plutôt que d'écraser les noms.
  */
-function SortBar({
-  sort,
-  onSort,
-  onReset,
-  query,
-  onQuery
-}: {
-  sort: SortState
-  onSort: (key: SortKey) => void
-  onReset: () => void
-  query: string
-  onQuery: (query: string) => void
-}): JSX.Element {
+const CHART_METRICS: SortKey[] = ['intelligence', 'localSpeed', 'vramGb']
+const CHART_LABELS: Record<SortKey, MessageKey> = { intelligence: 'models.sort.intelligence', localSpeed: 'models.chip.speed', vramGb: 'models.chart.memory' }
+
+function chartState(entry: ModelOverviewEntry): 'used' | 'fits' | 'big' {
+  if (entry.usedIn?.length) return 'used'
+  return entry.fit === 'none' ? 'big' : 'fits'
+}
+
+function ModelsChart({ entries }: { entries: ModelOverviewEntry[] }): JSX.Element | null {
+  const [metric, setMetric] = useState<SortKey>('intelligence')
+  const bars = useMemo(
+    () =>
+      entries
+        .map((entry) => ({ entry, value: sortValue(entry, metric) }))
+        .filter((bar): bar is { entry: ModelOverviewEntry; value: number } => bar.value !== null)
+        .sort((a, b) => b.value - a.value),
+    [entries, metric]
+  )
+  if (entries.length === 0) return null
+  const max = Math.max(...bars.map((bar) => bar.value), 0)
+  const shown = (value: number): string => (metric === 'vramGb' ? t('unit.gb', { value: formatDecimal(value) }) : metric === 'localSpeed' ? `${formatDecimal(value)} tok/s` : formatDecimal(value))
   return (
-    <div className="options-menu__sort-bar">
-      {/* Étape 226 : la recherche se range dans la même barre que les tris, à leur gauche. */}
-      <input
-        type="search"
-        className="options-menu__model-search"
-        placeholder={t('models.search')}
-        aria-label={t('models.search')}
-        value={query}
-        onChange={(event) => onQuery(event.target.value)}
-      />
-      <span className="options-menu__sort-bar-label">{t('models.sortBy')}</span>
-      {SORT_KEYS.map((key) => {
-        const active = sort?.key === key
-        return (
-          <button
-            key={key}
-            type="button"
-            className={`options-menu__sort-chip${active ? ' options-menu__sort-chip--active' : ''}`}
-            onClick={() => onSort(key)}
-            aria-pressed={active}
-          >
-            {t(SORT_CHIP_LABELS[key])}
-            {active && <span className="options-menu__sort-arrow">{sort.dir === 'asc' ? ' ▲' : ' ▼'}</span>}
-          </button>
-        )
-      })}
-      <button
-        type="button"
-        className={`options-menu__sort-chip${sort === null ? ' options-menu__sort-chip--active' : ''}`}
-        onClick={onReset}
-        aria-pressed={sort === null}
-      >
-        {t('models.sort.default')}
-      </button>
+    <div className="models-chart">
+      <div className="models-chart__head">
+        <div className="models-chart__tabs" role="tablist" aria-label={t('models.sortBy')}>
+          {CHART_METRICS.map((key) => (
+            <button key={key} type="button" role="tab" aria-selected={metric === key} className={`models-chart__tab${metric === key ? ' models-chart__tab--on' : ''}`} onClick={() => setMetric(key)}>
+              {t(CHART_LABELS[key])}
+            </button>
+          ))}
+        </div>
+        <div className="models-chart__legend">
+          <span><i className="models-chart__dot models-chart__dot--used" />{t('models.chart.used')}</span>
+          <span><i className="models-chart__dot models-chart__dot--fits" />{t('models.chart.fits')}</span>
+          <span><i className="models-chart__dot models-chart__dot--big" />{t('models.chart.tooBig')}</span>
+        </div>
+      </div>
+      <div className="models-chart__scroll">
+        <div className="models-chart__plot" role="img" aria-label={t('models.chart.label', { metric: t(CHART_LABELS[metric]) })} style={{ minWidth: `${bars.length * 34}px` }}>
+          <div className="models-chart__bars">
+            {bars.map(({ entry, value }) => (
+              <div key={entry.model} className={`models-chart__col models-chart__col--${chartState(entry)}`} title={`${formatModelName(entry.model, { quant: false })} — ${shown(value)}`}>
+                <span className="models-chart__value">{formatDecimal(value)}</span>
+                <span className="models-chart__bar" style={{ height: `${max > 0 ? Math.max(1.5, (value / max) * 100) : 0}%` }} />
+              </div>
+            ))}
+          </div>
+          <div className="models-chart__names" aria-hidden="true">
+            {bars.map(({ entry }) => (
+              <div key={entry.model} className={`models-chart__name models-chart__name--${chartState(entry)}`}>
+                <span>{formatModelName(entry.model, { quant: false })}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+      <ScoresSource />
     </div>
   )
 }
@@ -271,10 +280,13 @@ export default function ModelsRanking({ active = true }: { active?: boolean }): 
     }
   }, [active, refresh])
 
+  // Étape 601 : plus de barre « Trier par » (maquette) — le tri se fait sur les titres de colonnes. Premier clic : le
+  // sens utile ; deuxième : l'autre sens ; troisième : retour à l'ordre d'origine (l'ancien bouton « Par défaut »).
   const toggleSort = (key: SortKey): void => {
     setSort((current) => {
-      if (current?.key === key) return { key, dir: current.dir === 'asc' ? 'desc' : 'asc' }
-      return { key, dir: DEFAULT_SORT_DIR[key] }
+      if (current?.key !== key) return { key, dir: DEFAULT_SORT_DIR[key] }
+      if (current.dir === DEFAULT_SORT_DIR[key]) return { key, dir: current.dir === 'asc' ? 'desc' : 'asc' }
+      return null
     })
   }
 
@@ -282,6 +294,7 @@ export default function ModelsRanking({ active = true }: { active?: boolean }): 
     () => (overview ? sortEntries(filterModels(overview.entries, query), sort) : null),
     [overview, sort, query]
   )
+  const maxIntelligence = useMemo(() => Math.max(0, ...(overview?.entries ?? []).map((entry) => entry.intelligence ?? 0)), [overview])
   // Étape 341 : les futurs modèles restent en bas, quel que soit le tri, mais suivent la recherche.
   const futureEntries = useMemo(() => filterModels(FUTURE_MODELS, query), [query])
 
@@ -305,9 +318,23 @@ export default function ModelsRanking({ active = true }: { active?: boolean }): 
                   {overview && <p className="options-menu__table-updated">{t('models.updatedOn', { date: tableUpdatedDate() })}</p>}
                   {/* Étape 533 : plus de « Modèles à tester » — nos tests ne choisissent plus les modèles (étape 555 : notes
                       d'Artificial Analysis). */}
+                  {/* Étape 601 : le graphique d'abord (toujours tous les modèles : la recherche ne filtre que le tableau). */}
+                  {overview && <ModelsChart entries={overview.entries} />}
+                  {/* Le test de vitesse n'apparaît que pour un modèle sans vitesse (étape 542) : aujourd'hui, aucun. */}
                   {overview && <SpeedTest reloadKey={listsKey} onTested={() => setRefresh((n) => n + 1)} />}
                   {overview && (
-                    <SortBar sort={sort} onSort={toggleSort} onReset={() => setSort(null)} query={query} onQuery={setQuery} />
+                    <div className="options-menu__sort-bar models-tools">
+                      {/* Étape 226 : la recherche ; étape 601 : à sa droite, « Mesurer le poids de tous les modèles ». */}
+                      <input
+                        type="search"
+                        className="options-menu__model-search"
+                        placeholder={t('models.search')}
+                        aria-label={t('models.search')}
+                        value={query}
+                        onChange={(event) => setQuery(event.target.value)}
+                      />
+                      <WeighTest reloadKey={listsKey} onTested={() => setRefresh((n) => n + 1)} />
+                    </div>
                   )}
                   {sortedEntries && sortedEntries.length === 0 && futureEntries.length === 0 && (
                     <p className="options-menu__model-search-empty">{t('models.search.none', { query: query.trim() })}</p>
@@ -323,12 +350,12 @@ export default function ModelsRanking({ active = true }: { active?: boolean }): 
                               {/* Étape 446 : catégorie et rôles tenus passent sous le nom (deux colonnes de place pour Vision et
                                   Code, sans défiler de côté sur un portable). */}
                               <th>{t('models.col.model')}</th>
-                              <th className="options-menu__col-num">
-                                <SortButton sortKey="vramGb" sort={sort} onSort={toggleSort} />
-                              </th>
-                              {/* Étape 555 : la note d'Artificial Analysis qui choisit les modèles. */}
+                              {/* Étape 555 : la note d'Artificial Analysis qui choisit les modèles. Étape 601 : en premier. */}
                               <th className="options-menu__col-num" title={t('models.col.intelligence.title')}>
                                 <SortButton sortKey="intelligence" sort={sort} onSort={toggleSort} />
+                              </th>
+                              <th className="options-menu__col-num">
+                                <SortButton sortKey="vramGb" sort={sort} onSort={toggleSort} />
                               </th>
                               <th className="options-menu__col-num" title={t('models.col.images.title', { role: t('role.vision') })}>
                                 {t('models.col.images')}
@@ -341,7 +368,7 @@ export default function ModelsRanking({ active = true }: { active?: boolean }): 
                           </thead>
                           <tbody>
                             {sortedEntries.map((entry) => (
-                              <tr key={entry.model}>
+                              <tr key={entry.model} className={`options-menu__model-row--${chartState(entry)}`}>
                                 <td className="options-menu__model-name" title={entry.model}>
                                   {formatModelName(entry.model, { quant: false })}
                                   {/* Étape 331 : la version compressée réellement téléchargée, pour tous les modèles. */}
@@ -362,8 +389,8 @@ export default function ModelsRanking({ active = true }: { active?: boolean }): 
                                       : ''}
                                   </span>
                                 </td>
+                                <ScoreCell value={entry.intelligence ?? null} max={maxIntelligence} />
                                 <td className="options-menu__col-num">{t('unit.gb', { value: formatDecimal(entry.vramGb) })}</td>
-                                <ScoreCell value={entry.intelligence ?? null} />
                                 <ImagesCell readsImages={entry.readsImages} />
                                 <SpeedCell entry={entry} />
                               </tr>
@@ -381,11 +408,11 @@ export default function ModelsRanking({ active = true }: { active?: boolean }): 
                                     <span className="options-menu__future-badge">{t('models.future')}</span>
                                   </span>
                                 </td>
+                                {/* Note, mémoire, images et vitesse : une case chacune (étape 601 : la note d'abord). */}
+                                <td className="options-menu__col-num">—</td>
                                 <td className="options-menu__col-num">
                                   {entry.vramGb === null ? '—' : t('unit.gb', { value: formatDecimal(entry.vramGb) })}
                                 </td>
-                                {/* Note, images et vitesse : une case chacune. */}
-                                <td className="options-menu__col-num">—</td>
                                 <td className="options-menu__col-num">—</td>
                                 <td className="options-menu__col-num">—</td>
                               </tr>
@@ -395,7 +422,6 @@ export default function ModelsRanking({ active = true }: { active?: boolean }): 
                       </div>
                     </div>
                   )}
-                  {overview && <ScoresSource />}
                 </div>
               </section>
             </div>

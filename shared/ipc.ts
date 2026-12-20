@@ -458,6 +458,9 @@ export interface SpeedTestModel {
   testedAt: string | null
   /** Étape 542 : une vitesse publiée existe (shared/publishedSpeeds.ts) — rien à mesurer ici pour ce modèle. */
   published: boolean
+  /** Étape 601 : poids mesuré sur ce PC (Go), `null` s'il ne l'a pas été ; `memoryPublished` : Jaris en publie déjà un. */
+  memoryGb: number | null
+  memoryPublished: boolean
 }
 
 /** Étape 514 : l'avancement du test de vitesse, au fil de l'eau. */
@@ -466,6 +469,9 @@ export type SpeedTestEvent =
   | { type: 'downloading'; model: string; percent: number }
   | { type: 'measuring'; model: string; question: number; total: number }
   | { type: 'done'; model: string; speed: number }
+  // Étape 601 : mesure du poids (mémoire réelle du modèle chargé), sans les questions du test de vitesse.
+  | { type: 'weighing'; model: string }
+  | { type: 'weighed'; model: string; memoryGb: number; vramGb: number }
   | { type: 'skipped'; model: string; reason: string }
 
 export interface ModelPullProgress {
@@ -580,6 +586,11 @@ export interface ModelOverviewEntry {
   localSpeedKind: 'measured' | 'published' | null
   /** Étape 331 : version compressée téléchargée (« Q4_K_M », « Q8_0 », « MXFP4 »), voir MODEL_QUANTIZATION. */
   quantization?: string | null
+  /**
+   * Étape 601 (graphique du Classement) : ce que le modèle donne sur CE PC — `gpu` : il tient sur la carte ; `ram` : il
+   * tourne en débordant sur la RAM ; `none` : trop gros. Même calcul que le choix « Personnalisé » (getModelCatalog).
+   */
+  fit?: 'gpu' | 'ram' | 'none'
 }
 
 /**

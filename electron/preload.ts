@@ -183,7 +183,7 @@ const api = {
   onModelBenchmarkLine: (cb: (line: string) => void) => subscribe(IPC_CHANNELS.modelBenchmarkLine, cb),
   // Étape 514 : test de vitesse.
   getSpeedTestModels: (): Promise<SpeedTestModel[]> => invoke(IPC_CHANNELS.getSpeedTestModels),
-  runSpeedTest: (models: string[]): Promise<{ tested: number; stopped?: boolean }> => invoke(IPC_CHANNELS.runSpeedTest, models),
+  runSpeedTest: (models: string[], mode?: 'speed' | 'weigh'): Promise<{ tested: number; stopped?: boolean }> => invoke(IPC_CHANNELS.runSpeedTest, models, mode),
   stopSpeedTest: (): Promise<void> => invoke(IPC_CHANNELS.stopSpeedTest),
   exportSpeedResults: (): Promise<SpeedExportResult> => invoke(IPC_CHANNELS.exportSpeedResults),
   onSpeedTestEvent: (cb: (event: SpeedTestEvent) => void) => subscribe(IPC_CHANNELS.speedTestEvent, cb),

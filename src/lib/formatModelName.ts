@@ -24,7 +24,10 @@ export function formatModelName(rawModel: string, options: { quant?: boolean } =
   // même nom affiché — sinon G9v3-3B redevenait « ai9stars_G9v3-3B (latest) » dans la liste.
   const model = rawModel.endsWith(':latest') ? rawModel.slice(0, -':latest'.length) : rawModel
   if (model in DISPLAY_NAME_OVERRIDES) return DISPLAY_NAME_OVERRIDES[model]
-  if (!model.startsWith('hf.co/')) return model
+  // Étape 601 (Léo : « enlève sur le nom leur qualité q4 etc., parce qu'il y a écrit en dessous ») : un tag d'Ollama
+  // porte parfois la qualité (« …:30b-q4_K », « …:26b-a5b-iq4_NL », « glm-4.7-flash:q4_K_M ») — retirée quand l'écran
+  // l'affiche déjà à part (`quant: false`). Seulement une vraie qualité en FIN de nom : « :35b-a3b » ne bouge pas.
+  if (!model.startsWith('hf.co/')) return options.quant === false ? model.replace(/[:-](?:i?q\d\w*|(?:mx|nv)fp\d\w*|b?f16)$/i, '') : model
   const afterOrg = model.split('/').slice(2).join('/')
   const [namePart, quant] = afterOrg.split(':')
   const cleanName = namePart.replace(/-GGUF$/i, '')

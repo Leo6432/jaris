@@ -153,7 +153,7 @@ declare global {
       showUnscoredResults: () => Promise<void>
       onModelBenchmarkLine: (cb: (line: string) => void) => () => void
       getSpeedTestModels: () => Promise<SpeedTestModel[]>
-      runSpeedTest: (models: string[]) => Promise<{ tested: number; stopped?: boolean }>
+      runSpeedTest: (models: string[], mode?: 'speed' | 'weigh') => Promise<{ tested: number; stopped?: boolean }>
       stopSpeedTest: () => Promise<void>
       exportSpeedResults: () => Promise<SpeedExportResult>
       onSpeedTestEvent: (cb: (event: SpeedTestEvent) => void) => () => void

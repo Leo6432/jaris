@@ -1,7 +1,7 @@
 import { join } from 'path'
 import { UNREADABLE_DATA_DIR, readJsonDataFile, writeFileAtomic } from './atomicFile'
 import { getDataRoot } from './dataLocation'
-import { SPEED_TEST_VERSION, parseSpeedTestFile, speedKey, speedsOf, type SpeedTestMemory, type SpeedTestResults } from '../../shared/localSpeed'
+import { SPEED_TEST_VERSION, parseMemoryFile, parseSpeedTestFile, speedKey, speedsOf, type ModelMemories, type SpeedTestMemory, type SpeedTestResults } from '../../shared/localSpeed'
 
 /**
  * Étape 367 : les vitesses des modèles sur ce PC (tokens par seconde, shared/localSpeed.ts), dans le dossier de données
@@ -15,13 +15,15 @@ const storePath = join(getDataRoot(), 'model-speeds.json')
 const unreadableDir = join(getDataRoot(), UNREADABLE_DATA_DIR)
 
 let results: SpeedTestResults = {}
+// Étape 601 : les poids mesurés (mémoire réelle de chaque modèle chargé), rangés à côté des vitesses dans le même fichier.
+let memories: ModelMemories = {}
 // Même objet tant que rien ne change : hardwareScan.ts ne recalcule qu'après un test.
 let speeds: Record<string, number> = {}
 let loading: Promise<void> | null = null
 let writeChain: Promise<unknown> = Promise.resolve()
 
 function save(): Promise<void> {
-  const run = writeChain.then(() => writeFileAtomic(storePath, JSON.stringify({ version: SPEED_TEST_VERSION, results })))
+  const run = writeChain.then(() => writeFileAtomic(storePath, JSON.stringify({ version: SPEED_TEST_VERSION, results, memory: memories })))
   writeChain = run.catch((err) => console.error('[jaris] Vitesses non enregistrées :', err))
   return run as Promise<void>
 }
@@ -35,6 +37,7 @@ function loadOnce(): Promise<void> {
         // Un test fini pendant la lecture n'est pas perdu.
         results = { ...parsed, ...results }
         speeds = speedsOf(results)
+        memories = { ...parseMemoryFile(read.value), ...memories }
       } else {
         // Ancien format (mesures d'usage, étape 367) ou autre version du test : jamais relu, effacé.
         await save()
@@ -60,15 +63,21 @@ export function getSpeedResults(): SpeedTestResults {
 }
 
 /** Enregistre la vitesse d'un modèle testé (speedTest.ts) : remplace son ancien résultat. */
-export async function saveSpeedResult(
-  model: string,
-  speed: number,
-  testedAt = new Date().toISOString(),
-  // Étape 599 : la mémoire réelle du modèle chargé, relevée pendant le test (absente si Ollama n'a pas répondu).
-  memory?: SpeedTestMemory | null
-): Promise<void> {
+export async function saveSpeedResult(model: string, speed: number, testedAt = new Date().toISOString()): Promise<void> {
   await loadOnce()
-  results = { ...results, [speedKey(model)]: { speed, testedAt, ...(memory ?? {}) } }
+  results = { ...results, [speedKey(model)]: { speed, testedAt } }
   speeds = speedsOf(results)
+  await save()
+}
+
+/** Les poids mesurés sur ce PC (speedTest.ts), par modèle. */
+export function getModelMemories(): ModelMemories {
+  return memories
+}
+
+/** Enregistre le poids mesuré d'un modèle : remplace sa mesure précédente. */
+export async function saveModelMemory(model: string, memory: SpeedTestMemory, measuredAt = new Date().toISOString()): Promise<void> {
+  await loadOnce()
+  memories = { ...memories, [speedKey(model)]: { ...memory, measuredAt } }
   await save()
 }

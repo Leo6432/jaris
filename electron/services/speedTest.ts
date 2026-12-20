@@ -3,7 +3,8 @@ import { deleteModel, fetchOllamaVersion, fitToModelContext, listInstalledModels
 import { detectGpu, getLiveGpuStatus, getSpeedTestCandidateSizes, modelsNeedingNewerOllama } from './hardwareScan'
 import { detectFreeRamGb, detectRamGb } from './systemResources'
 import { getProfile } from './profileStore'
-import { getSpeedResults, saveSpeedResult } from './speedStore'
+import { getModelMemories, getSpeedResults, saveModelMemory, saveSpeedResult } from './speedStore'
+import { PUBLISHED_MEMORY } from '../../shared/publishedMemory'
 import { SPEED_TEST_OPTIONS, SPEED_TEST_PROMPTS, SPEED_TEST_VERSION, median, speedKey, speedOfAnswer } from '../../shared/localSpeed'
 import { PUBLISHED_SPEEDS } from '../../shared/publishedSpeeds'
 import type { SpeedTestEvent, SpeedTestModel } from '../../shared/ipc'
@@ -38,6 +39,7 @@ export async function getSpeedTestModels(): Promise<SpeedTestModel[]> {
   const installed = await runWithLocalOllama(() => listInstalledModels()).catch(() => [] as string[])
   const installedKeys = new Set(installed.map(speedKey))
   const results = getSpeedResults()
+  const memories = getModelMemories()
   // Étape 520 (audit) : jamais proposer un modèle que cet Ollama ne sait pas charger (plusieurs Go téléchargés pour
   // rien, puis « chargement impossible »).
   const tooNew = modelsNeedingNewerOllama()
@@ -51,7 +53,10 @@ export async function getSpeedTestModels(): Promise<SpeedTestModel[]> {
         installed: installedKeys.has(speedKey(model)),
         speed: result?.speed ?? null,
         testedAt: result?.testedAt ?? null,
-        published: PUBLISHED_SPEEDS[speedKey(model)] !== undefined
+        published: PUBLISHED_SPEEDS[speedKey(model)] !== undefined,
+        // Étape 601 : le poids mesuré sur ce PC (bouton « Mesurer le poids »), et s'il est déjà publié par Jaris.
+        memoryGb: memories[speedKey(model)]?.memoryGb ?? null,
+        memoryPublished: PUBLISHED_MEMORY[speedKey(model)] !== undefined
       }
     })
     .sort((a, b) => a.sizeGb - b.sizeGb)
@@ -144,16 +149,9 @@ async function ask(model: string, prompt: string, numCtx: number, signal: AbortS
 }
 
 /** La vitesse d'un modèle : chargé d'abord (jamais compté), puis les mêmes questions que pour tous les autres. */
-async function measure(
-  model: string,
-  signal: AbortSignal,
-  onEvent: (event: SpeedTestEvent) => void
-): Promise<{ speed: number; memory: SpeedTestMemory | null }> {
+async function measure(model: string, signal: AbortSignal, onEvent: (event: SpeedTestEvent) => void): Promise<number> {
   const numCtx = await fitToModelContext(model, SPEED_TEST_OPTIONS.num_ctx)
-  // Étape 600 : la mémoire libre AVANT le chargement (aucun autre modèle n'est chargé), puis juste APRÈS.
-  const before = await freeMemory()
   const loaded = await preloadModel(model, numCtx, LOAD_TIMEOUT_MS, signal)
-  const after = loaded ? await freeMemory() : null
   if (signal.aborted) throw new DOMException('stopped', 'AbortError')
   if (!loaded) throw new Error(t('speed.loadFailed'))
   const speeds: number[] = []
@@ -166,7 +164,25 @@ async function measure(
   }
   const result = median(speeds)
   if (result === null) throw new Error(t('speed.tooShort'))
-  return { speed: result, memory: await loadedMemory(model, numCtx, before, after) }
+  return result
+}
+
+/**
+ * Étape 601 (Léo : « poids il fait poids et vitesse fait vitesse ») : le poids d'un modèle — chargé, pesé, rien d'autre
+ * (aucune question posée : quelques secondes par modèle une fois téléchargé).
+ */
+async function weigh(model: string, signal: AbortSignal, onEvent: (event: SpeedTestEvent) => void): Promise<SpeedTestMemory> {
+  const numCtx = await fitToModelContext(model, SPEED_TEST_OPTIONS.num_ctx)
+  onEvent({ type: 'weighing', model })
+  // La mémoire libre AVANT le chargement (aucun autre modèle n'est chargé), puis juste APRÈS.
+  const before = await freeMemory()
+  const loaded = await preloadModel(model, numCtx, LOAD_TIMEOUT_MS, signal)
+  const after = loaded ? await freeMemory() : null
+  if (signal.aborted) throw new DOMException('stopped', 'AbortError')
+  if (!loaded) throw new Error(t('speed.loadFailed'))
+  const memory = await loadedMemory(model, numCtx, before, after)
+  if (!memory) throw new Error(t('weigh.unreadable'))
+  return memory
 }
 
 type FreeMemory = { ramGb: number; vramGb: number | null }
@@ -211,13 +227,18 @@ async function unload(model: string): Promise<void> {
  * Teste `chosen` (seulement des modèles de Jaris : un nom venu de l'écran qui n'en est pas est ignoré). Résout à la fin,
  * `stopped` si l'utilisateur a arrêté. Chaque vitesse est enregistrée dès que son modèle est fini.
  */
-export async function runSpeedTest(chosen: readonly string[], onEvent: (event: SpeedTestEvent) => void): Promise<{ tested: number; stopped?: boolean }> {
+export async function runSpeedTest(
+  chosen: readonly string[],
+  onEvent: (event: SpeedTestEvent) => void,
+  // Étape 601 : `weigh` = mesurer le poids des modèles au lieu de leur vitesse (même déroulé, même arrêt, même ménage).
+  mode: 'speed' | 'weigh' = 'speed'
+): Promise<{ tested: number; stopped?: boolean }> {
   if (running) throw new Error(t('speed.running'))
   const known = new Set(getSpeedTestCandidateSizes().map((c) => c.model))
   const models = [...new Set(chosen)].filter((m) => known.has(m))
   const controller = new AbortController()
   running = controller
-  const run = runModels(models, controller, onEvent)
+  const run = runModels(models, controller, onEvent, mode)
   finished = run.catch(() => undefined)
   try {
     return await run
@@ -229,7 +250,8 @@ export async function runSpeedTest(chosen: readonly string[], onEvent: (event: S
 async function runModels(
   models: readonly string[],
   controller: AbortController,
-  onEvent: (event: SpeedTestEvent) => void
+  onEvent: (event: SpeedTestEvent) => void,
+  mode: 'speed' | 'weigh'
 ): Promise<{ tested: number; stopped?: boolean }> {
   let tested = 0
   {
@@ -253,10 +275,17 @@ async function runModels(
           continue
         }
         try {
-          const { speed, memory } = await measure(model, controller.signal, onEvent)
-          await saveSpeedResult(model, speed, undefined, memory)
-          tested++
-          onEvent({ type: 'done', model, speed })
+          if (mode === 'weigh') {
+            const memory = await weigh(model, controller.signal, onEvent)
+            await saveModelMemory(model, memory)
+            tested++
+            onEvent({ type: 'weighed', model, memoryGb: memory.memoryGb, vramGb: memory.vramGb })
+          } else {
+            const speed = await measure(model, controller.signal, onEvent)
+            await saveSpeedResult(model, speed)
+            tested++
+            onEvent({ type: 'done', model, speed })
+          }
         } catch (err) {
           if (controller.signal.aborted) break
           onEvent({ type: 'skipped', model, reason: err instanceof Error ? err.message : String(err) })
@@ -293,7 +322,9 @@ export async function stopSpeedTest(): Promise<void> {
  */
 export async function buildSpeedExport(appVersion: string): Promise<{ json: string; models: number } | null> {
   const results = getSpeedResults()
-  const models = Object.keys(results).length
+  // Étape 601 : les poids mesurés partent dans le même fichier (`memory`), même sans aucune vitesse mesurée ici.
+  const memory = getModelMemories()
+  const models = new Set([...Object.keys(results), ...Object.keys(memory)]).size
   if (!models) return null
   const gpu = await detectGpu().catch(() => ({ name: null, vramGb: null }))
   const ollama = await runWithLocalOllama(() => fetchOllamaVersion()).catch(() => null)
@@ -306,7 +337,8 @@ export async function buildSpeedExport(appVersion: string): Promise<{ json: stri
     vramGb: gpu.vramGb,
     ramGb: detectRamGb(),
     exportedAt: new Date().toISOString(),
-    results
+    results,
+    memory
   }
   return { json: JSON.stringify(file, null, 2), models }
 }

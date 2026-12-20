@@ -43,22 +43,43 @@ export function speedOfAnswer(tokens: number | undefined, durationNs: number | u
 export interface SpeedTestResult {
   speed: number
   testedAt: string
-  /**
-   * Étape 599 (Léo : « je vais devoir mesurer la vitesse de glimmer… tu peux en même temps mesurer le poids ? ») : la
-   * mémoire que le modèle prend VRAIMENT une fois chargé — étape 600 : MESURÉE (mémoire libre du PC et de la carte
-   * avant et après son chargement, speedTest.ts), plus lue dans Ollama (`/api/ps` annonçait 2,6 Go pour 19 Go) — au
-   * total (`memoryGb`) et sur la carte graphique (`vramGb`), pour la fenêtre de contexte du test (`numCtx`). Absent
-   * pour un test fait avant cette étape, ou si Ollama n'a pas répondu. Sert à corriger les estimations de Jaris
-   * (hardwareScan.ts, MODEL_MEMORY_16K_GB) à partir du fichier que Léo envoie.
-   */
-  memoryGb?: number
-  vramGb?: number
-  numCtx?: number
-  /** Étape 600 : ce qu'Ollama annonce (`/api/ps`), gardé pour comparer avec la mesure — faux pour certains modèles. */
-  reportedGb?: number
 }
-/** La mémoire relevée pendant le test d'un modèle (étapes 599 et 600). */
+/**
+ * Étapes 599 à 601 (Léo : « tu peux en même temps mesurer le poids ? », puis « un bouton pour tout retester les poids,
+ * pour être sûr pour tous les modèles ») : la mémoire qu'un modèle prend VRAIMENT une fois chargé, MESURÉE par Jaris
+ * (mémoire libre du PC et de la carte avant et après son chargement, speedTest.ts) — au total (`memoryGb`) et sur la
+ * carte graphique (`vramGb`), pour la fenêtre de contexte du test (`numCtx`). `reportedGb` : ce qu'Ollama annonce
+ * (`/api/ps`), gardé pour comparer — faux pour certains modèles (2,6 Go annoncés pour 19 Go). Rangée à part des
+ * vitesses (un poids se mesure sans poser les questions du test) ; sert à corriger les estimations de Jaris
+ * (hardwareScan.ts, MODEL_MEMORY_16K_GB) à partir du fichier que Léo envoie.
+ */
 export type SpeedTestMemory = { memoryGb: number; vramGb: number; numCtx: number; reportedGb?: number }
+export type ModelMemory = SpeedTestMemory & { measuredAt: string }
+export type ModelMemories = Record<string, ModelMemory>
+
+/**
+ * Les poids mesurés d'un fichier de vitesses (`memory`). Fichier sans cette partie (avant l'étape 601) : aucun. Les
+ * poids notés DANS les vitesses par la 0.107.1 (lus dans Ollama, faux) ne sont plus relus.
+ */
+export function parseMemoryFile(value: unknown): ModelMemories {
+  const memories: ModelMemories = {}
+  const file = (value ?? {}) as { version?: unknown; memory?: unknown }
+  if (file.version !== SPEED_TEST_VERSION || !file.memory || typeof file.memory !== 'object' || Array.isArray(file.memory)) return memories
+  const positive = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0
+  for (const [model, entry] of Object.entries(file.memory as Record<string, unknown>)) {
+    const { memoryGb, vramGb, numCtx, measuredAt, reportedGb } = (entry ?? {}) as Record<string, unknown>
+    if (!positive(memoryGb) || !positive(numCtx) || typeof measuredAt !== 'string') continue
+    memories[speedKey(model)] = {
+      memoryGb,
+      // Sans carte graphique, 0 Go sur la carte est une vraie mesure.
+      vramGb: typeof vramGb === 'number' && Number.isFinite(vramGb) && vramGb >= 0 ? vramGb : 0,
+      numCtx,
+      measuredAt,
+      ...(positive(reportedGb) ? { reportedGb } : {})
+    }
+  }
+  return memories
+}
 
 export type SpeedTestResults = Record<string, SpeedTestResult>
 
@@ -114,18 +135,9 @@ export function parseSpeedTestFile(value: unknown): SpeedTestResults | null {
   if (file.version !== SPEED_TEST_VERSION || !file.results || typeof file.results !== 'object' || Array.isArray(file.results)) return null
   const results: SpeedTestResults = {}
   for (const [model, entry] of Object.entries(file.results as Record<string, unknown>)) {
-    const { speed, testedAt, memoryGb, vramGb, numCtx, reportedGb } = (entry ?? {}) as Record<string, unknown>
+    const { speed, testedAt } = (entry ?? {}) as { speed?: unknown; testedAt?: unknown }
     if (typeof speed === 'number' && Number.isFinite(speed) && speed > 0 && typeof testedAt === 'string') {
-      const positive = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value > 0
-      results[speedKey(model)] = {
-        speed,
-        testedAt,
-        ...(positive(memoryGb) ? { memoryGb } : {}),
-        // Sans carte graphique, 0 Go sur la carte est une vraie mesure.
-        ...(typeof vramGb === 'number' && Number.isFinite(vramGb) && vramGb >= 0 && positive(memoryGb) ? { vramGb } : {}),
-        ...(positive(numCtx) ? { numCtx } : {}),
-        ...(positive(reportedGb) && positive(memoryGb) ? { reportedGb } : {})
-      }
+      results[speedKey(model)] = { speed, testedAt }
     }
   }
   return results

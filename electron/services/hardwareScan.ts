@@ -1192,12 +1192,17 @@ export async function getModelOverview(profile?: Profile | null): Promise<ModelO
   addUsage(activeModels.vision, t('role.vision'))
   addUsage(activeModels.code, t('app.mode.code'))
 
+  // Étape 601 : ce que chaque modèle donne sur ce PC, pour les couleurs du graphique (même calcul que getModelCatalog).
+  const gpuBudget = vramGb !== null ? Math.max(0, vramGb - GPU_RESERVED_GB) : 0
+  const ramBudget = gpuBudget + ramForModelsGb(detectRamGb(), 'models')
+  const fitOf = (need: number): 'gpu' | 'ram' | 'none' => (vramGb !== null && need <= gpuBudget ? 'gpu' : need <= ramBudget ? 'ram' : 'none')
   // Étape 471 : « VRAM nécessaire » = la mémoire réelle avec un contexte de 16 384 (MODEL_MEMORY_16K_GB).
   const entries: ModelOverviewEntry[] = [...ALL_MODELS]
     .sort((a, b) => memoryNeedGb(a) - memoryNeedGb(b))
     .map((c) => ({
       model: c.model,
       vramGb: memoryNeedGb(c),
+      fit: fitOf(memoryNeedGb(c)),
       category: modelCategory(c.vramGb),
       readsImages: READS_IMAGES.has(c.model),
       usedIn: usageByModel.get(c.model) ?? [],

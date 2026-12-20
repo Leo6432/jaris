@@ -17,7 +17,7 @@ const CANDIDATES = [
   { model: 'utilise:8b', sizeGb: 5 }
 ]
 
-function setup({ installed = ['petit:1b'], tooBig = ['gros:70b'], speeds = {}, refuseThink = [], stallOn = null, stored = {}, tooNew = [], profile = null, stallLoad = null, cutOff = [], loaded = null, free = null } = {}) {
+function setup({ installed = ['petit:1b'], tooBig = ['gros:70b'], speeds = {}, refuseThink = [], stallOn = null, stored = {}, tooNew = [], profile = null, stallLoad = null, cutOff = [], loaded = null, free = null, memories = {}, publishedMemory = {} } = {}) {
   const calls = { pulled: [], deleted: [], preloaded: [], questions: [], unloaded: [], saved: [], memory: [] }
   const ollama = {
     listInstalledModels: async () => [...installed],
@@ -46,9 +46,13 @@ function setup({ installed = ['petit:1b'], tooBig = ['gros:70b'], speeds = {}, r
   }
   const store = {
     getSpeedResults: () => stored,
-    saveSpeedResult: async (model, speed, _testedAt, memory) => {
+    saveSpeedResult: async (model, speed) => {
       calls.saved.push([model, speed])
-      calls.memory.push([model, memory ?? null])
+    },
+    // Étape 601 : les poids mesurés, rangés à part des vitesses.
+    getModelMemories: () => memories,
+    saveModelMemory: async (model, memory) => {
+      calls.memory.push([model, memory])
     }
   }
   const realFetch = globalThis.fetch
@@ -91,7 +95,8 @@ function setup({ installed = ['petit:1b'], tooBig = ['gros:70b'], speeds = {}, r
     './speedStore': store,
     '../../shared/localSpeed': localSpeed,
     // Étape 542 : la liste dit quels modèles ont déjà une vitesse publiée (rien à mesurer pour eux).
-    '../../shared/publishedSpeeds': { PUBLISHED_SPEEDS: { 'gros:70b': 3.1 } }
+    '../../shared/publishedSpeeds': { PUBLISHED_SPEEDS: { 'gros:70b': 3.1 } },
+    '../../shared/publishedMemory': { PUBLISHED_MEMORY: publishedMemory }
   })
   return { runner, calls, restore: () => (globalThis.fetch = realFetch) }
 }
@@ -212,7 +217,7 @@ test('étape 514 : la liste de l’écran — du plus petit au plus gros, instal
   try {
     const list = await runner.getSpeedTestModels()
     assert.deepEqual(list.map((m) => m.model), ['petit:1b', 'moyen:4b', 'utilise:8b', 'gros:70b'])
-    assert.deepEqual(list[0], { model: 'petit:1b', sizeGb: 1, installed: true, speed: null, testedAt: null, published: false })
+    assert.deepEqual(list[0], { model: 'petit:1b', sizeGb: 1, installed: true, speed: null, testedAt: null, published: false, memoryGb: null, memoryPublished: false })
     assert.equal(list[1].installed, false)
     assert.deepEqual(list.map((m) => m.published), [false, false, false, true])
   } finally {
@@ -303,10 +308,11 @@ test('étape 520 : une réponse coupée (Ollama arrêté en route) le dit — pa
   }
 })
 
-// Étape 599 (Léo : « je vais devoir mesurer la vitesse de glimmer comme tous les modèles, mais tu peux en même temps
-// mesurer le poids ? ») puis 600 (son fichier du 20/12 : 2,6 Go relevés pour un modèle de 19 Go — le chiffre d'Ollama
-// était faux) : la mémoire est MESURÉE, par ce qui disparaît de la mémoire libre du PC et de la carte au chargement.
-test('étape 600 : la mémoire d’un modèle = mémoire libre du PC et de la carte avant son chargement, moins juste après', async () => {
+// Étapes 599 à 601 (Léo : « tu peux en même temps mesurer le poids ? » ; son fichier du 20/12 : 2,6 Go relevés pour un
+// modèle de 19 Go — le chiffre d'Ollama était faux ; puis « fais-moi un bouton pour tout retester les poids », « poids il
+// fait poids et vitesse fait vitesse ») : le poids est MESURÉ (mémoire libre du PC et de la carte avant et après le
+// chargement), par un passage à part qui ne pose aucune question.
+test('étape 601 : « Mesurer le poids » — chargé, pesé, déchargé ; aucune question posée, aucune vitesse touchée', async () => {
   // Carte de 8 Go : 7,5 Go libres, 6,1 Go pris au chargement ; 12,9 Go de RAM pris en plus (le modèle déborde).
   const free = (seen) => (seen.preloaded.length > seen.unloaded.length ? { ramGb: 37.1, vramGb: 1.4 } : { ramGb: 50, vramGb: 7.5 })
   const { runner, calls, restore } = setup({
@@ -316,41 +322,90 @@ test('étape 600 : la mémoire d’un modèle = mémoire libre du PC et de la ca
     loaded: [{ model: 'petit:1b', vramGb: 2.6, sizeGb: 2.6 }, { model: 'autre:2b', vramGb: 9, sizeGb: 9 }]
   })
   try {
-    await runner.runSpeedTest(['petit:1b'], () => {})
+    const events = []
+    assert.deepEqual(await runner.runSpeedTest(['petit:1b', 'inconnu:9b'], (e) => events.push(e), 'weigh'), { tested: 1 })
     assert.deepEqual(calls.memory, [['petit:1b', { memoryGb: 19, vramGb: 6.1, numCtx: localSpeed.SPEED_TEST_OPTIONS.num_ctx, reportedGb: 2.6 }]])
+    assert.deepEqual(calls.questions, [], 'aucune question du test de vitesse')
+    assert.deepEqual(calls.saved, [], 'aucune vitesse enregistrée')
+    assert.deepEqual(calls.unloaded, ['petit:1b'], 'le modèle est déchargé : le suivant a toute la mémoire')
+    assert.deepEqual(events.filter((e) => e.type === 'weighing' || e.type === 'weighed'), [{ type: 'weighing', model: 'petit:1b' }, { type: 'weighed', model: 'petit:1b', memoryGb: 19, vramGb: 6.1 }])
   } finally {
     restore()
   }
   // Sans carte NVIDIA : tout est en RAM, 0 Go sur la carte ; Ollama muet : la mesure reste, sans chiffre annoncé.
   const cpu = setup({ installed: ['petit:1b'], free: (seen) => ({ ramGb: seen.preloaded.length > seen.unloaded.length ? 16.75 : 20, vramGb: null }), loaded: null })
   try {
-    await cpu.runner.runSpeedTest(['petit:1b'], () => {})
+    await cpu.runner.runSpeedTest(['petit:1b'], () => {}, 'weigh')
     assert.deepEqual(cpu.calls.memory, [['petit:1b', { memoryGb: 3.3, vramGb: 0, numCtx: localSpeed.SPEED_TEST_OPTIONS.num_ctx }]])
   } finally {
     cpu.restore()
   }
-  // Rien n'a bougé (lecture impossible) : la vitesse est gardée, aucune mémoire inventée — même si Ollama annonce un chiffre.
+  // Rien n'a bougé (lecture impossible) : aucun poids inventé — sauté, avec la raison, même si Ollama annonce un chiffre.
   const flat = setup({ installed: ['petit:1b'], loaded: [{ model: 'petit:1b', vramGb: 2.6, sizeGb: 2.6 }] })
   try {
-    assert.deepEqual(await flat.runner.runSpeedTest(['petit:1b'], () => {}), { tested: 1 })
-    assert.deepEqual(flat.calls.memory, [['petit:1b', null]])
+    const events = []
+    assert.deepEqual(await flat.runner.runSpeedTest(['petit:1b'], (e) => events.push(e), 'weigh'), { tested: 0 })
+    assert.deepEqual(flat.calls.memory, [])
+    assert.match(events.find((e) => e.type === 'skipped').reason, /Poids impossible à mesurer/)
   } finally {
     flat.restore()
   }
 })
 
-test('étape 599 : la mémoire relevée est gardée dans le fichier des vitesses, un ancien fichier reste lisible', () => {
-  const read = localSpeed.parseSpeedTestFile({
+test('étape 601 : le test de vitesse ne mesure plus le poids ; un modèle absent pesé est téléchargé puis supprimé', async () => {
+  const speed = setup({ installed: ['petit:1b'], free: (seen) => (seen.preloaded.length > seen.unloaded.length ? { ramGb: 10, vramGb: 1 } : { ramGb: 20, vramGb: 7 }) })
+  try {
+    await speed.runner.runSpeedTest(['petit:1b'], () => {})
+    assert.equal(speed.calls.saved.length, 1)
+    assert.deepEqual(speed.calls.memory, [], 'vitesse fait vitesse')
+  } finally {
+    speed.restore()
+  }
+  const absent = setup({ installed: [], free: (seen) => (seen.preloaded.length > seen.unloaded.length ? { ramGb: 15, vramGb: 3 } : { ramGb: 18, vramGb: 7 }) })
+  try {
+    await absent.runner.runSpeedTest(['moyen:4b'], () => {}, 'weigh')
+    assert.deepEqual(absent.calls.pulled, ['moyen:4b'])
+    assert.deepEqual(absent.calls.deleted, ['moyen:4b'], 'téléchargé pour la mesure, il ne sert à aucun rôle : supprimé')
+    assert.deepEqual(absent.calls.memory.map(([model, memory]) => [model, memory.memoryGb, memory.vramGb]), [['moyen:4b', 7, 4]])
+  } finally {
+    absent.restore()
+  }
+})
+
+test('étape 601 : la liste de l’écran dit le poids mesuré ici et s’il est déjà publié ; le fichier à envoyer porte les poids', async () => {
+  const measured = { 'petit:1b': { memoryGb: 2.1, vramGb: 2.1, numCtx: 16384, measuredAt: '2026-12-20T10:00:00.000Z' } }
+  const { runner, restore } = setup({ installed: ['petit:1b'], memories: measured, publishedMemory: { 'moyen:4b': 5.4 } })
+  try {
+    const list = await runner.getSpeedTestModels()
+    const of = (model) => list.find((m) => m.model === model)
+    assert.deepEqual([of('petit:1b').memoryGb, of('petit:1b').memoryPublished], [2.1, false])
+    assert.deepEqual([of('moyen:4b').memoryGb, of('moyen:4b').memoryPublished], [null, true])
+    // Aucune vitesse mesurée ici, mais un poids : le fichier existe quand même, avec sa partie « memory ».
+    const built = await runner.buildSpeedExport('0.108.0')
+    assert.equal(built.models, 1)
+    assert.deepEqual(JSON.parse(built.json).memory, measured)
+  } finally {
+    restore()
+  }
+})
+
+test('étape 601 : les poids sont rangés à part dans le fichier ; ceux notés dans les vitesses par la 0.107.1 (faux) ne sont plus relus', () => {
+  const file = {
     version: localSpeed.SPEED_TEST_VERSION,
     results: {
-      'avec:1b': { speed: 50, testedAt: '2026-12-20T10:00:00.000Z', memoryGb: 19.4, vramGb: 7.1, numCtx: 8192, reportedGb: 2.6 },
-      'sans-carte:1b': { speed: 5, testedAt: '2026-12-20T10:00:00.000Z', memoryGb: 3.2, vramGb: 0, numCtx: 8192 },
-      'ancien:1b': { speed: 40, testedAt: '2026-11-23T10:00:00.000Z' },
-      'faux:1b': { speed: 40, testedAt: '2026-12-20T10:00:00.000Z', memoryGb: 'beaucoup', vramGb: -3, numCtx: 0 }
+      'vieux:1b': { speed: 40, testedAt: '2026-12-20T10:00:00.000Z', memoryGb: 2.6, vramGb: 2.6, numCtx: 16384 }
+    },
+    memory: {
+      'avec:1b': { memoryGb: 19.4, vramGb: 7.1, numCtx: 16384, measuredAt: '2026-12-20T10:00:00.000Z', reportedGb: 2.6 },
+      'sans-carte:1b': { memoryGb: 3.2, vramGb: 0, numCtx: 16384, measuredAt: '2026-12-20T10:00:00.000Z' },
+      'faux:1b': { memoryGb: 'beaucoup', vramGb: -3, numCtx: 0, measuredAt: 5 }
     }
-  })
-  assert.equal(JSON.stringify(read['avec:1b']), JSON.stringify({ speed: 50, testedAt: '2026-12-20T10:00:00.000Z', memoryGb: 19.4, vramGb: 7.1, numCtx: 8192, reportedGb: 2.6 }))
-  assert.equal(read['sans-carte:1b'].vramGb, 0, 'sans carte graphique, 0 Go sur la carte est une vraie mesure')
-  assert.equal(JSON.stringify(read['ancien:1b']), JSON.stringify({ speed: 40, testedAt: '2026-11-23T10:00:00.000Z' }))
-  assert.equal(JSON.stringify(read['faux:1b']), JSON.stringify({ speed: 40, testedAt: '2026-12-20T10:00:00.000Z' }), 'une valeur invalide n’est jamais gardée')
+  }
+  assert.equal(JSON.stringify(localSpeed.parseSpeedTestFile(file)), JSON.stringify({ 'vieux:1b': { speed: 40, testedAt: '2026-12-20T10:00:00.000Z' } }))
+  const memory = localSpeed.parseMemoryFile(file)
+  assert.equal(JSON.stringify(memory['avec:1b']), JSON.stringify({ memoryGb: 19.4, vramGb: 7.1, numCtx: 16384, measuredAt: '2026-12-20T10:00:00.000Z', reportedGb: 2.6 }))
+  assert.equal(memory['sans-carte:1b'].vramGb, 0, 'sans carte graphique, 0 Go sur la carte est une vraie mesure')
+  assert.equal(memory['faux:1b'], undefined, 'une valeur invalide n’est jamais gardée')
+  assert.equal(JSON.stringify(localSpeed.parseMemoryFile({ version: localSpeed.SPEED_TEST_VERSION, results: {} })), '{}', 'un fichier d’avant l’étape 601 reste lisible')
+  assert.equal(JSON.stringify(localSpeed.parseMemoryFile(null)), '{}')
 })

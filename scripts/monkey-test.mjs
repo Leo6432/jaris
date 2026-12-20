@@ -158,7 +158,7 @@ export const FAKES: Fakes = {
     return { gpuName: 'NVIDIA GeForce RTX 3070', vramGb: 8, ramGb: 32, flash: entry('lfm3:1.7b', 1.7, 6, 150), medium: k2, large: k2, vision: entry('gemma4:26b', 19.9, 4, 37.1, true), code: k2, upgrades: {}, installCheck: { notInstalled: [], otherInstalled: ['qwen3.5:9b'] } }
   } },
   checkForUpdate: { value: () => ({ status: null, error: null }) },
-  getSpeedTestModels: { startup: true, value: () => [{ model: 'lfm3:1.7b', sizeGb: 1.1, installed: true, speed: 150, testedAt: null, published: true }] }
+  getSpeedTestModels: { startup: true, value: () => [{ model: 'lfm3:1.7b', sizeGb: 1.1, installed: true, speed: 150, testedAt: null, published: true, memoryGb: null, memoryPublished: false }] }
 }
 `
 

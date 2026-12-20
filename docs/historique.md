@@ -15192,3 +15192,41 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
   - Tests : test-speed-test.mjs (mémoire = avant − après, avec et sans carte, chiffre d'Ollama gardé à part, rien
     n'a bougé = rien), test-local-speed.mjs (vitesse publiée). Demandes de Léo notées pour la suite : retirer la
     qualité (q4…) des noms du Classement, et refaire le Classement avec un graphique façon Artificial Analysis.
+
+- **Étape 601 (v0.108.0), nouveau Classement avec un graphique, noms sans la qualité, bouton « Mesurer le poids »
+  (Léo, 20/12 : « enlève sur le nom leur qualité q4 etc. parce qu'il y a écrit en dessous », « on va changer la fenêtre
+  classement, avec un graphique un peu comme Artificial Analysis, et en dessous image, vitesse etc. », « montre le
+  nouveau classement avant », « fais-moi un bouton pour tout retester les poids, pour être sûr pour tous les modèles » ;
+  sur la maquette : « c'est parfait, il doit rester comme ça » ; puis « poids il fait poids et vitesse fait vitesse,
+  quand il y a un nouveau modèle je vais juste te demander d'ajouter le bouton vitesse, et pareil pour le poids »)**.
+  Maquette HTML montrée AVANT tout code (deux largeurs), puis captures du vrai composant.
+  - **Graphique** (`ModelsChart`, AllModelsOverview.tsx) : une barre par modèle, du plus grand au plus petit, valeur
+    au-dessus, nom en biais dessous ; trois onglets (Intelligence par défaut, Vitesse, Mémoire) ; un modèle sans valeur
+    n'a pas de barre. Couleur = ce que le modèle donne sur CE PC : turquoise de l'orbe (#33e6c8, #0b8a78 en thème
+    clair) s'il est utilisé par Jaris, gris s'il tourne, gris sombre s'il est trop gros (`ModelOverviewEntry.fit`, même
+    calcul que getModelCatalog). La source des notes est dans la carte du graphique. Étroit : le graphique défile de
+    côté. Les noms en biais débordent vers la droite et le bas : place réservée (vu sur la première capture : coupés).
+  - **Tableau** : Modèle, Intelligence (petite barre à l'échelle + chiffre), Mémoire (l'ancienne « VRAM nécessaire »),
+    Images, Vitesse. Plus de barre « Trier par » : tri sur les titres de colonnes (1er clic sens utile, 2e inverse, 3e
+    retour à l'ordre d'origine). La recherche ne filtre que le tableau.
+  - **Noms sans la qualité** (`formatModelName(…, { quant: false })`) : un tag d'Ollama qui finit par une qualité
+    (« :30b-q4_K », « :26b-a5b-iq4_NL », « :q4_K_M », nvfp4, bf16) la perd à l'affichage ; « :35b-a3b » ne bouge pas.
+    L'étiquette de qualité et l'infobulle (nom complet) restent.
+  - **Poids** : séparé de la vitesse (la 0.107.2 pesait pendant le test de vitesse — retiré). `runSpeedTest(…, 'weigh')` :
+    chaque modèle est téléchargé s'il manque, chargé, pesé (mémoire libre du PC et de la carte avant/après), déchargé,
+    supprimé s'il ne sert à aucun rôle — aucune question posée. Poids rangés à part dans model-speeds.json et dans le
+    fichier à envoyer (`memory` ; `parseMemoryFile`) ; ceux écrits DANS les vitesses par la 0.107.1 (faux) et la 0.107.2
+    ne sont plus relus. `shared/publishedMemory.ts` (`PUBLISHED_MEMORY`, vide) : à remplir avec le fichier de Léo.
+    Bouton « Mesurer le poids de tous les modèles » (`WeighTest.tsx`), à droite de la recherche : présent tant qu'un
+    modèle n'a pas son poids publié, il mesure ceux qui ne l'ont pas encore été ici (tous, si tous l'ont été) ; poids
+    mesurés ici mais pas publiés → « Préparer le fichier à m'envoyer ». Tous publiés : il disparaît ; un nouveau modèle
+    le fait revenir pour lui seul. Même règle que le bloc « Tester la vitesse » (étape 542), qui n'apparaît plus tant
+    que toutes les vitesses sont publiées — Léo n'a donc pas à demander le bouton.
+  - 14 textes (poids, graphique) + 3 de nouveautés en 24 langues.
+  - Tests : test-options-reorganization-ui.mjs (graphique à 1200 et 760 px : ordre, couleurs dans les deux thèmes,
+    onglets, noms dans la carte, pas de défilement de page ; poids : confirmation, suivi, fichier, disparition ; titres
+    triables ; indices de colonnes), test-speed-test.mjs (poids sans question ni vitesse, vitesse sans poids, modèle
+    absent, liste, fichier), test-local-speed.mjs. Faux pont : `onSpeedTestEvent` a deux abonnés (le dernier écrasait
+    l'autre : le test de vitesse ne recevait plus rien). **Pas vérifié sur un vrai Windows.**
+  - À faire au retour du fichier de Léo : remplir `PUBLISHED_MEMORY`, comparer aux estimations de
+    `MODEL_MEMORY_16K_GB` (à contexte égal : le test pèse à `SPEED_TEST_OPTIONS.num_ctx`), corriger celles qui s'écartent.
