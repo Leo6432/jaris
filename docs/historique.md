@@ -15230,3 +15230,23 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
     l'autre : le test de vitesse ne recevait plus rien). **Pas vérifié sur un vrai Windows.**
   - À faire au retour du fichier de Léo : remplir `PUBLISHED_MEMORY`, comparer aux estimations de
     `MODEL_MEMORY_16K_GB` (à contexte égal : le test pèse à `SPEED_TEST_OPTIONS.num_ctx`), corriger celles qui s'écartent.
+
+- **Étape 602 (0.108.1) — les poids mesurés par Léo remplacent mes estimations, le bouton « Mesurer le poids » s'en va.**
+  Léo a envoyé `jaris-vitesses-2026-12-20.json` (Jaris 0.108.0, Ollama 0.40.25, RTX 3070 8 Go, 63 Go de RAM) : 21
+  modèles pesés (mémoire libre carte + PC, avant/après chargement, contexte 16 384). Tableau avant/après montré à Léo
+  AVANT de publier (« avant de publier, fais tableau avant après » → « oui »).
+  - 20 modèles : la mesure remplace l'estimation dans `MODEL_MEMORY_16K_GB` (écarts de −1,7 à +1,0 Go ; Muse Glimmer
+    1.5 : 19,2 estimés → 20,0 mesurés). Les petits modèles pèsent 0,2 à 0,5 Go de plus que mes mesures sur processeur.
+  - **`qwen4:35b-a3b` gardé à 37,5 (mesure : 23,3, refusée).** Ce modèle ne lit qu'une partie de ses poids par
+    réponse ; Windows ne charge le reste qu'à l'usage, donc « juste après le chargement » sous-estime (Ollama annonce
+    34,3). À 23,3 Go il serait proposé à des PC de 32 Go. Piège de la méthode « mémoire libre avant/après » : elle
+    peut SOUS-estimer un modèle dont tout n'est pas lu au chargement — les gros modèles denses mesurés plus bas que
+    l'estimation (jusqu'à −1,7 Go) peuvent en souffrir un peu aussi.
+  - `PUBLISHED_MEMORY` rempli avec les mêmes 21 chiffres : le bouton disparaît tout seul (Léo : « enlève le bouton
+    poids vu qu'on a mesuré ») ; un nouveau modèle sans poids le fera revenir pour lui seul. Les deux tables sont
+    tenues identiques par un test (`test-hardwarescan-memory.mjs`, qui mord : une valeur changée le fait échouer).
+  - Effet sur les choix (grille de 22 PC, avant/après) : un seul changement — carte de 9 ou 10 Go + 32 Go de RAM,
+    Élevé et Code passent d'Inkling 2 Mini (20, 9,6 tok/s) à Nanbeige 4.3 33B (20, 3,3 tok/s), qui tient désormais
+    (23,6 Go pour 25 disponibles) et gagne à note égale parce que plus gros (règle de l'étape 499). Un modèle déjà en
+    service reste (étape 360). Seuil mécanique : gemma4:e4b (8,2 Go) demande une carte de 10 Go pour Moyen, plus 9.
+  - Tests adaptés aux nouveaux chiffres (4 fichiers). `npm test` : voir le commit. **Pas vérifié sur un vrai Windows.**

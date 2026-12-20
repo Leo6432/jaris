@@ -103,9 +103,10 @@ test('deux VRAM TOTALES dans le même intervalle obtiennent garanti le même mod
   assert.equal(result8.models.medium, K2_SMALL)
 })
 
-test('une VRAM au-delà du seuil suivant obtient le modèle Médium suivant (gemma4:e4b), dès 9 Go', async () => {
-  // Étape 471 : gemma4:e4b prend 7,4 Go chargé (contexte 16 384) : il faut 9 Go de carte (1 Go réservé), plus 8.
-  const { pickBestModelsFromBenchmark } = setup({ verifiedToolScoresMd: VERIFIED_MD, vramMib: 9 * 1024 })
+test('une VRAM au-delà du seuil suivant obtient le modèle Médium suivant (gemma4:e4b), dès 10 Go', async () => {
+  // Étape 602 : gemma4:e4b prend 8,2 Go chargé (mesuré par Léo, contexte 16 384 ; 7,8 estimés avant) : il faut 10 Go de
+  // carte (1 Go réservé), plus 9.
+  const { pickBestModelsFromBenchmark } = setup({ verifiedToolScoresMd: VERIFIED_MD, vramMib: 10 * 1024 })
   const result = await pickBestModelsFromBenchmark()
   assert.equal(result.models.medium, E4B)
 })

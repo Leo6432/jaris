@@ -919,37 +919,34 @@ export const MODEL_QUANTIZATION: Record<string, string> = {
  * Tout nouveau modèle doit y être mesuré (vérifié par test).
  */
 export const MODEL_MEMORY_16K_GB: Record<string, number> = {
-  // Étape 556 (Léo : « remesure tous les modèles, je veux que tout soit exact ») : les 19 modèles remesurés le 04/12 avec
-  // measure-model-memory.py et le llama.cpp d'Ollama 0.40.21 (celui que Jaris installe), au centième près entre
-  // parenthèses. Huit chiffres avaient vieilli avec Ollama, dont Inkling 2 Mini (23,1 → 19,8 Go, mesuré en 0.40.18).
-  'hf.co/IFM/K2-Horizon-0.9B-GGUF:Q4_K_M': 1.7, // 1,74
-  'lfm3:1.7b': 1.7, // 1,71
-  'lfm3-vl:2b': 2.5, // 2,48
-  'nemotron-3-nano:4b': 3.5, // 3,53
-  'hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M': 5.8, // 5,82
-  // Étape 573 : mesuré le 09/12 avec le llama.cpp d'Ollama 0.40.21 (nemotron-3-nano:4b remesuré à côté : 3,53, inchangé).
-  'hf.co/Nanbeige/Nanbeige4.3-3B-GGUF:Q4_K_M': 6.0, // 6,02
-  'gemma4:e4b': 7.8, // 7,81
-  'hf.co/IFM/K2-Horizon-7B-GGUF:Q4_K_M': 8.4, // 8,36
-  'hf.co/openbmb/MiniCPM5-15B-A2.5B-GGUF:Q4_K_M': 9.9, // 9,91
-  // Étape 590 : 16,85 mesuré le 19/12 avec le llama.cpp d'Ollama 0.40.21 pour le modèle et son lecteur d'images
-  // (muse-glimmer:30b remesuré à côté : 19,50, inchangé). Étape 598 : le tag de la bibliothèque ajoute un modèle
-  // brouillon de 1,88 Go, que la machine de mesure n'a pas pu charger (pas assez de RAM). Étape 599 : la somme des
-  // fichiers du registre (19,2 Go), plus prudente que 16,85 + 1,88 = 18,7 — des guides publiés donnent le même ordre
-  // (« 17,4 Go + 1,9 Go » pour le Q4_K et son brouillon ; 21,9 à 23 Go avec un contexte de 128K à 262K, bien au-delà
-  // des 16K de Jaris). Estimation, PAS une mesure : à remplacer par la mesure de `/api/ps` chez Léo.
-  'muse-glimmer-1.5:30b-q4_K': 19.2,
-  'muse-glimmer:30b': 19.5, // 19,50
-  'qwen3.8:27b': 19.6, // 19,62
-  'inkling-2-mini:26b-a5b-iq4_NL': 19.8, // 19,82
-  'north-mini-code-1.0': 20.1, // 20,11
-  'gemma4:26b': 20.5, // 20,50
-  'nemotron-3.5-lightning:30b': 24.7, // 24,68
-  'gemma4:31b': 25.0, // 25,00
-  'hf.co/bartowski/Nanbeige_Nanbeige4.3-33B-GGUF:Q4_K_M': 25.3, // 25,29
-  'hf.co/IFM/K2-Horizon-MoVA-36B-A4B-GGUF:Q4_K_M': 25.9, // 25,85
-  'hf.co/IFM/K2-Horizon-32B-GGUF:Q4_K_M': 26.3, // 26,26
-  'qwen4:35b-a3b': 37.5 // 37,52
+  // Étape 602 : les poids MESURÉS par Léo le 20/12 avec le bouton « Mesurer le poids » (Jaris 0.108.0, Ollama 0.40.25,
+  // GeForce RTX 3070, 63 Go de RAM) : mémoire libre (carte + PC) avant et après le chargement, contexte 16 384. Entre
+  // parenthèses, l'ancienne estimation (measure-model-memory.py, étapes 556 à 599). Mêmes chiffres dans
+  // shared/publishedMemory.ts (imposé par test-hardwarescan-memory.mjs).
+  'hf.co/IFM/K2-Horizon-0.9B-GGUF:Q4_K_M': 2.2, // (1,7)
+  'lfm3:1.7b': 2.2, // (1,7)
+  'lfm3-vl:2b': 2.9, // (2,5)
+  'nemotron-3-nano:4b': 3.9, // (3,5)
+  'hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M': 6.0, // (5,8)
+  'hf.co/Nanbeige/Nanbeige4.3-3B-GGUF:Q4_K_M': 6.2, // (6,0)
+  'gemma4:e4b': 8.2, // (7,8)
+  'hf.co/IFM/K2-Horizon-7B-GGUF:Q4_K_M': 8.3, // (8,4)
+  'hf.co/openbmb/MiniCPM5-15B-A2.5B-GGUF:Q4_K_M': 9.9, // (9,9)
+  'muse-glimmer:30b': 18.5, // (19,5)
+  'qwen3.8:27b': 18.8, // (19,6)
+  'north-mini-code-1.0': 19.5, // (20,1)
+  'muse-glimmer-1.5:30b-q4_K': 20.0, // (19,2)
+  'inkling-2-mini:26b-a5b-iq4_NL': 20.4, // (19,8)
+  'gemma4:26b': 20.7, // (20,5)
+  'hf.co/bartowski/Nanbeige_Nanbeige4.3-33B-GGUF:Q4_K_M': 23.6, // (25,3)
+  'gemma4:31b': 24.0, // (25,0)
+  'hf.co/IFM/K2-Horizon-32B-GGUF:Q4_K_M': 24.8, // (26,3)
+  'hf.co/IFM/K2-Horizon-MoVA-36B-A4B-GGUF:Q4_K_M': 25.0, // (25,9)
+  'nemotron-3.5-lightning:30b': 25.7, // (24,7)
+  // Gardé à l'estimation, PAS à la mesure (23,3) : ce modèle ne lit qu'une partie de ses poids à chaque réponse, Windows
+  // ne charge donc le reste qu'au fil de l'usage ; juste après le chargement il n'a pas tout pris (Ollama annonce 34,3).
+  // À 23,3 Go, Jaris le proposerait à des PC de 32 Go où il ramerait.
+  'qwen4:35b-a3b': 37.5
 }
 
 

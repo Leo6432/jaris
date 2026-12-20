@@ -163,12 +163,12 @@ test('étape 599 : Muse Glimmer 1.5 — choisi tout seul dès Ollama 0.40.25 là
     const r = await hs.pickBestModelsFromBenchmark(new Set(), null)
     return { hs, large: r.models.large, vision: r.visionModel, code: r.codeModel, medium: r.models.medium }
   }
-  // PC de Léo (8 Go de carte, 32 Go de RAM : 7 + 16 = 23 Go pour un modèle fait pour déborder) : 19,2 Go tiennent.
+  // PC de Léo (8 Go de carte, 32 Go de RAM : 7 + 16 = 23 Go pour un modèle fait pour déborder) : 20 Go (mesurés par Léo, étape 602) tiennent.
   const leo = await picksOn({ vramMib: 8 * 1024, ramGb: 32 }, '0.40.25')
   assert.deepEqual([leo.large, leo.vision, leo.code], [MUSE_15, MUSE_15, MUSE_15])
   assert.notEqual(leo.medium, MUSE_15, 'Moyen reste sur la carte : pas un modèle de 19 Go')
   const catalog = await leo.hs.getModelCatalog(null)
-  assert.equal(catalog.models.find((m) => m.model === MUSE_15).needGb, 19.2)
+  assert.equal(catalog.models.find((m) => m.model === MUSE_15).needGb, 20)
   assert.equal(catalog.recommended.large, MUSE_15)
   // Ollama 0.40.24 refuse son lecteur d'images (étape 590) : jamais proposé avant 0.40.25.
   const old = await picksOn({ vramMib: 8 * 1024, ramGb: 32 }, '0.40.24')
@@ -176,4 +176,22 @@ test('étape 599 : Muse Glimmer 1.5 — choisi tout seul dès Ollama 0.40.25 là
   // Petit PC (8 Go de carte, 16 Go de RAM) : il ne tient pas, jamais choisi.
   const small = await picksOn({ vramMib: 8 * 1024, ramGb: 16 }, '0.40.25')
   assert.equal([small.large, small.vision, small.code, small.medium].includes(MUSE_15), false)
+})
+
+// Étape 602 : le poids affiché et choisi (MODEL_MEMORY_16K_GB) et le poids publié (shared/publishedMemory.ts, qui fait
+// disparaître le bouton « Mesurer le poids ») sont les mêmes chiffres — recopiés à deux endroits, donc vérifiés.
+test('étape 602 : les poids publiés sont ceux du catalogue, pour chaque modèle (plus de bouton « Mesurer le poids »)', async () => {
+  const { readFileSync } = await import('node:fs')
+  const { fileURLToPath } = await import('node:url')
+  const read = (rel) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8')
+  const table = (text, name) => {
+    const body = text.slice(text.indexOf(`export const ${name}`)).split(/\r?\n\}/)[0]
+    return Object.fromEntries([...body.matchAll(/^\s*'([^']+)': ([\d.]+)/gm)].map((m) => [m[1], Number(m[2])]))
+  }
+  const catalog = table(read('../electron/services/hardwareScan.ts'), 'MODEL_MEMORY_16K_GB')
+  const published = table(read('../shared/publishedMemory.ts'), 'PUBLISHED_MEMORY')
+  assert.ok(Object.keys(catalog).length >= 21)
+  assert.equal(JSON.stringify(Object.entries(published).sort()), JSON.stringify(Object.entries(catalog).sort()))
+  // Gardé à l'estimation : sa mesure juste après le chargement (23,3) le ferait proposer à des PC de 32 Go.
+  assert.equal(catalog['qwen4:35b-a3b'], 37.5)
 })
