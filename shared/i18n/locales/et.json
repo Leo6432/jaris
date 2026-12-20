@@ -205,6 +205,8 @@
   "changelog.version": "Versioon {version}",
   "changelog.latest": "Uus",
   "changelog.v01051.mistral": "Mistral 5 Nano (Preview) on edetabeli lõpus tulevase mudelina. Jaris pakub seda kohe, kui Ollama suudab seda Windowsis käivitada.",
+  "changelog.v01070.title": "Muse Glimmer 1.5 proovimisel",
+  "changelog.v01070.muse": "Muse Glimmer 1.5 (hinne 31, loeb pilte, 19 GB) jõuab kataloogi. See on veel proovimisel: Jaris ei vali seda ise, valid selle ise jaotises Valikud → Mudelid → Kohandatud. See vajab Ollamat 0.40.25, mille Jaris ise paigaldab.",
   "changelog.v01060.title": "Ainult üks uuendus: Ollama uueneb ise",
   "changelog.v01060.ollama": "Jaris uuendab nüüd oma Ollamat ise: uus versioon laaditakse taustal alla ja võetakse kasutusele järgmisel käivitamisel. Kui see ei käivitu, naaseb Jaris eelmise juurde.",
   "changelog.v01060.notify": "Windowsi teavitus annab teada, kui Jarisest on uus versioon, ka siis, kui Jaris on minimeeritud. Kontrolli korratakse iga 4 tunni järel.",

@@ -205,6 +205,8 @@
   "changelog.version": "{version}. verzió",
   "changelog.latest": "Új",
   "changelog.v01051.mistral": "A Mistral 5 Nano (Preview) a rangsor alján jelenik meg jövőbeli modellként. Jaris felajánlja, amint az Ollama futtatni tudja Windowson.",
+  "changelog.v01070.title": "Muse Glimmer 1.5 kipróbálásra",
+  "changelog.v01070.muse": "A Muse Glimmer 1.5 (pontszám: 31, képeket olvas, 19 GB) bekerül a katalógusba. Még próbaidőn van: Jaris nem választja ki magától, te választod ki a Beállítások → Modellek → Egyéni menüben. Az Ollama 0.40.25 kell hozzá, amelyet Jaris magától telepít.",
   "changelog.v01060.title": "Csak egy frissítés: az Ollama magától frissül",
   "changelog.v01060.ollama": "Jaris mostantól maga frissíti az Ollamáját: az új verziót a háttérben tölti le, és a következő indításkor használja. Ha nem indul el, Jaris visszatér az előzőhöz.",
   "changelog.v01060.notify": "Windows-értesítés jelzi, ha elérhető a Jaris új verziója, akkor is, ha Jaris kis méretre van téve. Az ellenőrzés 4 óránként megismétlődik.",

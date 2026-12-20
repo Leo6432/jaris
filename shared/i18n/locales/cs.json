@@ -206,6 +206,8 @@
   "changelog.version": "Verze {version}",
   "changelog.latest": "Nové",
   "changelog.v01051.mistral": "Mistral 5 Nano (Preview) se objevuje dole v žebříčku jako budoucí model. Jaris ho nabídne, jakmile ho Ollama dokáže spustit ve Windows.",
+  "changelog.v01070.title": "Muse Glimmer 1.5 na zkoušku",
+  "changelog.v01070.muse": "Muse Glimmer 1.5 (hodnocení 31, čte obrázky, 19 GB) přichází do katalogu. Je zatím na zkoušku: Jaris ho nevybírá sám, vyberete ho v Možnosti → Modely → Vlastní. Potřebuje Ollamu 0.40.25, kterou Jaris nainstaluje sám.",
   "changelog.v01060.title": "Jen jedna aktualizace: Ollama se aktualizuje sama",
   "changelog.v01060.ollama": "Jaris si nyní aktualizuje svou Ollamu sám: novou verzi stáhne na pozadí a použije ji při příštím spuštění. Pokud se nespustí, Jaris se vrátí k předchozí.",
   "changelog.v01060.notify": "Oznámení Windows upozorní na novou verzi Jaris, i když je Jaris minimalizovaný. Kontrola se opakuje každé 4 hodiny.",

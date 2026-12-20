@@ -215,6 +215,8 @@ export const fr = {
   "changelog.version": "Version {version}",
   "changelog.latest": "Nouveau",
   "changelog.v01051.mistral": "Mistral 5 Nano (Preview) apparaît en bas du Classement comme futur modèle. Jaris le proposera dès qu'Ollama saura le faire tourner sur Windows.",
+  "changelog.v01070.title": "Muse Glimmer 1.5 à l'essai",
+  "changelog.v01070.muse": "Muse Glimmer 1.5 (note 31, lit les images, 19 Go) arrive dans le catalogue. Il est encore à l'essai : Jaris ne le choisit pas tout seul, tu le prends dans Options → Modèles → Personnalisé. Il demande Ollama 0.40.25, que Jaris installe tout seul.",
   "changelog.v01060.title": "Une seule mise à jour : Ollama suit tout seul",
   "changelog.v01060.ollama": "Jaris met son Ollama à jour tout seul : il télécharge la nouvelle version en arrière-plan et l'utilise à son prochain lancement. S'il ne démarre pas, Jaris revient à l'ancien.",
   "changelog.v01060.notify": "Une notification Windows prévient quand une nouvelle version de Jaris est disponible, même quand Jaris est replié. La vérification est refaite toutes les 4 heures.",

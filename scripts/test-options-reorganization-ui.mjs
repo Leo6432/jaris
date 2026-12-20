@@ -622,7 +622,7 @@ test('étape 331 : la version compressée s’affiche en entier sous chaque nom,
     assert.ok(rows.length > 20, `toutes les lignes attendues : ${rows.length}`)
     for (const row of rows) {
       // Étape 495 : un futur modèle pas encore sur Ollama n'a pas de version compressée (rien à afficher).
-      if (row.title === 'exemple-sans-taille' || row.title === 'Mistral 5 Nano (Preview)') {
+      if (row.title === 'exemple-sans-taille') {
         assert.equal(row.badge, undefined)
         continue
       }
@@ -799,7 +799,7 @@ test('étape 533 : plus de « Modèles à tester » dans le Classement, le test 
     assert.equal(await page.locator('.options-page--models .ugi-source').count(), 0, 'plus de source UGI')
     const source = page.locator('.options-page--models .scores-source')
     assert.equal(await source.count(), 1)
-    assert.equal((await source.textContent()).replace(/[\u00a0\u202f]/g, ' '), 'Notes : Artificial Analysis Intelligence Index v5.0.2, relevées le 9 décembre 2026 — artificialanalysis.ai')
+    assert.equal((await source.textContent()).replace(/[\u00a0\u202f]/g, ' '), 'Notes : Artificial Analysis Intelligence Index v5.0.2, relevées le 19 décembre 2026 — artificialanalysis.ai')
     assert.equal(await source.locator('a').getAttribute('href'), 'https://artificialanalysis.ai')
     // Sous le tableau, pas au-dessus : on lit d'abord les notes, puis d'où elles viennent.
     const [tableBottom, sourceTop] = await page.evaluate(() => [
@@ -1130,7 +1130,7 @@ test('« Tous les modèles » : futur modèle sans taille inventée, aligné sur
       const tr = rows.find((r) => r.querySelector('.options-menu__model-name')?.title === 'exemple-sans-taille')
       return tr && {
         oldFuture: rows.some((r) => /inkling|nanbeige/i.test(r.querySelector('.options-menu__model-name')?.title ?? '')),
-        muse15: rows.some((r) => /Muse-Glimmer-1\.5/.test(r.querySelector('.options-menu__model-name')?.title ?? '')),
+        muse15: rows.some((r) => /muse-glimmer-1\.5/i.test(r.querySelector('.options-menu__model-name')?.title ?? '')),
         olala: rows.some((r) => /olala/i.test(r.textContent)),
         cells: tr.children.length,
         header: document.querySelectorAll('.options-page--models thead th').length,
@@ -1142,16 +1142,18 @@ test('« Tous les modèles » : futur modèle sans taille inventée, aligné sur
     assert.ok(row, 'futur modèle sans taille attendu')
     assert.equal(row.oldFuture, false, 'Inkling et Nanbeige ne sont plus des futurs modèles')
     assert.equal(row.olala, false, 'Olala mini retiré')
-    // Étape 590 : Muse Glimmer 1.5 ne se charge pas encore dans Ollama (0.40.24 essayé) : « futur », jamais candidat.
-    assert.equal(row.muse15, true, 'Muse Glimmer 1.5 attendu parmi les futurs modèles')
-    // Étape 591 : Mistral 5 Nano, pas encore sur Ollama — nom entier affiché, taille « — ».
+    // Étape 590 puis 598 : Muse Glimmer 1.5 a quitté les futurs modèles (bibliothèque d'Ollama 0.40.25 — vrai modèle du
+    // catalogue, en choix manuel seulement : test-hardwarescan-memory). Mistral 5 Nano y reste, avec ses vraies valeurs
+    // lues dans le registre (53 Go, Q4_K_M) : personne n'a pu le voir répondre.
+    assert.equal(row.muse15, false, 'Muse Glimmer 1.5 n’est plus un futur modèle')
+    assert.match(readFileSync(join(fileURLToPath(new URL('..', import.meta.url)), 'electron', 'services', 'hardwareScan.ts'), 'utf8'), /MANUAL_ONLY_MODELS: ReadonlySet<string> = new Set\(\['muse-glimmer-1\.5:30b-q4_K'\]\)/)
     const mistral = await page.$$eval('.options-page--models tbody tr.options-menu__model-row--future', (rows) => {
-      const tr = rows.find((r) => r.querySelector('.options-menu__model-name')?.title === 'Mistral 5 Nano (Preview)')
-      return tr && { shown: tr.querySelector('.options-menu__model-name').firstChild.textContent, size: tr.children[1].textContent.trim() }
+      const tr = rows.find((r) => r.querySelector('.options-menu__model-name')?.title === 'mistral-5-nano:95b-a7b-q4_K_M')
+      return tr && { size: tr.children[1].textContent.trim().replace(/[\u00a0\u202f]/g, ' '), quant: tr.querySelector('.options-menu__quant')?.textContent, badge: tr.querySelector('.options-menu__future-badge')?.textContent }
     })
-    assert.deepEqual(mistral, { shown: 'Mistral 5 Nano (Preview)', size: '—' })
+    assert.deepEqual(mistral, { size: '53 Go', quant: 'Q4_K_M', badge: 'Futur modèle' })
     for (const file of ['electron/services/hardwareScan.ts', 'shared/modelScores.ts', 'scripts/benchmark-models.mjs']) {
-      assert.doesNotMatch(readFileSync(join(fileURLToPath(new URL('..', import.meta.url)), ...file.split('/')), 'utf8'), /Muse-Glimmer-1\.5/, `${file} : pas candidat tant qu’Ollama ne le charge pas`)
+      assert.doesNotMatch(readFileSync(join(fileURLToPath(new URL('..', import.meta.url)), ...file.split('/')), 'utf8'), /mistral-5-nano/, `${file} : pas candidat tant que personne ne l’a vu répondre`)
     }
     assert.equal(row.cells, row.header, `${row.cells} cases pour ${row.header} colonnes`)
     assert.equal(row.size, '—')

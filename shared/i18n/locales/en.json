@@ -205,6 +205,8 @@
   "changelog.version": "Version {version}",
   "changelog.latest": "New",
   "changelog.v01051.mistral": "Mistral 5 Nano (Preview) appears at the bottom of the Ranking as a future model. Jaris will offer it as soon as Ollama can run it on Windows.",
+  "changelog.v01070.title": "Muse Glimmer 1.5 on trial",
+  "changelog.v01070.muse": "Muse Glimmer 1.5 (score 31, reads images, 19 GB) joins the catalogue. It is still on trial: Jaris does not pick it by itself, you choose it in Options → Models → Custom. It needs Ollama 0.40.25, which Jaris installs on its own.",
   "changelog.v01060.title": "One update only: Ollama follows on its own",
   "changelog.v01060.ollama": "Jaris now updates its Ollama by itself: it downloads the new version in the background and uses it the next time it starts. If it does not start, Jaris goes back to the previous one.",
   "changelog.v01060.notify": "A Windows notification tells you when a new version of Jaris is available, even when Jaris is minimized. The check runs again every 4 hours.",

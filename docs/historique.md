@@ -15108,3 +15108,33 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
     icônes visibles et cliquables à 760×600, vrai clic, avancement, échec, réussite, version Store, aucun bandeau).
     Captures validées par Léo.
     Pas vérifié sur un vrai Windows.
+
+- **Étape 598 (v0.107.0), Muse Glimmer 1.5 au catalogue en « choix manuel seulement », Mistral 5 Nano en futur avec
+  ses vraies valeurs (Léo, 20/12 : « la nouvelle mise à jour d'Ollama est sortie, normalement on peut lancer glimmer
+  1.5 et je sais pas mistral nano » ; puis, à ma question : « Je teste sur mon PC »)**.
+  - Vérifié sur les sources : Ollama 0.40.25 public (redirection de `releases/latest`) ; bibliothèque et registre
+    d'Ollama relus le 20/12. `muse-glimmer-1.5:30b-q4_K` (= `latest`, `30b`) : 19 234 564 456 octets = modèle 15,69 Go
+    (le même fichier que le GGUF de Meta de l'étape 590, sha256:ded20b3bb3e9) + lecteur d'images 1,66 Go + modèle
+    brouillon « draft » 1,88 Go ; Q4_K_S ; completion, vision, tools, thinking. `mistral-5-nano:95b-a7b-q4_K_M` :
+    53 016 193 764 octets, texte seul. Leurs tags `nvfp4`/`mlx-bf16` sont au format MLX (Mac).
+  - Essai réel avec Ollama 0.40.25 sur la machine de mesure (15 Go de RAM, pas de carte) : l'erreur « unknown projector
+    type » de l'étape 590 a disparu (le lecteur d'images est reconnu), mais llama-server est TUÉ faute de mémoire avant
+    la première réponse (« signal: killed », avec ou sans `use_mmap`). Piège : Ollama rend alors comme « erreur » la
+    dernière ligne de son journal, un simple avertissement (« dflash requires ctx_other to be set (this warning is
+    normal during memory fitting) ») — la vraie raison est « signal: killed » dans le journal du serveur.
+    Donc : JAMAIS VU RÉPONDRE. Mistral 5 Nano (53 Go) : impossible à charger ici comme chez Léo.
+  - Décision (question à choix, Léo : « Je teste sur mon PC ») : `MANUAL_ONLY_MODELS` (hardwareScan.ts) — le modèle est
+    au catalogue (Classement avec sa note 31 et le badge « Ollama », « Vitesse à mesurer », choix « Personnalisé »),
+    mais `computeModelPicks` l'écarte de TOUS les choix automatiques (ajouté à `exclude`, au seul endroit par où ils
+    passent). Personne ne le reçoit sans l'avoir demandé. Version minimale d'Ollama : 0.40.25. Mémoire : 18,8 Go
+    (16,85 mesurés à l'étape 590 pour modèle + lecteur d'images, + 1,88 du brouillon compté à sa taille de fichier, non
+    mesuré). `TABLE_UPDATED.on` = 20/12, `SCORES_SOURCE.readOn` = 19/12 (date de la capture de Léo).
+    Pourquoi pas une « version de test » : tout changement de version publie une Release que les versions installeur
+    reçoivent d'office ; sans changement de version, un .msix de même numéro ne s'installe pas par-dessus.
+  - **Suite** : Léo choisit Muse Glimmer 1.5 dans Options → Modèles → Personnalisé (après la mise à jour d'Ollama :
+    bouton « Mettre à jour Ollama »), lui pose quelques questions (une avec outil : l'heure, une recherche ; une avec
+    image). S'il répond bien : vider `MANUAL_ONLY_MODELS` (et mesurer sa mémoire réelle). Sinon : le retirer.
+  - `FUTURE_MODELS` : Muse retiré ; Mistral 5 Nano = `mistral-5-nano:95b-a7b-q4_K_M`, 53 Go, Q4_K_M.
+  - Tests : test-hardwarescan-memory.mjs (meilleure note fictive et Ollama 0.40.25 sur 4 machines : jamais choisi tout
+    seul, absent de « Recommandé », présent au catalogue, accepté en Personnalisé pour Élevé/Vision/Code ; mord sans
+    l'exclusion), test-options-reorganization-ui.mjs (Mistral futur 53 Go, Muse plus futur), dates des notes.

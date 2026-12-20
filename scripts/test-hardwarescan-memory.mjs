@@ -33,7 +33,7 @@ const REAL_MARGIN_GB = Number(
   /export const RESOURCE_SAFETY_MARGIN_GB = (\d+)/.exec(readFileSync(new URL('../electron/services/systemResources.ts', import.meta.url), 'utf8'))[1]
 )
 
-function setup({ vramMib = 10 * 1024, ramGb = 32 } = {}) {
+function setup({ vramMib = 10 * 1024, ramGb = 32, scores = SCORES } = {}) {
   const exec = (_cmd, opts, cb) => (typeof opts === 'function' ? opts : cb)(null, '', '')
   exec[promisify.custom] = (cmd) =>
     // nvidia-smi : la carte (nom, taille), ou sa mémoire libre et sa température (3 Go libres, 60 °C).
@@ -45,7 +45,7 @@ function setup({ vramMib = 10 * 1024, ramGb = 32 } = {}) {
         throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' })
       }
     },
-    '../../shared/modelScores': SCORES,
+    '../../shared/modelScores': scores,
     '../paths': { resourcesRoot: () => '/fake/resources' },
     './dataLocation': { getDataRoot: () => '/fake/data' },
     // Étape 536 : la VRAIE marge (16 Go, relue dans systemResources.ts) — une fausse marge de 4 Go cachait qu'un PC de
@@ -148,4 +148,33 @@ test('étape 587 : le catalogue — tous les modèles, du plus léger au plus lo
   const firstNone = catalog.models.findIndex((m) => m.fit === 'none')
   assert.ok(catalog.models.slice(0, firstRam).every((m) => m.fit === 'gpu') && firstRam < firstNone, 'du plus rapide au trop gros')
   for (const role of ['flash', 'medium', 'large', 'vision', 'code']) assert.ok(catalog.recommended[role], role)
+})
+
+// Étape 598 (Léo, sur Muse Glimmer 1.5 que la machine de mesure n'a pas pu faire répondre : « Je teste sur mon PC ») :
+// au catalogue, proposé en « Personnalisé », mais jamais choisi tout seul tant qu'il n'a pas été vu répondre.
+test('étape 598 : Muse Glimmer 1.5 — au catalogue avec sa note, jamais choisi tout seul, accepté en Personnalisé', async () => {
+  const MUSE_15 = 'muse-glimmer-1.5:30b-q4_K'
+  // Sa note (31, capture de Léo) est dans le vrai tableau des notes ; les notes de ce fichier de tests sont fictives.
+  assert.match(readFileSync(new URL('../shared/modelScores.ts', import.meta.url), 'utf8'), /'muse-glimmer-1\.5:30b-q4_K': \{ sourceName: 'Muse Glimmer 1\.5 \(xhigh\)', intelligence: 31 \}/)
+  for (const machine of [{ vramMib: 8 * 1024, ramGb: 32 }, { vramMib: 24 * 1024, ramGb: 64 }, { vramMib: 48 * 1024, ramGb: 128 }, { vramMib: null, ramGb: 64 }]) {
+    // La MEILLEURE note de tous (fictive, loin devant) et un Ollama assez récent : sans la règle « choix manuel
+    // seulement », c'est lui que Jaris prendrait partout où il tient.
+    const hs = setup({ ...machine, scores: scoresModule({ [K2_TINY]: 6, [K2_SMALL]: 15, [E4B]: 20, [NORTH]: 27, 'gemma4:31b': 39, [MUSE_15]: 99 }) })
+    hs.setOllamaVersionSource(() => '0.40.25')
+    assert.ok(hs.MANUAL_ONLY_MODELS.has(MUSE_15))
+    const auto = await hs.pickBestModelsFromBenchmark(new Set(), null)
+    const chosen = [auto.models.flash, auto.models.medium, auto.models.large, auto.visionModel, auto.codeModel]
+    assert.equal(chosen.includes(MUSE_15), false, `${JSON.stringify(machine)} : choisi tout seul (${chosen.join(', ')})`)
+    const catalog = await hs.getModelCatalog(null)
+    assert.equal(Object.values(catalog.recommended).includes(MUSE_15), false, '« Recommandé » ne le propose pas non plus')
+    const entry = catalog.models.find((m) => m.model === MUSE_15)
+    assert.ok(entry, 'visible dans le catalogue de « Personnalisé »')
+    assert.equal(entry.intelligence, 99)
+    assert.equal(entry.readsImages, true)
+    assert.equal(entry.needGb, 18.8)
+    // La personne le choisit elle-même : accepté pour Élevé, Vision (il lit les images) et Code.
+    const custom = await hs.pickBestModelsFromBenchmark(new Set(), { name: 'Léo', modelChoice: 'custom', customModels: { large: MUSE_15, vision: MUSE_15, code: MUSE_15 } })
+    assert.deepEqual([custom.models.large, custom.visionModel, custom.codeModel], [MUSE_15, MUSE_15, MUSE_15])
+    assert.equal(custom.models.medium, auto.models.medium, 'les rôles sans choix gardent celui de Jaris')
+  }
 })

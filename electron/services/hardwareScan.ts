@@ -100,6 +100,15 @@ const MEDIUM_CANDIDATES: ModelCandidate[] = [
 // - inkling-2-mini:26b-a5b-iq4_NL (Thinking Machines, Apache 2.0, MoE, étape 521) : tag officiel GGUF, 18,27 Go
 //   (modèle + lecteur d'images), « requires 0.40.18 ». Les autres tags sont au format MLX (Mac seulement).
 // - muse-glimmer:30b (Meta, Apache 2.0, étape 333) : dense 30 Md + lecteur d'images, Q4_K_M, 18,2 Go.
+// - muse-glimmer-1.5:30b-q4_K (Meta, Apache 2.0, note 31 donnée par Léo — capture d'Artificial Analysis du 19/12).
+//   Étape 590 : fichier GGUF de Meta sur Hugging Face, refusé par Ollama 0.40.21 et 0.40.24 (« unknown projector
+//   type ») → rangé en « futur ». Étape 598 : Ollama 0.40.25 l'ajoute à SA bibliothèque. Registre relu le 20/12 : tag
+//   GGUF `30b-q4_K` (= `latest` et `30b`), 19 234 564 456 octets = modèle 15,69 Go (le MÊME fichier que sur Hugging
+//   Face, sha256:ded20b3bb3e9…) + lecteur d'images 1,66 Go + modèle brouillon « draft » 1,88 Go (décodage spéculatif
+//   « dflash »). Les tags `nvfp4` et `mlx-bf16` sont au format MLX (Mac). `/api/show` : Q4_K_S, completion + vision +
+//   tools + thinking. Chargé avec 0.40.25 : l'erreur du lecteur d'images a disparu, mais la machine de mesure (15 Go de
+//   RAM) est tuée faute de mémoire avant la première réponse — JAMAIS VU RÉPONDRE. D'où `MANUAL_ONLY_MODELS` : au
+//   catalogue (Classement, choix « Personnalisé »), jamais choisi tout seul, le temps que Léo l'essaie sur son PC.
 // - qwen3.8:27b (Alibaba) : 17,7 Go, outils + réflexion + images.
 const LARGE_CANDIDATES: ModelCandidate[] = [
   { model: 'qwen4:35b-a3b', vramGb: 37.0 },
@@ -110,7 +119,8 @@ const LARGE_CANDIDATES: ModelCandidate[] = [
   { model: 'gemma4:26b', vramGb: 18.7 },
   { model: 'inkling-2-mini:26b-a5b-iq4_NL', vramGb: 18.3 },
   { model: 'muse-glimmer:30b', vramGb: 18.2 },
-  { model: 'qwen3.8:27b', vramGb: 17.7 }
+  { model: 'qwen3.8:27b', vramGb: 17.7 },
+  { model: 'muse-glimmer-1.5:30b-q4_K', vramGb: 19.2 }
 ]
 
 /**
@@ -130,6 +140,7 @@ const LARGE_RAM_OFFLOAD_MODELS = new Set([
   'inkling-2-mini:26b-a5b-iq4_NL',
   'muse-glimmer:30b',
   'qwen3.8:27b',
+  'muse-glimmer-1.5:30b-q4_K',
   'north-mini-code-1.0'
 ])
 
@@ -147,6 +158,7 @@ const VISION_CANDIDATES: ModelCandidate[] = [
   { model: 'inkling-2-mini:26b-a5b-iq4_NL', vramGb: 18.3 },
   { model: 'muse-glimmer:30b', vramGb: 18.2 },
   { model: 'qwen3.8:27b', vramGb: 17.7 },
+  { model: 'muse-glimmer-1.5:30b-q4_K', vramGb: 19.2 },
   { model: 'gemma4:e4b', vramGb: 6.6 },
   { model: 'lfm3-vl:2b', vramGb: 1.5 }
 ]
@@ -224,6 +236,10 @@ export const MIN_OLLAMA_VERSION: Record<string, string> = {
   'hf.co/openbmb/MiniCPM5-15B-A2.5B-GGUF:Q4_K_M': '0.40.21',
   'hf.co/IFM/K2-Horizon-MoVA-36B-A4B-GGUF:Q4_K_M': '0.40.19',
   'qwen4:35b-a3b': '0.40.21',
+  // Étape 598 : Muse Glimmer 1.5 — première version d'Ollama qui connaît son lecteur d'images (0.40.24 le refuse) ;
+  // plan mémoire lu par le llama.cpp d'Ollama 0.40.21 à l'étape 590 ; plus ancien non
+  // vérifié, donc pas proposé avant.
+  'muse-glimmer-1.5:30b-q4_K': '0.40.25',
   // Étape 572 : Nanbeige4.3-3B (architecture `nanbeige`) chargé par 0.40.19 et 0.40.21, plus ancien non vérifié.
   'hf.co/Nanbeige/Nanbeige4.3-3B-GGUF:Q4_K_M': '0.40.19',
   // Étape 521 : Inkling 2 Mini déclare « requires 0.40.18 » (configuration du tag dans le registre) : son architecture
@@ -867,6 +883,7 @@ export const MODEL_QUANTIZATION: Record<string, string> = {
   'north-mini-code-1.0': 'Q4_K_M',
   'qwen3.8:27b': 'Q4_K_M',
   'muse-glimmer:30b': 'Q4_K_M',
+  'muse-glimmer-1.5:30b-q4_K': 'Q4_K_S',
   'inkling-2-mini:26b-a5b-iq4_NL': 'IQ4_NL',
   'hf.co/bartowski/Nanbeige_Nanbeige4.3-33B-GGUF:Q4_K_M': 'Q4_K_M',
   'gemma4:e4b': 'Q4_K_M',
@@ -912,6 +929,10 @@ export const MODEL_MEMORY_16K_GB: Record<string, number> = {
   'gemma4:e4b': 7.8, // 7,81
   'hf.co/IFM/K2-Horizon-7B-GGUF:Q4_K_M': 8.4, // 8,36
   'hf.co/openbmb/MiniCPM5-15B-A2.5B-GGUF:Q4_K_M': 9.9, // 9,91
+  // Étape 590 : 16,85 mesuré le 19/12 avec le llama.cpp d'Ollama 0.40.21 pour le modèle et son lecteur d'images
+  // (muse-glimmer:30b remesuré à côté : 19,50, inchangé). Étape 598 : le tag de la bibliothèque ajoute un modèle
+  // brouillon de 1,88 Go, que la machine de mesure n'a pas pu charger (pas assez de RAM) : compté à sa taille de fichier.
+  'muse-glimmer-1.5:30b-q4_K': 18.8, // 16,85 mesuré + 1,88 (fichier du modèle brouillon, non mesuré)
   'muse-glimmer:30b': 19.5, // 19,50
   'qwen3.8:27b': 19.6, // 19,62
   'inkling-2-mini:26b-a5b-iq4_NL': 19.8, // 19,82
@@ -1225,6 +1246,9 @@ function computeModelPicks(
 } {
   const budgetGb = vramGb !== null ? Math.max(0, vramGb - GPU_RESERVED_GB) : 0
   const tooNewForOllama = modelsTooNewForChoice()
+  // Étape 598 : un modèle « choix manuel seulement » n'est jamais pris tout seul — même règle, au seul endroit par où
+  // passent tous les choix automatiques (premier choix, « Recommandé », modèle en service gardé).
+  exclude = new Set([...exclude, ...MANUAL_ONLY_MODELS])
   // Budget élargi pour les candidats "Puissant" qui tolèrent de déborder sur la RAM (voir
   // LARGE_RAM_OFFLOAD_MODELS) : VRAM (déjà amputée de la réservation STT) + RAM (moins la marge pour
   // l'OS/les autres logiciels) — jamais pour les autres candidats, qui doivent tenir entièrement en VRAM
@@ -1413,6 +1437,14 @@ function computeModelPicks(
     code: pickRole(SIZED, true, bestNote, current.code, avoidSlow)
   }
 }
+
+/**
+ * Étape 598 (Léo, à la question « comment vérifier Muse Glimmer 1.5 ? » : « Je teste sur mon PC ») : modèles au
+ * catalogue mais JAMAIS choisis tout seuls — visibles dans le Classement et proposés en « Personnalisé », où Léo les
+ * essaie. Personne ne les reçoit sans l'avoir demandé tant qu'ils n'ont pas été vus répondre (règle : « téléchargé »
+ * ne veut pas dire « relisible »). À vider quand le modèle est vérifié.
+ */
+export const MANUAL_ONLY_MODELS: ReadonlySet<string> = new Set(['muse-glimmer-1.5:30b-q4_K'])
 
 /** Étape 587 : « Recommandé » = l'ancien réglage Équilibré (les trois choix de mémoire sont remplacés). */
 const RECOMMENDED_MEMORY: MemoryMode = 'balanced'

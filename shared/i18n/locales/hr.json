@@ -206,6 +206,8 @@
   "changelog.version": "Verzija {version}",
   "changelog.latest": "Novo",
   "changelog.v01051.mistral": "Mistral 5 Nano (Preview) pojavljuje se na dnu ljestvice kao budući model. Jaris će ga ponuditi čim ga Ollama bude mogla pokrenuti u sustavu Windows.",
+  "changelog.v01070.title": "Muse Glimmer 1.5 na probi",
+  "changelog.v01070.muse": "Muse Glimmer 1.5 (ocjena 31, čita slike, 19 GB) dolazi u katalog. Još je na probi: Jaris ga ne bira sam, biraš ga u Opcije → Modeli → Prilagođeno. Treba mu Ollama 0.40.25, koju Jaris instalira sam.",
   "changelog.v01060.title": "Samo jedno ažuriranje: Ollama se ažurira sama",
   "changelog.v01060.ollama": "Jaris sada sam ažurira svoju Ollamu: novu verziju preuzima u pozadini i koristi je pri sljedećem pokretanju. Ako se ne pokrene, Jaris se vraća na prethodnu.",
   "changelog.v01060.notify": "Obavijest sustava Windows javlja kada je dostupna nova verzija Jarisa, čak i kad je Jaris minimiziran. Provjera se ponavlja svaka 4 sata.",

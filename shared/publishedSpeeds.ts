@@ -58,4 +58,5 @@ export const PUBLISHED_SPEEDS: Record<string, number> = {
  * jusqu'à son prochain fichier du test de vitesse. Sur un PC qui les a mesurés lui-même, leur vitesse s'affiche. Un
  * modèle de Jaris est soit ici, soit dans PUBLISHED_SPEEDS (vérifié par test), jamais oublié sans le dire.
  */
-export const SPEEDS_TO_MEASURE: readonly string[] = []
+// Étape 598 : Muse Glimmer 1.5 (bibliothèque d'Ollama 0.40.25, 20/12) — pas encore mesuré par Léo.
+export const SPEEDS_TO_MEASURE: readonly string[] = ['muse-glimmer-1.5:30b-q4_K']

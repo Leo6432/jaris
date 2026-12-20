@@ -43,6 +43,7 @@ import release01040 from '@/assets/changelog/0.104.0.webp'
 import release01041 from '@/assets/changelog/0.104.1.webp'
 import release01052 from '@/assets/changelog/0.105.2.webp'
 import release01064 from '@/assets/changelog/0.106.4.webp'
+import release01070 from '@/assets/changelog/0.107.0.webp'
 
 /**
  * Étape 546 (Léo : « en bas à gauche, ajoute un changelog avec toutes les mises à jour, avec une image, pour présenter, et
@@ -63,6 +64,13 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '0.107.0',
+    date: '2026-12-20',
+    image: release01070,
+    title: 'changelog.v01070.title',
+    items: ['changelog.v01070.muse']
+  },
   // Étapes 594 et 595 : les 0.106.1 (nouvel essai toutes les 4 h, PC éteint au milieu) et 0.106.2 (diagnostic du
   // Store) gardent l'entrée de la 0.106.0.
   {
