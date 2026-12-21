@@ -20,17 +20,21 @@ import { CHAT_MIN_WIDTH, clampChatWidth } from '@/lib/splitWidth'
 import { useScreenActive } from '@/lib/shellContext'
 import {
   appConversationKey,
+  DRAFT_PREFIX,
+  draftTitle,
   forgetConversation,
   attachCommit,
   forgetRepo,
   historyOf,
   loadConversation,
+  loadDrafts,
   loadRecentRepos,
   rememberRepo,
   repoConversationKey,
   saveConversation,
   type ChangedFile,
   type ChatTurn,
+  type CodeDraft,
   type RecentRepo
 } from '@/lib/codeConversations'
 import type { RepoFileContent, RepoPreview, RepoView } from '../../shared/ipc'
@@ -46,8 +50,6 @@ type View = 'preview' | 'code'
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never
 
 /** Largeur de la conversation choisie à la poignée (étape 283), retenue d'une ouverture à l'autre. */
-/** Étape 603 : l'application en cours de création, pas encore enregistrée (aucun dossier à ouvrir ni à supprimer). */
-const PENDING_NEW_ID = 'pending:new'
 const CHAT_WIDTH_KEY = 'jaris.codeChatWidth'
 /** Pas d'une flèche du clavier sur la poignée. */
 const CHAT_WIDTH_STEP = 24
@@ -75,10 +77,13 @@ const ACTIVITY_VERB: Record<CodeActivity['kind'], MessageKey> = {
  * Étape 562 : l'agent veut lancer une commande sur le PC de Léo (dans une copie du dépôt) — rien ne part sans son
  * accord. La commande est montrée telle quelle, en entier : c'est elle qu'il autorise.
  */
-function CommandRequestCard({ request, onAnswer }: { request: CodeCommandRequest; onAnswer: (answer: CodeCommandAnswer) => void }): JSX.Element {
+function CommandRequestCard({ request, onAnswer, where }: { request: CodeCommandRequest; onAnswer: (answer: CodeCommandAnswer) => void; where?: string }): JSX.Element {
   return (
     <div className="code-chat__command-request" role="group" aria-label={t('code.command.ask')}>
       <p className="code-chat__command-question">{t(request.local ? 'code.command.askLocal' : 'code.command.ask')}</p>
+      {/* Étape 604 : la question peut arriver pendant qu'on regarde une AUTRE conversation — elle dit alors pour quel
+          projet (la cacher laisserait l'agent attendre une réponse invisible). */}
+      {where && <p className="code-chat__note">{where}</p>}
       <pre className="code-chat__command-text">{request.command}</pre>
       <div className="code-chat__command-actions">
         <button type="button" className="code-chat__command-allow" onClick={() => onAnswer('once')}>
@@ -401,10 +406,26 @@ function CollapseIcon(): JSX.Element {
 export default function CodePanel(): JSX.Element {
   const [description, setDescription] = useState('')
   const [generating, setGenerating] = useState(false)
-  // Étape 603 (Léo, demande faite à Muse Glimmer : « je ne vois pas la nouvelle conversation à gauche ») : une NOUVELLE
-  // application n'entrait dans la liste qu'une fois écrite — plusieurs minutes avec un gros modèle. Sa demande y est
-  // dès l'envoi, en scintillant ; la vraie entrée (dossier écrit) la remplace à la fin, ou elle s'en va (arrêt, échec).
-  const [pendingNew, setPendingNew] = useState<{ title: string; at: number } | null>(null)
+  /**
+   * Étapes 603-604 (Léo, demande faite à Muse Glimmer : « je ne vois pas la nouvelle conversation à gauche », puis « si je
+   * l'arrête, la conversation part mais elle doit rester ») : une NOUVELLE application n'entrait dans la liste qu'une
+   * fois écrite. Sa conversation y est dès l'envoi, sous une clé `draft:<horodatage>` ; l'application écrite la
+   * remplace, et une demande arrêtée ou en échec RESTE (rouvrable, supprimable). `draftKey` : celle qui est affichée.
+   */
+  const [drafts, setDrafts] = useState<CodeDraft[]>(() => loadDrafts())
+  const [draftKey, setDraftKey] = useState<string | null>(null)
+  /**
+   * Étape 604 (Léo : « je peux aller sur Vocal, Image en attendant, mais pas dans les autres conversations de Code ») :
+   * l'élément sur lequel Jaris travaille (clé de sa conversation), distinct de l'élément AFFICHÉ. Pendant un travail,
+   * `workBufRef` porte sa conversation (seule source de vérité : elle continue de s'écrire même quand on regarde autre
+   * chose) et l'écran n'en est que le reflet quand c'est elle qui est affichée.
+   */
+  const [workingKey, setWorkingKey] = useState<string | null>(null)
+  const workingKeyRef = useRef<string | null>(null)
+  const workBufRef = useRef<ChatTurn[] | null>(null)
+  /** Le dépôt en cours de travail, tel qu'à l'envoi : y revenir ne le rouvre JAMAIS côté main (sa session de travail
+   *  serait remplacée sous les pieds de l'agent, githubSession.ts). */
+  const workRepoRef = useRef<RepoView | null>(null)
   /** Étape 562 : une commande de l'agent qui attend l'accord de Léo (une seule à la fois : l'agent attend sa réponse). */
   const [commandRequest, setCommandRequest] = useState<CodeCommandRequest | null>(null)
   useReportActivity('code', generating ? 'thinking' : null)
@@ -444,6 +465,8 @@ export default function CodePanel(): JSX.Element {
    * repart de zéro quand on ouvre un autre élément, comme le bandeau de fin (étape 102).
    */
   const [turns, setTurns] = useState<ChatTurn[]>([])
+  const turnsRef = useRef(turns)
+  turnsRef.current = turns
   /**
    * Étape 288 : l'élément à qui appartient la conversation affichée (`app:…`, `repo:…`, ou `null` pour une
    * nouvelle application pas encore créée). Elle n'est enregistrée que sous CE nom : pendant un changement
@@ -498,7 +521,7 @@ export default function CodePanel(): JSX.Element {
     const offActivity = window.jaris.onCodeGenActivity((activity) => {
       turnIdRef.current += 1
       const id = turnIdRef.current
-      setTurns((prev) => [...prev, { id, kind: 'activity', activity }])
+      applyTurns((prev) => [...prev, { id, kind: 'activity', activity }])
     })
     const offNarration = window.jaris.onCodeGenNarration(showNarration)
     return () => {
@@ -539,6 +562,52 @@ export default function CodePanel(): JSX.Element {
     threadRef.current?.scrollTo({ top: threadRef.current.scrollHeight })
   }, [turns, generating, error, commandRequest])
 
+  /** Vrai pendant un travail dont la conversation n'est pas celle affichée (étape 604). */
+  const awayNow = (): boolean => workingKeyRef.current !== null && conversationOwnerRef.current !== workingKeyRef.current
+
+  /**
+   * Toute écriture dans une conversation passe par ici. Hors travail : la conversation affichée. Pendant un travail :
+   * celle du travail (`workBufRef`), reflétée à l'écran seulement si c'est elle qu'on regarde — ses messages ne
+   * tombent jamais dans la conversation d'un autre élément (la raison du blocage de l'étape 288).
+   */
+  function applyTurns(change: (prev: ChatTurn[]) => ChatTurn[]): void {
+    if (workingKeyRef.current === null) {
+      setTurns(change)
+      return
+    }
+    const next = change(workBufRef.current ?? [])
+    workBufRef.current = next
+    if (!awayNow()) setTurns(next)
+  }
+
+  /** Début d'un travail sur l'élément affiché : sa conversation devient celle du travail. */
+  function beginWork(key: string, repoView: RepoView | null = null): void {
+    workingKeyRef.current = key
+    workBufRef.current = turnsRef.current
+    workRepoRef.current = repoView
+    narrationTurnsRef.current = new Map()
+    setWorkingKey(key)
+  }
+
+  /** Fin d'un travail (réussi, arrêté, en échec) : sa conversation est enregistrée ; regardé ailleurs, l'écran ne bouge pas. */
+  function endWork(): void {
+    const key = workingKeyRef.current
+    // Toujours enregistrée ici, sous la clé du TRAVAIL (regardée, l'effet d'enregistrement n'a alors plus rien à faire).
+    if (key && workBufRef.current) saveConversation(key, workBufRef.current)
+    workingKeyRef.current = null
+    workBufRef.current = null
+    workRepoRef.current = null
+    setWorkingKey(null)
+    setGenerating(false)
+    setProgress(null)
+  }
+
+  /** Une panne : en rouge sous la conversation du travail si on la regarde, sinon notée dedans (jamais sous une autre). */
+  function reportWorkError(message: string): void {
+    if (awayNow()) addTurn('note', message)
+    else setError(message)
+  }
+
   function addTurn(kind: 'reply' | 'note', text: string): void {
     pushTurn({ kind, text })
   }
@@ -559,7 +628,7 @@ export default function CodePanel(): JSX.Element {
   function pushTurn(turn: DistributiveOmit<ChatTurn, 'id'>): void {
     turnIdRef.current += 1
     const id = turnIdRef.current
-    setTurns((prev) => [...prev, { ...turn, id } as ChatTurn])
+    applyTurns((prev) => [...prev, { ...turn, id } as ChatTurn])
   }
 
   /**
@@ -572,24 +641,24 @@ export default function CodePanel(): JSX.Element {
     if (!text) {
       if (existing === undefined) return
       narrationTurnsRef.current.delete(id)
-      setTurns((prev) => prev.filter((turn) => turn.id !== existing))
+      applyTurns((prev) => prev.filter((turn) => turn.id !== existing))
       return
     }
     if (existing !== undefined) {
-      setTurns((prev) => prev.map((turn) => (turn.id === existing && turn.kind === 'reply' ? { ...turn, text } : turn)))
+      applyTurns((prev) => prev.map((turn) => (turn.id === existing && turn.kind === 'reply' ? { ...turn, text } : turn)))
       return
     }
     turnIdRef.current += 1
     const turnId = turnIdRef.current
     narrationTurnsRef.current.set(id, turnId)
-    setTurns((prev) => [...prev, { id: turnId, kind: 'reply', text }])
+    applyTurns((prev) => [...prev, { id: turnId, kind: 'reply', text }])
   }
 
   /** Une remarque : l'avancement d'un même téléchargement remplace le précédent au lieu d'empiler 100 lignes. */
   function addNote(text: string): void {
     turnIdRef.current += 1
     const id = turnIdRef.current
-    setTurns((prev) => {
+    applyTurns((prev) => {
       const last = prev[prev.length - 1]
       if (last?.kind === 'note' && last.text !== text && progressKey(last.text) === progressKey(text) && /%\s*$/.test(text)) {
         return [...prev.slice(0, -1), { ...last, text }]
@@ -617,10 +686,12 @@ export default function CodePanel(): JSX.Element {
    * laissée (étape 288) ; une nouvelle application repart de zéro.
    */
   const switchConversation = (key: string | null): void => {
-    const loaded = key ? loadConversation(key) : []
+    // Étape 604 : revenir sur l'élément en cours de travail retrouve sa conversation telle qu'elle s'écrit.
+    const loaded = key ? (key === workingKeyRef.current && workBufRef.current ? workBufRef.current : loadConversation(key)) : []
     turnIdRef.current = Math.max(turnIdRef.current, ...loaded.map((turn) => turn.id))
     conversationOwnerRef.current = key
-    narrationTurnsRef.current = new Map()
+    // Pendant un travail, les phrases de l'agent gardent leur message (sinon elles se dédoubleraient au retour).
+    if (workingKeyRef.current === null) narrationTurnsRef.current = new Map()
     setTurns(loaded)
     clearGenerationFeedback()
   }
@@ -629,11 +700,11 @@ export default function CodePanel(): JSX.Element {
   const runOnRepo = async (current: RepoView, prompt: string, image: ImageAttachment | null): Promise<void> => {
     // Étape 561 : les échanges d'avant, lus AVANT d'ajouter la nouvelle demande.
     const history = historyOf(turns)
+    // Les tours de l'agent repartent de 1 à chaque demande : leurs phrases sont de NOUVEAUX messages (beginWork).
+    beginWork(conversationOwnerRef.current ?? repoConversationKey(current.fullName), current)
     // Vidé dès l'envoi, comme ChatGPT : la demande est désormais dans la conversation, pas en double dans le champ.
     addUserTurn(prompt, image)
     clearGenerationFeedback()
-    // Les tours de l'agent repartent de 1 à chaque demande : leurs phrases sont de NOUVEAUX messages.
-    narrationTurnsRef.current = new Map()
     setCommitted(null)
     setGenerating(true)
     setProgress(null)
@@ -642,7 +713,8 @@ export default function CodePanel(): JSX.Element {
     try {
       // Étape 298 : une capture jointe part avec la demande, comme pour une nouvelle application.
       const result = await window.jaris.githubRunAgent(current.fullName, prompt || t('code.reproduceImage'), image?.base64, history)
-      setRepo(result.view)
+      // Étape 604 : on regarde autre chose ? L'écran ne saute pas sur ce dépôt ; le rouvrir le montrera à jour.
+      if (!awayNow()) setRepo(result.view)
       // Étape 290 (Léo : « à la fin ça doit faire comme ChatGPT ») : la durée, la réponse, puis la carte des fichiers.
       pushTurn({ kind: 'worked', durationMs: Date.now() - startedAt })
       addTurn('reply', result.summary)
@@ -650,7 +722,7 @@ export default function CodePanel(): JSX.Element {
       // avec un vrai modèle, le résumé peut annoncer un changement qui n'a pas eu lieu.
       if (result.view.changes.length > 0) {
         const message = (prompt || t('code.reproduceImage.short')).split('\n')[0].slice(0, 72)
-        setCommitMessage(message)
+        if (!awayNow()) setCommitMessage(message)
         pushTurn({ kind: 'changes', files: changedFiles(result.view.changes) })
         // Étape 303 (Léo : « faut pas qu'il demande pour enregistrer sur GitHub, toi tu me demandes pas de cliquer sur
         // un bouton ») : un travail terminé est enregistré tout seul. Interrompu en route (limite d'étapes, échec
@@ -667,15 +739,14 @@ export default function CodePanel(): JSX.Element {
       if (stoppedRef.current) {
         pushTurn({ kind: 'worked', durationMs: Date.now() - startedAt, stopped: true })
         // Ce qui a été préparé avant l'arrêt reste affiché (et annulable) : rien n'est perdu ni enregistré.
-        void window.jaris.githubOpenRepo(current.fullName).then(setRepo).catch(() => {})
+        if (!awayNow()) void window.jaris.githubOpenRepo(current.fullName).then(setRepo).catch(() => {})
       } else {
-        setError(ipcErrorMessage(err))
+        reportWorkError(ipcErrorMessage(err))
         void checkGithubConnection()
         void playSoundCueIfEnabled('error')
       }
     } finally {
-      setGenerating(false)
-      setProgress(null)
+      endWork()
       setRecentRepos(rememberRepo(current.fullName))
     }
   }
@@ -683,6 +754,9 @@ export default function CodePanel(): JSX.Element {
   const openRepo = async (fullName: string, branch?: string, keepConversation = false): Promise<void> => {
     const view = await window.jaris.githubOpenRepo(fullName, branch)
     setAppResult(null)
+    setDraftKey(null)
+    // La description d'enregistrement proposée est celle de la dernière demande sur CE dépôt, pas d'un autre.
+    if (!keepConversation) setCommitMessage('')
     if (keepConversation) clearGenerationFeedback()
     else switchConversation(repoConversationKey(view.fullName))
     setRecentRepos(rememberRepo(view.fullName))
@@ -706,6 +780,7 @@ export default function CodePanel(): JSX.Element {
   const closeRepo = (): void => {
     setRepo(null)
     setCommitted(null)
+    setDraftKey(null)
     switchConversation(null)
   }
 
@@ -725,17 +800,19 @@ export default function CodePanel(): JSX.Element {
 
   const commitRepo = async (message: string, fullName = repo?.fullName, sound = true): Promise<void> => {
     if (!fullName) return
-    setError(null)
+    if (!awayNow()) setError(null)
     setCommitting(true)
     try {
       const result = await window.jaris.githubCommit(fullName, message)
-      setRepo(result.view)
-      setCommitted({ url: result.url, sha: result.sha })
-      setTurns((current) => attachCommit(current, { url: result.url, sha: result.sha }))
+      if (!awayNow()) {
+        setRepo(result.view)
+        setCommitted({ url: result.url, sha: result.sha })
+      }
+      applyTurns((current) => attachCommit(current, { url: result.url, sha: result.sha }))
       addTurn('reply', t('code.savedOnGithub', { sha: result.sha.slice(0, 7) }))
       if (sound) void playSoundCueIfEnabled('success')
     } catch (err) {
-      setError(ipcErrorMessage(err))
+      reportWorkError(ipcErrorMessage(err))
       void checkGithubConnection()
       void playSoundCueIfEnabled('error')
     } finally {
@@ -784,8 +861,22 @@ export default function CodePanel(): JSX.Element {
     const image = attachment
     // Étape 561 : pour une modification, ce qui avait été demandé avant (la relecture ne doit rien retirer de tout ça).
     const history = appResult ? historyOf(turns) : []
+    // Étape 603 : une nouvelle application a sa conversation dans la liste dès l'envoi (une demande relancée dans une
+    // conversation arrêtée garde la sienne).
+    let draft: string | null = null
+    if (!appResult) {
+      draft = draftKey
+      if (!draft) {
+        const at = Date.now()
+        const created = `${DRAFT_PREFIX}${at}`
+        draft = created
+        conversationOwnerRef.current = created
+        setDraftKey(created)
+        setDrafts((prev) => [{ key: created, at, title: draftTitle(prompt || t('code.reproduceImage.short')) }, ...prev])
+      }
+    }
+    beginWork(conversationOwnerRef.current ?? draft ?? '')
     addUserTurn(prompt, image)
-    if (!appResult) setPendingNew({ title: (prompt || t('code.reproduceImage.short')).split('\n')[0].slice(0, 80), at: Date.now() })
     clearGenerationFeedback()
     setGenerating(true)
     setProgress(null)
@@ -803,9 +894,21 @@ export default function CodePanel(): JSX.Element {
         appResult ? lastPathSegment(appResult.path) : undefined,
         history
       )
-      conversationOwnerRef.current = appConversationKey(result.path)
-      setAppResult(result)
-      setView('preview')
+      // Étape 604 : le travail appartient désormais à l'application écrite. On la regardait : elle s'affiche. On
+      // regardait autre chose : l'écran ne bouge pas, sa conversation sera enregistrée sous son nom (endWork).
+      const watched = !awayNow()
+      workingKeyRef.current = appConversationKey(result.path)
+      if (watched) {
+        conversationOwnerRef.current = appConversationKey(result.path)
+        setAppResult(result)
+        setView('preview')
+        setDraftKey(null)
+      }
+      if (draft) {
+        const done = draft
+        forgetConversation(done)
+        setDrafts((prev) => prev.filter((entry) => entry.key !== done))
+      }
       // Fin annoncée comme sur ChatGPT (étape 290) : la durée, puis la carte du fichier écrit — et un bip si les sons
       // sont activés : une génération peut durer plusieurs minutes, pendant lesquelles Léo fait autre chose.
       pushTurn({ kind: 'worked', durationMs: Date.now() - startedAt })
@@ -819,13 +922,11 @@ export default function CodePanel(): JSX.Element {
       if (stoppedRef.current) {
         pushTurn({ kind: 'worked', durationMs: Date.now() - startedAt, stopped: true })
       } else {
-        setError(err instanceof Error ? err.message : String(err))
+        reportWorkError(err instanceof Error ? err.message : String(err))
         void playSoundCueIfEnabled('error')
       }
     } finally {
-      setGenerating(false)
-      setProgress(null)
-      setPendingNew(null)
+      endWork()
     }
   }
 
@@ -837,20 +938,44 @@ export default function CodePanel(): JSX.Element {
   }
 
   const openRecent = async (path: string): Promise<void> => {
-    // Pendant un travail, ses actions s'écrivent dans la conversation affichée : en changer maintenant les mettrait
-    // dans celle d'un autre élément (étape 288). Même règle pour un dépôt et pour « Nouvelle application ».
-    if (generating) return
-    setRepo(null)
-    setCommitted(null)
+    // Étape 604 : permis pendant un travail — ses actions s'écrivent dans SA conversation (applyTurns), plus dans
+    // celle qui est affichée (la raison du blocage de l'étape 288). Même règle pour un dépôt, une conversation
+    // arrêtée et « Nouvelle application ».
     // Comme openRepo : une image jointe pour l'élément précédent ne part pas avec la demande suivante d'un autre.
     setAttachment(null)
     try {
       const result = await window.jaris.loadGeneratedApp(path)
+      // Le dépôt n'est quitté qu'ICI, avec sa conversation : vidé avant l'attente, la fin d'un travail sur ce dépôt
+      // pouvait le remettre à l'écran à côté de l'application qu'on ouvre.
+      setRepo(null)
+      setCommitted(null)
       switchConversation(appConversationKey(result.path))
+      setDraftKey(null)
       setAppResult(result)
       setView('preview')
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
+    }
+  }
+
+  /** Étape 604 : une demande arrêtée (ou en cours) dont l'application n'existe pas encore, rouverte depuis la liste. */
+  const openDraft = (key: string): void => {
+    setRepo(null)
+    setCommitted(null)
+    setAttachment(null)
+    setAppResult(null)
+    switchConversation(key)
+    setDraftKey(key)
+  }
+
+  /** Supprime une conversation sans application (jamais celle sur laquelle Jaris travaille). */
+  const removeDraft = (key: string): void => {
+    if (key === workingKeyRef.current) return
+    forgetConversation(key)
+    setDrafts((prev) => prev.filter((entry) => entry.key !== key))
+    if (draftKey === key) {
+      setDraftKey(null)
+      switchConversation(null)
     }
   }
 
@@ -860,9 +985,9 @@ export default function CodePanel(): JSX.Element {
    * du renderer.
    */
   const remove = async (path: string): Promise<void> => {
-    // Même garde que les autres actions de la liste : pendant un travail, sa conversation s'enregistre sous l'élément
-    // ouvert — l'effacer maintenant casserait cet enregistrement.
-    if (generating) return
+    // Jamais l'application sur laquelle Jaris travaille (sa conversation s'enregistre sous elle à la fin). Étape 604 :
+    // les autres se suppriment pendant un travail — la garde générale laissait une corbeille qui ne faisait rien.
+    if (appConversationKey(path) === workingKeyRef.current) return
     setError(null)
     try {
       await window.jaris.deleteGeneratedApp(path)
@@ -877,7 +1002,6 @@ export default function CodePanel(): JSX.Element {
   }
 
   const startOver = (): void => {
-    if (generating) return
     closeRepo()
     setAppResult(null)
     setDescription('')
@@ -886,7 +1010,16 @@ export default function CodePanel(): JSX.Element {
 
   /** Étape 288 : un dépôt de la liste de gauche se rouvre avec sa conversation. */
   const openRepoFromList = async (fullName: string): Promise<void> => {
-    if (generating) return
+    // Le dépôt sur lequel Jaris travaille : réaffiché tel qu'à l'envoi, sans le rouvrir côté main (workRepoRef).
+    const working = workRepoRef.current
+    if (working && repoConversationKey(fullName) === workingKeyRef.current) {
+      setAppResult(null)
+      setDraftKey(null)
+      setAttachment(null)
+      switchConversation(workingKeyRef.current)
+      setRepo(working)
+      return
+    }
     try {
       await openRepo(fullName)
     } catch (err) {
@@ -897,17 +1030,18 @@ export default function CodePanel(): JSX.Element {
   /** Retiré de la liste seulement (et sa conversation oubliée) : le dépôt reste sur GitHub. */
   const removeRepoFromList = (fullName: string): void => {
     // Retirer le dépôt en cours de travail fermait le dépôt sous les pieds du travail : sa conversation n'était plus
-    // enregistrée nulle part (même garde que openRecent, startOver, openRepoFromList).
-    if (generating) return
+    // enregistrée nulle part. Étape 604 : seulement lui, les autres se retirent pendant un travail.
+    if (repoConversationKey(fullName) === workingKeyRef.current) return
     setRecentRepos(forgetRepo(fullName))
     if (repo && repo.fullName.toLowerCase() === fullName.toLowerCase()) closeRepo()
   }
 
   // Applications ET dépôts, du plus récent au plus ancien, comme les conversations du Chat.
   const listItems = [
-    ...(pendingNew && generating && !appResult && !repo
-      ? [{ at: pendingNew.at, item: { id: PENDING_NEW_ID, title: pendingNew.title, meta: formatRecentDate(pendingNew.at), working: true, noDelete: true } }]
-      : []),
+    ...drafts.map((entry) => ({
+      at: entry.at,
+      item: { id: entry.key, title: entry.title, meta: formatRecentDate(entry.at), noDelete: generating && entry.key === workingKey }
+    })),
     ...recentApps.map((recent) => ({ at: recent.timestamp, item: { id: recent.path, title: recent.label, meta: formatRecentDate(recent.timestamp) } })),
     ...recentRepos.map((recent) => ({
       at: recent.at,
@@ -924,11 +1058,14 @@ export default function CodePanel(): JSX.Element {
     .map(({ item }) => item)
 
   // Étape 404 : pendant un travail, la liste reste sur l'élément ouvert (étape 288) — c'est lui qui scintille.
-  const workingItemId = appResult?.path ?? (repo ? repoConversationKey(repo.fullName) : null)
+  // Étape 604 : c'est l'élément du TRAVAIL qui scintille, qu'on le regarde ou non.
+  const isWorkingItem = (id: string): boolean => generating && workingKey !== null && (id === workingKey || appConversationKey(id) === workingKey)
 
   // La conversation affichée est enregistrée sous le nom de son élément, une fois le travail fini (jamais pendant :
   // la phrase de Jaris change à chaque fragment reçu). La fin du dernier travail (durée, fichiers) en fait partie.
-  const activeConversation = appResult ? appConversationKey(appResult.path) : repo ? repoConversationKey(repo.fullName) : null
+  const activeConversation = appResult ? appConversationKey(appResult.path) : repo ? repoConversationKey(repo.fullName) : draftKey
+  /** On regarde le travail en cours : sa ligne en direct, sa réflexion et son bouton « Arrêter » sont à l'écran. */
+  const watching = generating && workingKey === activeConversation
   useEffect(() => {
     const owner = conversationOwnerRef.current
     if (generating || !owner || owner !== activeConversation) return
@@ -1084,10 +1221,14 @@ export default function CodePanel(): JSX.Element {
       newLabel={t('code.new')}
       label={t('app.mode.code')}
       onNew={startOver}
-      items={generating ? listItems.map((item) => (item.id === workingItemId ? { ...item, working: true } : item)) : listItems}
-      activeId={appResult?.path ?? (repo ? repoConversationKey(repo.fullName) : pendingNew && generating ? PENDING_NEW_ID : null)}
-      onSelect={(id) => void (id === PENDING_NEW_ID ? undefined : id.startsWith('repo:') ? openRepoFromList(id.slice('repo:'.length)) : openRecent(id))}
-      onDelete={(id) => void (id.startsWith('repo:') ? removeRepoFromList(id.slice('repo:'.length)) : remove(id))}
+      items={generating ? listItems.map((item) => (isWorkingItem(item.id) ? { ...item, working: true, noDelete: true } : item)) : listItems}
+      activeId={appResult?.path ?? (repo ? repoConversationKey(repo.fullName) : draftKey)}
+      onSelect={(id) =>
+        void (id.startsWith(DRAFT_PREFIX) ? openDraft(id) : id.startsWith('repo:') ? openRepoFromList(id.slice('repo:'.length)) : openRecent(id))
+      }
+      onDelete={(id) =>
+        void (id.startsWith(DRAFT_PREFIX) ? removeDraft(id) : id.startsWith('repo:') ? removeRepoFromList(id.slice('repo:'.length)) : remove(id))
+      }
       emptyLabel={t('code.listEmpty')}
     >
       {/* Étape 282 (Léo, capture de Claude à l'appui : « pour le code fais chat à gauche et aperçu à droite comme
@@ -1101,7 +1242,7 @@ export default function CodePanel(): JSX.Element {
         >
           <section ref={chatRef} className="code-chat" aria-label={t('code.conversation')}>
             <div className="code-chat__thread" ref={threadRef}>
-              {turns.length === 0 && !generating && (
+              {turns.length === 0 && !watching && (
                 // Étape 427 (Léo : « vidéo, image, code n'ont pas pareil » que le Chat) : une seule phrase, comme le Chat.
                 <EmptyState
                   minimal
@@ -1161,8 +1302,10 @@ export default function CodePanel(): JSX.Element {
               {/* Étape 288 (Léo : « enlève ça [le bandeau Étape · caractères · Arrêter], on peut arrêter comme dans le
                   Chat, mais mets ce qu'il fait en direct, par exemple code index.html plus 20 lignes ») : une seule ligne,
                   à la suite de la conversation, qui dit ce que Jaris fait. L'arrêt passe par le bouton du champ. */}
-              {generating && commandRequest && <CommandRequestCard request={commandRequest} onAnswer={answerCommand} />}
-              {generating && (
+              {generating && commandRequest && (
+                <CommandRequestCard request={commandRequest} onAnswer={answerCommand} where={watching ? undefined : repoDisplayName(commandRequest.repo)} />
+              )}
+              {watching && (
                 <LiveLine
                   text={formatCodeLive(live, progress)}
                   thinking={live ? undefined : progress?.thinkingText}
@@ -1172,7 +1315,7 @@ export default function CodePanel(): JSX.Element {
               )}
               {/* Étape 416 (Léo : « un bouton : arrête ta réflexion et écris le code ») : seulement pendant qu'il réfléchit
                   à une application (pas sur un dépôt), une fois par génération. */}
-              {generating && !repo && !hurried && progress?.phase === 'thinking' && (
+              {watching && !repo && !hurried && progress?.phase === 'thinking' && (
                 <button
                   type="button"
                   className="code-panel__write-now"
@@ -1215,7 +1358,9 @@ export default function CodePanel(): JSX.Element {
               submitLabel={repo ? t('common.send') : appResult ? t('code.submit.modify') : t('code.submit.generate')}
               busyLabel={repo ? t('code.busy.repo') : t('code.busy.app')}
               busy={generating}
-              onStop={stop}
+              // Étape 604 : « Arrêter » seulement devant le travail lui-même — pas dans une autre conversation, où il
+              // arrêterait un travail qu'on ne voit pas. Le champ y attend simplement la fin (un seul travail à la fois).
+              onStop={watching ? stop : undefined}
               extraActions={
                 <>
                   {repo?.local && (
@@ -1293,7 +1438,7 @@ export default function CodePanel(): JSX.Element {
                 {repo && !appResult && !repo.local && <span className="code-preview__meta">{repo.branch}</span>}
                 {/* Aperçu agrandi : la conversation est repliée, donc son bandeau d'avancement aussi. Sans ce rappel,
                     une génération en cours serait invisible jusqu'à la fin. */}
-                {generating && previewExpanded && (
+                {watching && previewExpanded && (
                   <span className="code-preview__busy">
                     {liveSummary(formatCodeLive(live, progress))}
                   </span>

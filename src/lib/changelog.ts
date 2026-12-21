@@ -45,6 +45,7 @@ import release01052 from '@/assets/changelog/0.105.2.webp'
 import release01064 from '@/assets/changelog/0.106.4.webp'
 import release01072 from '@/assets/changelog/0.107.2.webp'
 import release01080 from '@/assets/changelog/0.108.2.webp'
+import release01090 from '@/assets/changelog/0.109.0.webp'
 
 /**
  * Étape 546 (Léo : « en bas à gauche, ajoute un changelog avec toutes les mises à jour, avec une image, pour présenter, et
@@ -65,6 +66,13 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '0.109.0', // étape 604 : naviguer dans le mode Code pendant un travail, conversation arrêtée gardée
+    date: '2026-12-21',
+    image: release01090,
+    title: 'changelog.v01090.title',
+    items: ['changelog.v01090.browse', 'changelog.v01090.kept']
+  },
   {
     version: '0.108.2', // 0.108.0 (étape 601) + étapes 602 (poids mesurés, bouton retiré) et 603 (liste du mode Code)
     date: '2026-12-20',

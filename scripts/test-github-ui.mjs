@@ -472,8 +472,9 @@ test('pendant un travail sur un dépôt, le retirer de la liste ne le ferme pas'
     await page.fill('.composer textarea', 'Corrige les fautes du README')
     await page.click('.composer__send')
     await page.waitForFunction(() => window.__calls.run.length === 1)
-    await page.click('.workspace__list li:has-text("leo/projet") .workspace__delete')
-    await page.click('.workspace__confirm-yes')
+    // Étape 604 : le dépôt du travail n'a plus de corbeille du tout (avant, elle demandait confirmation puis ne faisait
+    // rien) ; la garde reste dans removeRepoFromList pour une confirmation déjà ouverte.
+    assert.equal(await page.locator('.workspace__list li:has-text("leo/projet") .workspace__delete').count(), 0)
     assert.equal(await page.locator('.branch-picker__trigger').count(), 1, 'le dépôt reste ouvert')
     assert.equal(await page.textContent('.workspace__item--active .workspace__item-title'), 'leo/projet')
     await page.evaluate(() => window.__finishAgent())

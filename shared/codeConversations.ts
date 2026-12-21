@@ -37,7 +37,8 @@ export interface CodeRepoEntry {
 export interface CodeConversationsData {
   repos: CodeRepoEntry[]
   /**
-   * Clé « app:<nom du dossier de l'application> » (voir appConversationKey) ou « repo:<propriétaire/nom> » -> messages
+   * Clé « app:<nom du dossier de l'application> » (voir appConversationKey), « repo:<propriétaire/nom> » ou, étape 604,
+   * « draft:<horodatage> » (nouvelle application pas encore écrite : en cours, arrêtée, en échec) -> messages
    * de la conversation (validés par l'écran).
    */
   conversations: Record<string, unknown[]>
@@ -79,9 +80,9 @@ export function normalizeCodeConversationKey(key: string): string {
   return folder ? `app:${folder}` : key
 }
 
-/** Seules ces deux familles de clés existent : rien d'autre n'entre dans le fichier (ni « __proto__ »). */
+/** Seules ces trois familles de clés existent (application, dépôt, brouillon de l'étape 604) : rien d'autre n'entre dans le fichier (ni « __proto__ »). */
 export const isCodeConversationKey = (key: unknown): key is string =>
-  typeof key === 'string' && key.length <= 2000 && /^(app|repo):./.test(key)
+  typeof key === 'string' && key.length <= 2000 && /^(app|repo|draft):./.test(key)
 
 const hasOwn = (object: object, key: string): boolean => Object.prototype.hasOwnProperty.call(object, key)
 

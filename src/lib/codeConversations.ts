@@ -293,6 +293,30 @@ export function forgetConversation(rawKey: string): void {
   send((bridge) => bridge.saveCodeConversation(key, null))
 }
 
+/**
+ * Étapes 603-604 : la conversation d'une NOUVELLE application qui n'est pas (encore) écrite — en cours, arrêtée ou en
+ * échec. Clé `draft:<horodatage de l'envoi>` ; aucune liste à part : les brouillons se relisent dans les conversations
+ * elles-mêmes (titre = la première demande), donc rien à garder synchronisé.
+ */
+export const DRAFT_PREFIX = 'draft:'
+export interface CodeDraft {
+  key: string
+  at: number
+  title: string
+}
+export const draftTitle = (request: string): string => request.split('\n')[0].trim().slice(0, 80)
+
+export function loadDrafts(): CodeDraft[] {
+  const found: CodeDraft[] = []
+  for (const [key, turns] of ensureStore().conversations) {
+    if (!key.startsWith(DRAFT_PREFIX)) continue
+    const first = turns.find((turn) => turn.kind === 'user')
+    const at = Number(key.slice(DRAFT_PREFIX.length))
+    if (first && first.kind === 'user' && Number.isFinite(at)) found.push({ key, at, title: draftTitle(first.text) })
+  }
+  return found.sort((a, b) => b.at - a.at)
+}
+
 export function loadRecentRepos(): RecentRepo[] {
   return ensureStore().repos
 }

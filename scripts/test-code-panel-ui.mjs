@@ -1195,12 +1195,80 @@ test('une application garde sa conversation : la rouvrir la retrouve, fin compri
   })
 })
 
-test('pendant un travail, la liste ne change pas d’élément (sa conversation y écrit en direct)', options, async () => {
+// Étape 604 (Léo : « je peux aller sur Vocal, Image en attendant, mais pas dans les autres conversations de Code ») :
+// l'étape 288 bloquait la liste pendant un travail, parce que ses actions s'écrivaient dans la conversation AFFICHÉE.
+// Elles s'écrivent maintenant dans celle du travail, qu'on la regarde ou non.
+const DRAFT_KEYS = () => Object.keys(window.__codeFile?.conversations ?? {}).filter((key) => key.startsWith('draft:'))
+const workingTitles = (page) => page.locator('.workspace__item-title--working').allTextContents()
+
+test('étape 604 : pendant un travail on ouvre une autre conversation ; ses actions restent dans LA SIENNE, et on y revient', options, async () => {
   await withPage(async (page) => {
     await startGeneration(page)
     await page.click('.workspace__item:has-text("jeu snake")')
+    await page.waitForSelector('.code-preview__title--app')
+    // L'autre application est affichée, sans rien du travail en cours : ni sa demande, ni sa ligne en direct, ni
+    // « Arrêter » (il arrêterait un travail qu'on ne voit pas) ; le champ attend, sans pouvoir envoyer.
+    assert.deepEqual(await threadLines(page), [])
+    assert.equal(await page.locator('.composer__send--stop').count(), 0)
+    assert.equal(await page.locator('.composer__send').isDisabled(), true)
+    assert.match(await page.textContent('.workspace__item--active'), /jeu snake/i)
+    // C'est toujours le travail qui scintille dans la liste.
+    assert.deepEqual(await workingTitles(page), ['une liste de courses'])
+
+    // Ce que Jaris fait pendant ce temps ne tombe pas dans la conversation regardée.
+    await page.evaluate(() => window.__emitActivity({ kind: 'create', path: 'index.html', added: 20, removed: 0 }))
+    assert.deepEqual(await threadLines(page), [])
+
+    // Retour sur le travail : sa demande, ce qu'il a fait entre-temps, sa ligne en direct et « Arrêter ».
+    await page.click('.workspace__item:has-text("une liste de courses")')
+    await page.waitForSelector('.code-chat__live')
+    const lines = await threadLines(page)
+    assert.equal(lines[0], 'code-chat__user:une liste de courses')
+    assert.match(lines[1], /^code-chat__activity:.*index\.html/)
+    assert.match(lines.at(-1), /^code-chat__live:/)
+    assert.equal(await page.locator('.composer__send--stop').count(), 1)
+
+    // « Nouvelle application » aussi est permise : un écran vide, le travail continue.
     await page.click('.workspace__new')
-    assert.deepEqual(await threadLines(page), ['code-chat__user:une liste de courses', 'code-chat__live:Prépare sa réponse…'])
+    assert.deepEqual(await threadLines(page), [])
+    assert.deepEqual(await workingTitles(page), ['une liste de courses'])
+
+    // Une AUTRE application se supprime pendant le travail (la corbeille ne faisait rien, sans le dire) ; celle du
+    // travail, elle, n'a pas de corbeille.
+    await page.click('.workspace__list li:has-text("jeu snake") .workspace__delete')
+    await page.click('.workspace__confirm-yes')
+    await page.waitForFunction(() => !document.querySelector('.workspace__list').textContent.toLowerCase().includes('jeu snake'))
+    assert.equal(await page.locator('.workspace__list li:has-text("une liste de courses") .workspace__delete').count(), 0)
+    assert.deepEqual(await workingTitles(page), ['une liste de courses'])
+  })
+})
+
+test('étape 604 : le travail finit pendant qu’on regarde ailleurs — l’écran ne bouge pas, sa conversation est rangée sous SON application', options, async () => {
+  await withPage(async (page) => {
+    await startGeneration(page)
+    await page.click('.workspace__item:has-text("jeu snake")')
+    await page.waitForSelector('.code-preview__title--app')
+    await page.evaluate(() => {
+      window.__emitActivity({ kind: 'create', path: 'index.html', added: 20, removed: 0 })
+      window.__apps.unshift({ path: 'C:/Users/leo/Jaris/generated-apps/2026-09-14-liste-de-courses', label: 'liste de courses v2', timestamp: Date.now() })
+      window.__finishGen()
+    })
+    const key = 'app:2026-09-14-liste-de-courses'
+    await page.waitForFunction((k) => Array.isArray(window.__codeFile?.conversations?.[k]), key)
+    const saved = await page.evaluate((k) => window.__codeFile.conversations[k].map((turn) => turn.kind), key)
+    assert.deepEqual(saved, ['user', 'activity', 'worked', 'changes'])
+    // Toujours sur l'autre application, dont la conversation n'a rien reçu ; plus rien ne scintille.
+    assert.match(await page.textContent('.workspace__item--active'), /jeu snake/i)
+    assert.deepEqual(await threadLines(page), [])
+    assert.deepEqual(await workingTitles(page), [])
+    assert.equal(await page.evaluate(() => Object.keys(window.__codeFile.conversations).length), 1, 'une autre conversation a été écrite')
+    // La demande a laissé la place à l'application écrite (une seule ligne, pas deux), et le champ est de nouveau libre.
+    await page.waitForFunction(() => document.querySelectorAll('.workspace__list li').length === 3)
+    assert.equal(await page.locator('.workspace__item:has-text("une liste de courses")').count(), 0)
+    // Ouvrir l'application écrite montre sa conversation entière.
+    await page.click('.workspace__item:has-text("liste de courses v2")')
+    await page.waitForSelector('.changes-card')
+    assert.equal((await threadLines(page))[0], 'code-chat__user:une liste de courses')
   })
 })
 
@@ -1418,7 +1486,8 @@ test('étape 427 : champ en pilule dans une colonne étroite — vide, il reste 
 
 // Étape 603 (Léo, demande faite à Muse Glimmer 1.5 : « je ne vois pas la nouvelle conversation à gauche ») : une
 // nouvelle application n'entrait dans la liste qu'une fois écrite, soit plusieurs minutes avec un gros modèle.
-test('étape 603 : une nouvelle application est dans la liste dès l’envoi, en scintillant, sans corbeille ; arrêtée, elle s’en va', options, async () => {
+// Étape 604 (« si je l'arrête, la conversation part mais elle doit rester ») : arrêtée, elle reste et se rouvre.
+test('étapes 603-604 : une nouvelle application est dans la liste dès l’envoi, sans corbeille pendant le travail ; arrêtée, elle RESTE', options, async () => {
   await withPage(async (page) => {
     const before = await page.locator('.workspace__item').count()
     await startGeneration(page)
@@ -1435,14 +1504,65 @@ test('étape 603 : une nouvelle application est dans la liste dès l’envoi, en
     })
     assert.deepEqual(first, { title: 'une liste de courses', working: true, active: true, busy: 'true', trash: 0 })
     assert.equal(await page.locator('.workspace__item').count(), before + 1)
-    // Cliquer dessus ne fait rien de travers (rien à ouvrir encore) : la génération continue.
-    await page.click('.workspace__list li:first-child .workspace__item')
-    assert.equal(await page.locator('.code-chat__live').count(), 1)
-    assert.equal(await page.locator('.code-panel__error').count(), 0)
+    // Rien n'est écrit sur le disque pendant le travail (la phrase de Jaris change à chaque fragment).
+    assert.deepEqual(await page.evaluate(DRAFT_KEYS), [])
 
     await page.click('.composer__send--stop')
     await page.evaluate(() => window.__failGen(new Error('arrêt')))
     await page.waitForSelector('.code-chat__worked--stopped')
-    assert.equal(await page.locator('.workspace__item').count(), before, 'l’entrée provisoire reste après un arrêt')
+    // Arrêtée : toujours dans la liste, enregistrée, plus de scintillement, et une corbeille.
+    assert.equal(await page.locator('.workspace__item').count(), before + 1, 'la conversation arrêtée a disparu')
+    await page.waitForFunction(() => Object.keys(window.__codeFile?.conversations ?? {}).some((key) => key.startsWith('draft:')))
+    assert.deepEqual(await workingTitles(page), [])
+    assert.equal(await page.locator('.workspace__list li:first-child .workspace__delete').count(), 1)
+
+    // On part, on revient : la demande et son arrêt sont là.
+    await page.click('.workspace__new')
+    assert.deepEqual(await threadLines(page), [])
+    await page.click('.workspace__item:has-text("une liste de courses")')
+    assert.deepEqual(await threadLines(page), ['code-chat__user:une liste de courses', 'code-chat__worked'])
+
+    // Relancer la demande DANS cette conversation n'ajoute pas une deuxième ligne ; l'application écrite la remplace.
+    await page.fill('.composer__input', 'recommence')
+    await page.click('.composer__send')
+    await page.waitForSelector('.code-chat__live')
+    assert.equal(await page.locator('.workspace__item').count(), before + 1)
+    await page.evaluate(() => {
+      window.__apps.unshift({ path: 'C:/Users/leo/Jaris/generated-apps/2026-09-14-liste-de-courses', label: 'liste de courses v2', timestamp: Date.now() })
+      window.__finishGen()
+    })
+    await page.waitForSelector('.changes-card')
+    await page.waitForFunction(() => Object.keys(window.__codeFile.conversations).join() === 'app:2026-09-14-liste-de-courses')
+    assert.equal(await page.locator('.workspace__item').count(), before + 1)
+    assert.equal((await threadLines(page))[0], 'code-chat__user:une liste de courses')
+  })
+})
+
+test('étape 604 : une conversation arrêtée se supprime, et revient après un redémarrage de Jaris', options, async () => {
+  await withPage(async (page) => {
+    await startGeneration(page)
+    await page.click('.composer__send--stop')
+    await page.evaluate(() => window.__failGen(new Error('arrêt')))
+    await page.waitForSelector('.code-chat__worked--stopped')
+    await page.waitForFunction(() => Object.keys(window.__codeFile?.conversations ?? {}).some((key) => key.startsWith('draft:')))
+    const file = await page.evaluate(() => window.__codeFile)
+
+    await page.click('.workspace__list li:first-child .workspace__delete')
+    await page.click('.workspace__confirm-yes')
+    assert.equal(await page.locator('.workspace__item:has-text("une liste de courses")').count(), 0)
+    assert.deepEqual(await page.evaluate(DRAFT_KEYS), [])
+    assert.deepEqual(await threadLines(page), [], 'la conversation supprimée est restée affichée')
+
+    // Redémarrage : le fichier d'avant la suppression est relu, la conversation arrêtée est dans la liste. (Page
+    // servie sur une vraie origine : un script d'initialisation ne s'exécute pas sur un simple setContent.)
+    await page.addInitScript((saved) => {
+      window.__presetCodeFile = saved
+    }, file)
+    const html = buildPage()
+    await page.route('http://jaris.test/**', (route) => route.fulfill({ contentType: 'text/html', body: html }))
+    await page.goto('http://jaris.test/')
+    await page.waitForSelector('.workspace__rail')
+    await page.click('.workspace__item:has-text("une liste de courses")')
+    assert.deepEqual(await threadLines(page), ['code-chat__user:une liste de courses', 'code-chat__worked'])
   })
 })

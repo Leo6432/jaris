@@ -15265,3 +15265,34 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
   - Test `test-code-panel-ui.mjs` (étape 603) : titre, scintillement, actif, pas de corbeille, clic inoffensif,
     disparition après un arrêt ; il mord (sans le correctif, la première ligne est une ancienne application).
     **Pas vérifié sur un vrai Windows.**
+
+- **Étape 604 (0.109.0) — mode Code : ouvrir une autre conversation pendant un travail ; une demande arrêtée reste.**
+  Léo (capture d'une demande à Muse Glimmer 1.5, « Charge le modèle… ») : « je peux aller sur Vocal, Image en
+  attendant, mais pas dans les autres conversations de Code », puis « si je l'arrête, la conversation part mais elle
+  doit rester ». Les deux viennent d'un même fait : avec un modèle à 4,6 tok/s, un travail dure des minutes.
+  - **Pourquoi c'était bloqué (étape 288)** : les messages d'un travail s'écrivaient dans la conversation AFFICHÉE ;
+    changer d'élément les aurait mis chez un autre → `if (generating) return` partout. Levé en retirant la cause :
+    `workingKeyRef`/`workBufRef` portent la conversation du travail (seule source de vérité pendant qu'il tourne),
+    `applyTurns` y écrit et ne la reflète à l'écran que si c'est elle qu'on regarde ; `endWork()` l'enregistre sous
+    la clé du TRAVAIL. À la fin d'un travail regardé d'ailleurs, l'écran ne saute pas (`awayNow()` garde
+    `setAppResult`/`setRepo`/`setCommitted`/`setError` ; une panne devient une note dans sa conversation).
+  - **Dépôt en cours de travail** : y revenir ne rappelle JAMAIS `githubOpenRepo` — sans changement préparé,
+    `openGithubRepo` remplace la session (githubSession.ts) sous les pieds de l'agent. On réaffiche `workRepoRef`.
+  - **Brouillons** : une nouvelle application a sa conversation sous `draft:<horodatage>` dès l'envoi (remplace le
+    `pendingNew` de l'étape 603). Écrite → la conversation passe sous `app:<dossier>`, le brouillon est oublié.
+    Arrêtée ou en échec → elle reste, enregistrée (`isCodeConversationKey` accepte `draft:`), rouvrable, relançable
+    dans la même ligne, supprimable. Pas de liste à part : `loadDrafts()` relit les clés (titre = 1re demande).
+  - À l'écran : `watching` (on regarde le travail) remplace `generating` pour la ligne en direct, la réflexion et
+    « Arrêter » ; ailleurs le champ attend sans « Arrêter » (il arrêterait un travail invisible). La question d'une
+    commande reste visible partout, avec le nom du projet quand on regarde ailleurs. L'élément du travail scintille
+    et n'a pas de corbeille ; les AUTRES se suppriment pendant un travail (la corbeille ne faisait rien, sans le dire).
+  - Relecture adverse (un agent, lecture seule) : aucun défaut grave ; corrigés : corbeilles inopérantes, question de
+    commande sans projet, `setRepo(null)` d'`openRecent` déplacé après son attente, enregistrement toujours fait par
+    `endWork`, description d'enregistrement vidée à l'ouverture d'un dépôt. **Laissé** : un brouillon en échec REGARDÉ
+    garde sa raison en rouge seulement (perdue si on part et revient) ; courses déjà présentes avant (deux ouvertures
+    coup sur coup, enregistrement manuel pendant un changement d'élément).
+  - Tests : `test-code-panel-ui.mjs` (navigation et retour, fin regardée d'ailleurs, brouillon arrêté/relancé/supprimé,
+    redémarrage ; ils mordent : sans le routage ou sans l'enregistrement d'`endWork`, ils échouent), l'ancien test du
+    blocage retourné, `test-github-ui.mjs` (dépôt du travail sans corbeille). Captures montrées à Léo avant de
+    publier (« Publier la 0.109.0 »). **Pas vérifié sur un vrai Windows, ni le flux dépôt regardé d'ailleurs (lu, pas
+    testé à l'écran).**
