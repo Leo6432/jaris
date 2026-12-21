@@ -15316,3 +15316,47 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
   - Tests : `test-ollama-chat-stream.mjs` (noms posés dans l'ordre, liste de l'appelant intacte, nom déjà posé
     gardé). **Pas vérifié avec le vrai Muse Glimmer 1.5 (trop gros ici) ni sur un vrai Windows** : à confirmer par
     Léo. Non couvert : les scripts de mesure (`scripts/benchmark-*.mjs`), qui parlent à Ollama sans passer par là.
+
+- **Étape 606 (0.110.0) — Chat et Vocal : consignes deux fois plus courtes et garde-fous, longues conversations résumées,
+  notes cherchées dans leur texte, applications regardées ; accueils avec des idées.** Léo : « tu peut améliorer quoi
+  […] harness pour que les models soit plus fort ou design dit moi tout », puis « ok fait tout ça » aux points
+  proposés.
+  - **Mesuré d'abord** : `scripts/chat-bench/run.mjs` (nouveau) joue les demandes complètes de `benchmark-scenarios.mjs`
+    avec un vrai Ollama et UN modèle, pour comparer deux versions des consignes. lfm3:1.7b, ici sans carte graphique, 48
+    demandes : avant 34/48, 34 s par demande dont 14 s à lire les consignes ; après 37/48, 25 s dont 10 s. Un seul petit
+    modèle, peu de demandes : le gain de temps est net, celui de réussite est mince.
+  - **Consignes et outils** (`systemPrompt.ts`, `tools.ts`) : le Chat dépassait 16 384 tokens avant même la question, donc
+    toujours la fenêtre de 32 768. Maintenant ~13 700 + 4 800 caractères d'échanges + 1 800 de résumé tiennent dans
+    16 384 (`test-benchmark-cases.mjs` le garde). **Raccourcir seul était PIRE** (7 demandes perdues, 3 gagnées : outils
+    appelés pour rien) ; il a fallu la règle « SANS OUTIL », des descriptions plus nettes, et du code. Deux exemples
+    coupés ont dû revenir (« en fait ce n'est plus… ») : sans eux, une correction s'ajoutait à côté de l'ancienne valeur.
+  - **Garde-fous dans le code** (`requestGuards.ts`, français seulement, module pur) : éteindre ou ouvrir ce que la
+    demande interdit est impossible ; l'heure d'un rappel est lue dans la phrase (le modèle donnait 570 min au lieu de
+    90), et laissée au modèle au moindre doute ; la phrase de l'utilisateur n'est plus tapée à l'écran ; rien ne s'ouvre
+    quand il parle seulement de lui ; 8 recherches au plus, 3 d'affilée sans résultat (vu : 20 recherches, 177 s, puis
+    37 s). « Merci » seul a sa réponse directe.
+  - Ces garde-fous et la recherche dans les notes sont COPIÉS pour le test des modèles par `npm run guards:copy`
+    (`benchmark-guards.mjs`, livré dans l'installeur) : relancer après tout changement, un test le vérifie.
+  - **Longues conversations** (`conversationRecap.ts`) : au-delà des 6 derniers échanges, le début est résumé par le même
+    modèle APRÈS sa réponse, dans la file de la mémoire automatique (une nouvelle demande l'arrête). Gardé dans l'index
+    des conversations, effacé avec elle, jamais montré.
+  - **Notes** (`noteSearch.ts`) : cherchées dans leur texte ; jointes à une question sur sa vie (« c'est quoi mon code
+    wifi ? »), et plus de relance vers internet pour ces questions-là.
+    Vérifié avec de vrais modèles (qwen3.5:4b et lfm3:1.7b), 4 questions sur le début : 0
+    juste sans résumé, 4 avec. La consigne a un EXEMPLE : sans lui, « ma sœur Camille » devenait « Camille » (l'anniversaire
+    de « ma sœur » introuvable) et des choses à faire étaient inventées.
+  - **Applications regardées** (`appAppearance.ts`, `appearanceFix.ts`) : l'application écrite est ouverte en cachette à
+    deux tailles et ses défauts d'affichage sont MESURÉS dans la page (vide, texte coupé, bouton recouvert ou hors
+    d'atteinte, page trop large, texte de la couleur du fond). Le modèle n'écrit que quelques règles CSS ajoutées à la
+    fin, gardées seulement si une nouvelle mesure est meilleure, jamais si elles cachent un élément. Vrai modèle
+    (qwen3.5:4b), 10 pages abîmées : 7 corrigées, 8 à 16 s chacune. **Essayé et retiré : la photo montrée au modèle** —
+    sur 8 pages, rien de plus que la mesure, et deux faux défauts sur un tableau réussi.
+  - **Écrans** : idées cliquables sous le champ (Chat, Code, Vidéo ; un clic remplit le champ sans envoyer) ; en Code,
+    l'aperçu n'apparaît que lorsqu'il y a quelque chose à montrer.
+    **Classement : barres couchées essayées, REFUSÉES sur captures (« Garder barres debout »)** — il garde le graphique
+    de l'étape 601 tel quel ; ne plus le proposer.
+  - Tests : `test-request-guards.mjs`, `test-note-search.mjs`, `test-conversation-recap.mjs`, `test-app-appearance.mjs`
+    (vrai navigateur ; aussi rejoué dans un vrai Electron : 10 défauts sur 10, aucun sur 9 pages réussies, page qui
+    bloque → rien n'est changé), `test-benchmark-scenarios.mjs` (le VRAI `converse()` et sa copie comparés). **Laissé** :
+    les garde-fous ne lisent que le français ; lfm3:1.7b rate encore YouTube, l'adresse dictée et le prix du gazole.
+    **Pas vérifié sur un vrai Windows, ni avec les gros modèles de Léo.**

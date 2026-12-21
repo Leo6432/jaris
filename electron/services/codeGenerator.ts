@@ -3,6 +3,7 @@ import { isAbsolute, join, relative, resolve, sep } from 'path'
 import { config } from '../config'
 import { chatWithOllama, getModelInfo, getModelThinking, isModelLoaded, listInstalledModels, pullModelIfMissing, ModelTooLargeError, DiskFullError, type OllamaMessage, type OllamaTool, type ThinkLevel } from './ollama'
 import { chosenThink, equivalentThink, type ThinkValue } from '../../shared/effort'
+import { addCssFix, extractCssFix, fixMessages } from './appearanceFix'
 import { pickBestCodeModel } from './hardwareScan'
 import { getProfile } from './profileStore'
 import { IMAGE_FOR_CODE_SYSTEM_PROMPT, describeImage } from './vision'
@@ -150,6 +151,11 @@ export interface GenerateAppOptions {
    * au modèle avec les défauts détectés par le texte. Absent (tests, ou hors d'Electron) : pas de vérification.
    */
   runtimeCheck?: (html: string) => Promise<string[]>
+  /**
+   * Étape 606 : ce que l'on VOIT de l'application en l'ouvrant : ses défauts d'affichage mesurés (lookAtApp, appRuntimeCheck.ts ;
+   * `null` : pas pu regarder). Absent : l'application est livrée sans être regardée.
+   */
+  look?: (html: string) => Promise<string[] | null>
 }
 
 /** Levée quand l'utilisateur arrête lui-même la génération : ce n'est pas une panne, juste un arrêt. */
@@ -163,6 +169,11 @@ export class GenerationStoppedError extends Error {
 export interface GenerationSteps {
   index: number
   count: number
+  /**
+   * Étape 606 : la fenêtre déjà ouverte pour chaque modèle pendant cette génération. Une étape plus petite que la
+   * précédente la garde : Ollama recharge tout le modèle dès qu'elle change, même pour en demander moins.
+   */
+  windows?: Map<string, number>
 }
 
 export interface ModelStepRunnerOptions {
@@ -386,7 +397,9 @@ export function createModelStepRunner({ model, think = 'high', modelMaxContext, 
     try {
       const computed = computeCodeNumCtx(messages, expectedOutputChars, modelMaxContext)
       const floor = minNumCtx ? Math.min(minNumCtx, modelMaxContext ?? CODE_NUM_CTX_MAX, CODE_NUM_CTX_MAX) : 0
-      const numCtx = Math.max(computed, floor)
+      const windows = (steps.windows ??= new Map())
+      const numCtx = Math.max(computed, floor, windows.get(model) ?? 0)
+      windows.set(model, numCtx)
       let message: OllamaMessage
       try {
         message = await call(numCtx)
@@ -397,6 +410,7 @@ export function createModelStepRunner({ model, think = 'high', modelMaxContext, 
         const larger = Math.min(numCtx * 2, modelMaxContext ?? CODE_NUM_CTX_MAX, CODE_NUM_CTX_MAX)
         if (!isContextFullError(err)) throw err
         if (larger <= numCtx) throw contextTooSmallError(numCtx)
+        windows.set(model, larger)
         onStatus(t('codegen.retryMoreMemory'))
         // Même étape (le travail à faire n'a pas changé), compteurs repartis de zéro.
         charsWritten = 0
@@ -549,6 +563,9 @@ export function featuresLostInReview(before: string, modified: string, reviewed:
 function earlierRequests(history: CodeHistoryEntry[] | undefined): string {
   return (history ?? []).map((entry, index) => `${index + 1}. ${entry.request.trim()}`).join('\n')
 }
+
+/** Étape 606 : quelques lignes de défauts, puis quelques règles CSS — jamais un fichier entier. */
+const APPEARANCE_FIX_EXPECTED_CHARS = 2500
 
 const REPAIR_SYSTEM_PROMPT =
   "Tu répares un fichier HTML autonome dont les défauts ont déjà été identifiés. On te donne le fichier et " +
@@ -1208,6 +1225,32 @@ export async function generateApp(
       return []
     }
   }
+  /**
+   * Étape 606 : regarde la page, demande une correction CSS des défauts vus, et ne la garde que si un nouveau regard
+   * montre qu'elle améliore vraiment la page. Rien ici ne peut faire échouer la génération (sauf « Arrêter »). Sans
+   * réflexion : quelques règles CSS, dont le résultat est mesuré.
+   */
+  const fixAppearance = async (html: string, look: NonNullable<GenerateAppOptions['look']>): Promise<{ html: string; remaining: string[] }> => {
+    const quick = createModelStepRunner({ model, think: false, modelMaxContext, minNumCtx: options.minNumCtx, steps, onStatus, onProgress, signal })
+    let before: string[] = []
+    try {
+      before = (await look(html)) ?? []
+      if (!before.length) return { html, remaining: [] }
+      steps.count += 1
+      const reply = await quick("Correction de l'affichage", fixMessages(html, before), APPEARANCE_FIX_EXPECTED_CHARS)
+      const css = extractCssFix(reply.content)
+      if (!css) return { html, remaining: before }
+      const corrected = addCssFix(html, css)
+      const after = await look(corrected)
+      if (!after || after.length >= before.length) return { html, remaining: before }
+      onStatus(t('codegen.look.fixed'))
+      return { html: corrected, remaining: after }
+    } catch (err) {
+      if (err instanceof GenerationStoppedError) throw err
+      return { html, remaining: before }
+    }
+  }
+
   let found = inspectGeneratedHtml(final)
   let runtime = await runtimeIssues(final, found)
   let issues = [...issuesForModel(found), ...runtime.map(runtimeIssueForModel)]
@@ -1256,6 +1299,15 @@ export async function generateApp(
     }
   }
 
+  // Étape 606 (« Jaris regarde l'appli et corrige ce qui est moche ou coupé ») : le dernier regard. Une page
+  // dont un script ne compile pas a un problème plus grave que son apparence.
+  let stillSeen: string[] = []
+  if (options.look && found.syntax.length === 0) {
+    const looked = await fixAppearance(final, options.look)
+    final = looked.html
+    stillSeen = looked.remaining
+  }
+
   // Étape 355 (Duel) : l'application d'un duel n'est que montrée, jamais rangée parmi celles de Léo.
   const dir = !persist ? '' : appDir ?? join(getGeneratedAppsDir(), `${Date.now()}-${slugify(description)}`)
   if (persist && appDir) await replaceAppVersion(appDir, final)
@@ -1266,5 +1318,8 @@ export async function generateApp(
   const written = diffLines(currentHtml ?? null, final)
   onActivity?.({ kind: currentHtml ? 'edit' : 'create', path: 'index.html', added: written.added, removed: written.removed })
 
-  return { html: final, path: dir, issues: [...issuesForUser(found), ...runtime.map((message) => t('codegen.issue.runtime', { message }))], scriptErrors: found.syntax.length }
+  const userIssues = [...issuesForUser(found), ...runtime.map((message) => t('codegen.issue.runtime', { message }))]
+  // Étape 606 : une seule phrase simple pour tous les défauts d'affichage restants, leur détail est écrit pour un modèle.
+  if (stillSeen.length) userIssues.push(t('codegen.issue.look'))
+  return { html: final, path: dir, issues: userIssues, scriptErrors: found.syntax.length }
 }

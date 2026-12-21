@@ -43,6 +43,7 @@ function setup(script, { thinking = { canThink: true, values: [true, false], def
     // Le VRAI module : c'est lui qui dit ce que « sans réflexion » veut dire pour chaque modèle.
     '../../shared/effort': loadTsModule('shared/effort.ts'),
     './scriptSyntax': loadTsModule('electron/services/scriptSyntax.ts', { vm }),
+    './appearanceFix': loadTsModule('electron/services/appearanceFix.ts'),
     './hardwareScan': { pickBestCodeModel: async () => 'test-model' },
     './modelChoice': modelChoiceModule,
     './profileStore': { getProfile: async () => ({ codeModel: 'test-model' }) },

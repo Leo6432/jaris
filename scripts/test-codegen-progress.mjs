@@ -79,6 +79,7 @@ function setup(responses, { onBeforeCall, loaded = async () => true, thoughts = 
     '../../shared/lineDiff': loadTsModule('shared/lineDiff.ts'),
     // Le VRAI contrôle de syntaxe des scripts (compile sans exécuter) : validateGeneratedHtml le consulte à chaque génération.
     './scriptSyntax': loadTsModule('electron/services/scriptSyntax.ts', { vm }),
+    './appearanceFix': loadTsModule('electron/services/appearanceFix.ts'),
     './hardwareScan': { pickBestCodeModel: async () => 'test-model' },
     './modelChoice': modelChoiceModule,
     './profileStore': { getProfile: async () => ({ codeModel: 'test-model', visionModel: 'vision-test' }) },

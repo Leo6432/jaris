@@ -424,17 +424,21 @@ test('la taille choisie est retenue d’une ouverture à l’autre ; pas de poig
     // Servie depuis une vraie adresse : sur about:blank, le stockage du navigateur est refusé.
     await page.route('http://localhost/', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: buildPage() }))
     await page.goto('http://localhost/')
+    await page.click('.workspace__item')
     await page.waitForSelector('.code-split__handle')
     await page.focus('.code-split__handle')
     await page.keyboard.press('ArrowRight')
     await page.keyboard.press('ArrowRight')
     const chosen = await page.evaluate(() => Math.round(document.querySelector('.code-chat').getBoundingClientRect().width))
     await page.reload()
+    // Étape 606 : sans application ouverte, la taille retenue ne rétrécit pas la conversation, seule à l'écran.
+    await page.waitForSelector('.code-split--solo')
+    assert.ok(await page.evaluate(() => document.querySelector('.code-split').getBoundingClientRect().width - document.querySelector('.code-chat').getBoundingClientRect().width <= 2))
+    await page.click('.workspace__item')
     await page.waitForSelector('.code-split__handle')
     assert.equal(await page.evaluate(() => Math.round(document.querySelector('.code-chat').getBoundingClientRect().width)), chosen)
 
     await page.setViewportSize({ width: 760, height: 860 })
-    await page.click('.workspace__item')
     await page.waitForSelector('.code-panel__preview')
     assert.equal(await page.isVisible('.code-split__handle'), false)
   } finally {
@@ -491,6 +495,40 @@ test("la corbeille d'une ligne n'ouvre jamais l'application par erreur", options
     assert.equal(await page.locator('.code-panel__preview').count(), 0)
   })
 })
+
+// Étape 606 : tant qu'il n'y a rien à montrer, un aperçu vide occupait la moitié de l'écran.
+for (const width of [1280, 760]) {
+  test(`accueil sans application : la conversation prend toute la largeur, l’aperçu arrive avec la première application (${width} px)`, options, async () => {
+    await withPage(async (page) => {
+      await page.waitForSelector('.home-ideas__idea')
+      const home = await page.evaluate(() => {
+        const box = (selector) => document.querySelector(selector).getBoundingClientRect()
+        const [split, chat, field, ideas] = ['.code-split', '.code-chat', '.composer', '.home-ideas'].map(box)
+        const middle = (r) => (r.left + r.right) / 2
+        return {
+          full: Math.abs(chat.width - split.width) <= 2,
+          previewShown: document.querySelector('.code-preview').getBoundingClientRect().width > 0,
+          handleShown: (document.querySelector('.code-split__handle')?.getBoundingClientRect().width ?? 0) > 0,
+          centered: Math.abs(middle(field) - middle(split)) <= 2,
+          fieldWidth: field.width,
+          ideasUnder: ideas.top >= field.bottom && ideas.bottom <= window.innerHeight,
+          overflow: document.documentElement.scrollWidth > window.innerWidth
+        }
+      })
+      assert.deepEqual({ ...home, fieldWidth: undefined }, { full: true, previewShown: false, handleShown: false, centered: true, fieldWidth: undefined, ideasUnder: true, overflow: false })
+      assert.ok(home.fieldWidth <= 800, `champ de ${home.fieldWidth} px`)
+      // Une idée remplit le champ, sans rien créer.
+      await page.locator('.home-ideas__idea').nth(2).click()
+      assert.equal(await page.inputValue('.composer textarea'), 'Un minuteur pour la cuisine')
+      // Une application ouverte : l'aperçu revient à côté de la conversation (au-dessus en fenêtre étroite), les idées partent.
+      await page.click('.workspace__item')
+      await page.waitForSelector('.code-panel__preview')
+      assert.equal(await page.locator('.home-ideas').count(), 0)
+      assert.equal(await page.isVisible('.code-preview'), true)
+      assert.equal(await page.locator('.code-split--solo').count(), 0)
+    }, width)
+  })
+}
 
 test('cliquer une application de la liste la rouvre', options, async () => {
   await withPage(async (page) => {
@@ -1455,6 +1493,7 @@ test('étape 427 : champ en pilule dans une colonne étroite — vide, il reste 
   await withPage(async (page) => {
     const errors = []
     page.on('pageerror', (e) => errors.push(e.message))
+    await page.click('.workspace__item')
     await page.waitForSelector('.code-split__handle')
     const state = () => page.evaluate(() => {
       const c = document.querySelector('.composer')
@@ -1476,8 +1515,14 @@ test('étape 427 : champ en pilule dans une colonne étroite — vide, il reste 
     // Colonne élargie : une ligne de nouveau.
     await page.setViewportSize({ width: 1600, height: 860 })
     await page.focus('.code-split__handle')
-    for (let i = 0; i < 12; i++) await page.keyboard.press('ArrowRight')
-    await page.waitForFunction(() => !document.querySelector('.composer').classList.contains('composer--expanded'))
+    // Étape 606 : une application est ouverte, son texte d'aide est plus long (« Que veux-tu changer ? (ex: …) ») — il faut
+    // une colonne plus large, et en chemin le champ repasse un instant sur une ligne : on attend la hauteur finale.
+    for (let i = 0; i < 20; i++) await page.keyboard.press('ArrowRight')
+    await page.waitForFunction(() => {
+      const composer = document.querySelector('.composer')
+      return !composer.classList.contains('composer--expanded') && composer.getBoundingClientRect().height <= 60
+    })
+    await page.waitForTimeout(300)
     s = await state()
     assert.ok(s.height <= 60, `une ligne (${s.height} px)`)
     assert.equal(errors.length, 0, errors.join(' | '))

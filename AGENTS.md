@@ -21,7 +21,9 @@ dépôt GitHub), Image (FLUX 3 Image Klein, dessine et modifie, niveaux Q2 à Q8
 - Main Electron : `electron/main.ts` (fenêtres, widget, IPC, démarrage ; page plantée rechargée : `rendererRecovery.ts`) ; canaux et types partagés : `shared/ipc.ts`,
   `electron/preload.ts`, `src/global.d.ts` (les trois à garder synchronisés).
 - Conversation (voix, Chat, téléphone) : `assistant.ts` (`converse()`, relances, raccourcis), `tools.ts`
-  (outils), `systemPrompt.ts`, `chatSession.ts`, `conversationStore.ts`, `memoryExtractor.ts`, `requestJournal.ts`.
+  (outils), `systemPrompt.ts`, `chatSession.ts`, `conversationStore.ts`, `memoryExtractor.ts`, `requestJournal.ts` ;
+  garde-fous lus dans la demande `requestGuards.ts`, notes `noteSearch.ts` (les deux copiés par `npm run guards:copy`),
+  résumé des longues conversations `conversationRecap.ts`.
 - Voix : `voicePipeline.ts` + sidecars Python `python/voice_server.py` (Parakeet v3 en RAM, mot « Jaris » confirmé
   par la transcription, `wake_confirmation.py`) et `tts_server.py` (Supertonic) ; `transcriptCorrector.ts`.
 - Ollama : Jaris a SON Ollama (`ollamaEngine.ts`, port 11435 ; place vérifiée avant décompression : `unpackSpace.ts` ; décompression, tar.exe ou Node : `zipArchive.ts`) ;
@@ -33,7 +35,7 @@ dépôt GitHub), Image (FLUX 3 Image Klein, dessine et modifie, niveaux Q2 à Q8
   `converse()` par `setExtraToolSource` (jamais depuis le téléphone).
 - Pilotage d'écran : `computerUse.ts`, `uiAutomation.ts`, `backgroundControl.ts`, viseur MAI-UI (`maiUi.ts`).
 - Code : `codeGenerator.ts`, `generatedAppPreview.ts` (protocole `jaris-preview:`), appli lancée en cachette
-  `appRuntimeCheck.ts`, GitHub `github.ts`, `githubSession.ts`, `repoAgent.ts` (outils de l'agent), `editMatch.ts`. Image/Vidéo : `imageGenerator.ts`, `videoGenerator.ts` (stable-diffusion.cpp).
+  `appRuntimeCheck.ts`, son affichage mesuré et corrigé `appAppearance.ts`/`appearanceFix.ts`, GitHub `github.ts`, `githubSession.ts`, `repoAgent.ts` (outils de l'agent), `editMatch.ts`. Image/Vidéo : `imageGenerator.ts`, `videoGenerator.ts` (stable-diffusion.cpp).
 - Téléphone : `phoneServer.ts` + `phoneTunnel.ts` (Tailscale Funnel, `tunnel/` en Go), page `phone/`.
 - Données : `storageRoot.ts` (racine, `OWNED_ENTRIES`), « Déplacer » `relocation.ts`/`modelsLocation.ts`,
   écritures `atomicFile.ts`, nettoyage des anciennes fonctions `legacyCleanup.ts`.
@@ -72,6 +74,7 @@ npm run test:monkey -- --minutes 5 --seed 1   # robot qui utilise l'écran n'imp
 npm run build       # electron-vite build
 npm run dist        # installeur .exe (normalement laissé à la CI)
 python scripts/test-wake-confirmation.py   # mot d'activation
+node scripts/chat-bench/run.mjs --model lfm3:1.7b --out x.jsonl   # Chat/Vocal avec un vrai Ollama, avant/après un changement de consignes
 ```
 
 ## Règles générales (les plus importantes, tirées de l'historique)

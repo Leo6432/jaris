@@ -511,8 +511,9 @@ for (const channel of ['chat', 'voice']) {
 
 test('les copies du test des modèles (outils + consignes) connaissent generate_image', async () => {
   const { TOOLS } = await import('./benchmark-cases.mjs')
-  assert.ok(TOOLS.some((t) => t.function.name === 'generate_image'))
-  assert.match(systemPromptModule.buildSystemPrompt(null, [], 'voice'), /generate_image, description en anglais/)
+  const tool = TOOLS.find((t) => t.function.name === 'generate_image')
+  // Étape 606 : dit une seule fois, dans l'outil lui-même (la consigne générale le répétait).
+  assert.match(JSON.stringify(tool), /en anglais/i)
 })
 
 // --- Étape 174 : le modèle d'image seulement si la machine a la puissance ---

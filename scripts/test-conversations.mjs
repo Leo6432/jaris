@@ -378,3 +378,38 @@ test('deux échanges enregistrés en même temps sont gardés tous les deux (éc
   ])
   assert.deepEqual((await store.getConversationHistory()).map((e) => e.transcript).sort(), ['chat', 'voix'])
 })
+
+// Étape 606 : le résumé du début d'une longue conversation vit dans l'index, avec SA conversation.
+test('le résumé d’une conversation se relit, suit sa conversation, et part avec elle', async () => {
+  const store = setup()
+  await store.appendConversationEntry(entry('Un cadeau pour ma sœur', 'ok', '2026-12-21T08:00:00.000Z'))
+  const first = (await store.listConversations()).activeId
+  assert.equal(await store.getConversationRecap(), null)
+  const recap = { text: 'Cadeau pour sa sœur, 200 €.', through: '2026-12-21T08:00:00.000Z' }
+  await store.setConversationRecap(first, recap)
+  assert.equal(JSON.stringify(await store.getConversationRecap()), JSON.stringify(recap))
+  // L'échange suivant (qui réécrit l'index) ne l'efface pas ; l'écran ne le reçoit jamais.
+  await store.appendConversationEntry(entry('Elle aime la lecture', 'ok', '2026-12-21T08:01:00.000Z'))
+  assert.equal((await store.getConversationRecap(first)).text, recap.text)
+  assert.ok((await store.listConversations()).conversations.every((c) => !('recap' in c)))
+  // Une nouvelle conversation ne sait rien de l'ancienne.
+  await store.createConversation()
+  assert.equal(await store.getConversationRecap(), null)
+  await store.deleteConversation(first)
+  await store.setConversationRecap(first, recap)
+  assert.equal(await store.getConversationRecap(first), null, 'supprimée pendant que le modèle résumait')
+  assert.ok(!Object.values(store.disk).some((text) => text.includes('200 €')))
+})
+
+test('effacer l’historique efface aussi les résumés ; un résumé abîmé vaut « pas de résumé »', async () => {
+  const store = setup()
+  await store.appendConversationEntry(entry('Un cadeau', 'ok', '2026-12-21T08:00:00.000Z'))
+  const id = (await store.listConversations()).activeId
+  await store.setConversationRecap(id, { text: 'Cadeau, 200 €.', through: '2026-12-21T08:00:00.000Z' })
+  await store.clearConversationHistory()
+  assert.equal(await store.getConversationRecap(), null)
+  assert.ok(!Object.values(store.disk).some((text) => text.includes('200 €')))
+  const now = (await store.listConversations()).activeId
+  await store.setConversationRecap(now, { text: 12 })
+  assert.equal(await store.getConversationRecap(now), null)
+})

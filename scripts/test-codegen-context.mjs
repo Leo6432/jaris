@@ -143,6 +143,7 @@ function setupCodegen(answer, { modelMax = 262144 } = {}) {
     '../../shared/effort': sharedEffort,
     '../../shared/lineDiff': sharedLineDiff,
     './scriptSyntax': load('../electron/services/scriptSyntax.ts', { vm }),
+    './appearanceFix': load('../electron/services/appearanceFix.ts'),
     'fs/promises': { mkdir: async () => {}, writeFile: async () => {}, copyFile: async () => {}, readdir: async () => [], readFile: async () => '', rm: async () => {} },
     // Étape 560 : une modification réécrit index.html d'un seul tenant (non utilisé ici : rien n'est écrit sur le disque).
     './atomicFile': { writeFileAtomic: async () => {} },

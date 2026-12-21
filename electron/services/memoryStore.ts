@@ -1,8 +1,10 @@
-import { mkdir, readFile, readdir } from 'fs/promises'
+import { mkdir, readFile, readdir, stat } from 'fs/promises'
 import { join } from 'path'
 import type { MemoryGraph, MemoryGraphLink } from '../../shared/ipc'
 import { readFileWithRetries, writeFileAtomic } from './atomicFile'
 import { getDataRoot } from './dataLocation'
+import { MEMORY_TITLES_MAX } from './systemPrompt'
+import { searchNotes, type Note } from './noteSearch'
 import { t } from '../../shared/i18n'
 
 const memoryDir = join(getDataRoot(), 'memory')
@@ -39,11 +41,19 @@ export function getMemoryDir(): string {
   return memoryDir
 }
 
-/** Titres des notes existantes, pour donner à Jaris un aperçu de sa mémoire sans en charger tout le contenu. */
+/**
+ * Titres des notes existantes, pour donner à Jaris un aperçu de sa mémoire sans en charger tout le contenu. Étape 606 :
+ * quand il y en a trop pour les consignes (MEMORY_TITLES_MAX, systemPrompt.ts), les plus récentes d'abord — ce sont
+ * elles que le modèle voit, les autres se retrouvent par leur contenu (recallNote).
+ */
 export async function listMemoryTitles(): Promise<string[]> {
   await ensureMemoryDir()
-  const files = await readdir(memoryDir)
-  return files.filter((file) => file.endsWith('.md')).map((file) => file.replace(/\.md$/, ''))
+  const titles = (await readdir(memoryDir)).filter((file) => file.endsWith('.md')).map((file) => file.replace(/\.md$/, ''))
+  if (titles.length <= MEMORY_TITLES_MAX) return titles
+  const dated = await Promise.all(
+    titles.map(async (title) => ({ title, at: await stat(listedNotePath(title)).then((s) => s.mtimeMs, () => 0) }))
+  )
+  return dated.sort((a, b) => b.at - a.at).map((note) => note.title)
 }
 
 /**
@@ -99,15 +109,43 @@ function listedNotePath(listedTitle: string): string {
   return join(memoryDir, `${listedTitle}.md`)
 }
 
-/** Relit le contenu d'une note existante, par correspondance exacte ou approximative du titre. */
+/** Assez pour quelques notes ordinaires ; une note démesurée ne remplit pas la mémoire du modèle à elle seule. */
+const RECALL_MAX_CHARS = 8000
+const JOINED_MAX_CHARS = 2000
+
+/**
+ * Ce que la mémoire sait d'un sujet : la note de ce titre, ou (étape 606) celles qui en parlent. Avant, seul le TITRE
+ * comptait : « c'est quoi le code du wifi ? » ne trouvait rien quand le code était noté dans « Maison ».
+ */
 export async function recallNote(title: string): Promise<string> {
   const wanted = String(title ?? '').trim().toLowerCase()
   // Étape 547 (audit) : `"x".includes("")` vaut vrai — un titre vide rendait la PREMIÈRE note (une adresse, un code…).
   if (!wanted) throw new Error(t('memory.recallNoTitle'))
   const titles = await listMemoryTitles()
-  const match = titles.find((t) => t.toLowerCase() === wanted) ?? titles.find((t) => t.toLowerCase().includes(wanted))
-  if (!match) return `Aucune note trouvée pour "${title}".`
-  return readFile(listedNotePath(match), 'utf-8')
+  const exact = titles.find((t) => t.toLowerCase() === wanted)
+  if (exact) return readFile(listedNotePath(exact), 'utf-8')
+  return (await notesAbout(wanted, titles, RECALL_MAX_CHARS)) ?? `Aucune note trouvée pour "${title}".`
+}
+
+/**
+ * Les notes qui parlent de ce que Léo demande sur sa vie, jointes d'office à sa question (assistant.ts, withOwnNotes) : un
+ * petit modèle oublie souvent de les relire, ou va chercher la réponse sur internet.
+ */
+export async function notesForQuestion(question: string): Promise<string | null> {
+  return notesAbout(question, await listMemoryTitles(), JOINED_MAX_CHARS)
+}
+
+async function notesAbout(subject: string, titles: string[], maxChars: number): Promise<string | null> {
+  const notes: Note[] = []
+  for (const listed of titles) {
+    // Une note illisible (verrouillée un instant) n'empêche jamais de trouver les autres.
+    const content = await readFile(listedNotePath(listed), 'utf-8').catch(() => null)
+    if (content !== null) notes.push({ title: listed, content })
+  }
+  const found = searchNotes(subject, notes)
+  if (!found.length) return null
+  const text = found.map((note) => note.content.trim()).join('\n\n---\n\n')
+  return text.length > maxChars ? `${text.slice(0, maxChars)}\n[…]` : text
 }
 
 /**

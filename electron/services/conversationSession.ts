@@ -1,4 +1,4 @@
-import { getConversationHistory } from './conversationStore'
+import { getConversationHistory, getConversationRecap } from './conversationStore'
 import type { OllamaMessage } from './ollama'
 
 /**
@@ -8,6 +8,16 @@ import type { OllamaMessage } from './ollama'
  * pas besoin de deviner "quand" une conversation est vraiment terminée.
  */
 const MAX_HISTORY_MESSAGES = 12
+
+/**
+ * Étape 606, Chat : ces derniers échanges partent toujours ENTIERS ; les plus anciens passent par un résumé
+ * (conversationRecap.ts). En attendant qu'il soit écrit, jusqu'à CHAT_KEPT_EXCHANGES partent entiers — sauf au-delà de
+ * CHAT_HISTORY_MAX_CHARS : la conversation doit tenir dans la fenêtre de 16 384 tokens, sinon Ollama recharge le modèle
+ * avec le double de mémoire.
+ */
+export const CHAT_WHOLE_EXCHANGES = MAX_HISTORY_MESSAGES / 2
+const CHAT_KEPT_EXCHANGES = 12
+export const CHAT_HISTORY_MAX_CHARS = 4800
 
 /**
  * Étape 47 : session PARTAGÉE entre le pipeline vocal et le mode Chat (auparavant deux copies indépendantes,
@@ -30,7 +40,7 @@ let loaded = false
 async function ensureLoaded(): Promise<void> {
   if (loaded) return
   loaded = true
-  const pastEntries = await getConversationHistory(MAX_HISTORY_MESSAGES / 2)
+  const pastEntries = await getConversationHistory(CHAT_KEPT_EXCHANGES)
   exchanges = pastEntries.map((entry) => ({ prompt: entry.transcript, reply: entry.reply, at: Date.parse(entry.timestamp) || 0 }))
 }
 
@@ -52,17 +62,43 @@ export const VOICE_CONTEXT_MAX_AGE_MS = 10 * 60 * 1000
 export async function getSessionHistory(options: { maxAgeMs?: number; now?: number } = {}): Promise<OllamaMessage[]> {
   await ensureLoaded()
   const now = options.now ?? Date.now()
-  const recent = options.maxAgeMs === undefined ? exchanges : exchanges.filter((e) => now - e.at <= options.maxAgeMs!)
-  return recent.flatMap((e): OllamaMessage[] => [
+  const last = exchanges.slice(-MAX_HISTORY_MESSAGES / 2)
+  return asMessages(options.maxAgeMs === undefined ? last : last.filter((e) => now - e.at <= options.maxAgeMs!))
+}
+
+function asMessages(list: TimedExchange[]): OllamaMessage[] {
+  return list.flatMap((e): OllamaMessage[] => [
     { role: 'user', content: e.prompt },
     { role: 'assistant', content: e.reply }
   ])
 }
 
+/**
+ * Étape 606 : ce que le modèle voit de la conversation au Chat — le résumé de son début, puis les échanges qui n'y sont
+ * pas. Le résumé est un échange comme un autre (question + accusé de réception) : un message « système » au milieu est
+ * refusé par le gabarit de certains modèles.
+ */
+export async function getChatHistory(): Promise<OllamaMessage[]> {
+  await ensureLoaded()
+  const recap = await getConversationRecap().catch(() => null)
+  const through = recap ? Date.parse(recap.through) || 0 : 0
+  const uncovered = exchanges.filter((e) => e.at > through)
+  // Jamais moins que les derniers échanges, même déjà résumés : « répète juste l'adresse » porte sur eux.
+  let sent = uncovered.length >= CHAT_WHOLE_EXCHANGES ? uncovered : exchanges.slice(-CHAT_WHOLE_EXCHANGES)
+  const chars = (list: TimedExchange[]): number => list.reduce((sum, e) => sum + e.prompt.length + e.reply.length, 0)
+  while (sent.length > CHAT_WHOLE_EXCHANGES && chars(sent) > CHAT_HISTORY_MAX_CHARS) sent = sent.slice(1)
+  if (!recap) return asMessages(sent)
+  return [
+    { role: 'user', content: `Pour mémoire, le résumé du début de notre conversation :\n${recap.text}` },
+    { role: 'assistant', content: "D'accord, je m'en souviens." },
+    ...asMessages(sent)
+  ]
+}
+
 /** Ajoute un échange et retaille la fenêtre glissante — appelé par le canal (voix ou chat) qui vient de répondre. */
 export function pushSessionExchange(prompt: string, reply: string, at = Date.now()): void {
   exchanges.push({ prompt, reply, at })
-  exchanges.splice(0, Math.max(0, exchanges.length - MAX_HISTORY_MESSAGES / 2))
+  exchanges.splice(0, Math.max(0, exchanges.length - CHAT_KEPT_EXCHANGES))
 }
 
 /** Vidé en même temps que conversation-history.json (voir clearConversationHistory), depuis le menu Options. */

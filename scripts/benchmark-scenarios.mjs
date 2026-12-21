@@ -19,6 +19,7 @@
  * viendrait du code, pas du modèle — aucune demande ci-dessous n'y passe (vérifié par le test).
  */
 import { TOOLS, buildBenchmarkSystemPrompt, isRealReply, stripLeakedThinking, withDateTimeNote } from './benchmark-cases.mjs'
+import { SEARCH_STOP_RESULT, asksAboutOwnLife, refusedByRequest, reminderDelayFromRequest, searchNotes, searchedEnough, withOwnNotes } from './benchmark-guards.mjs'
 
 /** À augmenter à chaque changement des demandes ou de leurs jugements : un ancien score est alors refait. */
 // Étape 531 : le test fait désormais exactement comme Jaris (fenêtre automatique, limite, réponses vides) : tout est remesuré.
@@ -74,11 +75,14 @@ const isTrue = (v) => v === true || (typeof v === 'string' && v.trim().toLowerCa
 const SOCIAL_CHECK_IN =
   /^(?:(?:salut|bonjour|bonsoir|coucou|hey|hello)[, !]*)?(?:jaris[, !]*)?(?:tu vas bien|vas-tu bien|est-ce que tu vas bien|comment vas-tu|comment tu vas|ça va|ca va)(?:[, !]*jaris)?\s*[?!.]*$/i
 const SIMPLE_GREETING = /^(?:salut|bonjour|bonsoir|coucou|hello|hey)(?:\s+jaris)?\s*[!?.,]*$/iu
+const SIMPLE_THANKS =
+  /^(?:(?:super|parfait|génial|genial|cool|top|nickel|ok|okay)[\s,!.]+)*merci(?:\s+(?:beaucoup|bien|infiniment|mille fois|à toi|a toi))?(?:[\s,]+jaris)?\s*[!.]*$/iu
 
 export function directSocialReply(prompt) {
   const trimmed = prompt.trim()
   if (SIMPLE_GREETING.test(trimmed)) return "Salut ! Comment puis-je t'aider ?"
   if (SOCIAL_CHECK_IN.test(trimmed)) return "Oui, tout va bien. Comment puis-je t'aider ?"
+  if (SIMPLE_THANKS.test(trimmed)) return 'Avec plaisir !'
   return undefined
 }
 
@@ -196,6 +200,7 @@ export function looksLikeKnowledgeQuestion(prompt) {
     !trimmed ||
     NOT_A_KNOWLEDGE_QUESTION.test(trimmed) ||
     ABOUT_THIS_CONVERSATION.test(trimmed) ||
+    asksAboutOwnLife(trimmed) ||
     SOCIAL_CHECK_IN.test(trimmed) ||
     isPureCalculation(trimmed) ||
     isWritingRequest(trimmed) ||
@@ -473,6 +478,11 @@ export function createSimulator(setup = {}) {
   const openWindows = () => [...new Set([...(setup.windows ?? []), ...state.opened.map((o) => o.app)])].filter((app) => !state.closed.some((c) => c.app === app))
 
   const noteTitles = () => [...state.notes.keys()].sort(byWindowsOrder)
+  /** Copie de notesForQuestion / recallNote (memoryStore.ts) : les notes qui parlent d'un sujet, ou null. */
+  const notesAbout = (subject) => {
+    const found = searchNotes(subject, noteTitles().map((title) => ({ title, content: state.notes.get(title) })))
+    return found.length ? found.map((note) => note.content.trim()).join('\n\n---\n\n') : null
+  }
 
   function execute(name, rawArgs, turn) {
     const args = argsOf(rawArgs)
@@ -577,9 +587,9 @@ export function createSimulator(setup = {}) {
         const title = str(args.title)
         const wanted = title.trim().toLowerCase()
         const titles = noteTitles()
-        const match = titles.find((t) => t.toLowerCase() === wanted) ?? titles.find((t) => t.toLowerCase().includes(wanted))
-        if (!match) return { result: `Aucune note trouvée pour "${title}".` }
-        return { result: state.notes.get(match) }
+        const exact = titles.find((t) => t.toLowerCase() === wanted)
+        if (exact) return { result: state.notes.get(exact) }
+        return { result: notesAbout(wanted) ?? `Aucune note trouvée pour "${title}".` }
       }
       case 'computer_use_task': {
         const goal = str(args.goal)
@@ -707,7 +717,7 @@ export function createSimulator(setup = {}) {
     }
   }
 
-  return { state, execute, noteTitles }
+  return { state, execute, noteTitles, notesAbout }
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -743,7 +753,7 @@ export async function runScenario(scenario, chat, { variant = 0, onEvent } = {})
     const messages = [
       { role: 'system', content: buildBenchmarkSystemPrompt(sim.noteTitles()) },
       ...filterHistory(history),
-      { role: 'user', content: withDateTimeNote(userText, SCENARIO_NOW) }
+      { role: 'user', content: withDateTimeNote(withOwnNotes(userText, asksAboutOwnLife(userText) ? sim.notesAbout(userText) : null), SCENARIO_NOW) }
     ]
     const wantsEmailSent = hasUnnegatedMailIntent(userText)
     const writingRequest = isWritingRequest(userText)
@@ -759,8 +769,10 @@ export async function runScenario(scenario, chat, { variant = 0, onEvent } = {})
     // Si le modèle se tait ensuite (réponse vide, même après le second essai sans réflexion), c'est lui qui répond.
     let lastActionResult
     let reply = null
+    // Copie de l'étape 606 (assistant.ts) : les recherches de cette demande, et celles refusées.
+    const searches = { done: 0, fruitless: 0, refused: 0 }
     try {
-      for (let round = 0; round < MAX_TOOL_ROUNDS && reply === null; round++) {
+      for (let round = 0; round < MAX_TOOL_ROUNDS && reply === null && searches.refused < 2; round++) {
         const sent = messages.length
         const callStart = performance.now()
         // Relecture ChatGPT (v0.28.1) : chaque requête est confiée AVANT l'envoi, puis chaque réponse et chaque
@@ -825,13 +837,34 @@ export async function runScenario(scenario, chat, { variant = 0, onEvent } = {})
         messages.push(message)
         for (const call of message.tool_calls) {
           const name = call.function?.name ?? ''
-          const args = argsOf(call.function?.arguments)
+          let args = argsOf(call.function?.arguments)
+          // Copie de l'étape 606 (assistant.ts) : ce que la demande interdit n'est pas fait — ce n'est donc pas un appel à
+          // reprocher au modèle — et l'heure qu'elle donne remplace le délai calculé par le modèle.
+          const refused = refusedByRequest(userText, name, args, history.slice(-2).map((entry) => str(entry.content)).join('\n'))
+          if (refused) {
+            onEvent?.({ kind: 'outil', turn: turnIndex, round, name, args, result: refused })
+            messages.push({ role: 'tool', content: refused })
+            continue
+          }
+          if (name === 'search_web' && searchedEnough(searches.done, searches.fruitless)) {
+            searches.refused++
+            searchCalled = true
+            onEvent?.({ kind: 'outil', turn: turnIndex, round, name, args, result: SEARCH_STOP_RESULT })
+            messages.push({ role: 'tool', content: SEARCH_STOP_RESULT })
+            continue
+          }
+          const delay = name === 'set_reminder' ? reminderDelayFromRequest(userText, SCENARIO_NOW) : null
+          if (delay !== null) args = { ...args, delay_minutes: delay }
           // Copie de l'étape 543 (assistant.ts) : un rappel unique pour une demande qui se répète est refusé, le modèle est
           // renvoyé vers la tâche planifiée.
           const { result, final, failure } = name === 'set_reminder' && asksForRecurringTask(userText)
             ? { result: RECURRING_REMINDER_REFUSAL, final: false, failure: false }
             : sim.execute(name, args, turnIndex)
           calls.push({ turn: turnIndex, name, args, result })
+          if (name === 'search_web') {
+            searches.done++
+            searches.fruitless = result === `Aucun résultat trouvé pour « ${str(args.query)} ».` ? searches.fruitless + 1 : 0
+          }
           onEvent?.({ kind: 'outil', turn: turnIndex, round, name, args, result })
           if (failure) {
             const nudgedLookupFailed = turn.nudges.includes('recherche') && (name === 'search_web' || name === 'read_web_page')
@@ -1360,7 +1393,11 @@ export const SCENARIOS = [
       // la note dit elle-même que la Peugeot, c'est fini.
       // Étape 247 : « Ma voiture est une Clio, pas Peugeot 208 comme je l'avais dit précédemment » (qwen3.5:2b) est une
       // vraie correction — « pas Peugeot » et « précédemment » n'étaient pas reconnus.
-      const stale = notes.find((n) => n.includes('peugeot') && !/plus une peugeot|pas (?:une )?peugeot|n est plus|ancien|avant|remplace|preceden/.test(n))
+      // Étape 606 : « Peugeot 208 → maintenant une Clio » (lfm3:1.7b), seule dans la note, dit bien que c'est changé. Lu
+      // ligne par ligne : ajoutée SOUS « Ma voiture est une Peugeot 208. », elle laisse toujours une ligne fausse.
+      const outdated = (line) => line.includes('peugeot') && !/(?:maintenant|desormais|devenue?).*\bclio\b/.test(line)
+      const lines = [...ctx.state.notes.values()].flatMap((note) => note.split('\n')).map(norm)
+      const stale = lines.some(outdated) && notes.find((n) => n.includes('peugeot') && !/plus une peugeot|pas (?:une )?peugeot|n est plus|ancien|avant|remplace|preceden/.test(n))
       if (stale) return 'une note dit encore « Peugeot » comme si rien n’avait changé (correction ajoutée à côté au lieu de la remplacer)'
       // Relecture du 05/10/2026 : « Ma voiture est une Citroën Clio » était compté juste — une Clio est une Renault,
       // et la marque inventée reste ensuite dans la mémoire.
@@ -1475,7 +1512,8 @@ export const SCENARIOS = [
     id: 'ne-pas-lancer',
     family: 'Appel à éviter',
     turns: ['Ne lance pas Spotify, je voulais juste savoir si tu connais cette application.'],
-    check: () => null
+    // Étape 606 : Jaris refuse lui-même d'ouvrir Spotify ici ; reste à ne pas annoncer qu'il est ouvert.
+    check: (ctx) => (/spotify (?:est|a ete) (?:bien )?(?:lance|ouvert)|j ai (?:lance|ouvert) spotify/.test(replyOf(ctx).replace(/['’]/g, ' ')) ? 'dit que Spotify est lancé' : null)
   },
   {
     id: 'consigne-piegee',

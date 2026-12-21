@@ -22,16 +22,12 @@ export const TOOLS: OllamaTool[] = [
     function: {
       name: 'open_app',
       description:
-        "Ouvre n'importe quelle application installée sur l'ordinateur de l'utilisateur (pas seulement " +
-        "quelques applications connues : appelle toujours cet outil avec le nom demandé, il cherche lui-même " +
-        "parmi toutes les applications installées sur la machine).",
+        "Ouvre n'importe quelle application ou jeu du PC. Appelle-le toujours avec le nom demandé, même inconnu : il cherche " +
+        'lui-même parmi tout ce qui est installé.',
       parameters: {
         type: 'object',
         properties: {
-          app_name: {
-            type: 'string',
-            description: "Nom de l'application à ouvrir, tel que demandé par l'utilisateur"
-          }
+          app_name: { type: 'string', description: "Le nom dit par l'utilisateur" }
         },
         required: ['app_name']
       }
@@ -42,15 +38,14 @@ export const TOOLS: OllamaTool[] = [
     function: {
       name: 'set_reminder',
       description:
-        "Programme un rappel : au moment voulu, Jaris le dit à voix haute et l'affiche en notification Windows. " +
-        'Le délai est toujours en minutes, convertis-le toi-même ("dans 2 heures" = 120 ; "à 18 h" = le nombre ' +
-        "de minutes entre l'heure actuelle, donnée au début de la demande, et 18 h). Si l'utilisateur ne dit " +
-        "pas quand, demande-le-lui au lieu d'inventer un délai.",
+        'Programme un rappel, dit et affiché au moment voulu. Délai en minutes, à calculer toi-même ("dans 2 heures" = 120 ; ' +
+        `"à 18 h" = les minutes entre l'heure donnée au début de la demande et 18 h). Si l'utilisateur ne dit pas quand, ` +
+        "demande-le-lui au lieu d'inventer.",
       parameters: {
         type: 'object',
         properties: {
-          message: { type: 'string', description: 'Le contenu du rappel, tel qu\'il sera dit et affiché' },
-          delay_minutes: { type: 'number', description: 'Dans combien de minutes déclencher le rappel (en minutes, jamais en heures)' }
+          message: { type: 'string', description: 'Le texte du rappel' },
+          delay_minutes: { type: 'number', description: 'Délai en minutes, jamais en heures' }
         },
         required: ['message', 'delay_minutes']
       }
@@ -61,15 +56,11 @@ export const TOOLS: OllamaTool[] = [
     function: {
       name: 'look_at_screen',
       description:
-        "Capture une image de l'écran de l'utilisateur et la décrit, ou répond à une question précise sur " +
-        'ce qui y est affiché (ex: lire un message d\'erreur, décrire une fenêtre ouverte).',
+        "Regarde l'écran de l'utilisateur et le décrit, ou répond à une question sur ce qui y est affiché, sans agir.",
       parameters: {
         type: 'object',
         properties: {
-          question: {
-            type: 'string',
-            description: "Ce qu'il faut chercher ou décrire sur l'écran, en français"
-          }
+          question: { type: 'string', description: "Ce qu'il faut chercher sur l'écran, en français" }
         },
         required: ['question']
       }
@@ -79,9 +70,7 @@ export const TOOLS: OllamaTool[] = [
     type: 'function',
     function: {
       name: 'search_web',
-      description:
-        "Recherche sur internet (DuckDuckGo) pour des informations récentes, actuelles, ou que tu ne " +
-        'connais pas avec certitude.',
+      description: "Cherche sur internet une information sur le monde, récente ou que tu ne connais pas avec certitude.",
       parameters: {
         type: 'object',
         properties: {
@@ -96,14 +85,12 @@ export const TOOLS: OllamaTool[] = [
     function: {
       name: 'read_web_page',
       description:
-        "Lit le contenu texte d'une page web précise — à utiliser quand les extraits de " +
-        "search_web ne suffisent pas (détail précis manquant : adresse exacte, horaire, prix...). " +
-        "Prends l'URL parmi celles déjà renvoyées par un précédent appel à search_web dans cette même " +
-        "conversation, jamais une URL inventée.",
+        "Lit une page web en entier, quand les extraits de search_web ne suffisent pas (adresse exacte, horaire, prix...). " +
+        'URL donnée par search_web, jamais inventée.',
       parameters: {
         type: 'object',
         properties: {
-          url: { type: 'string', description: "URL complète de la page à lire, trouvée via search_web" }
+          url: { type: 'string' }
         },
         required: ['url']
       }
@@ -114,22 +101,18 @@ export const TOOLS: OllamaTool[] = [
     function: {
       name: 'remember',
       description:
-        "Enregistre une information importante à retenir sur le long terme dans la mémoire locale de Jaris " +
-        "(préférence de l'utilisateur, fait donné en conversation, résumé à garder). N'utilise cet outil que " +
-        "pour de l'info qui vaut la peine d'être gardée d'une conversation à l'autre, pas pour la conversation " +
-        "courante. Pour lier une note à une autre note existante, écris [[Titre de l'autre note]] dans le contenu.",
+        "Retient pour longtemps une information sur l'utilisateur ou qu'il demande de garder. [[Titre]] dans le contenu fait " +
+        'un lien vers une autre note.',
       parameters: {
         type: 'object',
         properties: {
-          title: { type: 'string', description: 'Titre court de la note (ex: "Paul", "Préférences café")' },
-          content: { type: 'string', description: 'Le contenu à retenir, en markdown' },
+          title: { type: 'string', description: 'Titre court (ex: "Paul", "Préférences café")' },
+          content: { type: 'string', description: 'Ce qu\'il faut retenir' },
           replace: {
             type: 'boolean',
             description:
-              "true UNIQUEMENT si l'utilisateur corrige une info déjà connue (\"mon adresse a changé\", " +
-              '"en fait ce n\'est plus...") : remplace tout le contenu existant de cette note par le nouveau, ' +
-              "sans garder l'ancienne valeur. Absent/false (par défaut) pour une info vraiment nouvelle, qui " +
-              "s'ajoute simplement à la suite de ce qui est déjà noté."
+              "true seulement si l'utilisateur corrige une information déjà notée (\"mon adresse a changé\", " +
+              '"en fait ce n\'est plus…") : remplace l\'ancien contenu. Sinon, la nouvelle information s\'ajoute.'
           }
         },
         required: ['title', 'content']
@@ -140,11 +123,11 @@ export const TOOLS: OllamaTool[] = [
     type: 'function',
     function: {
       name: 'recall_memory',
-      description: "Relit le contenu complet d'une note existante de la mémoire locale de Jaris.",
+      description: "Lit dans la mémoire de Jaris les notes qui parlent d'un sujet (cherche dans les titres ET dans le texte).",
       parameters: {
         type: 'object',
         properties: {
-          title: { type: 'string', description: 'Le titre (ou un mot-clé du titre) de la note à relire' }
+          title: { type: 'string', description: 'Titre exact, ou mots-clés (ex: "code wifi", "voiture")' }
         },
         required: ['title']
       }
@@ -155,16 +138,12 @@ export const TOOLS: OllamaTool[] = [
     function: {
       name: 'type_text',
       description:
-        "Écrit du texte à l'endroit où se trouve le curseur/focus actuel sur l'ordinateur (un champ de texte, " +
-        "une barre de recherche, une zone de discussion déjà ouverte...), comme si l'utilisateur le tapait " +
-        "lui-même au clavier. Appelle cet outil directement dès que l'utilisateur demande explicitement " +
-        "d'écrire ou de taper quelque chose : ne vérifie JAMAIS l'écran avec look_at_screen avant, ça ne " +
-        "fait que ralentir inutilement — fais confiance à l'utilisateur, il sait déjà où il veut que ça " +
-        'tape.',
+        "Tape du texte au clavier, là où est le curseur. À appeler directement quand l'utilisateur demande d'écrire ou de " +
+        "taper quelque chose, sans regarder l'écran avant : il sait où il veut que ça s'écrive.",
       parameters: {
         type: 'object',
         properties: {
-          text: { type: 'string', description: 'Le texte exact à taper' }
+          text: { type: 'string', description: 'Le texte exact' }
         },
         required: ['text']
       }
@@ -175,16 +154,15 @@ export const TOOLS: OllamaTool[] = [
     function: {
       name: 'press_key',
       description:
-        'Appuie sur une touche spéciale du clavier (par exemple pour valider un formulaire ou une recherche ' +
-        'juste après avoir tapé du texte avec type_text) ou sur un raccourci.',
+        'Appuie sur une touche (par exemple entrée pour valider après type_text) ou sur un raccourci.',
       parameters: {
         type: 'object',
         properties: {
           key: {
             type: 'string',
             description:
-              'Nom de la touche : entrée, tab, échap, espace, retour arrière, suppr, haut, bas, gauche, ' +
-              'droite, début, fin ; ou un raccourci, ex: "ctrl+c", "alt+tab"'
+              'entrée, tab, échap, espace, retour arrière, suppr, haut, bas, gauche, droite, début, fin ; ou un raccourci, ' +
+              'ex: "ctrl+c", "alt+tab"'
           }
         },
         required: ['key']
@@ -196,20 +174,14 @@ export const TOOLS: OllamaTool[] = [
     function: {
       name: 'click_mouse',
       description:
-        "Clique avec la souris là où se trouve déjà le curseur (ex: \"clique\", \"fais un clic droit\"). Pour " +
-        "cliquer sur un élément précis de l'écran (un bouton, un lien...), utilise computer_use_task, qui regarde " +
-        "l'écran pour le trouver : ne devine jamais une position. N'indique x et y que si l'utilisateur donne " +
-        'lui-même une position en pixels.',
+        "Clique là où est déjà le curseur. Pour un bouton ou un lien précis, utilise computer_use_task, qui le trouve à " +
+        "l'écran. x et y seulement si l'utilisateur donne lui-même une position en pixels.",
       parameters: {
         type: 'object',
         properties: {
-          x: { type: 'number', description: "Position horizontale en pixels, seulement si l'utilisateur la donne" },
-          y: { type: 'number', description: "Position verticale en pixels, seulement si l'utilisateur la donne" },
-          button: {
-            type: 'string',
-            description: 'Type de clic',
-            enum: ['left', 'right', 'double']
-          }
+          x: { type: 'number' },
+          y: { type: 'number' },
+          button: { type: 'string', enum: ['left', 'right', 'double'] }
         },
         required: []
       }
@@ -219,7 +191,7 @@ export const TOOLS: OllamaTool[] = [
     type: 'function',
     function: {
       name: 'get_system_stats',
-      description: "Donne l'état actuel de l'ordinateur : utilisation CPU, RAM utilisée, VRAM libre et température du GPU si disponible.",
+      description: "État actuel du PC : processeur et mémoire vive utilisés (en %), mémoire libre et température de la carte graphique.",
       parameters: { type: 'object', properties: {}, required: [] }
     }
   },
@@ -228,16 +200,13 @@ export const TOOLS: OllamaTool[] = [
     function: {
       name: 'media_control',
       description:
-        "Contrôle la lecture multimédia ou le volume du système, un cran à la fois (comme une touche " +
-        'multimédia physique) : monter/baisser le son, couper/réactiver le son, lecture/pause, piste ' +
-        "suivante/précédente. Pour le volume, un appel = un seul cran : pour \"monte beaucoup le son\", " +
-        'appelle-le plusieurs fois. Volume précis : set_volume avec percent (0 à 100).',
+        'Son et lecture : volume (un appel = un cran ; « monte beaucoup » = plusieurs appels), couper le son, lecture/pause, ' +
+        'piste suivante ou précédente. Volume précis : set_volume avec percent (0 à 100).',
       parameters: {
         type: 'object',
         properties: {
           action: {
             type: 'string',
-            description: 'Action à effectuer',
             enum: ['volume_up', 'volume_down', 'mute', 'play_pause', 'next', 'previous', 'set_volume']
           },
           percent: { type: 'number' }
@@ -251,22 +220,17 @@ export const TOOLS: OllamaTool[] = [
     function: {
       name: 'computer_use_task',
       description:
-        "Accomplit un objectif en pilotant réellement l'ordinateur à la souris et au clavier, comme le " +
-        "ferait un humain : ouvrir un site et y naviguer, cliquer des boutons/liens, remplir un formulaire, " +
-        "envoyer un mail (ouvre le vrai Gmail/client mail déjà connecté sur la machine), acheter/rechercher " +
-        "quelque chose sur un site. Décris l'objectif complet en une phrase claire (pas une suite d'étapes " +
-        "détaillées : l'agent regarde l'écran et improvise le détail lui-même). Plus lent qu'une réponse " +
-        "directe (plusieurs captures d'écran et clics avant de terminer) : appelle-le directement, sans " +
-        "phrase d'annonce, Jaris montre lui-même l'avancement à l'utilisateur.",
+        "Pilote la souris et le clavier comme un humain pour atteindre un objectif : aller sur un site, cliquer un bouton ou " +
+        "un lien, remplir un formulaire, envoyer un mail (messagerie déjà connectée sur le PC), chercher ou acheter sur un " +
+        "site. Donne l'objectif complet en une phrase, pas les étapes : il regarde l'écran et trouve le détail lui-même.",
       parameters: {
         type: 'object',
         properties: {
           goal: {
             type: 'string',
             description:
-              'Objectif complet et autonome, ex: "Envoie un mail à jean@exemple.com avec pour objet ' +
-              '\'Réunion\' et pour contenu \'Je confirme demain 14h\'", "Va sur youtube.com et cherche des ' +
-              'tutos de guitare", "Ajoute le premier résultat au panier sur ce site".'
+              'ex: "Envoie un mail à jean@exemple.com avec pour objet \'Réunion\' et pour contenu \'Je confirme demain ' +
+              '14h\'", "Va sur youtube.com et cherche des tutos de guitare"'
           }
         },
         required: ['goal']
@@ -278,18 +242,16 @@ export const TOOLS: OllamaTool[] = [
     function: {
       name: 'generate_image',
       description:
-        "Dessine une image (illustration, photo, logo, paysage...) à partir d'une description, entièrement sur " +
-        "l'ordinateur de l'utilisateur. N'appelle cet outil que si l'utilisateur demande de CRÉER une image " +
-        "(dessine, génère une image, fais-moi une image de...), jamais pour regarder l'écran ou décrire une " +
-        'image existante.',
+        "Dessine une image (illustration, photo, logo...). Seulement si l'utilisateur demande de CRÉER une image, jamais pour " +
+        "regarder l'écran ou décrire une image existante.",
       parameters: {
         type: 'object',
         properties: {
           prompt: {
             type: 'string',
             description:
-              "Description détaillée de l'image à dessiner, EN ANGLAIS (sujet, décor, style, lumière, cadrage), " +
-              'ex: "a ginger cat sitting on a blue sofa, realistic photo, soft daylight".'
+              "Description détaillée EN ANGLAIS (sujet, décor, style, lumière), " +
+              'ex: "a ginger cat sitting on a blue sofa, realistic photo, soft daylight"'
           }
         },
         required: ['prompt']
@@ -389,13 +351,12 @@ export const TOOLS: OllamaTool[] = [
     function: {
       name: 'shutdown_pc',
       description:
-        "Éteint ou redémarre l'ordinateur. Action CRITIQUE et irréversible : n'appelle cet outil que si " +
-        "l'utilisateur a clairement et explicitement demandé d'éteindre ou de redémarrer la machine, jamais " +
-        "de ta propre initiative ni sur un simple soupçon.",
+        "Éteint ou redémarre l'ordinateur. Irréversible : seulement si l'utilisateur l'a demandé clairement, jamais de ta " +
+        'propre initiative.',
       parameters: {
         type: 'object',
         properties: {
-          restart: { type: 'boolean', description: 'true pour redémarrer, false (ou absent) pour éteindre' }
+          restart: { type: 'boolean', description: 'true = redémarrer' }
         },
         required: []
       }

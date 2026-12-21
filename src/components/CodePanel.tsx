@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useReportActivity } from '@/lib/useReportActivity'
 import Composer from '@/components/Composer'
 import EmptyState from '@/components/EmptyState'
+import HomeIdeas from '@/components/HomeIdeas'
 import Workspace from '@/components/Workspace'
 import { formatCodeLive, formatDuration } from '@/lib/formatCodeGenProgress'
 import { formatRecentDate } from '@/lib/formatRecentDate'
@@ -1237,7 +1238,7 @@ export default function CodePanel(): JSX.Element {
       <div className="code-panel">
         <div
           ref={splitRef}
-          className={`code-split${resizing ? ' code-split--resizing' : ''}${previewExpanded ? ' code-split--expanded' : ''}`}
+          className={`code-split${resizing ? ' code-split--resizing' : ''}${previewExpanded ? ' code-split--expanded' : ''}${hasPreview ? '' : ' code-split--solo'}`}
           style={chatWidth === null ? undefined : ({ '--code-chat-width': `${chatWidth}px` } as CSSProperties)}
         >
           <section ref={chatRef} className="code-chat" aria-label={t('code.conversation')}>
@@ -1391,6 +1392,9 @@ export default function CodePanel(): JSX.Element {
               rows={3}
               inline
             />
+            {turns.length === 0 && !watching && !hasPreview && (
+              <HomeIdeas onPick={setDescription} ideas={[{ text: t('code.idea.list') }, { text: t('code.idea.game') }, { text: t('code.idea.timer') }]} />
+            )}
           </section>
 
           {/* La poignée entre les deux colonnes : glisser pour régler la taille de l'aperçu, double-clic pour revenir à
@@ -1543,7 +1547,7 @@ export default function CodePanel(): JSX.Element {
                     onCommit={commitRepo}
                     onDiscard={discardRepo}
                   />
-                ) : (
+                ) : repo ? (
                   <div className="code-preview__placeholder">
                     <svg viewBox="0 0 64 48" width="96" height="72" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                       <rect x="2" y="2" width="60" height="44" rx="6" />
@@ -1553,16 +1557,14 @@ export default function CodePanel(): JSX.Element {
                       <path d="M24 24l-6 5 6 5M40 24l6 5-6 5M35 21l-6 16" />
                     </svg>
                     <p>
-                      {!repo
-                        ? t('code.placeholderPreview.app')
-                        : repoPreview === null
-                          ? t('code.placeholderPreview.loading')
-                          : repo.fileCount === 0
-                            ? t('code.placeholderPreview.repoEmpty')
-                            : t('code.placeholderPreview.noPage')}
+                      {repoPreview === null
+                        ? t('code.placeholderPreview.loading')
+                        : repo.fileCount === 0
+                          ? t('code.placeholderPreview.repoEmpty')
+                          : t('code.placeholderPreview.noPage')}
                     </p>
                   </div>
-                )}
+                ) : null}
               </div>
 
               {appResult && view === 'preview' && (

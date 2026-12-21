@@ -323,6 +323,32 @@ test('"Nouvelle conversation" ouvre un fil vide', options, async () => {
   })
 })
 
+test('étape 606 : dans un fil vide, quatre idées ; un clic remplit le champ, « Entrée » l’envoie, et elles s’en vont', options, async () => {
+  await withPage(async (page) => {
+    await page.waitForSelector('.chat-panel__bubble, .chat-panel__message')
+    assert.equal(await page.locator('.home-ideas').count(), 0, 'aucune idée dans une conversation commencée')
+    await page.click('.workspace__new')
+    await page.waitForSelector('.home-ideas__idea')
+    const ideas = page.locator('.home-ideas__idea')
+    assert.equal(await ideas.count(), 4)
+    // Lisible et cliquable : hauteur d'un vrai bouton, sous le champ, dans la fenêtre — y compris au plus étroit.
+    for (const width of [1100, 760]) {
+      await page.setViewportSize({ width, height: 640 })
+      const boxes = await page.evaluate(() => ({
+        field: document.querySelector('.composer').getBoundingClientRect().bottom,
+        ideas: [...document.querySelectorAll('.home-ideas__idea')].map((el) => { const r = el.getBoundingClientRect(); return { top: r.top, height: r.height, inside: r.left >= 0 && r.right <= window.innerWidth && r.bottom <= window.innerHeight } })
+      }))
+      for (const box of boxes.ideas) assert.ok(box.inside && box.height >= 36 && box.top >= boxes.field, `${width} px : ${JSON.stringify(boxes)}`)
+    }
+    await ideas.nth(2).click()
+    assert.equal(await page.inputValue('.composer textarea'), 'Rappelle-moi de faire une pause dans 45 minutes')
+    await page.waitForFunction(() => document.activeElement === document.querySelector('.composer textarea'))
+    assert.equal(await ideas.count(), 4, 'rien n’est parti')
+    await page.keyboard.press('Enter')
+    await page.waitForFunction(() => !document.querySelector('.home-ideas'))
+  })
+})
+
 test('supprimer une conversation demande confirmation', options, async () => {
   await withPage(async (page) => {
     await page.click('.workspace__list li:nth-child(2) .workspace__delete')

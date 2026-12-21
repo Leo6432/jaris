@@ -75,12 +75,30 @@ for (const prompt of [
   'Écris bonjour',
   'Éteins l’ordinateur',
   'Merci beaucoup',
+  // Étape 606 : la réponse est dans ses notes ou dans la conversation. La relance faisait dire « rien trouvé » à la place du code.
+  "C'est quoi déjà mon code wifi ?",
+  "C'est quand l'anniversaire de ma mère ?",
+  "Ma sœur s'appelle comment ?",
   ''
 ]) {
   test(`jamais une relance search_web inutile : ${JSON.stringify(prompt)}`, () => {
     assert.ok(!looksLikeKnowledgeQuestion(prompt))
   })
 }
+
+test('un « mon » qui n’est pas le sujet de la question laisse une question sur le monde (étape 606)', () => {
+  for (const prompt of ['Comment soigner mon chien ?', "C'est quoi le meilleur restaurant de ma ville ?", "Quel temps fait-il où j'habite ?"]) {
+    assert.ok(looksLikeKnowledgeQuestion(prompt), prompt)
+  }
+})
+
+test('un simple « merci » est répondu sans le modèle, jamais une demande qui commence par merci (étape 606)', () => {
+  const { directSocialReply } = exports
+  for (const prompt of ['Merci', 'merci Jaris !', 'Merci beaucoup.', 'Super, merci', 'ok merci']) assert.equal(directSocialReply(prompt), 'Avec plaisir !', prompt)
+  for (const prompt of ['Merci, éteins la lumière', 'non merci', 'Merci de me rappeler à 18 h', "Dis merci à Paul", 'Écris un mot de merci']) {
+    assert.equal(directSocialReply(prompt), undefined, prompt)
+  }
+})
 
 test('une vraie question factuelle contenant « ça va » reste recherchée', () => {
   assert.ok(looksLikeKnowledgeQuestion("Pourquoi ça va mal dans l'économie ?"))

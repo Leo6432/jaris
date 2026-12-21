@@ -55,6 +55,34 @@ test('les consignes du test sont EXACTEMENT celles de Jaris (systemPrompt.ts, ca
   assert.equal(buildBenchmarkSystemPrompt(), SYSTEM_PROMPT_TEMPLATE)
 })
 
+// Étape 606 : consignes + outils dépassaient 16 384 au Chat avant même la question. Chaque message du Chat demandait
+// 32 768 — deux fois plus de mémoire, et un rechargement du modèle en passant de la voix au Chat. Le reste de la fenêtre
+// suffit au résumé de la conversation et à ses derniers échanges, tant que leurs réponses sont de longueur normale.
+test('Chat et voix : consignes et outils laissent la place à une conversation dans la fenêtre de 16 384', () => {
+  const tools = loadRealTools()
+  const titles = Array.from({ length: 80 }, (_, i) => `Note numéro ${i}`)
+  for (const [channel, notes, max] of [['voice', [], 13_000], ['chat', [], 13_740], ['chat', titles, 14_300]]) {
+    const messages = [{ role: 'system', content: systemPromptModule.buildSystemPrompt('Léo', notes, channel) }]
+    // Même calcul que estimateRequestTokens + AUTO_REPLY_RESERVE (ollama.ts).
+    const need = Math.ceil(JSON.stringify({ messages, tools }).length / 2.5) + 8192
+    assert.ok(need <= max, `${channel}, ${notes.length} notes : ${need} tokens (maximum ${max})`)
+  }
+  const ollama = readFileSync(new URL('../electron/services/ollama.ts', import.meta.url), 'utf8')
+  assert.match(ollama, /const AUTO_REPLY_RESERVE = 8192/)
+  assert.match(ollama, /const AUTO_CHARS_PER_TOKEN = 2\.5/)
+  const number = (file, name) => Number(readFileSync(new URL(`../electron/services/${file}`, import.meta.url), 'utf8').match(new RegExp(`const ${name} = (\\d+)`))[1])
+  const conversation = number('conversationSession.ts', 'CHAT_HISTORY_MAX_CHARS') + number('conversationRecap.ts', 'RECAP_MAX_CHARS')
+  assert.ok(13_740 + conversation / 2.5 <= 16_384, `une conversation résumée de ${conversation} caractères doit y tenir`)
+})
+
+test('au-delà de 60 notes, les consignes annoncent les autres sans les lister', () => {
+  const titles = Array.from({ length: 63 }, (_, i) => `N${i}`)
+  const prompt = systemPromptModule.buildSystemPrompt('Léo', titles, 'chat')
+  assert.match(prompt, /N59 et 3 autres\./)
+  assert.doesNotMatch(prompt, /N60/)
+  assert.ok(prompt.indexOf('N59') > prompt.indexOf('ÉCHEC.'), 'les titres, qui changent, restent à la fin (cache d’Ollama)')
+})
+
 test('la date de la question est EXACTEMENT celle que Jaris met devant la demande (dateTimeNote)', () => {
   for (const now of [new Date(2026, 9, 7, 9, 5), new Date(2027, 0, 1, 23, 59)]) {
     assert.equal(benchmarkDateTimeNote(now), systemPromptModule.dateTimeNote(now))
@@ -77,7 +105,7 @@ test('cache d’Ollama : les consignes ne changent pas d’une demande à l’au
     globalThis.Date = RealDate
   }
   assert.doesNotMatch(morning, /Nous sommes le|il est \d{2}:\d{2}/)
-  assert.match(morning, /commence par la date et l'heure actuelles entre parenthèses/)
+  assert.match(morning, /commence par la date et l'heure entre parenthèses/)
 })
 
 test('chaque question attend un outil qui existe vraiment (ou aucun outil)', () => {

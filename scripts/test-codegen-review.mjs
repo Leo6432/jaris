@@ -26,6 +26,7 @@ const fenced = (html) => `\`\`\`html\n${html}\n\`\`\``
 
 function setup(responses) {
   const calls = []
+  const settings = []
   const status = []
   const modules = {
     electron: { app: { getPath: () => '/tmp' } },
@@ -35,8 +36,9 @@ function setup(responses) {
     path: posixPath,
     './ollama': {
       isModelLoaded: async () => true,
-      chatWithOllama: async (messages, _tools, _model, _think, _signal, _numCtx, onToken) => {
+      chatWithOllama: async (messages, _tools, _model, think, _signal, numCtx, onToken) => {
         calls.push(messages)
+        settings.push({ think, numCtx })
         const next = responses.shift()
         if (next === undefined) throw new Error('plus de réponse simulée')
         onToken?.(next)
@@ -49,6 +51,7 @@ function setup(responses) {
     },
     '../../shared/lineDiff': loadTsModule('shared/lineDiff.ts'),
     './scriptSyntax': loadTsModule('electron/services/scriptSyntax.ts', { vm }),
+    './appearanceFix': loadTsModule('electron/services/appearanceFix.ts'),
     './hardwareScan': { pickBestCodeModel: async () => 'test-model' },
     './modelChoice': modelChoiceModule,
     './profileStore': { getProfile: async () => ({ codeModel: 'test-model' }) },
@@ -70,6 +73,7 @@ function setup(responses) {
     generate: (description, currentHtml, options = {}) => exports.generateApp(description, (line) => status.push(line), currentHtml, undefined, { persist: false, ...options }),
     exports,
     calls,
+    settings,
     status
   }
 }
@@ -166,4 +170,60 @@ test('une vérification qui plante ne fait jamais échouer la génération ; un 
     }
   })
   assert.equal(launched, 0)
+})
+
+/**
+ * Étape 606 : Jaris regarde l'application avant de la livrer. La correction n'est que du CSS AJOUTÉ (jamais une
+ * réécriture), gardé seulement si un nouveau regard montre qu'il améliore la page.
+ */
+const css = (rules) => `\`\`\`css\n${rules}\n\`\`\``
+const DEFECT = "<button#go> « Jouer » dépasse de la page en largeur (40 px coupés ou à faire défiler sur le côté)"
+
+test('un défaut d’affichage mesuré : corrigé par quelques règles CSS ajoutées, le reste du fichier intact', async () => {
+  const app = setup([fenced(BEFORE), fenced(BEFORE), css('#go { max-width: 100%; }')])
+  const result = await app.generate('un jeu', undefined, {
+    look: async (html) => (html.includes('max-width: 100%') ? [] : [DEFECT])
+  })
+  assert.equal(app.calls.length, 3)
+  assert.match(app.calls[2][1].content, /dépasse de la page en largeur/)
+  assert.match(result.html, /max-width: 100%; \}\n<\/style>\n<\/head>/, 'les règles passent APRÈS celles de la page')
+  assert.equal(result.html.replace(/<style>\n\/\* Corrections[\s\S]*?<\/style>\n/, ''), BEFORE)
+  assert.equal(result.issues.length, 0)
+  assert.ok(app.status.some((line) => /regardé l'application/.test(line)))
+  assert.equal(app.settings[2].think, false, 'quelques règles CSS ne demandent pas de réflexion')
+  assert.equal(new Set(app.settings.map((s) => s.numCtx)).size, 1, 'une autre fenêtre de contexte ferait recharger le modèle')
+})
+
+test('une correction qui n’améliore rien, ou n’est pas du CSS, n’est pas gardée : le défaut est dit simplement', async () => {
+  for (const reply of [css('#go { width: 10px; }'), 'Voici ce que je propose…', css('@import url(https://exemple.fr/a.css); a { color: red }'), css('</style><script>alert(1)</script> a { color: red }'), css('a { color: red'), css('#go { max-width: 100%; display: none !important }')]) {
+    const app = setup([fenced(BEFORE), fenced(BEFORE), reply])
+    const result = await app.generate('un jeu', undefined, { look: async (html) => (html.includes('max-width: 100%') ? [] : [DEFECT]) })
+    assert.equal(result.html, BEFORE)
+    assert.equal(result.issues.length, 1)
+    assert.match(result.issues[0], /corrige l'affichage/)
+    assert.doesNotMatch(result.issues[0], /button#go/, 'le détail est écrit pour un modèle, pas pour Léo')
+  }
+})
+
+test('une page sans défaut n’est pas touchée ; une correction qu’on n’a pas pu revoir n’est pas gardée', async () => {
+  const fine = setup([fenced(BEFORE), fenced(BEFORE)])
+  assert.equal((await fine.generate('un jeu', undefined, { look: async () => [] })).html, BEFORE)
+  assert.equal(fine.calls.length, 2, 'rien à corriger : rien n’est demandé au modèle')
+  // La page corrigée plante : sans ce `null`, elle passerait pour une page sans défaut.
+  const unseen = setup([fenced(BEFORE), fenced(BEFORE), css('#go { max-width: 100%; }')])
+  const result = await unseen.generate('un jeu', undefined, { look: async (html) => (html.includes('Corrections') ? null : [DEFECT]) })
+  assert.equal(result.html, BEFORE)
+  assert.equal(result.issues.length, 1)
+})
+
+test('un regard impossible (fenêtre, modèle) ne fait jamais échouer la génération', async () => {
+  const app = setup([fenced(BEFORE), fenced(BEFORE)])
+  const result = await app.generate('un jeu', undefined, {
+    look: async () => {
+      throw new Error('fenêtre impossible')
+    }
+  })
+  assert.equal(result.html, BEFORE)
+  const noAnswer = setup([fenced(BEFORE), fenced(BEFORE)])
+  assert.equal((await noAnswer.generate('un jeu', undefined, { look: async () => null })).html, BEFORE)
 })

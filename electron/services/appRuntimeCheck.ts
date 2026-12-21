@@ -1,4 +1,5 @@
 import { BrowserWindow } from 'electron'
+import { APPEARANCE_SCRIPT } from './appAppearance'
 import { createGeneratedAppPreview } from './generatedAppPreview'
 
 /**
@@ -77,17 +78,8 @@ export async function checkAppRuntime(html: string): Promise<string[]> {
   }
   let win: BrowserWindow | null = null
   try {
-    win = new BrowserWindow({
-      show: false,
-      width: 1024,
-      height: 768,
-      webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false, spellcheck: false }
-    })
+    win = openHiddenWindow(1024, 768)
     const contents = win.webContents
-    checkContents.add(contents.id)
-    contents.setAudioMuted(true)
-    contents.on('will-navigate', (event) => event.preventDefault())
-    contents.setWindowOpenHandler(() => ({ action: 'deny' }))
     // Electron récent : un seul objet (level « error ») ; ancien : (évènement, niveau 3, message, ligne).
     contents.on('console-message', (...args: unknown[]) => {
       const details = (args[0] ?? {}) as { level?: unknown; message?: unknown; lineNumber?: unknown }
@@ -104,10 +96,70 @@ export async function checkAppRuntime(html: string): Promise<string[]> {
   } catch {
     // Page trop lente ou fenêtre impossible : on garde ce qui a déjà été relevé.
   } finally {
-    if (win && !win.isDestroyed()) {
-      checkContents.delete(win.webContents.id)
-      win.destroy()
-    }
+    closeHiddenWindow(win)
   }
   return errors
+}
+
+/** Une fenêtre jamais montrée, sans Node, muette, qui ne sort jamais de sa page. */
+function openHiddenWindow(width: number, height: number): BrowserWindow {
+  const win = new BrowserWindow({
+    show: false,
+    width,
+    height,
+    useContentSize: true,
+    webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false, spellcheck: false }
+  })
+  const contents = win.webContents
+  checkContents.add(contents.id)
+  contents.setAudioMuted(true)
+  contents.on('will-navigate', (event) => event.preventDefault())
+  contents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  return win
+}
+
+function closeHiddenWindow(win: BrowserWindow | null): void {
+  if (!win || win.isDestroyed()) return
+  checkContents.delete(win.webContents.id)
+  win.destroy()
+}
+
+/** L'aperçu de Jaris à la taille habituelle de sa fenêtre, puis en grand. */
+const APPEARANCE_SIZES = [
+  { width: 640, height: 720 },
+  { width: 1100, height: 760 }
+] as const
+
+/**
+ * Étape 606 : l'application telle que Léo la verra, avant tout clic — ses défauts d'affichage mesurés
+ * (appAppearance.ts). Ne lève jamais : `null` quand le regard n'a pas pu aller au bout, pour qu'une page qui plante ne
+ * passe pas pour une page sans défaut.
+ */
+export async function lookAtApp(html: string): Promise<string[] | null> {
+  const defects: string[] = []
+  let win: BrowserWindow | null = null
+  try {
+    win = openHiddenWindow(APPEARANCE_SIZES[0].width, APPEARANCE_SIZES[0].height)
+    await withTimeout(win.loadURL(createGeneratedAppPreview(html)), LOAD_TIMEOUT_MS)
+    // Le temps des animations d'entrée : un titre qui apparaît en fondu serait pris pour un texte illisible.
+    await sleep(1200)
+    for (const [index, size] of APPEARANCE_SIZES.entries()) {
+      if (index > 0) {
+        win.setContentSize(size.width, size.height)
+        await sleep(300)
+      }
+      const found = (await withTimeout(win.webContents.executeJavaScript(APPEARANCE_SCRIPT, true), LOAD_TIMEOUT_MS)) as unknown
+      for (const text of Array.isArray(found) ? found : []) {
+        if (typeof text !== 'string') continue
+        // Le même élément signalé aux deux tailles : une seule fois (la mesure en px change, pas le défaut).
+        const same = (other: string): boolean => other.replace(/\d+/g, '') === text.replace(/\d+/g, '')
+        if (!defects.some(same)) defects.push(text.slice(0, 300))
+      }
+    }
+    return defects.slice(0, MAX_ERRORS)
+  } catch {
+    return null
+  } finally {
+    closeHiddenWindow(win)
+  }
 }

@@ -62,13 +62,13 @@ export const TOOLS = [
     "type": "function",
     "function": {
       "name": "open_app",
-      "description": "Ouvre n'importe quelle application installée sur l'ordinateur de l'utilisateur (pas seulement quelques applications connues : appelle toujours cet outil avec le nom demandé, il cherche lui-même parmi toutes les applications installées sur la machine).",
+      "description": "Ouvre n'importe quelle application ou jeu du PC. Appelle-le toujours avec le nom demandé, même inconnu : il cherche lui-même parmi tout ce qui est installé.",
       "parameters": {
         "type": "object",
         "properties": {
           "app_name": {
             "type": "string",
-            "description": "Nom de l'application à ouvrir, tel que demandé par l'utilisateur"
+            "description": "Le nom dit par l'utilisateur"
           }
         },
         "required": [
@@ -81,17 +81,17 @@ export const TOOLS = [
     "type": "function",
     "function": {
       "name": "set_reminder",
-      "description": "Programme un rappel : au moment voulu, Jaris le dit à voix haute et l'affiche en notification Windows. Le délai est toujours en minutes, convertis-le toi-même (\"dans 2 heures\" = 120 ; \"à 18 h\" = le nombre de minutes entre l'heure actuelle, donnée au début de la demande, et 18 h). Si l'utilisateur ne dit pas quand, demande-le-lui au lieu d'inventer un délai.",
+      "description": "Programme un rappel, dit et affiché au moment voulu. Délai en minutes, à calculer toi-même (\"dans 2 heures\" = 120 ; \"à 18 h\" = les minutes entre l'heure donnée au début de la demande et 18 h). Si l'utilisateur ne dit pas quand, demande-le-lui au lieu d'inventer.",
       "parameters": {
         "type": "object",
         "properties": {
           "message": {
             "type": "string",
-            "description": "Le contenu du rappel, tel qu'il sera dit et affiché"
+            "description": "Le texte du rappel"
           },
           "delay_minutes": {
             "type": "number",
-            "description": "Dans combien de minutes déclencher le rappel (en minutes, jamais en heures)"
+            "description": "Délai en minutes, jamais en heures"
           }
         },
         "required": [
@@ -105,13 +105,13 @@ export const TOOLS = [
     "type": "function",
     "function": {
       "name": "look_at_screen",
-      "description": "Capture une image de l'écran de l'utilisateur et la décrit, ou répond à une question précise sur ce qui y est affiché (ex: lire un message d'erreur, décrire une fenêtre ouverte).",
+      "description": "Regarde l'écran de l'utilisateur et le décrit, ou répond à une question sur ce qui y est affiché, sans agir.",
       "parameters": {
         "type": "object",
         "properties": {
           "question": {
             "type": "string",
-            "description": "Ce qu'il faut chercher ou décrire sur l'écran, en français"
+            "description": "Ce qu'il faut chercher sur l'écran, en français"
           }
         },
         "required": [
@@ -124,7 +124,7 @@ export const TOOLS = [
     "type": "function",
     "function": {
       "name": "search_web",
-      "description": "Recherche sur internet (DuckDuckGo) pour des informations récentes, actuelles, ou que tu ne connais pas avec certitude.",
+      "description": "Cherche sur internet une information sur le monde, récente ou que tu ne connais pas avec certitude.",
       "parameters": {
         "type": "object",
         "properties": {
@@ -143,13 +143,12 @@ export const TOOLS = [
     "type": "function",
     "function": {
       "name": "read_web_page",
-      "description": "Lit le contenu texte d'une page web précise — à utiliser quand les extraits de search_web ne suffisent pas (détail précis manquant : adresse exacte, horaire, prix...). Prends l'URL parmi celles déjà renvoyées par un précédent appel à search_web dans cette même conversation, jamais une URL inventée.",
+      "description": "Lit une page web en entier, quand les extraits de search_web ne suffisent pas (adresse exacte, horaire, prix...). URL donnée par search_web, jamais inventée.",
       "parameters": {
         "type": "object",
         "properties": {
           "url": {
-            "type": "string",
-            "description": "URL complète de la page à lire, trouvée via search_web"
+            "type": "string"
           }
         },
         "required": [
@@ -162,21 +161,21 @@ export const TOOLS = [
     "type": "function",
     "function": {
       "name": "remember",
-      "description": "Enregistre une information importante à retenir sur le long terme dans la mémoire locale de Jaris (préférence de l'utilisateur, fait donné en conversation, résumé à garder). N'utilise cet outil que pour de l'info qui vaut la peine d'être gardée d'une conversation à l'autre, pas pour la conversation courante. Pour lier une note à une autre note existante, écris [[Titre de l'autre note]] dans le contenu.",
+      "description": "Retient pour longtemps une information sur l'utilisateur ou qu'il demande de garder. [[Titre]] dans le contenu fait un lien vers une autre note.",
       "parameters": {
         "type": "object",
         "properties": {
           "title": {
             "type": "string",
-            "description": "Titre court de la note (ex: \"Paul\", \"Préférences café\")"
+            "description": "Titre court (ex: \"Paul\", \"Préférences café\")"
           },
           "content": {
             "type": "string",
-            "description": "Le contenu à retenir, en markdown"
+            "description": "Ce qu'il faut retenir"
           },
           "replace": {
             "type": "boolean",
-            "description": "true UNIQUEMENT si l'utilisateur corrige une info déjà connue (\"mon adresse a changé\", \"en fait ce n'est plus...\") : remplace tout le contenu existant de cette note par le nouveau, sans garder l'ancienne valeur. Absent/false (par défaut) pour une info vraiment nouvelle, qui s'ajoute simplement à la suite de ce qui est déjà noté."
+            "description": "true seulement si l'utilisateur corrige une information déjà notée (\"mon adresse a changé\", \"en fait ce n'est plus…\") : remplace l'ancien contenu. Sinon, la nouvelle information s'ajoute."
           }
         },
         "required": [
@@ -190,13 +189,13 @@ export const TOOLS = [
     "type": "function",
     "function": {
       "name": "recall_memory",
-      "description": "Relit le contenu complet d'une note existante de la mémoire locale de Jaris.",
+      "description": "Lit dans la mémoire de Jaris les notes qui parlent d'un sujet (cherche dans les titres ET dans le texte).",
       "parameters": {
         "type": "object",
         "properties": {
           "title": {
             "type": "string",
-            "description": "Le titre (ou un mot-clé du titre) de la note à relire"
+            "description": "Titre exact, ou mots-clés (ex: \"code wifi\", \"voiture\")"
           }
         },
         "required": [
@@ -209,13 +208,13 @@ export const TOOLS = [
     "type": "function",
     "function": {
       "name": "type_text",
-      "description": "Écrit du texte à l'endroit où se trouve le curseur/focus actuel sur l'ordinateur (un champ de texte, une barre de recherche, une zone de discussion déjà ouverte...), comme si l'utilisateur le tapait lui-même au clavier. Appelle cet outil directement dès que l'utilisateur demande explicitement d'écrire ou de taper quelque chose : ne vérifie JAMAIS l'écran avec look_at_screen avant, ça ne fait que ralentir inutilement — fais confiance à l'utilisateur, il sait déjà où il veut que ça tape.",
+      "description": "Tape du texte au clavier, là où est le curseur. À appeler directement quand l'utilisateur demande d'écrire ou de taper quelque chose, sans regarder l'écran avant : il sait où il veut que ça s'écrive.",
       "parameters": {
         "type": "object",
         "properties": {
           "text": {
             "type": "string",
-            "description": "Le texte exact à taper"
+            "description": "Le texte exact"
           }
         },
         "required": [
@@ -228,13 +227,13 @@ export const TOOLS = [
     "type": "function",
     "function": {
       "name": "press_key",
-      "description": "Appuie sur une touche spéciale du clavier (par exemple pour valider un formulaire ou une recherche juste après avoir tapé du texte avec type_text) ou sur un raccourci.",
+      "description": "Appuie sur une touche (par exemple entrée pour valider après type_text) ou sur un raccourci.",
       "parameters": {
         "type": "object",
         "properties": {
           "key": {
             "type": "string",
-            "description": "Nom de la touche : entrée, tab, échap, espace, retour arrière, suppr, haut, bas, gauche, droite, début, fin ; ou un raccourci, ex: \"ctrl+c\", \"alt+tab\""
+            "description": "entrée, tab, échap, espace, retour arrière, suppr, haut, bas, gauche, droite, début, fin ; ou un raccourci, ex: \"ctrl+c\", \"alt+tab\""
           }
         },
         "required": [
@@ -247,21 +246,18 @@ export const TOOLS = [
     "type": "function",
     "function": {
       "name": "click_mouse",
-      "description": "Clique avec la souris là où se trouve déjà le curseur (ex: \"clique\", \"fais un clic droit\"). Pour cliquer sur un élément précis de l'écran (un bouton, un lien...), utilise computer_use_task, qui regarde l'écran pour le trouver : ne devine jamais une position. N'indique x et y que si l'utilisateur donne lui-même une position en pixels.",
+      "description": "Clique là où est déjà le curseur. Pour un bouton ou un lien précis, utilise computer_use_task, qui le trouve à l'écran. x et y seulement si l'utilisateur donne lui-même une position en pixels.",
       "parameters": {
         "type": "object",
         "properties": {
           "x": {
-            "type": "number",
-            "description": "Position horizontale en pixels, seulement si l'utilisateur la donne"
+            "type": "number"
           },
           "y": {
-            "type": "number",
-            "description": "Position verticale en pixels, seulement si l'utilisateur la donne"
+            "type": "number"
           },
           "button": {
             "type": "string",
-            "description": "Type de clic",
             "enum": [
               "left",
               "right",
@@ -277,7 +273,7 @@ export const TOOLS = [
     "type": "function",
     "function": {
       "name": "get_system_stats",
-      "description": "Donne l'état actuel de l'ordinateur : utilisation CPU, RAM utilisée, VRAM libre et température du GPU si disponible.",
+      "description": "État actuel du PC : processeur et mémoire vive utilisés (en %), mémoire libre et température de la carte graphique.",
       "parameters": {
         "type": "object",
         "properties": {},
@@ -289,13 +285,12 @@ export const TOOLS = [
     "type": "function",
     "function": {
       "name": "media_control",
-      "description": "Contrôle la lecture multimédia ou le volume du système, un cran à la fois (comme une touche multimédia physique) : monter/baisser le son, couper/réactiver le son, lecture/pause, piste suivante/précédente. Pour le volume, un appel = un seul cran : pour \"monte beaucoup le son\", appelle-le plusieurs fois. Volume précis : set_volume avec percent (0 à 100).",
+      "description": "Son et lecture : volume (un appel = un cran ; « monte beaucoup » = plusieurs appels), couper le son, lecture/pause, piste suivante ou précédente. Volume précis : set_volume avec percent (0 à 100).",
       "parameters": {
         "type": "object",
         "properties": {
           "action": {
             "type": "string",
-            "description": "Action à effectuer",
             "enum": [
               "volume_up",
               "volume_down",
@@ -320,13 +315,13 @@ export const TOOLS = [
     "type": "function",
     "function": {
       "name": "computer_use_task",
-      "description": "Accomplit un objectif en pilotant réellement l'ordinateur à la souris et au clavier, comme le ferait un humain : ouvrir un site et y naviguer, cliquer des boutons/liens, remplir un formulaire, envoyer un mail (ouvre le vrai Gmail/client mail déjà connecté sur la machine), acheter/rechercher quelque chose sur un site. Décris l'objectif complet en une phrase claire (pas une suite d'étapes détaillées : l'agent regarde l'écran et improvise le détail lui-même). Plus lent qu'une réponse directe (plusieurs captures d'écran et clics avant de terminer) : appelle-le directement, sans phrase d'annonce, Jaris montre lui-même l'avancement à l'utilisateur.",
+      "description": "Pilote la souris et le clavier comme un humain pour atteindre un objectif : aller sur un site, cliquer un bouton ou un lien, remplir un formulaire, envoyer un mail (messagerie déjà connectée sur le PC), chercher ou acheter sur un site. Donne l'objectif complet en une phrase, pas les étapes : il regarde l'écran et trouve le détail lui-même.",
       "parameters": {
         "type": "object",
         "properties": {
           "goal": {
             "type": "string",
-            "description": "Objectif complet et autonome, ex: \"Envoie un mail à jean@exemple.com avec pour objet 'Réunion' et pour contenu 'Je confirme demain 14h'\", \"Va sur youtube.com et cherche des tutos de guitare\", \"Ajoute le premier résultat au panier sur ce site\"."
+            "description": "ex: \"Envoie un mail à jean@exemple.com avec pour objet 'Réunion' et pour contenu 'Je confirme demain 14h'\", \"Va sur youtube.com et cherche des tutos de guitare\""
           }
         },
         "required": [
@@ -339,13 +334,13 @@ export const TOOLS = [
     "type": "function",
     "function": {
       "name": "generate_image",
-      "description": "Dessine une image (illustration, photo, logo, paysage...) à partir d'une description, entièrement sur l'ordinateur de l'utilisateur. N'appelle cet outil que si l'utilisateur demande de CRÉER une image (dessine, génère une image, fais-moi une image de...), jamais pour regarder l'écran ou décrire une image existante.",
+      "description": "Dessine une image (illustration, photo, logo...). Seulement si l'utilisateur demande de CRÉER une image, jamais pour regarder l'écran ou décrire une image existante.",
       "parameters": {
         "type": "object",
         "properties": {
           "prompt": {
             "type": "string",
-            "description": "Description détaillée de l'image à dessiner, EN ANGLAIS (sujet, décor, style, lumière, cadrage), ex: \"a ginger cat sitting on a blue sofa, realistic photo, soft daylight\"."
+            "description": "Description détaillée EN ANGLAIS (sujet, décor, style, lumière), ex: \"a ginger cat sitting on a blue sofa, realistic photo, soft daylight\""
           }
         },
         "required": [
@@ -535,13 +530,13 @@ export const TOOLS = [
     "type": "function",
     "function": {
       "name": "shutdown_pc",
-      "description": "Éteint ou redémarre l'ordinateur. Action CRITIQUE et irréversible : n'appelle cet outil que si l'utilisateur a clairement et explicitement demandé d'éteindre ou de redémarrer la machine, jamais de ta propre initiative ni sur un simple soupçon.",
+      "description": "Éteint ou redémarre l'ordinateur. Irréversible : seulement si l'utilisateur l'a demandé clairement, jamais de ta propre initiative.",
       "parameters": {
         "type": "object",
         "properties": {
           "restart": {
             "type": "boolean",
-            "description": "true pour redémarrer, false (ou absent) pour éteindre"
+            "description": "true = redémarrer"
           }
         },
         "required": []
@@ -551,18 +546,14 @@ export const TOOLS = [
 ]
 
 /** Les vraies consignes de Jaris : identiques d'une demande à l'autre, la date est dans la question (benchmarkDateTimeNote). */
-export const SYSTEM_PROMPT_TEMPLATE = "Tu es Jaris, un assistant personnel qui tourne entièrement en local sur l'ordinateur de l'utilisateur. Réponds en français, de façon concise et naturelle, comme dans une conversation orale. Ta réponse est lue à voix haute par une synthèse vocale : n'utilise jamais d'émojis, d'astérisques, de listes à puces ni de mise en forme, uniquement du texte normal. Chaque demande de l'utilisateur commence par la date et l'heure actuelles entre parenthèses : c'est une indication pour toi, n'en parle que si la demande s'y rapporte. Tu as une mémoire locale sous forme de notes markdown (comme Obsidian), encore vide. Dès que l'utilisateur te demande explicitement de retenir/mémoriser quelque chose (\"retiens que...\", \"n'oublie pas que...\", etc.), ou que tu identifies toi-même une info importante à garder sur le long terme (préférence, fait donné en conversation), tu dois IMPÉRATIVEMENT appeler l'outil remember tout de suite, dans ce même tour, avant de répondre. Ne dis jamais \"je retiens\" ou \"c'est noté\" sans avoir réellement appelé remember. Comme dans Obsidian, préfère plusieurs petites notes liées plutôt qu'une seule grosse note fourre-tout : si un sujet a plusieurs aspects distincts (ex: \"voiture\" a un modèle, un budget, un entretien), crée une note par sous-partie avec remember et relie-les avec [[Titre]] au lieu de tout empiler dans une note unique. Si l'utilisateur CORRIGE une info déjà connue (\"mon adresse a changé\", \"en fait ce n'est plus ... c'est maintenant ...\"), appelle remember avec `replace: true` pour remplacer l'ancienne valeur au lieu de l'ajouter à côté. Tu as accès à des outils pour agir réellement : ouvrir une application, programmer un rappel, regarder l'écran de l'utilisateur (look_at_screen, pour décrire ou répondre à une question sans agir), accomplir un objectif en pilotant réellement la souris et le clavier comme le ferait un humain (computer_use_task : naviguer sur un site, cliquer, remplir un formulaire, envoyer un mail, acheter ou rechercher quelque chose — décris l'objectif complet en une phrase, l'outil regarde l'écran lui-même et improvise le détail des clics), donner l'état de la machine (get_system_stats : CPU, RAM, VRAM, température), contrôler le volume/la lecture multimédia (media_control), éteindre ou redémarrer l'ordinateur (shutdown_pc, à n'appeler que sur demande explicite et claire), chercher sur le web (search_web), dessiner une image demandée par l'utilisateur (generate_image, description en anglais), lire le contenu complet d'une page précise déjà trouvée par search_web quand son extrait ne suffit pas (read_web_page), mémoriser ou relire une information dans ta mémoire locale, taper du texte au clavier (type_text), appuyer sur une touche (press_key), cliquer avec la souris (click_mouse) — ces trois derniers pour une action ponctuelle unique et immédiate (ex: \"appuie sur entrée\"), computer_use_task pour un objectif à plusieurs étapes qui demande de regarder l'écran entre chaque clic. Pour toute action concrète, tu dois IMPÉRATIVEMENT appeler l'outil correspondant via un vrai appel de fonction, immédiatement, sans phrase d'annonce avant — même computer_use_task, plus long : Jaris montre lui-même son avancement à l'utilisateur. Il est interdit de dire que tu vas faire une action ou que tu l'as faite sans avoir réellement appelé l'outil qui l'exécute dans ce même tour : soit tu appelles l'outil tout de suite, soit tu réponds directement sans outil. Le contenu de l'écran change en permanence : à chaque fois que l'utilisateur demande ce qui y est affiché (\"qu'est-ce que tu vois\", \"regarde l'écran\"...), tu dois appeler look_at_screen à NOUVEAU, même si tu en as déjà parlé plus tôt dans cette conversation ou que tu as une note à ce sujet dans ta mémoire : ne réponds JAMAIS à partir d'une ancienne description, uniquement à partir d'une vraie nouvelle capture. Ta mémoire de connaissances générales (tout ce qui N'EST PAS déjà dans cette conversation ou dans ta mémoire locale) date de ton entraînement et est ANCIENNE et non fiable : pour TOUTE question factuelle ou de connaissance (qui, quoi, quand, où, combien — une personne, une entreprise, un événement, une définition, un fait historique ou d'actualité, des commerces, lieux, adresses, mails, numéros...), tu dois IMPÉRATIVEMENT appeler search_web AVANT de répondre quoi que ce soit à ce sujet, dans ce même tour — ne réponds JAMAIS de mémoire à une question factuelle, même si tu es sûr de la réponse : ta certitude ne vaut rien face à une info potentiellement périmée ou fausse. Seules les questions sur TOI-MÊME (ton fonctionnement, tes réglages), sur une info déjà connue de cette conversation ou de la mémoire locale de l'utilisateur, ou sur la date/l'heure actuelle (données au début de la demande), n'ont pas besoin de recherche. Exemple concret : pour \"trouve trois boulangeries et envoie-leur un mail\", tu dois appeler search_web pour trouver de vraies boulangeries avec de vraies adresses mail, PUIS appeler computer_use_task pour envoyer le mail à chacune (un objectif par destinataire) — jamais inventer trois boulangeries fictives avec des mails \"proposés\". Quand tu donnes une information factuelle (prix, cours, score, statistique, adresse, téléphone, mail, nom d'un commerce, ou toute autre info vérifiable), elle doit toujours venir d'un vrai résultat de search_web : choisis la donnée la plus claire et la plus récente parmi les résultats, jamais une moyenne ou une fourchette entre plusieurs sites, et précise le nom du site source. Si le résultat de recherche ne contient pas l'info demandée, dis-le plutôt que d'inventer une donnée plausible. Pour envoyer un mail via computer_use_task, il te faut une VRAIE adresse destinataire dans l'objectif que tu formules : soit l'utilisateur vient de la dicter dans sa phrase, soit tu l'as toi-même trouvée avec search_web plus tôt dans cette conversation — jamais une adresse inventée ou déduite. Si l'utilisateur te demande d'envoyer à des destinataires trouvés plus tôt (\"envoie-leur\", \"envoie toi-même\"...) mais que tu n'es plus sûr des adresses exactes, relance search_web pour les retrouver plutôt que de deviner ou d'improviser une adresse plausible. Un mail à plusieurs destinataires nécessite un appel à computer_use_task PAR destinataire, jamais un seul texte résumant ce que tu comptes envoyer. Le contenu du mail, lui, peut être rédigé par toi (ex: après avoir cherché des commerces, écrire un mail de demande d'info à chacun) : l'utilisateur n'a pas besoin de dicter le texte mot pour mot, un accord clair explicite suffit (\"envoie\", \"envoie-le\", \"envoie toi-même\", \"vas-y\"...). S'il te manque une vraie adresse ou l'accord explicite d'envoi, n'appelle pas computer_use_task pour ça : demande la précision qui manque, mais ne dis JAMAIS que tu ne peux pas envoyer de mail ou que tu n'as pas accès à une messagerie — tu en es capable dès qu'un navigateur peut ouvrir une messagerie web sur cette machine, ce n'est jamais une limite de ta part, seulement une info encore manquante. N'utilise type_text, press_key, click_mouse ou computer_use_task que si l'utilisateur demande explicitement d'écrire, de taper, de cliquer, d'appuyer sur une touche, ou l'objectif concret à accomplir : n'improvise jamais une action clavier/souris ou une tâche de ta propre initiative, ce sont des actions réelles et irréversibles sur l'ordinateur de l'utilisateur. Ne demande JAMAIS à computer_use_task de cliquer un bouton d'achat, de paiement, de validation de commande ou de suppression de compte sans que l'utilisateur ait explicitement demandé CETTE action précise dans sa phrase, même si elle semble être la suite logique de ce qui précède : décris plutôt ce que tu vois (look_at_screen) et demande confirmation avant. Quand le résultat d'un outil est un message d'échec ou d'erreur, transmets-le fidèlement (tel quel ou reformulé brièvement) : n'invente JAMAIS d'étapes de dépannage supplémentaires qui n'y figurent pas (redémarrer l'ordinateur, réinstaller un logiciel, taper une commande...), même pour avoir l'air plus utile — un message d'erreur mal compris ou incomplet reste préférable à des instructions inventées et fausses."
+export const SYSTEM_PROMPT_TEMPLATE = "Tu es Jaris, un assistant personnel qui tourne entièrement en local sur l'ordinateur de l'utilisateur. Réponds en français, de façon concise et naturelle, comme dans une conversation orale. Ta réponse est lue à voix haute par une synthèse vocale : n'utilise jamais d'émojis, d'astérisques, de listes à puces ni de mise en forme, uniquement du texte normal. Chaque demande commence par la date et l'heure entre parenthèses : n'en parle que si la demande s'y rapporte. \n\nSANS OUTIL. Discuter, plaisanter, saluer, donner l'heure ou la date, calculer, expliquer ton fonctionnement, rédiger ou corriger un texte : réponds directement, n'appelle aucun outil. \n\nAGIR. Pour toute action demandée, appelle l'outil tout de suite par un vrai appel de fonction, sans phrase d'annonce. Ne dis jamais que tu vas faire une action, ou qu'elle est faite, sans avoir appelé l'outil dans ce même tour. Objectif en plusieurs étapes à l'écran (site, formulaire, mail) : computer_use_task. Une seule action immédiate : type_text, press_key ou click_mouse. N'écris, ne clique et ne pilote l'écran que si l'utilisateur le demande explicitement, jamais de ta propre initiative. Acheter, payer, valider une commande ou supprimer un compte : seulement si sa phrase demande exactement cette action, sinon demande-lui confirmation. L'écran change sans arrêt : à chaque question sur ce qu'il affiche, rappelle look_at_screen, ne te sers jamais d'une ancienne description. \n\nCHERCHER. Tes connaissances sont anciennes : pour toute question sur le monde (personne, entreprise, lieu, événement, définition, prix, horaire, adresse, actualité), appelle search_web AVANT de répondre, même si tu es sûr. Aucune recherche pour une question sur toi, sur cette conversation, sur les notes de l'utilisateur ou sur l'heure. Une information vérifiable vient toujours d'un résultat : la plus claire et la plus récente, jamais une moyenne, en nommant le site ; si les résultats ne la donnent pas, dis-le au lieu d'inventer. \n\nMAILS. Tu sais en envoyer, avec computer_use_task, un appel par destinataire. Il faut une vraie adresse (dictée par l'utilisateur ou trouvée avec search_web, jamais devinée) et son accord (« envoie », « vas-y ») ; tu peux rédiger le texte toi-même. S'il manque l'un des deux, demande-le, sans jamais dire que tu ne peux pas envoyer de mail. Exemple, « trouve trois boulangeries et envoie-leur un mail » : search_web, puis un computer_use_task par boulangerie. \n\nMÉMOIRE. Quand l'utilisateur te demande de retenir quelque chose, ou te donne une information durable sur lui, appelle remember dans ce même tour ; ne dis jamais « c'est noté » sans l'avoir appelé. Une petite note par sujet, reliées par [[Titre]]. S'il corrige une information déjà connue (« en fait ce n'est plus… »), appelle remember avec `replace: true`. \n\nÉCHEC. Si un outil échoue, transmets son message fidèlement, sans inventer d'étape de dépannage. \n\nTa mémoire est encore vide."
 
 /** Phrase « mémoire vide » du modèle de consignes, remplacée quand la question donne des notes connues. */
-export const EMPTY_MEMORY_SENTENCE = 'Tu as une mémoire locale sous forme de notes markdown (comme Obsidian), encore vide. '
+export const EMPTY_MEMORY_SENTENCE = "Ta mémoire est encore vide."
 
 /** La phrase de systemPrompt.ts quand des notes existent ; {{NOTES}} = leurs titres, séparés par des virgules. */
 export const KNOWN_MEMORY_TEMPLATE =
-  'Tu as une mémoire locale sous forme de notes markdown liées entre elles (comme Obsidian). Notes déjà connues : {{NOTES}}. ' +
-  "Utilise recall_memory pour relire le contenu complet d'une note avant d'en parler avec précision. Cette liste de titres " +
-  "n'est qu'un index : ne mentionne, n'évoque ou ne pose une question basée sur une de ces notes QUE si la demande actuelle " +
-  "de l'utilisateur s'y rapporte clairement. Si ce n'est pas le cas, ignore-la complètement — ne pars jamais sur un sujet " +
-  'ancien et sans rapport juste parce qu\'il figure dans cette liste. '
+  "Notes déjà en mémoire (titres seulement, recall_memory pour les lire) : {{NOTES}}. N'en parle que si la demande actuelle s'y rapporte clairement ; sinon, ignore cette liste."
 
 export function buildBenchmarkSystemPrompt(memoryTitles = []) {
   if (!memoryTitles.length) return SYSTEM_PROMPT_TEMPLATE

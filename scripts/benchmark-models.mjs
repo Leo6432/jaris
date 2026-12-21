@@ -1536,7 +1536,7 @@ async function recordModelConfig(model, phase, extra = {}) {
 
 /** Empreinte des fichiers du test : identifie exactement le code qui a produit un score. */
 function harnessFingerprint() {
-  const files = ['benchmark-models.mjs', 'benchmark-cases.mjs', 'benchmark-scenarios.mjs', 'benchmark-vision.mjs', 'benchmark-code.mjs', 'benchmark-browser.mjs']
+  const files = ['benchmark-models.mjs', 'benchmark-cases.mjs', 'benchmark-guards.mjs', 'benchmark-scenarios.mjs', 'benchmark-vision.mjs', 'benchmark-code.mjs', 'benchmark-browser.mjs']
   return Object.fromEntries(
     files.map((file) => {
       try {

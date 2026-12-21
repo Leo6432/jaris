@@ -7192,21 +7192,18 @@ a.rail__item {
     flex: 1 1 60%;
   }
 
-  .code-split:has(.code-preview--empty) .code-chat {
+  .code-split--solo .code-chat {
     flex: 1;
     max-height: none;
   }
 
   /* Avec un aperçu au-dessus, l'accueil de la conversation se réduit à sa question et ses suggestions : sinon il
      écrasait l'aperçu (364 px mesurés à 760 × 860). */
-  .code-split:not(:has(.code-preview--empty)) .code-chat .empty-state__logo,
-  .code-split:not(:has(.code-preview--empty)) .code-chat .empty-state__description {
+  .code-split:not(.code-split--solo) .code-chat .empty-state__logo,
+  .code-split:not(.code-split--solo) .code-chat .empty-state__description {
     display: none;
   }
 
-  .code-preview--empty {
-    display: none;
-  }
 }
 
 /* Étape 290 (Léo, capture de ChatGPT à l'appui : « à la fin ça doit faire comme ChatGPT, pas comme ça ») : plus de
@@ -14878,4 +14875,107 @@ input.reply-ui__field-input {
 
 .options-menu__model-row--big .options-menu__score-bar {
   background: rgba(var(--hud-accent-rgb), 0.17);
+}
+
+/* Étape 606 : tant qu'il n'y a pas d'application (ni de projet) à montrer, la conversation du mode Code prend toute la
+   largeur, comme le Chat — l'aperçu vide occupait la moitié de l'écran. Il apparaît avec la première application. */
+.code-split--solo .code-split__handle,
+.code-split--solo .code-preview {
+  display: none;
+}
+
+.code-split--solo .code-chat {
+  flex: 1 1 auto;
+  max-width: none;
+  padding-left: 0;
+  padding-right: 0;
+}
+
+.code-split--solo .code-chat__thread {
+  padding: 0 max(20px, calc((100% - 760px) / 2));
+}
+
+.code-split--solo .code-chat > :not(.code-chat__thread) {
+  align-self: center;
+  width: calc(100% - 40px);
+  max-width: 800px;
+}
+
+.code-split--solo .code-chat .empty-state__title {
+  font-size: 28px;
+}
+
+/* Étape 606 : des idées sous le champ d'un écran vide (Chat, Code, Vidéo). */
+.home-ideas {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: calc(100% - 40px);
+  max-width: 800px;
+  margin: 0 auto;
+}
+
+/* 16 px sous le champ dans les trois modes, qui n'ont pas le même écart entre leurs blocs. */
+.code-chat > .home-ideas {
+  margin-top: 6px;
+}
+
+.image-panel > .home-ideas {
+  margin-top: 16px;
+}
+
+.home-ideas__idea {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  min-height: 36px;
+  padding: 7px 14px;
+  border: 1px solid var(--hud-line-strong);
+  border-radius: 9999px;
+  background: transparent;
+  color: var(--hud-text-dim);
+  font: inherit;
+  font-size: 13.5px;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.home-ideas__idea:hover {
+  background: var(--jv-hover);
+  color: var(--hud-text);
+}
+
+.home-ideas__idea:focus-visible {
+  outline: 2px solid var(--jv-accent);
+  outline-offset: 2px;
+}
+
+.home-ideas__idea svg {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  color: #33e6c8;
+}
+
+@media (prefers-color-scheme: light) {
+  .home-ideas__idea svg {
+    color: #0b8a78;
+  }
+}
+
+/* La question de la Vidéo respire autant que celle du Chat. */
+.video-panel > .image-panel__home > .empty-state {
+  padding-bottom: 24px;
+}
+
+/* Petite fenêtre : l'accueil n'est plus centré, les idées restent collées sous le champ, avec un peu d'air dessous. */
+@media (max-height: 699px) {
+  .home-ideas {
+    padding-bottom: 14px;
+  }
 }

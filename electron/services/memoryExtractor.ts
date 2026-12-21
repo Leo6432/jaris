@@ -101,7 +101,9 @@ export function extractMemoryFromExchange(
   transcript: string,
   reply: string,
   onLog?: (message: string) => void,
-  conversationId?: string
+  conversationId?: string,
+  /** Étape 606 : un travail à faire AVANT, dans la même file (le résumé d'une longue conversation) — arrêté avec elle. */
+  first?: (signal: AbortSignal) => Promise<void>
 ): Promise<void> {
   const queued = [...pending, { transcript, reply, conversationId }]
   const dropped = queued.length - MAX_PENDING_EXCHANGES
@@ -115,6 +117,8 @@ export function extractMemoryFromExchange(
   const controller = new AbortController()
   const done = (async () => {
     await previous?.done
+    if (controller.signal.aborted) return
+    await first?.(controller.signal)
     if (controller.signal.aborted) return
     await runExtraction(controller.signal, onLog)
   })()

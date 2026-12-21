@@ -575,6 +575,24 @@ test('arrêter alors que rien ne tourne ne fait rien', async () => {
   assert.equal(m.calls[0].signal.aborted, false)
 })
 
+// Étape 606 : le résumé d'une longue conversation passe d'abord, dans la même file.
+test('le travail à faire avant (le résumé) passe en premier, et une nouvelle demande arrête tout', async () => {
+  const order = []
+  const m = load(() => { order.push('mémoire'); return { role: 'assistant', content: '' } })
+  await m.extractMemoryFromExchange('Salut', 'Salut !', m.onLog, 'conv-A', async () => { order.push('résumé') })
+  assert.deepEqual(order, ['résumé', 'mémoire'])
+  let seen = null
+  const stopped = m.extractMemoryFromExchange('Encore', 'Oui', m.onLog, 'conv-A', (signal) => new Promise((resolve) => {
+    seen = signal
+    signal.addEventListener('abort', () => resolve())
+  }))
+  await waitFor(() => seen !== null, 'résumé commencé')
+  m.cancelMemoryExtraction()
+  await stopped
+  assert.equal(seen.aborted, true)
+  assert.deepEqual(order, ['résumé', 'mémoire'], 'la mémoire ne part pas après un arrêt')
+})
+
 test('la voix arrête la mémoire automatique au début de chaque demande, avant la correction et la réflexion', () => {
   const source = read('electron/services/voicePipeline.ts')
   const turn = source.slice(source.indexOf('private async runTranscript'), source.indexOf('private async speak'))

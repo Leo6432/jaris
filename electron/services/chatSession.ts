@@ -4,7 +4,8 @@ import { answerAboutDocument, converse, documentPrompt, type ChatDocument, type 
 import type { OllamaMessage } from './ollama'
 import { IMAGE_CHAT_SYSTEM_PROMPT, describeImage } from './vision'
 import { appendConversationEntry, getActiveConversationId, getConversationHistory } from './conversationStore'
-import { clearSessionHistory, getSessionHistory, pushSessionExchange } from './conversationSession'
+import { clearSessionHistory, getChatHistory, pushSessionExchange } from './conversationSession'
+import { updateConversationRecap } from './conversationRecap'
 import { cancelMemoryExtraction, extractMemoryFromExchange } from './memoryExtractor'
 import { getModelGpuStatus } from './hardwareScan'
 import { getProfile } from './profileStore'
@@ -331,7 +332,8 @@ class ChatSession {
       const profile = await getProfile()
       // Étape 47 : session partagée avec le pipeline vocal (conversationSession.ts), relue à chaque envoi —
       // un échange dit à voix haute juste avant est donc déjà visible ici.
-      const history = await getSessionHistory()
+      // Étape 606 : le début d'une longue conversation y est résumé (conversationRecap.ts), au lieu d'être oublié.
+      const history = await getChatHistory()
       reply = document
         ? await this.answerAboutDocument(document, question, history, controller.signal, relayToken, onLog)
         : imageBase64
@@ -378,9 +380,6 @@ class ChatSession {
     // Étape 548 : le contexte de la suite garde le texte du document — « et le total ? » se comprend au tour suivant.
     if (epoch === this.epoch) pushSessionExchange(document ? documentPrompt(document, question) : prompt, reply)
 
-    // Exactement comme à la voix : la mémoire longue durée s'enrichit toute seule, et l'échange rejoint
-    // l'historique commun (onglet Historique du menu Options, et amorçage du contexte au prochain lancement).
-    void extractMemoryFromExchange(prompt, reply, onLog, conversationId)
     const image = generated as GeneratedImage | null
     const imageUrl = image ? await readGeneratedImageDataUrl(image.fileName) : null
     // Affichée (et gardée pour un fil relu) AVANT l'écriture sur le disque : un retour dans ce fil pendant l'écriture
@@ -402,6 +401,10 @@ class ChatSession {
       },
       conversationId
     )
+    // Exactement comme à la voix : la mémoire longue durée s'enrichit toute seule.
+    // Étape 606 : d'abord le résumé (la question suivante en a besoin), puis la mémoire automatique ; les deux s'effacent
+    // devant une nouvelle demande.
+    void extractMemoryFromExchange(prompt, reply, onLog, conversationId, (signal) => updateConversationRecap(conversationId, signal))
     return message
   }
 

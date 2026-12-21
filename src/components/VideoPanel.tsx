@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useReportActivity } from '@/lib/useReportActivity'
 import Composer from '@/components/Composer'
 import EmptyState from '@/components/EmptyState'
+import HomeIdeas from '@/components/HomeIdeas'
 import MediaPending from '@/components/MediaPending'
 import Workspace from '@/components/Workspace'
 import { formatDuration } from '@/lib/formatCodeGenProgress'
@@ -487,6 +488,9 @@ export default function VideoPanel(): JSX.Element {
             </>
           }
         />
+        {!selected && !generating && !installing && (
+          <HomeIdeas onPick={setPrompt} ideas={[{ text: t('video.idea.sea') }, { text: t('video.idea.cat') }, { text: t('video.idea.city') }]} />
+        )}
       </div>
     </Workspace>
   )

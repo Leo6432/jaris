@@ -20,7 +20,7 @@ const source = ts.transpileModule(readFileSync(new URL('../electron/services/cha
 
 function setup(pastEntries, { historyDelayMs = 0, onConverse = null, store = null } = {}) {
   const appended = []
-  const calls = { converse: 0, vision: [], exchanges: [], memoryCancels: 0, cancelsSeenByConverse: [], documents: [] }
+  const calls = { converse: 0, vision: [], exchanges: [], memoryCancels: 0, cancelsSeenByConverse: [], documents: [], recaps: [] }
   const modules = {
     './assistant': {
       // Étape 548 : la question sur un document joint (sans outils), et ce que garde le contexte de la suite.
@@ -81,10 +81,12 @@ function setup(pastEntries, { historyDelayMs = 0, onConverse = null, store = nul
     },
     './conversationSession': {
       clearSessionHistory: () => {},
-      getSessionHistory: async () => [],
+      getChatHistory: async () => [],
       pushSessionExchange: (prompt, reply) => { calls.exchanges.push([prompt, reply]) }
     },
-    './memoryExtractor': { extractMemoryFromExchange: async () => {}, cancelMemoryExtraction: () => { calls.memoryCancels += 1 } },
+    './conversationRecap': { updateConversationRecap: async (id) => { calls.recaps.push(id) } },
+    // Étape 606 : le résumé de la conversation passe dans la file de la mémoire automatique, avant elle.
+    './memoryExtractor': { extractMemoryFromExchange: async (_prompt, _reply, _onLog, _id, first) => { await first?.(new AbortController().signal) }, cancelMemoryExtraction: () => { calls.memoryCancels += 1 } },
     './hardwareScan': { getLiveGpuStatus: async () => ({ freeVramGb: null, tempC: null }), getModelGpuStatus: async () => ({ freeVramGb: null, tempC: null }) },
     './profileStore': { getProfile: async () => null },
     './resourceMonitor': { checkGpuTempSafety: () => ({ action: 'ok', message: '' }) },

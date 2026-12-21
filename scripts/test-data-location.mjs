@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url'
 import vm from 'node:vm'
 import ts from 'typescript'
 import { loadTsModule } from './load-ts-module.mjs'
+import { systemPromptModule } from './load-system-prompt.mjs'
 
 const nodeRequire = createRequire(import.meta.url)
 const sharedCodeConversations = loadTsModule('shared/codeConversations.ts')
@@ -848,7 +849,11 @@ function dataStores(jaris) {
       crypto: nodeRequire('node:crypto'),
       '../../shared/conversationsData': sharedConversationsData
     }),
-    memory: loadTsModule('electron/services/memoryStore.ts', common)
+    memory: loadTsModule('electron/services/memoryStore.ts', {
+      ...common,
+      './systemPrompt': systemPromptModule,
+      './noteSearch': loadTsModule('electron/services/noteSearch.ts')
+    })
   }
 }
 

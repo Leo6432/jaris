@@ -1,7 +1,7 @@
 import { randomUUID } from 'crypto'
 import { readdir, rm } from 'fs/promises'
 import { join } from 'path'
-import type { ConversationEntry, ConversationSummary } from '../../shared/ipc'
+import type { ConversationEntry, ConversationRecap, ConversationSummary } from '../../shared/ipc'
 import {
   UNTITLED_CONVERSATION,
   conversationIdFromFileName,
@@ -174,7 +174,7 @@ export async function listConversations(): Promise<{ activeId: string; conversat
     activeId: index.activeId,
     conversations: [...index.conversations]
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-      .map((c) => (c.title === UNTITLED_CONVERSATION ? { ...c, title: t('conv.untitled') } : c))
+      .map(({ recap: _recap, ...c }) => (c.title === UNTITLED_CONVERSATION ? { ...c, title: t('conv.untitled') } : c))
   }
 }
 
@@ -284,6 +284,28 @@ export async function getConversationHistory(limit = 50): Promise<ConversationEn
 /** Échanges d'une conversation précise, pour l'afficher après un changement de fil. */
 export async function getConversationEntries(id: string, limit = 50): Promise<ConversationEntry[]> {
   return (await readEntries(id)).slice(-limit)
+}
+
+/**
+ * Étape 606 : le résumé du début d'une conversation (la conversation active sans identifiant). Il vit dans l'index, avec sa
+ * conversation : supprimée, ou tout l'historique effacé, son résumé part avec elle.
+ */
+export async function getConversationRecap(id?: string): Promise<ConversationRecap | null> {
+  const index = await readIndex()
+  const recap = index.conversations.find((conversation) => conversation.id === (id ?? index.activeId))?.recap
+  // Fichier relu du disque : une forme inattendue vaut « pas de résumé », jamais un plantage du Chat.
+  return recap && typeof recap.text === 'string' && recap.text && typeof recap.through === 'string' ? recap : null
+}
+
+export function setConversationRecap(id: string, recap: ConversationRecap): Promise<void> {
+  return exclusive(async () => {
+    const index = await readIndex()
+    const conversation = index.conversations.find((entry) => entry.id === id)
+    // Supprimée pendant que le modèle résumait : rien n'est écrit.
+    if (!conversation) return
+    conversation.recap = recap
+    await writeIndex(index)
+  })
 }
 
 /**

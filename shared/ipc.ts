@@ -720,6 +720,14 @@ export interface ConversationSummary {
   updatedAt: string
   /** Nombre d'échanges enregistrés : 0 = conversation encore vide. */
   messageCount: number
+  /** Étape 606 : le début de la conversation, résumé pour le modèle (conversationRecap.ts). Jamais envoyé à l'écran. */
+  recap?: ConversationRecap
+}
+
+/** `through` : l'heure (ISO) du dernier échange compris dans le résumé ; les suivants partent entiers au modèle. */
+export interface ConversationRecap {
+  text: string
+  through: string
 }
 
 /** Liste des conversations et laquelle est active — renvoyé par tous les canaux qui la modifient, pour que

@@ -7,6 +7,7 @@ import * as nodePath from 'node:path'
 import { join } from 'node:path'
 import test from 'node:test'
 import { loadTsModule } from './load-ts-module.mjs'
+import { systemPromptModule } from './load-system-prompt.mjs'
 
 /**
  * Étape 325 : les magasins de données (profil, rappels, langue, notes de mémoire) écrivaient PAR-DESSUS leur fichier.
@@ -102,7 +103,11 @@ function loadStores(dataRoot, fsPromises = realFsPromises) {
     atomicFile,
     profile: loadTsModule('electron/services/profileStore.ts', common),
     reminders: loadTsModule('electron/services/reminders.ts', { ...common, crypto: { randomUUID: () => 'rappel-neuf' } }),
-    memory: loadTsModule('electron/services/memoryStore.ts', { ...common, 'fs/promises': fsPromises }),
+    memory: loadTsModule('electron/services/memoryStore.ts', {
+      ...common,
+      './systemPrompt': systemPromptModule,
+      './noteSearch': loadTsModule('electron/services/noteSearch.ts')
+    }),
     language: loadTsModule('electron/services/language.ts', {
       ...common,
       electron: { app: { getPreferredSystemLanguages: () => ['fr-FR'], getLocale: () => 'fr-FR' } },
@@ -527,6 +532,32 @@ test('main.ts ne réécrit plus jamais le profil entier lu avant une attente : s
   }
   const bench = readFileSync(new URL('../electron/services/benchmarkRunner.ts', import.meta.url), 'utf8')
   assert.doesNotMatch(bench, /saveProfile\(/, 'la configuration réécrit encore le profil entier lu avant les téléchargements')
+})
+
+// Étape 606 : « quel est le code du wifi ? » ne trouvait rien si la note s'appelait « Maison ».
+test('mémoire : une note se retrouve par son texte, et les titres récents passent devant quand il y en a trop', async (t) => {
+  const dataRoot = tempDir(t)
+  const { memory } = loadStores(dataRoot)
+  await memory.rememberNote('Maison', 'Le code du wifi est jaris-4521.')
+  await memory.rememberNote('Voiture', 'Une Clio grise.')
+  assert.match(await memory.recallNote('code wifi'), /jaris-4521/)
+  assert.doesNotMatch(await memory.recallNote('code wifi'), /Clio/)
+  assert.match(await memory.recallNote('plombier'), /Aucune note trouvée/)
+  // Jointe d'office à une question sur sa vie (assistant.ts) : null quand rien n'en parle, jamais une phrase d'échec.
+  assert.match(await memory.notesForQuestion("C'est quoi déjà mon code wifi ?"), /jaris-4521/)
+  assert.equal(await memory.notesForQuestion("Ma sœur s'appelle comment ?"), null)
+  await memory.rememberNote('Très longue', 'jardin '.repeat(3000))
+  assert.ok((await memory.recallNote('jardin')).length < 10_000, 'une note immense ne remplit pas la fenêtre du modèle')
+  assert.ok((await memory.notesForQuestion('mon jardin')).length < 2_100)
+  // 70 notes : les consignes n'en montrent que 60, les plus récentes.
+  const dir = join(dataRoot, 'memory')
+  for (let i = 0; i < 70; i++) {
+    writeFileSync(join(dir, `Sujet ${i}.md`), `# Sujet ${i}`)
+    realFs.utimesSync(join(dir, `Sujet ${i}.md`), 1_000_000 + i, 1_000_000 + i)
+  }
+  const titles = await memory.listMemoryTitles()
+  assert.equal(titles.length, 73)
+  assert.deepEqual(titles.slice(3, 6), ['Sujet 69', 'Sujet 68', 'Sujet 67'])
 })
 
 test('notes : un titre bizarre ou très long se relit toujours, et le Cerveau ne plante jamais (étape 328)', async (t) => {

@@ -53,6 +53,7 @@ function setup(root, responses) {
     },
     '../../shared/lineDiff': loadTsModule('shared/lineDiff.ts'),
     './scriptSyntax': loadTsModule('electron/services/scriptSyntax.ts', { vm }),
+    './appearanceFix': loadTsModule('electron/services/appearanceFix.ts'),
     './hardwareScan': { pickBestCodeModel: async () => 'test-model' },
     './modelChoice': modelChoiceModule,
     './profileStore': { getProfile: async () => ({ codeModel: 'test-model' }) },

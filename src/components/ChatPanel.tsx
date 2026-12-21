@@ -3,6 +3,7 @@ import { useReportActivity } from '@/lib/useReportActivity'
 import { playSoundCueIfEnabled } from '@/lib/soundDesign'
 import Composer from '@/components/Composer'
 import EmptyState from '@/components/EmptyState'
+import HomeIdeas from '@/components/HomeIdeas'
 import { copyText } from '@/lib/copyText'
 import { ipcErrorMessage } from '@/lib/ipcError'
 import logo from '@/assets/jaris-logo-64.png'
@@ -559,6 +560,18 @@ export default function ChatPanel(): JSX.Element {
           addItems={menuItems}
           onMenuOpen={refreshServices}
         />
+        {/* Étape 606 : tant que la conversation est vide, quatre choses que Jaris sait faire (internet, écran, rappel, image). */}
+        {messages.length === 0 && !sending && !externalBusy && (
+          <HomeIdeas
+            onPick={setInput}
+            ideas={[
+              { icon: <GlobeIcon />, text: t('chat.idea.news') },
+              { icon: <ScreenIcon />, text: t('chat.idea.screen') },
+              { icon: <BellIcon />, text: t('chat.idea.reminder') },
+              { icon: <DrawIcon />, text: t('chat.idea.draw') }
+            ]}
+          />
+        )}
         {/* Étape 426 : comme ChatGPT, la mise en garde discrète sous le champ — seulement dans une conversation. */}
         {messages.length > 0 && <p className="chat-panel__disclaimer">{t('chat.disclaimer')}</p>}
       </div>

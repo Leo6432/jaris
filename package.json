@@ -1,6 +1,6 @@
 {
   "name": "jaris",
-  "version": "0.109.1",
+  "version": "0.110.0",
   "description": "Jaris - assistant IA personnel vocal, 100% local et gratuit",
   "main": "./out/main/main.js",
   "author": "",
@@ -17,6 +17,7 @@
     "typecheck": "npm run typecheck:node && npm run typecheck:web",
     "//test": "Glob entre guillemets : c'est Node qui le développe, pas le shell — la commande reste donc identique sous PowerShell (CI Windows) et sous un shell Unix.",
     "test": "node --test \"scripts/test-*.mjs\"",
+    "guards:copy": "node scripts/copy-request-guards.mjs",
     "test:monkey": "node scripts/monkey-test.mjs",
     "benchmark:models": "node scripts/benchmark-models.mjs"
   },

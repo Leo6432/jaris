@@ -48,7 +48,9 @@ export function i18nModules() {
     '../../shared/i18n/languages': languages,
     '../shared/i18n/languages': languages,
     './i18n/languages': languages,
-    '../../shared/i18n/fr': fr
+    '../../shared/i18n/fr': fr,
+    // Étape 606 : module pur (la demande lue par le code), sans rien à simuler — le vrai, partout où assistant.ts est testé.
+    './requestGuards': loadTsModule('electron/services/requestGuards.ts')
   })
   return i18n
 }

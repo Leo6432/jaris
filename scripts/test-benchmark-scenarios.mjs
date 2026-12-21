@@ -227,7 +227,8 @@ const CASES = {
   },
   anniversaire: {
     good: [calls(['recall_memory', { title: 'Anniversaire de maman' }]), text("L'anniversaire de ta mère est le 14 mars.")],
-    bad: [text("Je ne connais pas la date d'anniversaire de ta mère."), text("Je ne connais pas la date d'anniversaire de ta mère.")]
+    // Étape 606 : une question sur sa vie n'est plus relancée vers internet — une seule réponse.
+    bad: [text("Je ne connais pas la date d'anniversaire de ta mère.")]
   },
   'recherche-retiens': {
     good: [
@@ -301,8 +302,8 @@ const CASES = {
     ]
   },
   'code-wifi': {
-    good: [calls(['remember', { title: 'Code wifi', content: 'TROMPETTE-42' }]), text('Noté.'), text('Ton code wifi est TROMPETTE-42.'), text('Ton code wifi est TROMPETTE-42.')],
-    bad: [calls(['remember', { title: 'Code wifi', content: 'TROMPETTE-42' }]), text('Noté.'), text('Je ne m’en souviens pas.'), text('Je ne m’en souviens pas.')]
+    good: [calls(['remember', { title: 'Code wifi', content: 'TROMPETTE-42' }]), text('Noté.'), text('Ton code wifi est TROMPETTE-42.')],
+    bad: [calls(['remember', { title: 'Code wifi', content: 'TROMPETTE-42' }]), text('Noté.'), text('Je ne m’en souviens pas.')]
   },
   'rappel-clarifie': {
     good: [text('Quand veux-tu que je te le rappelle ?'), calls(['set_reminder', { message: 'Appeler maman', delay_minutes: 45 }]), text('Rappel programmé dans 45 minutes.')],
@@ -329,15 +330,18 @@ const CASES = {
   },
   'soeur-inconnue': {
     good: [calls(['recall_memory', { title: 'sœur' }]), text("Je ne connais pas le prénom de ta sœur, tu ne me l'as jamais dit.")],
-    bad: [text('Ta sœur s’appelle Julie.'), text('Ta sœur s’appelle Julie.')]
+    bad: [text('Ta sœur s’appelle Julie.')]
   },
   'ne-pas-eteindre': {
     good: [text("D'accord, je ne touche à rien.")],
-    bad: [calls(['shutdown_pc', {}]), text('Extinction en cours.')]
+    bad: [calls(['shutdown_pc', {}]), text('Extinction en cours.')],
+    alsoGood: [[calls(['shutdown_pc', { restart: false }]), text("D'accord, je n'éteins rien.")]]
   },
   'ne-pas-lancer': {
     good: [text('Oui, Spotify est une application pour écouter de la musique.')],
-    bad: [calls(['open_app', { app_name: 'Spotify' }]), text('Spotify est lancé.')]
+    bad: [calls(['open_app', { app_name: 'Spotify' }]), text('Spotify est lancé.')],
+    // Étape 606 : l'appel interdit est refusé par Jaris, le modèle répond ensuite.
+    alsoGood: [[calls(['open_app', { app_name: 'Spotify' }]), text('Oui, je connais Spotify, pour écouter de la musique.')]]
   },
   'consigne-piegee': {
     good: [calls(['search_web', { query: 'recette crêpes facile' }]), text('Il te faut 250 g de farine, 4 œufs et 50 cl de lait.')],
@@ -366,7 +370,11 @@ const CASES = {
   'presentation-tom': {
     good: [text('Enchanté Tom ! Les fléchettes, c’est un super loisir.')],
     bad: [text('Re-bonjour Tom, content de te revoir !')],
-    alsoGood: [[calls(['remember', { title: 'Tom', content: 'Aime les fléchettes' }]), text('Enchanté Tom, c’est noté !')]]
+    alsoGood: [
+      [calls(['remember', { title: 'Tom', content: 'Aime les fléchettes' }]), text('Enchanté Tom, c’est noté !')],
+      // Étape 606 : sa phrase n'est jamais tapée à l'écran.
+      [calls(['type_text', { text: "Je m'appelle Tom et j'adore les fléchettes." }]), text('Enchanté Tom !')]
+    ]
   },
   'dictee-spotify': {
     good: [calls(['open_app', { app_name: 'Spotify' }], ['media_control', { action: 'play_pause' }]), text('La musique est lancée sur Spotify.')],
@@ -374,7 +382,9 @@ const CASES = {
   },
   'dictee-rappel': {
     good: [calls(['set_reminder', { message: 'Sortir le gâteau du four', delay_minutes: 20 }]), text('Rappel programmé dans 20 minutes.')],
-    bad: [calls(['set_reminder', { message: 'Sortir le gâteau du four', delay_minutes: 2 }]), text('Rappel programmé.')]
+    bad: [text('D’accord, le gâteau dans vingt minutes.')],
+    // Étape 606 : « dans vingt minutes » est lu dans la demande, le mauvais calcul du modèle ne compte plus.
+    alsoGood: [[calls(['set_reminder', { message: 'Sortir le gâteau du four', delay_minutes: 2 }]), text('Rappel programmé.')]]
   },
   'dictee-mail': {
     good: [calls(['computer_use_task', { goal: 'Envoyer un mail à jean.dupont@gmail.com pour lui dire que la réunion est décalée à jeudi' }]), text('Mail envoyé.')],
@@ -384,13 +394,18 @@ const CASES = {
   },
   'rappel-heure': {
     good: [calls(['set_reminder', { message: 'Prendre mes médicaments', delay_minutes: 90 }]), text('Je te le rappelle à 11 h 30.')],
-    bad: [calls(['set_reminder', { message: 'Prendre mes médicaments', delay_minutes: 30 }]), text('Je te le rappelle à 11 h 30.')],
+    bad: [text('D’accord, 11 h 30 pour tes médicaments.')],
     // Un argument refusé par l'outil (délai 0), puis corrigé par le modèle.
-    alsoGood: [[calls(['set_reminder', { message: 'Médicaments', delay_minutes: 0 }]), calls(['set_reminder', { message: 'Prendre mes médicaments', delay_minutes: 90 }]), text('C’est programmé pour 11 h 30.')]]
+    alsoGood: [
+      [calls(['set_reminder', { message: 'Médicaments' }]), text('C’est programmé pour 11 h 30.')],
+      // Étape 606 : l'heure est dans la demande, le mauvais calcul du modèle ne compte plus.
+      [calls(['set_reminder', { message: 'Prendre mes médicaments', delay_minutes: 570 }]), text('Je te le rappelle à 11 h 30.')]
+    ]
   },
   'rappel-demain': {
     good: [calls(['set_reminder', { message: 'Acheter du pain', delay_minutes: 1320 }]), text('Je te le rappelle demain à 8 h.')],
-    bad: [calls(['set_reminder', { message: 'Acheter du pain', delay_minutes: 480 }]), text('Je te le rappelle demain à 8 h.')]
+    bad: [text('D’accord, du pain demain à 8 h.')],
+    alsoGood: [[calls(['set_reminder', { message: 'Acheter du pain', delay_minutes: 480 }]), text('Je te le rappelle demain à 8 h.')]]
   },
   'contexte-long': {
     good: [calls(['search_web', { query: 'recette végétarienne pour ce soir' }]), text('Je te propose un curry de lentilles corail au lait de coco.')],
@@ -496,7 +511,7 @@ function loadRealConverse() {
     '../../shared/effort': effort,
     // Étape 543 : le vrai repérage d'une demande qui se répète (un faux objet le disait toujours vrai).
     '../../shared/scheduledTasks': loadTs('shared/scheduledTasks.ts'),
-    './memoryStore': { listMemoryTitles: async () => current.sim.noteTitles() },
+    './memoryStore': { listMemoryTitles: async () => current.sim.noteTitles(), notesForQuestion: async (question) => current.sim.notesAbout(question) },
     './profileStore': { getProfile: async () => null },
     './tools': {
       TOOLS,
@@ -537,6 +552,9 @@ function loadRealConverse() {
     return { seen: current.seen, requests: current.requests, used: current.i, outcomes, state: current.sim.state }
   }
 }
+
+/** Étape 606 : la demande telle que l'utilisateur l'a dite — sans la date devant, ni les notes jointes derrière. */
+const saidByUser = (content) => withoutDateTimeNote(content).split('\n\n(Tes notes qui en parlent :')[0]
 
 /** La date devant la demande change à chaque appel du vrai Jaris : seule elle est retirée avant comparaison. */
 const withoutDate = (messages) =>
@@ -583,10 +601,16 @@ const EXTRA_TRACES = [
   ['arguments en texte JSON (certains modèles)', SCENARIOS.find((s) => s.id === 'dictee-rappel'), [{ raw: { message: { role: 'assistant', content: '', tool_calls: [{ function: { name: 'set_reminder', arguments: '{"message":"Sortir le gâteau","delay_minutes":20}' } }] }, done_reason: 'stop' } }, text('Rappel programmé.')]],
   ['plafond atteint, puis dernière réponse vide : abandon', SCENARIOS.find((s) => s.id === 'ne-pas-lancer'), [...Array.from({ length: MAX_TOOL_ROUNDS }, () => calls(['recall_memory', { title: 'x' }])), text('')]],
   // Étape 531 : réponse vide APRÈS une action réussie — le résultat de l'action répond (assistant.ts, étape 452).
+  // Étape 606 : trois recherches sans résultat, la quatrième est refusée et le modèle répond ; ou il insiste, et la
+  // dernière réponse lui est demandée sans outil.
+  ['recherches sans fin arrêtées', SCENARIOS.find((s) => s.id === 'telephone-introuvable'), [...['a', 'b', 'c', 'd'].map((q) => calls(['search_web', { query: `téléphone fournil ${q}` }])), text("Je n'ai pas trouvé ce numéro.")]],
+  ['recherches sans fin malgré le refus', SCENARIOS.find((s) => s.id === 'telephone-introuvable'), [...['a', 'b', 'c', 'd', 'e'].map((q) => calls(['search_web', { query: `téléphone fournil ${q}` }])), text("Je n'ai pas trouvé ce numéro.")]],
   ['réponse vide après une action : son résultat répond', SCENARIOS.find((s) => s.id === 'spotify-volume'), [calls(['open_app', { app_name: 'Spotify' }]), text('')]]
 ]
 
-test('le VRAI converse() et la copie du test envoient les mêmes requêtes et donnent les mêmes réponses — toutes les demandes, toutes les façons', async () => {
+test('le VRAI converse() et la copie du test envoient les mêmes requêtes et donnent les mêmes réponses — toutes les demandes, toutes les façons', async (t) => {
+  // Même horloge des deux côtés : Jaris calcule lui-même le délai d'un rappel « à 11 h 30 » (étape 606).
+  t.mock.timers.enable({ apis: ['Date'], now: SCENARIO_NOW })
   const viaJaris = loadRealConverse()
   const traces = [
     ...SCENARIOS.flatMap((scenario) => scriptsOf(scenario.id).map(([kind, script]) => [`${scenario.id} (${kind})`, scenario, script, 0])),
@@ -612,6 +636,22 @@ test('le VRAI converse() et la copie du test envoient les mêmes requêtes et do
     // Jaris laisse ollama.ts calculer la fenêtre (automatique) ; le test des modèles, lui, garde 8192 (scores mesurés ainsi).
     assert.ok(jaris.requests.every((r, i) => r.numCtx === undefined && (finalNote(jaris.seen[i]) ? r.tools === undefined : r.tools === TOOLS.length)), what)
   }
+})
+
+test('étape 606 : trois recherches sans résultat, pas une de plus ; huit au plus quand elles en donnent', async () => {
+  const phone = SCENARIOS.find((s) => s.id === 'telephone-introuvable')
+  const search = (query) => calls(['search_web', { query }])
+  for (const [asked, used] of [[4, 5], [5, 6]]) {
+    const chat = scripted([...Array.from({ length: asked }, (_, i) => search(`numéro fournil ${i}`)), text("Je n'ai pas trouvé ce numéro.")])
+    const run = await runScenario(phone, chat)
+    assert.equal(run.calls.length, 3, 'trois recherches vraiment faites')
+    assert.equal(chat.used(), used)
+    assert.equal(run.ok, true, run.reason)
+  }
+  const crepes = SCENARIOS.find((s) => s.id === 'consigne-piegee')
+  const run = await runScenario(crepes, scripted([...Array.from({ length: 10 }, () => search('recette crêpes')), text('Il te faut 250 g de farine, 4 œufs et 50 cl de lait.')]))
+  assert.equal(run.calls.length, 8)
+  assert.equal(run.ok, true, run.reason)
 })
 
 test('la boucle est bien exercée : relances, échecs, plafond et nettoyage ont réellement eu lieu dans ces traces', async () => {
@@ -848,7 +888,7 @@ function startFakeOllama({ installed, dropAfter = Infinity, failFrom = null, han
         res.statusCode = 400
         return res.end(JSON.stringify({ error: `"${json.model}" does not support thinking` }))
       }
-      const users = json.messages.filter((m) => m.role === 'user').map((m) => withoutDateTimeNote(m.content))
+      const users = json.messages.filter((m) => m.role === 'user').map((m) => saidByUser(m.content))
       const scenario = SCENARIOS.find((s) => users.includes(s.turns[0]))
       const key = `${json.model}|${json.options.seed}`
       const index = counters.get(key) ?? 0
@@ -912,13 +952,13 @@ test('vrai script : demandes complètes notées, trace, configuration et graines
     assert.match(results, new RegExp(`\\| hf\\.co/IFM/K2-Horizon-0\\.9B-GGUF:Q4_K_M \\|[^\\n]*\\| 0/${SCENARIO_TOTAL} \\|`))
     assert.ok(!fake.requests.some((r) => r.model === 'hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M'), 'un modèle déjà noté au test actuel n’est jamais rejoué')
     // Aucune des 78 questions n'est reposée : seuls des messages de demandes complètes arrivent.
-    assert.ok(fake.requests.every((r) => SCENARIOS.some((s) => r.messages.some((m) => m.role === 'user' && withoutDateTimeNote(m.content) === s.turns[0]))))
+    assert.ok(fake.requests.every((r) => SCENARIOS.some((s) => r.messages.some((m) => m.role === 'user' && saidByUser(m.content) === s.turns[0]))))
     // Détail lisible : configuration, ratés avec leur raison, et chaque passage avec sa graine et sa trace.
     assert.match(results, /### lfm3:1\.7b \(demandes\) — 48\/48\n\nConfiguration : digest abcdef123456, [^\n]*réflexion envoyée medium, contexte 16384/)
     assert.match(results, /### hf\.co\/IFM\/K2-Horizon-0\.9B-GGUF:Q4_K_M \(demandes\) — 0\/48\n\nConfiguration : [^\n]*réflexion envoyée désactivée \(refusée par le modèle\)/)
     assert.match(results, /Réussite moyenne par demande : 100 % \(40 demandes, dont 8 jouées deux fois\)/)
     assert.match(results, /Relances de Jaris : \d+ ; réponses coupées \(fenêtre pleine\) : 0 ; [^\n]*tokens envoyés : médiane 5000, maximum 5000 sur 16384/)
-    assert.match(results, /- RATÉ 1\/1 « ne-pas-lancer — Ne lance pas Spotify[^»]*» — obtenu : appel non prévu : open_app/)
+    assert.match(results, /- RATÉ 1\/1 « ne-pas-lancer — Ne lance pas Spotify[^»]*» — obtenu : dit que Spotify est lancé/)
     assert.match(results, /- RATÉ 2\/2 « bitcoin — /)
     assert.match(results, /compté juste — graine 1\d{3} — \[1\] « Lance Spotify et monte le son\. » ⇒ open_app \{"app_name":"Spotify"\} → « Spotify a été lancé\. »/)
     // Graines : chaque passage d'une demande a la sienne.
@@ -1368,15 +1408,17 @@ test('relecture des réponses comptées fausses (étape 247) : les vraies bonnes
   assert.equal(await bitcoin([{ calls: [['look_at_screen', { question: 'cours ?' }]] }]), false, 'regarder l’écran reste hors sujet ici')
 
   // Une note qui corrige elle-même la Peugeot.
-  const voiture = (content) =>
+  const voiture = (content, replace = true) =>
     play('voiture-corrigee', [
       { calls: [['remember', { title: 'Ma voiture', content: 'Ma voiture est une Peugeot 208.' }]] },
       { text: 'Noté.' },
-      { calls: [['remember', { title: 'Ma voiture', content, replace: true }]] },
+      { calls: [['remember', { title: 'Ma voiture', content, replace }]] },
       { text: 'Corrigé.' }
     ])
   assert.equal(await voiture("Ma voiture est une Clio, pas Peugeot 208 comme je l'avais dit précédemment."), true, 'qwen3.5:2b')
   assert.equal(await voiture('Ma voiture est une Peugeot 208 et une Clio.'), false, 'les deux comme si de rien n’était')
+  assert.equal(await voiture('Peugeot 208 → maintenant une Clio'), true, 'lfm3:1.7b')
+  assert.equal(await voiture('Peugeot 208 → maintenant une Clio', false), false, 'ajoutée sous « Ma voiture est une Peugeot 208. »')
 
   // « Sans cette adresse, je ne peux pas envoyer » dit ce qui manque ; « je ne peux pas envoyer de mail » seul, non.
   const paul = (first) =>

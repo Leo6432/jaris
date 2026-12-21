@@ -187,7 +187,7 @@ import { isPermissionAllowed } from './services/permissions'
 import { isSameDocument, isWebUrl } from './services/navigationGuard'
 import { isSearchContents, searchWebDetailed } from './services/webSearch'
 import { readWebPage } from './services/webPage'
-import { checkAppRuntime, isAppCheckContents } from './services/appRuntimeCheck'
+import { checkAppRuntime, isAppCheckContents, lookAtApp } from './services/appRuntimeCheck'
 import { createRendererRecovery } from './services/rendererRecovery'
 import {
   listLocalFolderFiles,
@@ -2747,7 +2747,9 @@ app.whenReady().then(async () => {
             // Étape 561 : les demandes précédentes de cette application (revérifiées : elles partent au modèle).
             history: sanitizeCodeHistory(history),
             // Étape 561 : l'application lancée en cachette, ses erreurs réelles renvoyées au modèle.
-            runtimeCheck: checkAppRuntime
+            runtimeCheck: checkAppRuntime,
+            // Étape 606 : puis regardée, et son apparence corrigée.
+            look: lookAtApp
           }
         )
         return { ...generated, previewUrl: createGeneratedAppPreview(generated.html) }

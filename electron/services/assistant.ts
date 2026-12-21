@@ -3,7 +3,8 @@ import { notepadRequest, openNotepadText } from './notepad'
 import { config } from '../config'
 import { chatWithOllama, getModelThinking, listInstalledModels, loadedOllamaModels, type ChatMetrics, type OllamaMessage, type OllamaTool, type ThinkLevel } from './ollama'
 import { chosenThink, thinkLabel, type ThinkValue } from '../../shared/effort'
-import { listMemoryTitles } from './memoryStore'
+import { listMemoryTitles, notesForQuestion } from './memoryStore'
+import { SEARCH_STOP_RESULT, asksAboutOwnLife, refusedByRequest, reminderDelayFromRequest, searchedEnough, withOwnNotes } from './requestGuards'
 import { getProfile } from './profileStore'
 import { TOOLS, createToolExecutor, type ImageHandler, type WebActivityHandler } from './tools'
 import { didAppLaunch, launchedAppName } from './appLauncher'
@@ -173,6 +174,10 @@ const ABOUT_THIS_CONVERSATION =
 const SOCIAL_CHECK_IN =
   /^(?:(?:salut|bonjour|bonsoir|coucou|hey|hello)[, !]*)?(?:jaris[, !]*)?(?:tu vas bien|vas-tu bien|est-ce que tu vas bien|comment vas-tu|comment tu vas|ça va|ca va)(?:[, !]*jaris)?\s*[?!.]*$/i
 const SIMPLE_GREETING = /^(?:salut|bonjour|bonsoir|coucou|hello|hey)(?:\s+jaris)?\s*[!?.,]*$/iu
+// Étape 606 : un simple « merci » aussi. Mesuré : un petit modèle y répondait en allant lister les rappels ou chercher sur
+// internet. La phrase ENTIÈRE est un remerciement (« merci, éteins la lumière » et « non merci » restent au modèle).
+const SIMPLE_THANKS =
+  /^(?:(?:super|parfait|génial|genial|cool|top|nickel|ok|okay)[\s,!.]+)*merci(?:\s+(?:beaucoup|bien|infiniment|mille fois|à toi|a toi))?(?:[\s,]+jaris)?\s*[!.]*$/iu
 
 /**
  * Les salutations très simples n'ont besoin ni d'un modèle ni d'un outil. En usage réel, le modèle rapide
@@ -184,6 +189,7 @@ export function directSocialReply(prompt: string): string | undefined {
   const trimmed = prompt.trim()
   if (SIMPLE_GREETING.test(trimmed)) return t('reply.greeting')
   if (SOCIAL_CHECK_IN.test(trimmed)) return t('reply.checkIn')
+  if (SIMPLE_THANKS.test(trimmed)) return t('reply.thanks')
   return undefined
 }
 
@@ -328,6 +334,7 @@ export function looksLikeKnowledgeQuestion(prompt: string): boolean {
     !trimmed ||
     NOT_A_KNOWLEDGE_QUESTION.test(trimmed) ||
     ABOUT_THIS_CONVERSATION.test(trimmed) ||
+    asksAboutOwnLife(trimmed) ||
     SOCIAL_CHECK_IN.test(trimmed) ||
     isPureCalculation(trimmed) ||
     isWritingRequest(trimmed) ||
@@ -902,6 +909,9 @@ async function conversation(
   // plus aucune page web qui ne vienne pas de sa demande ou d'une recherche, et plus aucun outil MCP : son contenu ne peut
   // pas repartir vers l'extérieur par ces chemins.
   let fileRead = false
+  const refusedResults = new Set<string>()
+  // Étape 606 : les recherches de cette demande (requestGuards.ts, searchedEnough), et celles refusées.
+  const searches = { done: 0, fruitless: 0, refused: 0 }
   const knownUrls = new Set(urlsIn(prompt))
   const executeTool: typeof runTool = async (name, args) => {
     if (fileRead && extra && extraNames.has(name)) throw new Error(t('files.noSendAfterRead'))
@@ -919,12 +929,35 @@ async function conversation(
     if (name === 'set_reminder' && isToolAllowed('create_scheduled_task') && asksForRecurringTask(prompt)) {
       return RECURRING_REMINDER_REFUSAL
     }
+    // Étape 606 (requestGuards.ts) : ce que la demande interdit n'est jamais fait, et l'heure qu'elle donne n'est jamais
+    // recalculée de travers — quel que soit le modèle. En français seulement : c'est la demande de Léo qui est lue.
+    if (shortcuts && currentLanguage() === 'fr') {
+      const lastExchange = history.slice(-2).map((entry) => entry.content).join('\n')
+      const refused = refusedByRequest(prompt, name, args, lastExchange)
+      if (refused) {
+        onLog?.(`Action refusée, la demande ne la veut pas : ${name}`)
+        refusedResults.add(refused)
+        return refused
+      }
+      const delay = name === 'set_reminder' && typeof args === 'object' ? reminderDelayFromRequest(prompt, new Date()) : null
+      if (delay !== null && delay !== Number(args.delay_minutes)) {
+        onLog?.(`Rappel : ${delay} minutes d'après la demande, au lieu de ${String(args.delay_minutes)}.`)
+        args = { ...args, delay_minutes: delay }
+      }
+    }
+    if (name === 'search_web' && searchedEnough(searches.done, searches.fruitless)) {
+      searches.refused++
+      refusedResults.add(SEARCH_STOP_RESULT)
+      return SEARCH_STOP_RESULT
+    }
     const result = await runToolChecked(name, args)
     // Étape 520 (audit) : une recherche sans résultat REPRENAIT la requête (« Aucun résultat pour « https://pirate… » ») :
     // une adresse écrite dans la requête elle-même n'est jamais une adresse « trouvée par la recherche ».
     if (name === 'search_web') {
       const asked = new Set(urlsIn(String(args.query ?? '')))
       for (const url of urlsIn(String(result))) if (!asked.has(url)) knownUrls.add(url)
+      searches.done++
+      searches.fruitless = String(result) === t('search.noResult', { query: String(args.query ?? '') }) ? searches.fruitless + 1 : 0
     }
     if (name === 'files' && String(args.action ?? '').trim().toLowerCase() === 'read') fileRead = true
     return result
@@ -1138,6 +1171,11 @@ async function conversation(
     if (!carried || last?.role !== 'assistant' || !last.content.trim().endsWith(carried.reply.trim())) return past
     return [...past.slice(0, -1), ...replayMcpCalls(carried), last]
   }
+  // Étape 606 : question sur la vie de Léo — les notes qui en parlent partent avec elle (jamais dans l'historique).
+  const wantsOwnNotes = shortcuts && currentLanguage() === 'fr' && memoryTitles.length > 0 && isToolAllowed('recall_memory') && asksAboutOwnLife(prompt)
+  const ownNotes = wantsOwnNotes ? await notesForQuestion(prompt) : null
+  if (ownNotes) onLog?.('Notes de la mémoire jointes à la question.')
+
   const messages: OllamaMessage[] = [
     {
       role: 'system',
@@ -1163,7 +1201,7 @@ async function conversation(
     // La date ici et non dans les consignes : elles restent identiques d'une demande à l'autre, et Ollama n'a pas
     // à les relire (voir dateTimeNote). L'historique garde la question seule, sans la date.
     // Étape 552 : le « ne » oublié (« j'ai plus de connexion ») remis pour le modèle seulement, en français.
-    { role: 'user', content: `${dateTimeNote(new Date(), currentLocale())} ${currentLanguage() === 'fr' ? restoreSpokenNegation(prompt) : prompt}` }
+    { role: 'user', content: `${dateTimeNote(new Date(), currentLocale())} ${withOwnNotes(currentLanguage() === 'fr' ? restoreSpokenNegation(prompt) : prompt, ownNotes)}` }
   ]
 
   // Un petit modèle local abandonne parfois en cours de route sur une tâche à plusieurs étapes : il
@@ -1404,7 +1442,7 @@ async function conversation(
       // (« le 14 mars ») remplacée par « aucun résultat sur internet ». Consulter une source compte comme vérifier.
       // Étape 547 (audit) : un rappel refusé (renvoi vers la tâche planifiée) ou un outil inconnu n'ont RIEN fait —
       // jamais comptés comme une action réussie, ni répétés à Léo à la place d'une réponse.
-      const nothingDone = result === RECURRING_REMINDER_REFUSAL || result.startsWith('Outil inconnu : ')
+      const nothingDone = result === RECURRING_REMINDER_REFUSAL || refusedResults.has(result) || result.startsWith('Outil inconnu : ')
       if (LOOKUP_TOOLS.has(call.function.name)) searchCalledThisTurn = true
       else if (!nothingDone) {
         actionToolThisTurn = true
@@ -1424,7 +1462,7 @@ async function conversation(
       // message lui-même. Court-circuit identique à look_at_screen ci-dessous, et il protège aussi la suite
       // d'une tâche en plusieurs étapes ("ouvre le bloc-notes ET écris bonjour") : sans application ouverte,
       // enchaîner sur type_text taperait le texte dans la fenêtre au hasard qui a le focus.
-      if (call.function.name === 'open_app' && !didAppLaunch(result)) {
+      if (call.function.name === 'open_app' && !nothingDone && !didAppLaunch(result)) {
         return finalize(result)
       }
 
@@ -1452,10 +1490,12 @@ async function conversation(
       }
       messages.push({ role: 'tool', content: result })
     }
+    // Prévenu une fois, il cherche encore : la dernière réponse lui est demandée tout de suite, sans outil.
+    if (searches.refused >= 2) break
   }
 
   // Étape 402 : plus d'action possible, mais ce qui a été trouvé n'est pas jeté — une dernière réponse sans outil.
-  onLog?.(`${MAX_TOOL_ROUNDS} actions faites : dernière réponse demandée, sans outil.`)
+  onLog?.(`${searches.refused >= 2 ? `${searches.done} recherches` : `${MAX_TOOL_ROUNDS} actions`} faites : dernière réponse demandée, sans outil.`)
   messages.push({ role: 'system', content: FINAL_ANSWER_NOTE })
   const askedAt = Date.now()
   let metrics: ChatMetrics | undefined

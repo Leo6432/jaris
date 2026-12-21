@@ -125,8 +125,9 @@ test('accueil : même présentation que le mode Image (liste à gauche, champ en
     await page.waitForSelector('.composer__input')
     assert.match(await page.textContent('.workspace__new'), /Nouvelle vidéo/i)
     assert.match(await page.textContent('.workspace__rail'), /La mer/)
-    const last = await page.$eval('.video-panel > .composer', (el) => el === el.parentElement.lastElementChild)
-    assert.equal(last, true, 'le champ est en bas')
+    // Étape 606 : seules les idées sont sous le champ.
+    const under = await page.$eval('.video-panel > .composer', (el) => [...el.parentElement.children].slice([...el.parentElement.children].indexOf(el) + 1).map((child) => child.className))
+    assert.deepEqual(under, ['home-ideas'], 'le champ est en bas')
     assert.equal(await page.locator('.composer__plus').count(), 1, 'une image peut être jointe pour l’animer')
   })
 })
@@ -158,6 +159,21 @@ test('accueil (étape 213) : les dernières vidéos en vignettes, comme les imag
     await page.click('.workspace__confirm-yes')
     await page.waitForFunction((n) => document.querySelectorAll('.video-panel__thumb').length === n - 1, count)
     assert.deepEqual((await page.evaluate(() => window.__calls)).find((c) => Array.isArray(c) && c[0] === 'delete'), ['delete', first.fileName])
+  })
+})
+
+test('étape 606 : une idée remplit le champ sans lancer la vidéo ; les idées partent avec l’accueil', options, async () => {
+  await withPage(async (page) => {
+    const ideas = page.locator('.home-ideas__idea')
+    assert.equal(await ideas.count(), 3)
+    await ideas.nth(1).click()
+    assert.equal(await page.inputValue('.composer textarea'), "Un chat roux qui court dans l'herbe")
+    await page.waitForFunction(() => document.activeElement === document.querySelector('.composer textarea'))
+    const generated = () => window.__calls.filter((call) => call[0] === 'generate').length
+    assert.equal(await page.evaluate(generated), 0, 'rien ne part tant qu’on n’envoie pas : une vidéo prend plusieurs minutes')
+    await page.click('.composer__send')
+    await page.waitForFunction(() => window.__calls.some((call) => call[0] === 'generate'))
+    await page.waitForFunction(() => !document.querySelector('.home-ideas'))
   })
 })
 
