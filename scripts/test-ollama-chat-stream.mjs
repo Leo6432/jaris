@@ -176,3 +176,39 @@ test('réponse coupée encore et encore : au plus 2 suites, puis la réponse tel
   assert.equal(message.content, 'aaa')
   assert.equal(chats().length, 3)
 })
+
+// Étape 605 (Léo, à la voix avec Muse Glimmer 1.5) : « Ollama a répondu 500 : glimmer: tool message has no name or
+// call ID » juste après l'ouverture de la Calculatrice. Reproduit avec Ollama 0.40.25 : `tool_name` suffit.
+test('étape 605 : chaque résultat d’outil part avec le nom de son outil (exigé par Muse Glimmer 1.5)', async () => {
+  calls.length = 0
+  respond = async (url) => noShow(url) || new Response(ndjson([{ message: { role: 'assistant', content: 'ok' }, done: true }]), { status: 200 })
+  const call = (name) => ({ function: { name, arguments: {} } })
+  const messages = [
+    { role: 'user', content: 'ouvre la calculatrice puis cherche la météo' },
+    { role: 'assistant', content: '', tool_calls: [call('open_app'), call('search_web')] },
+    { role: 'tool', content: 'Calculatrice a été lancé.' },
+    { role: 'tool', content: 'Beau temps.' },
+    { role: 'assistant', content: '', tool_calls: [call('read_web_page')] },
+    { role: 'tool', content: 'Page lue.' }
+  ]
+  await ollama.chatWithOllama(messages, undefined, 'muse-glimmer-1.5:30b-q4_K', 'low')
+  const sent = chats()[0].body.messages
+  assert.deepEqual(sent.filter((m) => m.role === 'tool').map((m) => m.tool_name), ['open_app', 'search_web', 'read_web_page'])
+  // Le reste part tel quel, et la liste de l'appelant n'est pas modifiée (elle est rejouée au tour suivant).
+  assert.deepEqual(sent.map((m) => m.content), messages.map((m) => m.content))
+  assert.equal(messages.some((m) => 'tool_name' in m), false)
+})
+
+test('étape 605 : nameToolMessages — un nom déjà posé est gardé, rien à nommer = la même liste', () => {
+  const call = (name) => ({ function: { name, arguments: {} } })
+  const plain = [{ role: 'user', content: 'salut' }, { role: 'assistant', content: 'bonjour' }]
+  assert.equal(ollama.nameToolMessages(plain), plain)
+  const named = ollama.nameToolMessages([
+    { role: 'assistant', content: '', tool_calls: [call('a'), call('b')] },
+    { role: 'tool', content: '1', tool_name: 'a' },
+    { role: 'tool', content: '2' },
+    // Plus de résultats que d'appels : le dernier outil connu, jamais un message sans nom (refusé par le modèle).
+    { role: 'tool', content: '3' }
+  ])
+  assert.deepEqual(named.filter((m) => m.role === 'tool').map((m) => m.tool_name), ['a', 'b', 'b'])
+})

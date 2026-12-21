@@ -22,6 +22,37 @@ export interface OllamaMessage {
   thinking?: string
   /** Images jointes (base64), pour un modèle de vision. */
   images?: string[]
+  /** Résultat d'outil (`role: 'tool'`) : le nom de l'outil qui l'a produit — posé à l'envoi par nameToolMessages. */
+  tool_name?: string
+}
+
+/**
+ * Étape 605 (Léo, à la voix avec Muse Glimmer 1.5 : la Calculatrice s'ouvre, puis « Ollama a répondu 500 :
+ * glimmer: tool message has no name or call ID ») : le gabarit de ce modèle REFUSE un résultat d'outil qui ne dit pas
+ * de quel outil il vient ; les autres s'en passent, donc Jaris ne l'avait jamais précisé. Reproduit avec Ollama
+ * 0.40.25 (un petit modèle créé avec le gabarit `glimmer-1.5`) : `tool_name` suffit — le champ documenté par l'API
+ * d'Ollama ; `name`, à la façon d'OpenAI, est refusé pareil.
+ *
+ * Fait ICI, à l'envoi, par où passent toutes les conversations (voix, Chat, téléphone, agent du mode Code, outils MCP
+ * rejoués) : chaque résultat prend le nom de l'appel correspondant du message `assistant` qui le précède, dans
+ * l'ordre. Un résultat déjà nommé est gardé ; sans appel à qui le rattacher, il part tel quel. Pure.
+ */
+export function nameToolMessages(messages: OllamaMessage[]): OllamaMessage[] {
+  if (!messages.some((message) => message.role === 'tool' && !message.tool_name)) return messages
+  let pending: string[] = []
+  let last: string | undefined
+  return messages.map((message) => {
+    if (message.role === 'assistant') {
+      pending = (message.tool_calls ?? []).map((call) => call.function.name)
+      return message
+    }
+    if (message.role !== 'tool') return message
+    // Plus de résultats que d'appels (ne devrait pas arriver) : le dernier outil appelé, plutôt qu'un refus du modèle.
+    const name = message.tool_name ?? pending.shift() ?? last
+    if (message.tool_name) pending.shift()
+    last = name ?? last
+    return name && !message.tool_name ? { ...message, tool_name: name } : message
+  })
 }
 
 export interface OllamaTool {
@@ -297,6 +328,8 @@ async function requestChatWith(
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         ...body,
+        // Étape 605 : chaque résultat d'outil dit de quel outil il vient (exigé par Muse Glimmer 1.5).
+        ...(Array.isArray(body.messages) ? { messages: nameToolMessages(body.messages as OllamaMessage[]) } : {}),
         ...(options
           ? {
               options: {

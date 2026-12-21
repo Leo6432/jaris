@@ -15296,3 +15296,23 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
     blocage retourné, `test-github-ui.mjs` (dépôt du travail sans corbeille). Captures montrées à Léo avant de
     publier (« Publier la 0.109.0 »). **Pas vérifié sur un vrai Windows, ni le flux dépôt regardé d'ailleurs (lu, pas
     testé à l'écran).**
+
+- **Étape 605 (0.109.1) — Muse Glimmer 1.5 : les outils marchent (« tool message has no name or call ID »).**
+  Léo, à la voix avec Glimmer 1.5 (« ouvre Calculatrice et fais-moi cent plus cent ») : la Calculatrice s'ouvre, puis
+  « Ollama a répondu 500 : {"error":"glimmer: tool message has no name or call ID"} » (son journal des demandes et
+  une capture). C'était le risque noté à l'étape 599 : ses outils n'avaient jamais été essayés dans Jaris (la machine
+  d'ici ne peut pas le charger).
+  - Cause : le gabarit `glimmer-1.5` d'Ollama refuse un message `role: 'tool'` sans `tool_name` ni identifiant
+    d'appel. Jaris n'en mettait aucun (les autres modèles s'en passent) : le PREMIER résultat d'outil faisait
+    échouer la suite, pour tout outil, sur tous les canaux.
+  - **Reproduit ici sans pouvoir charger Glimmer** : un petit modèle créé dans Ollama 0.40.25 avec le même gabarit
+    (`/api/create` : `from: qwen3:1.7b`, `renderer: glimmer-1.5`, `parser: glimmer`) donne exactement la même
+    erreur. Essais : `tool_name` → accepté ; `tool_call_id` (avec un `id` sur l'appel) → accepté ; `name` à la façon
+    d'OpenAI → refusé pareil. (Ce faux modèle n'émet jamais le signe de fin de Glimmer : couper sa réponse, sinon il
+    écrit sans fin — un défaut du montage, pas de Glimmer.)
+  - Correctif à UN endroit par où tout passe : `nameToolMessages` (ollama.ts), appliqué juste avant l'envoi à
+    `/api/chat` — chaque résultat prend le nom de l'appel correspondant du message `assistant` précédent. Vérifié par
+    le VRAI code de Jaris contre le vrai Ollama : sans le correctif la même erreur 500, avec, le modèle répond.
+  - Tests : `test-ollama-chat-stream.mjs` (noms posés dans l'ordre, liste de l'appelant intacte, nom déjà posé
+    gardé). **Pas vérifié avec le vrai Muse Glimmer 1.5 (trop gros ici) ni sur un vrai Windows** : à confirmer par
+    Léo. Non couvert : les scripts de mesure (`scripts/benchmark-*.mjs`), qui parlent à Ollama sans passer par là.

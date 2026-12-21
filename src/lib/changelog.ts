@@ -45,7 +45,7 @@ import release01052 from '@/assets/changelog/0.105.2.webp'
 import release01064 from '@/assets/changelog/0.106.4.webp'
 import release01072 from '@/assets/changelog/0.107.2.webp'
 import release01080 from '@/assets/changelog/0.108.2.webp'
-import release01090 from '@/assets/changelog/0.109.0.webp'
+import release01090 from '@/assets/changelog/0.109.1.webp'
 
 /**
  * Étape 546 (Léo : « en bas à gauche, ajoute un changelog avec toutes les mises à jour, avec une image, pour présenter, et
@@ -67,7 +67,7 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
-    version: '0.109.0', // étape 604 : naviguer dans le mode Code pendant un travail, conversation arrêtée gardée
+    version: '0.109.1', // étape 604 (naviguer dans le mode Code pendant un travail, conversation arrêtée gardée) + 605 (outils de Muse Glimmer 1.5)
     date: '2026-12-21',
     image: release01090,
     title: 'changelog.v01090.title',
