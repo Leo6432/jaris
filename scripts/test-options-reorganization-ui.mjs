@@ -804,7 +804,7 @@ test('étape 533 : plus de « Modèles à tester » dans le Classement, le test 
     assert.equal(await page.locator('.options-page--models .ugi-source').count(), 0, 'plus de source UGI')
     const source = page.locator('.options-page--models .scores-source')
     assert.equal(await source.count(), 1)
-    assert.equal((await source.textContent()).replace(/[\u00a0\u202f]/g, ' '), 'Notes : Artificial Analysis Intelligence Index v5.0.2, relevées le 19 décembre 2026 — artificialanalysis.ai')
+    assert.equal((await source.textContent()).replace(/[\u00a0\u202f]/g, ' '), 'Notes : Artificial Analysis Intelligence Index v5.0.2, relevées le 21 décembre 2026 — artificialanalysis.ai')
     assert.equal(await source.locator('a').getAttribute('href'), 'https://artificialanalysis.ai')
     // Étape 601 : la source est dans la carte du graphique, juste sous les barres qu'elle explique (plus sous le tableau).
     const [barsBottom, sourceTop, inChart] = await page.evaluate(() => [
@@ -1142,17 +1142,13 @@ test('« Tous les modèles » : futur modèle sans taille inventée, aligné sur
     assert.ok(row, 'futur modèle sans taille attendu')
     assert.equal(row.oldFuture, false, 'Inkling et Nanbeige ne sont plus des futurs modèles')
     assert.equal(row.olala, false, 'Olala mini retiré')
-    // Étape 590 puis 598 : Muse Glimmer 1.5 a quitté les futurs modèles (bibliothèque d'Ollama 0.40.25 — vrai modèle du
-    // catalogue : test-hardwarescan-memory). Mistral 5 Nano y reste, avec ses vraies valeurs
-    // lues dans le registre (53 Go, Q4_K_M) : personne n'a pu le voir répondre.
+    // Étape 598 puis 607 : Muse Glimmer 1.5 et Mistral 5 Nano ont quitté les futurs modèles, pour être de vrais modèles
+    // du catalogue (choix vérifiés dans test-hardwarescan-memory).
     assert.equal(row.muse15, false, 'Muse Glimmer 1.5 n’est plus un futur modèle')
-    const mistral = await page.$$eval('.options-page--models tbody tr.options-menu__model-row--future', (rows) => {
-      const tr = rows.find((r) => r.querySelector('.options-menu__model-name')?.title === 'mistral-5-nano:95b-a7b-q4_K_M')
-      return tr && { size: tr.children[2].textContent.trim().replace(/[\u00a0\u202f]/g, ' '), quant: tr.querySelector('.options-menu__quant')?.textContent, badge: tr.querySelector('.options-menu__future-badge')?.textContent }
-    })
-    assert.deepEqual(mistral, { size: '53 Go', quant: 'Q4_K_M', badge: 'Futur modèle' })
+    const futures = await page.$$eval('.options-page--models tbody tr.options-menu__model-row--future .options-menu__model-name', (cells) => cells.map((c) => c.title))
+    assert.equal(futures.some((name) => name.startsWith('mistral-5-nano')), false, 'Mistral 5 Nano n’est plus un futur modèle')
     for (const file of ['electron/services/hardwareScan.ts', 'shared/modelScores.ts', 'scripts/benchmark-models.mjs']) {
-      assert.doesNotMatch(readFileSync(join(fileURLToPath(new URL('..', import.meta.url)), ...file.split('/')), 'utf8'), /mistral-5-nano/, `${file} : pas candidat tant que personne ne l’a vu répondre`)
+      assert.match(readFileSync(join(fileURLToPath(new URL('..', import.meta.url)), ...file.split('/')), 'utf8'), /'mistral-5-nano:95b-a7b-q4_K_M'/, file)
     }
     assert.equal(row.cells, row.header, `${row.cells} cases pour ${row.header} colonnes`)
     assert.equal(row.size, '—')

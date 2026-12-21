@@ -62,5 +62,5 @@ export const PUBLISHED_SPEEDS: Record<string, number> = {
  * jusqu'à son prochain fichier du test de vitesse. Sur un PC qui les a mesurés lui-même, leur vitesse s'affiche. Un
  * modèle de Jaris est soit ici, soit dans PUBLISHED_SPEEDS (vérifié par test), jamais oublié sans le dire.
  */
-// Étape 598 : Muse Glimmer 1.5 y était, le temps que Léo le mesure. Étape 600 : mesuré, la liste est de nouveau vide.
-export const SPEEDS_TO_MEASURE: readonly string[] = []
+// Étape 598 : Muse Glimmer 1.5 y était, le temps que Léo le mesure. Étape 600 : mesuré. Étape 607 : Mistral 5 Nano.
+export const SPEEDS_TO_MEASURE: readonly string[] = ['mistral-5-nano:95b-a7b-q4_K_M']

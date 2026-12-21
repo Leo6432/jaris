@@ -210,6 +210,7 @@
   "changelog.v01100.memory": "Pikas vestluses hoiab Jaris algusest kokkuvõtet, selle asemel et see unustada.",
   "changelog.v01100.notes": "Jaris leiab teabe sinu märkmete tekstist, mitte ainult pealkirjast.",
   "changelog.v01100.look": "Koodirežiim: Jaris kontrollib loodud rakenduse välimust ning parandab äralõigatud teksti või peidetud nupu.",
+  "changelog.v01100.nano": "Uus mudel: Mistral 5 Nano, Jarise kõrgeima hindega (36), arvutitele, millel on umbes 64 GB mälu (53 GB alla laadida). Vali see ise: Valikud → Mudelid → Kohandatud.",
   "changelog.v01100.ideas": "Klõpsatavad ideed alustamiseks Chatis, Koodis ja Videos.",
   "changelog.v01090.title": "Koodirežiim: vaheta vestlust, kuni Jaris töötab",
   "changelog.v01090.browse": "Kui Jaris kirjutab rakendust, saad avada oma teisi koodivestlusi ja siis tagasi tulla: pooleliolev vestlus sädeleb loendis.",

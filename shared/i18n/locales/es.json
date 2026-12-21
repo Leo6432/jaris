@@ -210,6 +210,7 @@
   "changelog.v01100.memory": "En una conversación larga, Jaris guarda un resumen del principio en lugar de olvidarlo.",
   "changelog.v01100.notes": "Jaris encuentra una información en el texto de tus notas, no solo en su título.",
   "changelog.v01100.look": "Modo Código: Jaris comprueba cómo se ve la aplicación creada y corrige un texto cortado o un botón oculto.",
+  "changelog.v01100.nano": "Nuevo modelo: Mistral 5 Nano, el mejor valorado de Jaris (36), para PC con unos 64 GB de memoria (53 GB de descarga). Elígelo tú en Opciones → Modelos → Personalizado.",
   "changelog.v01100.ideas": "Ideas en las que hacer clic para empezar, en Chat, Código y Vídeo.",
   "changelog.v01090.title": "Modo Código: cambia de conversación mientras Jaris trabaja",
   "changelog.v01090.browse": "Mientras Jaris escribe una aplicación, puedes abrir tus otras conversaciones de Código y luego volver: la que está en curso brilla en la lista.",

@@ -87,10 +87,14 @@ test('versions d’Ollama exigées : LFM3 et LFM3-VL 0.40.13, Inkling 2 Mini 0.4
   // pour laisser lisibles les paliers des autres modèles.
   const MUSE_15 = 'muse-glimmer-1.5:30b-q4_K'
   const all = (version) => [...modelsNeedingNewerOllama(version)]
-  assert.ok(all('0.40.21').includes(MUSE_15) && all('0.40.24').includes(MUSE_15) && all(null).includes(MUSE_15))
-  assert.equal(all('0.40.25').includes(MUSE_15), false)
+  // Étape 607 : Mistral 5 Nano déclare aussi « requires 0.40.25 » (registre d'Ollama).
+  const NANO = 'mistral-5-nano:95b-a7b-q4_K_M'
+  for (const model of [MUSE_15, NANO]) {
+    assert.ok(all('0.40.21').includes(model) && all('0.40.24').includes(model) && all(null).includes(model), model)
+    assert.equal(all('0.40.25').includes(model), false, model)
+  }
   assert.deepEqual(all('0.40.25'), [], 'avec 0.40.25, plus aucun modèle n’attend un Ollama plus récent')
-  const needs = (version) => all(version).filter((model) => model !== MUSE_15).sort()
+  const needs = (version) => all(version).filter((model) => model !== MUSE_15 && model !== NANO).sort()
   // Étape 572 : Nanbeige4.3-3B (architecture `nanbeige`) chargé par 0.40.19, plus ancien non vérifié.
   const recent = [MOVA, MINICPM5, QWEN4, NANBEIGE3B]
   // Étape 501 : LFM3 déclare « requires 0.40.13 » (registre d'Ollama) — le test de Léo s'arrêtait sur « code 1 ».

@@ -113,7 +113,15 @@ const MEDIUM_CANDIDATES: ModelCandidate[] = [
 //   Décision de Léo, prise en connaissance du risque (outils dans Jaris et mémoire réelle non vus) : à revoir à son
 //   premier retour d'usage.
 // - qwen3.8:27b (Alibaba) : 17,7 Go, outils + réflexion + images.
+// - mistral-5-nano:95b-a7b-q4_K_M (Mistral, licence « Mistral 5 Ecosystem Open-Weight » : MIT modifiée, accord à part pour
+//   les entreprises de plus d'un milliard de dollars de revenus et les services hébergés ; MoE 95 Md / 6,7 Md actifs).
+//   Étape 607 (Léo : « on s'en fout pour mon PC, mais pour les utilisateurs ») : sort des « futurs ». Registre relu le
+//   21/12 : 53 016 193 764 octets, un seul fichier GGUF, texte seulement (Mistral annonce les images, ce tag n'a pas de
+//   lecteur d'images), « requires 0.40.25 ». Vérifié avec Ollama 0.40.25 sur l'EN-TÊTE du vrai fichier : architecture
+//   reconnue, capacités completion + tools + thinking, 51,9 Go avec un contexte de 16 384. Réponses : jamais vues ici
+//   (15 Go de RAM), d'où `MANUAL_ONLY_MODELS`. Les tags `nvfp4` et `mlx-bf16` sont au format MLX (Mac).
 const LARGE_CANDIDATES: ModelCandidate[] = [
+  { model: 'mistral-5-nano:95b-a7b-q4_K_M', vramGb: 53.0 },
   { model: 'qwen4:35b-a3b', vramGb: 37.0 },
   { model: 'nemotron-3.5-lightning:30b', vramGb: 25.4 },
   { model: 'hf.co/IFM/K2-Horizon-MoVA-36B-A4B-GGUF:Q4_K_M', vramGb: 22.4 },
@@ -133,6 +141,7 @@ const LARGE_CANDIDATES: ModelCandidate[] = [
  * dans scripts/benchmark-models.mjs (RAM_OFFLOAD_MODELS), vérifié par test.
  */
 const LARGE_RAM_OFFLOAD_MODELS = new Set([
+  'mistral-5-nano:95b-a7b-q4_K_M',
   'qwen4:35b-a3b',
   'nemotron-3.5-lightning:30b',
   'hf.co/IFM/K2-Horizon-MoVA-36B-A4B-GGUF:Q4_K_M',
@@ -243,6 +252,8 @@ export const MIN_OLLAMA_VERSION: Record<string, string> = {
   // plan mémoire lu par le llama.cpp d'Ollama 0.40.21 à l'étape 590 ; plus ancien non
   // vérifié, donc pas proposé avant.
   'muse-glimmer-1.5:30b-q4_K': '0.40.25',
+  // Étape 607 : Mistral 5 Nano déclare « requires 0.40.25 » (configuration du tag dans le registre).
+  'mistral-5-nano:95b-a7b-q4_K_M': '0.40.25',
   // Étape 572 : Nanbeige4.3-3B (architecture `nanbeige`) chargé par 0.40.19 et 0.40.21, plus ancien non vérifié.
   'hf.co/Nanbeige/Nanbeige4.3-3B-GGUF:Q4_K_M': '0.40.19',
   // Étape 521 : Inkling 2 Mini déclare « requires 0.40.18 » (configuration du tag dans le registre) : son architecture
@@ -289,6 +300,14 @@ export function modelsNeedingNewerOllama(version: string | null = installedOllam
       .map(([model]) => model)
   )
 }
+
+/**
+ * Étape 607 (Léo : « À la main d'abord ») : modèles au catalogue mais JAMAIS choisis tout seuls — visibles dans le
+ * Classement et proposés en « Personnalisé ». Personne ne les reçoit sans l'avoir demandé tant qu'ils n'ont pas été vus
+ * répondre dans Jaris (Muse Glimmer 1.5, mis en automatique avant, avait des outils cassés : étape 605). À vider quand le
+ * modèle est vérifié sur le PC de Léo.
+ */
+export const MANUAL_ONLY_MODELS: ReadonlySet<string> = new Set(['mistral-5-nano:95b-a7b-q4_K_M'])
 
 /** Modèles qui lisent une image (vision native vérifiée sur ollama.com, voir VISION_CANDIDATES). */
 const READS_IMAGES = new Set(VISION_CANDIDATES.map((c) => c.model))
@@ -879,6 +898,7 @@ function speedFor(model: string, vramGb: number | null = null): number | undefin
  * GGUF publié). Affichage seulement.
  */
 export const MODEL_QUANTIZATION: Record<string, string> = {
+  'mistral-5-nano:95b-a7b-q4_K_M': 'Q4_K_M',
   'nemotron-3.5-lightning:30b': 'Q4_K_M',
   'hf.co/IFM/K2-Horizon-32B-GGUF:Q4_K_M': 'Q4_K_M',
   'gemma4:31b': 'Q4_K_M',
@@ -946,7 +966,9 @@ export const MODEL_MEMORY_16K_GB: Record<string, number> = {
   // Gardé à l'estimation, PAS à la mesure (23,3) : ce modèle ne lit qu'une partie de ses poids à chaque réponse, Windows
   // ne charge donc le reste qu'au fil de l'usage ; juste après le chargement il n'a pas tout pris (Ollama annonce 34,3).
   // À 23,3 Go, Jaris le proposerait à des PC de 32 Go où il ramerait.
-  'qwen4:35b-a3b': 37.5
+  'qwen4:35b-a3b': 37.5,
+  // Étape 607 : estimation (measure-model-memory.py avec Ollama 0.40.25), à remplacer par une vraie mesure.
+  'mistral-5-nano:95b-a7b-q4_K_M': 51.9
 }
 
 
@@ -1252,6 +1274,9 @@ function computeModelPicks(
   vision: ModelOverviewEntry
   code: ModelOverviewEntry
 } {
+  // Étape 607 (mécanisme de l'étape 598) : un modèle « choix à la main seulement » n'est jamais pris tout seul — au seul
+  // endroit par où passent tous les choix automatiques (premier choix, « Recommandé », modèle en service gardé).
+  exclude = new Set([...exclude, ...MANUAL_ONLY_MODELS])
   const budgetGb = vramGb !== null ? Math.max(0, vramGb - GPU_RESERVED_GB) : 0
   const tooNewForOllama = modelsTooNewForChoice()
   // Budget élargi pour les candidats "Puissant" qui tolèrent de déborder sur la RAM (voir

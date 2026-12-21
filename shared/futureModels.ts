@@ -55,7 +55,8 @@ export interface FutureModel {
  * (les tags `nvfp4` et `mlx-bf16` sont au format MLX, Mac). 53 Go : impossible à lancer sur la machine de mesure
  * (15 Go de RAM, 35 Go de disque) comme sur le PC de Léo (8 Go de carte, 32 Go de RAM) — personne ne l'a vu répondre,
  * donc pas candidat.
+ * Étape 607 (Léo : « on s'en fout pour mon PC, mais pour les utilisateurs ») : Mistral 5 Nano devient un vrai candidat
+ * (hardwareScan.ts) — il tient sur un PC de 64 Go de RAM. Le « 32 Go de RAM » du PC de Léo ci-dessus était faux : ses
+ * fichiers de mesure disent 63 Go. La liste est vide ; elle reste pour le prochain modèle annoncé mais pas lançable.
  */
-export const FUTURE_MODELS: FutureModel[] = [
-  { model: 'mistral-5-nano:95b-a7b-q4_K_M', vramGb: 53.0, readsImages: false, quantization: 'Q4_K_M' }
-]
+export const FUTURE_MODELS: FutureModel[] = []

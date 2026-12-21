@@ -19,7 +19,7 @@ export const SCORES_SOURCE = {
   name: 'Artificial Analysis Intelligence Index v5.0.2',
   url: 'https://artificialanalysis.ai',
   /** Date du relevé des notes (« Notes : …, relevées le … » sous les tableaux). */
-  readOn: '2026-12-19'
+  readOn: '2026-12-21'
 } as const
 
 /**
@@ -31,7 +31,7 @@ export const SCORES_SOURCE = {
  * le test échoue, mettre `on` à la date du jour (et SCORES_SOURCE.readOn si ce sont les notes), puis les empreintes
  * qu'il donne.
  */
-export const TABLE_UPDATED = { on: '2026-12-20', scores: 'c06cb3e960c7', speeds: 'e450c6f01533' } as const
+export const TABLE_UPDATED = { on: '2026-12-21', scores: 'f2f9510c4075', speeds: 'e450c6f01533' } as const
 
 export interface ModelScore {
   /** Nom du modèle chez Artificial Analysis (pour relire la note). */
@@ -52,6 +52,9 @@ export const MODEL_SCORES: Readonly<Record<string, ModelScore>> = {
   'muse-glimmer:30b': { sourceName: 'Muse Glimmer (high)', intelligence: 6 },
   // Étapes 590 et 598 : capture de Léo du 19/12 (page « Muse Glimmer 1.5 », seule variante publiée : xhigh).
   'muse-glimmer-1.5:30b-q4_K': { sourceName: 'Muse Glimmer 1.5 (xhigh)', intelligence: 31 },
+  // Étape 607 : 35,6 dans l'annonce de Mistral (Intelligence Index v5.0.2, tableau repris sur la fiche d'Ollama), arrondi
+  // comme les autres notes. Pas une capture de Léo : à confirmer sur sa prochaine.
+  'mistral-5-nano:95b-a7b-q4_K_M': { sourceName: 'Mistral 5 Nano', intelligence: 36 },
   'lfm3:1.7b': { sourceName: 'LFM3-1.7B', intelligence: 6 },
   'nemotron-3.5-lightning:30b': { sourceName: 'Nemotron 3.5 Lightning', intelligence: 6 },
   'gemma4:e4b': { sourceName: 'Gemma 4 E4B', intelligence: 5 },

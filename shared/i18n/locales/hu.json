@@ -210,6 +210,7 @@
   "changelog.v01100.memory": "Hosszú beszélgetésben Jaris megőrzi az elejének összefoglalóját, ahelyett hogy elfelejtené.",
   "changelog.v01100.notes": "Jaris a jegyzeteid szövegében is megtalálja az információt, nem csak a címükben.",
   "changelog.v01100.look": "Kód mód: Jaris ellenőrzi az elkészült alkalmazás megjelenését, és kijavítja a levágott szöveget vagy az eltakart gombot.",
+  "changelog.v01100.nano": "Új modell: Mistral 5 Nano, a Jaris legjobbra értékelt modellje (36), körülbelül 64 GB memóriával rendelkező gépekhez (53 GB letöltés). Te választhatod ki itt: Opciók → Modellek → Egyéni.",
   "changelog.v01100.ideas": "Kattintható ötletek a kezdéshez a Csevegésben, a Kódban és a Videóban.",
   "changelog.v01090.title": "Kód mód: válts beszélgetést, miközben Jaris dolgozik",
   "changelog.v01090.browse": "Amíg Jaris egy alkalmazást ír, megnyithatod a többi Kód-beszélgetésedet, majd visszatérhetsz: a folyamatban lévő csillog a listában.",

@@ -15360,3 +15360,31 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
     bloque → rien n'est changé), `test-benchmark-scenarios.mjs` (le VRAI `converse()` et sa copie comparés). **Laissé** :
     les garde-fous ne lisent que le français ; lfm3:1.7b rate encore YouTube, l'adresse dictée et le prix du gazole.
     **Pas vérifié sur un vrai Windows, ni avec les gros modèles de Léo.**
+
+- **Étape 607 (0.110.1) — Mistral 5 Nano devient un vrai modèle de Jaris (Léo : « nano mistral est sorti sur ollama ? »,
+  puis, à « trop gros pour ton PC » : « oui mais on s'en fout pour mon PC, mais pour les utilisateurs »).**
+  - **Mon erreur** : je raisonnais sur « le PC de Léo a 32 Go de RAM » (étapes 598-599, `futureModels.ts`) ; ses propres
+    fichiers de mesure disent 63 Go. Le modèle tient chez lui aussi. Et un modèle ne se juge pas à un seul PC.
+  - Relu le 21/12 dans le registre d'Ollama : `mistral-5-nano:95b-a7b-q4_K_M`, 53 016 193 764 octets, un seul fichier
+    GGUF, « requires 0.40.25 » ; texte seulement (Mistral annonce les images, ce tag n'a pas de lecteur d'images).
+    Licence « Mistral 5 Ecosystem Open-Weight » : MIT modifiée ; accord à part au-delà d'un milliard de dollars de
+    revenus ou pour un service hébergé — pas le cas d'un utilisateur de Jaris.
+  - Vérifié avec le vrai Ollama 0.40.25, sur l'EN-TÊTE du vrai fichier (sans télécharger 53 Go) : architecture
+    `nemochonk` reconnue ; completion + tools + thinking (low, true, high, max) ; 51,9 Go avec un contexte de 16 384.
+    **Jamais vu répondre** (15 Go de RAM ici) ; vitesse inconnue → `SPEEDS_TO_MEASURE`, et le bouton « Mesurer le
+    poids » revient pour lui seul.
+  - Note 36 : 35,6 dans l'annonce de Mistral (Intelligence Index v5.0.2, tableau repris sur la fiche d'Ollama), PAS une
+    capture de Léo — à confirmer sur sa prochaine.
+  - **« À la main d'abord »** (question à choix ; Léo a d'abord cliqué « Choisi tout seul », puis : « non en fait, jsp mais
+    c'est quoi ton avis » → mon avis : à la main d'abord → « À la main d'abord »). `MANUAL_ONLY_MODELS` revient
+    (hardwareScan.ts, mécanisme de l'étape 598) : au Classement et en « Personnalisé », jamais choisi tout seul. Raisons :
+    jamais vu répondre ; Muse Glimmer 1.5, passé en automatique trop vite, avait des outils cassés (étape 605) ; 53 Go à
+    télécharger dès l'installation.
+  - Effet s'il devenait automatique (grille de 96 PC, carte 0 à 48 Go × RAM 16 à 127 Go × 2 réglages) : Élevé et Code
+    passeraient de Muse Glimmer 1.5 à lui dès 63 Go de RAM avec une carte d'au moins 6 Go (47 Go avec 24 Go de carte,
+    32 Go avec 48, 95 Go sans carte). Rien ne changerait ailleurs.
+  - **Suite** : Léo le choisit (Options → Modèles → Personnalisé, Élevé), lance le test de vitesse, « Mesurer le poids », et
+    lui pose deux ou trois questions, une avec outil. S'il répond bien : vider `MANUAL_ONLY_MODELS`.
+  - `FUTURE_MODELS` est vide ; la liste reste pour le prochain modèle annoncé mais pas lançable.
+  - Tests : test-hardwarescan-memory.mjs (étape 607), test-hardwarescan-min-ollama.mjs, test-local-speed.mjs,
+    test-options-reorganization-ui.mjs (plus « futur »).

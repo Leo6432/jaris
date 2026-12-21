@@ -178,6 +178,33 @@ test('étape 599 : Muse Glimmer 1.5 — choisi tout seul dès Ollama 0.40.25 là
   assert.equal([small.large, small.vision, small.code, small.medium].includes(MUSE_15), false)
 })
 
+// Étape 607 (Léo : « mais pour les utilisateurs », puis « À la main d'abord ») : Mistral 5 Nano (53 Go, note 36), que la
+// machine de mesure ne peut pas faire répondre : proposé en « Personnalisé », jamais choisi tout seul.
+test('étape 607 : Mistral 5 Nano — au catalogue avec sa note, jamais choisi tout seul, accepté en Personnalisé (sauf Vision)', async () => {
+  const NANO = 'mistral-5-nano:95b-a7b-q4_K_M'
+  assert.match(readFileSync(new URL('../shared/modelScores.ts', import.meta.url), 'utf8'), /'mistral-5-nano:95b-a7b-q4_K_M': \{ sourceName: 'Mistral 5 Nano', intelligence: 36 \}/)
+  // La MEILLEURE note de tous (fictive) et un Ollama assez récent : sans la règle, c'est lui que Jaris prendrait.
+  const scores = scoresModule({ [K2_TINY]: 6, [K2_SMALL]: 15, [E4B]: 20, [NORTH]: 27, 'gemma4:31b': 39, [NANO]: 99 })
+  for (const [vramGb, ramGb, fit] of [[8, 63, 'ram'], [24, 63, 'ram'], [48, 127, 'ram'], [64, 127, 'gpu'], [8, 32, 'none']]) {
+    const machine = `${vramGb} Go de carte, ${ramGb} Go de RAM`
+    const hs = setup({ vramMib: vramGb * 1024, ramGb, scores })
+    hs.setOllamaVersionSource(() => '0.40.25')
+    // En service (déjà choisi avant par la personne, puis retour à « Recommandé ») : pas gardé non plus.
+    for (const profile of [null, { name: 'Léo', models: { flash: K2_TINY, medium: K2_SMALL, large: NANO }, codeModel: NANO }]) {
+      const auto = await hs.pickBestModelsFromBenchmark(new Set(), profile)
+      const chosen = [auto.models.flash, auto.models.medium, auto.models.large, auto.visionModel, auto.codeModel]
+      assert.equal(chosen.includes(NANO), false, `${machine} : choisi tout seul (${chosen.join(', ')})`)
+    }
+    const catalog = await hs.getModelCatalog(null)
+    assert.equal(Object.values(catalog.recommended).includes(NANO), false, `${machine} : « Recommandé » ne le propose pas`)
+    const entry = catalog.models.find((m) => m.model === NANO)
+    assert.deepEqual([entry.intelligence, entry.readsImages, entry.needGb, entry.fit], [99, false, 51.9, fit], machine)
+    const custom = await hs.pickBestModelsFromBenchmark(new Set(), { name: 'Léo', modelChoice: 'custom', customModels: { large: NANO, vision: NANO, code: NANO } })
+    assert.deepEqual([custom.models.large, custom.codeModel], [NANO, NANO], `${machine} : choisi à la main`)
+    assert.notEqual(custom.visionModel, NANO, 'il ne lit pas les images')
+  }
+})
+
 // Étape 602 : le poids affiché et choisi (MODEL_MEMORY_16K_GB) et le poids publié (shared/publishedMemory.ts, qui fait
 // disparaître le bouton « Mesurer le poids ») sont les mêmes chiffres — recopiés à deux endroits, donc vérifiés.
 test('étape 602 : les poids publiés sont ceux du catalogue, pour chaque modèle (plus de bouton « Mesurer le poids »)', async () => {
@@ -191,6 +218,12 @@ test('étape 602 : les poids publiés sont ceux du catalogue, pour chaque modèl
   const catalog = table(read('../electron/services/hardwareScan.ts'), 'MODEL_MEMORY_16K_GB')
   const published = table(read('../shared/publishedMemory.ts'), 'PUBLISHED_MEMORY')
   assert.ok(Object.keys(catalog).length >= 21)
+  // Étape 607 : un modèle ajouté après la dernière mesure de Léo n'a qu'une estimation — jamais publiée comme un poids
+  // mesuré (le bouton « Mesurer le poids » revient pour lui seul).
+  const NANO = 'mistral-5-nano:95b-a7b-q4_K_M'
+  assert.equal(catalog[NANO], 51.9)
+  assert.equal(published[NANO], undefined)
+  delete catalog[NANO]
   assert.equal(JSON.stringify(Object.entries(published).sort()), JSON.stringify(Object.entries(catalog).sort()))
   // Gardé à l'estimation : sa mesure juste après le chargement (23,3) le ferait proposer à des PC de 32 Go.
   assert.equal(catalog['qwen4:35b-a3b'], 37.5)

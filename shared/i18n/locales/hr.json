@@ -211,6 +211,7 @@
   "changelog.v01100.memory": "U dugom razgovoru Jaris čuva sažetak početka umjesto da ga zaboravi.",
   "changelog.v01100.notes": "Jaris pronalazi podatak u tekstu tvojih bilješki, a ne samo u naslovu.",
   "changelog.v01100.look": "Način Kod: Jaris provjerava izgled stvorene aplikacije i ispravlja odrezan tekst ili skriven gumb.",
+  "changelog.v01100.nano": "Novi model: Mistral 5 Nano, najbolje ocijenjen u Jarisu (36), za računala s oko 64 GB memorije (53 GB za preuzimanje). Odaberi ga u Mogućnosti → Modeli → Prilagođeno.",
   "changelog.v01100.ideas": "Ideje za klik na početku u Chatu, Kodu i Videu.",
   "changelog.v01090.title": "Način Kod: mijenjaj razgovor dok Jaris radi",
   "changelog.v01090.browse": "Dok Jaris piše aplikaciju, možeš otvoriti svoje druge razgovore u načinu Kod pa se vratiti: onaj u tijeku svjetluca na popisu.",

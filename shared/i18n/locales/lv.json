@@ -211,6 +211,7 @@
   "changelog.v01100.memory": "Garā sarunā Jaris saglabā sākuma kopsavilkumu, nevis to aizmirst.",
   "changelog.v01100.notes": "Jaris atrod informāciju tavu piezīmju tekstā, ne tikai virsrakstā.",
   "changelog.v01100.look": "Koda režīms: Jaris pārbauda izveidotās lietotnes izskatu un izlabo apgrieztu tekstu vai paslēptu pogu.",
+  "changelog.v01100.nano": "Jauns modelis: Mistral 5 Nano, visaugstāk novērtētais Jaris modelis (36), datoriem ar aptuveni 64 GB atmiņas (53 GB lejupielādei). Izvēlies to sadaļā Opcijas → Modeļi → Pielāgoti.",
   "changelog.v01100.ideas": "Idejas, uz kurām noklikšķināt, lai sāktu, Tērzēšanā, Kodā un Video.",
   "changelog.v01090.title": "Koda režīms: maini sarunu, kamēr Jaris strādā",
   "changelog.v01090.browse": "Kamēr Jaris raksta lietotni, vari atvērt citas Koda sarunas un pēc tam atgriezties: notiekošā saruna mirgo sarakstā.",
