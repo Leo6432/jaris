@@ -35,6 +35,8 @@ export interface WorkspaceItem {
    * écriture) — son titre scintille dans la liste, même quand un autre élément est ouvert.
    */
   working?: boolean
+  /** Élément pas encore enregistré (application en cours de création) : rien à supprimer. */
+  noDelete?: boolean
 }
 
 interface WorkspaceProps {
@@ -155,14 +157,14 @@ export default function Workspace({
                     {/* Masquée dans la barre latérale (comme ChatGPT), visible dans la colonne autonome. */}
                     {item.meta && <span className="workspace__item-meta">{item.meta}</span>}
                   </button>
-                  <button
+                  {!item.noDelete && <button
                     className="workspace__delete"
                     onClick={() => setPendingDelete(item.id)}
                     title={t('workspace.itemAction', { action: item.removeLabel?.action ?? t('common.delete'), title: item.title })}
                     aria-label={t('workspace.itemAction', { action: item.removeLabel?.action ?? t('common.delete'), title: item.title })}
                   >
                     <DeleteIcon />
-                  </button>
+                  </button>}
                 </>
               )}
             </li>

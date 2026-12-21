@@ -15250,3 +15250,18 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
     (23,6 Go pour 25 disponibles) et gagne à note égale parce que plus gros (règle de l'étape 499). Un modèle déjà en
     service reste (étape 360). Seuil mécanique : gemma4:e4b (8,2 Go) demande une carte de 10 Go pour Moyen, plus 9.
   - Tests adaptés aux nouveaux chiffres (4 fichiers). `npm test` : voir le commit. **Pas vérifié sur un vrai Windows.**
+
+- **Étape 603 (0.108.2) — mode Code : une nouvelle application est dans la liste de gauche dès l'envoi.**
+  Léo, après une demande à Muse Glimmer 1.5 dans Code : « déjà je ne vois pas la nouvelle conversation à gauche ».
+  Cause (lue dans `CodePanel.tsx`, pas devinée) : la liste ne contient que les applications ÉCRITES
+  (`getGeneratedApps`) ; une nouvelle n'y entrait qu'à la fin de la génération — invisible pendant plusieurs minutes
+  avec un modèle à 4,6 tok/s. Jamais vu avant parce que les petits modèles finissent vite.
+  - `pendingNew` (titre = première ligne de la demande, 80 caractères) : entrée provisoire `pending:new` en tête de
+    liste, active et scintillante (`working`), sans corbeille (`noDelete` dans `Workspace.tsx` : rien n'est encore
+    enregistré), clic sans effet. Effacée dans le `finally` de la génération (fin, arrêt, échec) ; la vraie entrée
+    (titre de l'application) la remplace. Jamais pour une modification ni pour un dépôt (ils ont déjà leur ligne).
+  - Capture montrée à Léo avant de publier (« ah à gauche tu remets exactement le prompt ? » → expliqué : seulement
+    pendant l'attente → « ok »).
+  - Test `test-code-panel-ui.mjs` (étape 603) : titre, scintillement, actif, pas de corbeille, clic inoffensif,
+    disparition après un arrêt ; il mord (sans le correctif, la première ligne est une ancienne application).
+    **Pas vérifié sur un vrai Windows.**

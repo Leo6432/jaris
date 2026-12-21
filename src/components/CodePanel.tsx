@@ -46,6 +46,8 @@ type View = 'preview' | 'code'
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never
 
 /** Largeur de la conversation choisie à la poignée (étape 283), retenue d'une ouverture à l'autre. */
+/** Étape 603 : l'application en cours de création, pas encore enregistrée (aucun dossier à ouvrir ni à supprimer). */
+const PENDING_NEW_ID = 'pending:new'
 const CHAT_WIDTH_KEY = 'jaris.codeChatWidth'
 /** Pas d'une flèche du clavier sur la poignée. */
 const CHAT_WIDTH_STEP = 24
@@ -399,6 +401,10 @@ function CollapseIcon(): JSX.Element {
 export default function CodePanel(): JSX.Element {
   const [description, setDescription] = useState('')
   const [generating, setGenerating] = useState(false)
+  // Étape 603 (Léo, demande faite à Muse Glimmer : « je ne vois pas la nouvelle conversation à gauche ») : une NOUVELLE
+  // application n'entrait dans la liste qu'une fois écrite — plusieurs minutes avec un gros modèle. Sa demande y est
+  // dès l'envoi, en scintillant ; la vraie entrée (dossier écrit) la remplace à la fin, ou elle s'en va (arrêt, échec).
+  const [pendingNew, setPendingNew] = useState<{ title: string; at: number } | null>(null)
   /** Étape 562 : une commande de l'agent qui attend l'accord de Léo (une seule à la fois : l'agent attend sa réponse). */
   const [commandRequest, setCommandRequest] = useState<CodeCommandRequest | null>(null)
   useReportActivity('code', generating ? 'thinking' : null)
@@ -779,6 +785,7 @@ export default function CodePanel(): JSX.Element {
     // Étape 561 : pour une modification, ce qui avait été demandé avant (la relecture ne doit rien retirer de tout ça).
     const history = appResult ? historyOf(turns) : []
     addUserTurn(prompt, image)
+    if (!appResult) setPendingNew({ title: (prompt || t('code.reproduceImage.short')).split('\n')[0].slice(0, 80), at: Date.now() })
     clearGenerationFeedback()
     setGenerating(true)
     setProgress(null)
@@ -818,6 +825,7 @@ export default function CodePanel(): JSX.Element {
     } finally {
       setGenerating(false)
       setProgress(null)
+      setPendingNew(null)
     }
   }
 
@@ -897,6 +905,9 @@ export default function CodePanel(): JSX.Element {
 
   // Applications ET dépôts, du plus récent au plus ancien, comme les conversations du Chat.
   const listItems = [
+    ...(pendingNew && generating && !appResult && !repo
+      ? [{ at: pendingNew.at, item: { id: PENDING_NEW_ID, title: pendingNew.title, meta: formatRecentDate(pendingNew.at), working: true, noDelete: true } }]
+      : []),
     ...recentApps.map((recent) => ({ at: recent.timestamp, item: { id: recent.path, title: recent.label, meta: formatRecentDate(recent.timestamp) } })),
     ...recentRepos.map((recent) => ({
       at: recent.at,
@@ -1074,8 +1085,8 @@ export default function CodePanel(): JSX.Element {
       label={t('app.mode.code')}
       onNew={startOver}
       items={generating ? listItems.map((item) => (item.id === workingItemId ? { ...item, working: true } : item)) : listItems}
-      activeId={appResult?.path ?? (repo ? repoConversationKey(repo.fullName) : null)}
-      onSelect={(id) => void (id.startsWith('repo:') ? openRepoFromList(id.slice('repo:'.length)) : openRecent(id))}
+      activeId={appResult?.path ?? (repo ? repoConversationKey(repo.fullName) : pendingNew && generating ? PENDING_NEW_ID : null)}
+      onSelect={(id) => void (id === PENDING_NEW_ID ? undefined : id.startsWith('repo:') ? openRepoFromList(id.slice('repo:'.length)) : openRecent(id))}
       onDelete={(id) => void (id.startsWith('repo:') ? removeRepoFromList(id.slice('repo:'.length)) : remove(id))}
       emptyLabel={t('code.listEmpty')}
     >

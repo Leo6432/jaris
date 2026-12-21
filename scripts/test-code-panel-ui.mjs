@@ -1415,3 +1415,34 @@ test('étape 427 : champ en pilule dans une colonne étroite — vide, il reste 
     assert.equal(errors.length, 0, errors.join(' | '))
   })
 })
+
+// Étape 603 (Léo, demande faite à Muse Glimmer 1.5 : « je ne vois pas la nouvelle conversation à gauche ») : une
+// nouvelle application n'entrait dans la liste qu'une fois écrite, soit plusieurs minutes avec un gros modèle.
+test('étape 603 : une nouvelle application est dans la liste dès l’envoi, en scintillant, sans corbeille ; arrêtée, elle s’en va', options, async () => {
+  await withPage(async (page) => {
+    const before = await page.locator('.workspace__item').count()
+    await startGeneration(page)
+    const first = await page.evaluate(() => {
+      const row = document.querySelector('.workspace__list li')
+      const item = row.querySelector('.workspace__item')
+      return {
+        title: item.querySelector('.workspace__item-title').textContent,
+        working: item.querySelector('.workspace__item-title--working') !== null,
+        active: item.classList.contains('workspace__item--active'),
+        busy: item.getAttribute('aria-busy'),
+        trash: row.querySelectorAll('.workspace__delete').length
+      }
+    })
+    assert.deepEqual(first, { title: 'une liste de courses', working: true, active: true, busy: 'true', trash: 0 })
+    assert.equal(await page.locator('.workspace__item').count(), before + 1)
+    // Cliquer dessus ne fait rien de travers (rien à ouvrir encore) : la génération continue.
+    await page.click('.workspace__list li:first-child .workspace__item')
+    assert.equal(await page.locator('.code-chat__live').count(), 1)
+    assert.equal(await page.locator('.code-panel__error').count(), 0)
+
+    await page.click('.composer__send--stop')
+    await page.evaluate(() => window.__failGen(new Error('arrêt')))
+    await page.waitForSelector('.code-chat__worked--stopped')
+    assert.equal(await page.locator('.workspace__item').count(), before, 'l’entrée provisoire reste après un arrêt')
+  })
+})
