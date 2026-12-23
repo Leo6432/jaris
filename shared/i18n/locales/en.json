@@ -692,8 +692,6 @@
   "context.settings.backToAuto": "Back to Auto",
   "context.settings.card": "Room on your graphics card: {memory}",
   "context.settings.locked": "This model can go up to {size}, but it would need {memory} of memory.",
-  "context.settings.others": "Show the other models",
-  "context.settings.hideOthers": "Hide the other models",
   "chat.notice.cut": "Answer cut off: it is longer than what the model can write at once.",
   "chat.notice.forgot": "Very long conversation: the model did not reread its beginning.",
   "chat.notice.continue": "Continue",

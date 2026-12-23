@@ -3,7 +3,7 @@ import type { ContextSettings, ContextStepChoice, ModelContextSetting, Profile }
 import { CONTEXT_CHECKPOINTS, detectFreeRamGb, detectRamGb, promptCacheGb } from './systemResources'
 import { detectGpu, fitFor, getLiveGpuStatus, listCatalogNeeds, modelRoleUsage, memoryBudgets, type MemoryBudgets } from './hardwareScan'
 import { choiceTarget } from './modelChoice'
-import { loadedOllamaModels, type ContextLimit } from './ollama'
+import { listInstalledModels, loadedOllamaModels, type ContextLimit } from './ollama'
 
 /**
  * Étape 609 (Léo : « dans paramètres, choisir le contexte max de chaque modèle… ça doit voir le matériel de l'utilisateur
@@ -144,13 +144,20 @@ export async function contextFittingNow(model: string, tokens: number): Promise<
   return Math.min(tokens, (fitting[fitting.length - 1] ?? choices[0]).tokens)
 }
 
-/** Tout ce que l'écran affiche : les modèles utilisés d'abord, puis les autres qui tournent ici, du plus léger au plus lourd. */
+/**
+ * Tout ce que l'écran affiche : les modèles utilisés d'abord, puis les autres INSTALLÉS qui tournent ici, du plus léger au
+ * plus lourd. Étape 612 (Léo : « enlève ça, en plus on croit que c'est nos modèles ») : tout le catalogue y était, même
+ * les modèles jamais téléchargés. Ollama ne répond pas : seulement les modèles utilisés.
+ */
 export async function getContextSettings(profile: Profile | null): Promise<ContextSettings> {
   const budgets = await pcMemoryBudgets()
-  const { usage, models: active } = await modelRoleUsage(profile)
+  const [{ usage, models: active }, installed] = await Promise.all([modelRoleUsage(profile), listInstalledModels().catch((): string[] => [])])
+  const chatModel = choiceTarget(profile, 'chat') ?? active.medium
+  const own = new Set([...usage.keys(), ...installed.map(bareName), bareName(chatModel), active.code])
   const order = [...usage.keys()]
   const rank = (model: string): number => (usage.has(model) ? order.indexOf(model) : order.length)
   const models = listCatalogNeeds()
+    .filter(({ model }) => own.has(model))
     .map(({ model, needGb }): ModelContextSetting => {
       const steps = contextChoices(model, needGb, budgets)
       const limits = contextLimits(steps, chosenFor(profile, model))
@@ -175,7 +182,7 @@ export async function getContextSettings(profile: Profile | null): Promise<Conte
     models,
     gpuGb: budgets.gpuGb,
     totalGb: budgets.totalGb,
-    chatModel: choiceTarget(profile, 'chat') ?? active.medium,
+    chatModel,
     codeModel: active.code
   }
 }

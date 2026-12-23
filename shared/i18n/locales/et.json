@@ -692,8 +692,6 @@
   "context.settings.backToAuto": "Tagasi: Auto",
   "context.settings.card": "Ruum sinu graafikakaardil: {memory}",
   "context.settings.locked": "See mudel ulatub kuni {size}, kuid vajaks {memory} mälu.",
-  "context.settings.others": "Näita teisi mudeleid",
-  "context.settings.hideOthers": "Peida teised mudelid",
   "chat.notice.cut": "Vastus katkes: see on pikem, kui mudel korraga kirjutada suudab.",
   "chat.notice.forgot": "Väga pikk vestlus: mudel ei lugenud selle algust uuesti.",
   "chat.notice.continue": "Jätka",

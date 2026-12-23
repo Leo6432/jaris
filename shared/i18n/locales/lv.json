@@ -699,8 +699,6 @@
   "context.settings.backToAuto": "Atpakaļ uz Auto",
   "context.settings.card": "Vieta tavā videokartē: {memory}",
   "context.settings.locked": "Šis modelis var sasniegt {size}, bet tam vajadzētu {memory} atmiņas.",
-  "context.settings.others": "Rādīt pārējos modeļus",
-  "context.settings.hideOthers": "Paslēpt pārējos modeļus",
   "chat.notice.cut": "Atbilde aprauta: tā ir garāka, nekā modelis var uzrakstīt vienā reizē.",
   "chat.notice.forgot": "Ļoti gara saruna: modelis nav pārlasījis tās sākumu.",
   "chat.notice.continue": "Turpināt",

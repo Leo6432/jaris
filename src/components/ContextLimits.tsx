@@ -99,7 +99,6 @@ function ModelRow({ entry, gpuGb, busy, onChoose }: { entry: ModelContextSetting
 export default function ContextLimits({ reveal = false }: { reveal?: boolean }): JSX.Element | null {
   const { settings, setSettings } = useContextSettings()
   const [saving, setSaving] = useState(false)
-  const [others, setOthers] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const rootRef = useRef<HTMLDivElement>(null)
 
@@ -128,9 +127,6 @@ export default function ContextLimits({ reveal = false }: { reveal?: boolean }):
       .finally(() => setSaving(false))
   }
 
-  const inUse = settings.models.filter((entry) => entry.usedIn.length > 0)
-  const rest = settings.models.filter((entry) => entry.usedIn.length === 0)
-
   return (
     <div className="context-limits" ref={rootRef}>
       <div className="context-limits__legend">
@@ -152,7 +148,7 @@ export default function ContextLimits({ reveal = false }: { reveal?: boolean }):
         )}
       </div>
       <ul className="context-limits__models">
-        {(others ? [...inUse, ...rest] : inUse).map((entry) => (
+        {settings.models.map((entry) => (
           <ModelRow key={entry.model} entry={entry} gpuGb={settings.gpuGb} busy={saving} onChoose={(tokens) => choose(entry.model, tokens)} />
         ))}
       </ul>
@@ -160,11 +156,6 @@ export default function ContextLimits({ reveal = false }: { reveal?: boolean }):
         <p className="memory-mode__error" role="alert">
           {error}
         </p>
-      )}
-      {rest.length > 0 && (
-        <button type="button" className="options-menu__action context-limits__more" aria-expanded={others} onClick={() => setOthers(!others)}>
-          {t(others ? 'context.settings.hideOthers' : 'context.settings.others')}
-        </button>
       )}
     </div>
   )

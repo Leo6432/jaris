@@ -692,8 +692,6 @@
   "context.settings.backToAuto": "Vissza: Auto",
   "context.settings.card": "Hely a videokártyádon: {memory}",
   "context.settings.locked": "Ez a modell {size} méretig mehet, de ehhez {memory} memória kellene.",
-  "context.settings.others": "Többi modell megjelenítése",
-  "context.settings.hideOthers": "Többi modell elrejtése",
   "chat.notice.cut": "A válasz megszakadt: hosszabb, mint amennyit a modell egyszerre meg tud írni.",
   "chat.notice.forgot": "Nagyon hosszú beszélgetés: a modell nem olvasta újra az elejét.",
   "chat.notice.continue": "Folytatás",

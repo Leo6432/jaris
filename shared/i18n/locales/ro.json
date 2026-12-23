@@ -699,8 +699,6 @@
   "context.settings.backToAuto": "Înapoi la Auto",
   "context.settings.card": "Loc pe placa ta video: {memory}",
   "context.settings.locked": "Acest model poate ajunge la {size}, dar ar avea nevoie de {memory} de memorie.",
-  "context.settings.others": "Arată celelalte modele",
-  "context.settings.hideOthers": "Ascunde celelalte modele",
   "chat.notice.cut": "Răspuns tăiat: depășește cât poate scrie modelul o dată.",
   "chat.notice.forgot": "Conversație foarte lungă: modelul nu i-a recitit începutul.",
   "chat.notice.continue": "Continuă",

@@ -702,8 +702,6 @@ export const fr = {
   "context.settings.backToAuto": "Revenir à Auto",
   "context.settings.card": "Place sur ta carte : {memory}",
   "context.settings.locked": "Ce modèle peut aller jusqu'à {size}, mais il faudrait {memory} de mémoire.",
-  "context.settings.others": "Voir les autres modèles",
-  "context.settings.hideOthers": "Masquer les autres modèles",
   "chat.notice.cut": "Réponse coupée : elle dépasse ce que le modèle peut écrire en une fois.",
   "chat.notice.forgot": "Conversation très longue : le modèle n'en a pas relu le début.",
   "chat.notice.continue": "Continuer",

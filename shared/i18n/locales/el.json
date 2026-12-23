@@ -692,8 +692,6 @@
   "context.settings.backToAuto": "Επιστροφή στα Αυτόματα",
   "context.settings.card": "Χώρος στην κάρτα γραφικών σου: {memory}",
   "context.settings.locked": "Αυτό το μοντέλο φτάνει έως {size}, αλλά θα χρειαζόταν {memory} μνήμης.",
-  "context.settings.others": "Εμφάνιση των άλλων μοντέλων",
-  "context.settings.hideOthers": "Απόκρυψη των άλλων μοντέλων",
   "chat.notice.cut": "Η απάντηση κόπηκε: είναι μεγαλύτερη από όσο μπορεί να γράψει το μοντέλο με τη μία.",
   "chat.notice.forgot": "Πολύ μεγάλη συζήτηση: το μοντέλο δεν ξαναδιάβασε την αρχή της.",
   "chat.notice.continue": "Συνέχεια",

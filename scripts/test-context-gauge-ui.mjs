@@ -226,17 +226,15 @@ test('le réglage : une taille impossible n’est pas proposée, un clic l’enr
     await card.locator('.context-limits__step').nth(0).click()
     await page.waitForFunction(() => window.__set.length === 6)
     assert.deepEqual(await page.evaluate(() => window.__set.at(-1)), [model, null])
-    // Les modèles pas utilisés restent repliés.
-    assert.equal(await page.locator('.context-limits__model').count(), 2)
-    await page.getByRole('button', { name: 'Voir les autres modèles' }).click()
-    assert.equal(await page.locator('.context-limits__model').count(), 3)
+    // Étape 612 : la liste reçue (utilisés, puis installés) est montrée telle quelle, sans bouton pour en déplier d'autres.
+    assert.deepEqual(await page.locator('.context-limits__name').allInnerTexts(), ['lfm3:1.7b', 'Nanbeige4.3-3B', 'gemma4:e4b'])
+    assert.equal(await page.locator('.context-limits > button').count(), 0)
   })
 })
 
 test('à 760 px, rien ne déborde et les barres restent alignées', { skip }, async () => {
   await withPage(760, async (page) => {
     await openSettings(page)
-    await page.getByRole('button', { name: 'Voir les autres modèles' }).click()
     const measured = await page.$$eval('.context-limits__bars', (rows) =>
       rows.map((row) => ({
         overflow: row.scrollWidth - row.clientWidth,

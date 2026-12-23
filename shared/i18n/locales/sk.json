@@ -699,8 +699,6 @@
   "context.settings.backToAuto": "Späť na Auto",
   "context.settings.card": "Miesto na tvojej grafickej karte: {memory}",
   "context.settings.locked": "Tento model zvládne až {size}, ale potreboval by {memory} pamäte.",
-  "context.settings.others": "Zobraziť ostatné modely",
-  "context.settings.hideOthers": "Skryť ostatné modely",
   "chat.notice.cut": "Odpoveď odrezaná: je dlhšia, než koľko model dokáže napísať naraz.",
   "chat.notice.forgot": "Veľmi dlhá konverzácia: model si jej začiatok znova neprečítal.",
   "chat.notice.continue": "Pokračovať",

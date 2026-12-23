@@ -15508,3 +15508,27 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
   - Leçon : un changement de conseil causé par une nouvelle mesure doit être annoncé à Léo quand on la publie.
   - Tests : test-hardwarescan-my-picks.mjs, test-my-model-picks-ui.mjs, test-context-gauge-ui.mjs (7 défauts réintroduits,
     tous attrapés). Nouveautés : entrée regroupée avec la 0.112.1, image refaite.
+
+- **Étape 612 (0.112.3) — Contexte maximum : seulement les modèles installés**. Léo, capture du réglage déplié : « pourquoi
+  j'ai autant de modèles dans contexte mais pas tous ces modèles », puis « enlève ça, en plus on croit que c'est nos
+  modèles ». « Voir les autres modèles » (étape 609) montrait tout le catalogue qui tient sur le PC : 22 modèles chez lui,
+  2 utilisés.
+  - `getContextSettings` (contextLimits.ts) ne renvoie plus que les modèles utilisés par un rôle, installés dans Ollama
+    (`:latest` compris), ou choisis pour le Chat. Ollama injoignable : ceux des rôles et du Chat. Le bouton et ses deux
+    textes sont retirés (24 langues) : la liste reçue est montrée telle quelle.
+  - Comme elle dépend de ce qui est installé, elle est relue après une suppression et après « Retester la
+    configuration » (`modelChoiceChanged` envoyé par le main).
+  - Leçon : une liste de RÉGLAGES ne montre que ce que la personne a ; le catalogue a sa place (Classement, Personnalisé).
+  - Tests : test-context-memory.mjs (+2), test-context-gauge-ui.mjs.
+
+- **Étape 613 (0.112.3) — Mistral 5 Nano mesuré par Léo : vitesse et poids publiés, toujours en choix manuel**. Fichier
+  `jaris-vitesses-2026-12-23.json` (Jaris 0.112.1, Ollama 0.40.25, RTX 3070 8 Go, 63 Go de RAM) : 28,3 tokens/s et
+  50,3 Go (contexte 16 384), les autres lignes inchangées.
+  - `PUBLISHED_SPEEDS` + `PUBLISHED_MEMORY` + `MODEL_MEMORY_16K_GB` (l'estimation était 51,9), `SPEEDS_TO_MEASURE` vide,
+    `TABLE_UPDATED` au 23/12. Le poids dépasse la taille du fichier (49,4 Gio) : tout était chargé, la mesure est fiable
+    (contrairement à `qwen4:35b-a3b`, étape 602).
+  - Six fois plus rapide que Muse Glimmer 1.5 (4,6) alors qu'il pèse 2,5 fois plus : MoE, 6,7 Md de paramètres actifs.
+  - **`MANUAL_ONLY_MODELS` gardé** : le test de vitesse prouve qu'il répond, pas que ses OUTILS marchent dans Jaris — ce
+    qui avait cassé pour Muse Glimmer 1.5 (étape 605). À vider après un essai de Léo dans le Chat avec un outil.
+    Simulé (48 PC) : passé en automatique, il prendrait Élevé et Code sur 25 d'entre eux (environ 64 Go de RAM, ou une
+    grosse carte), avec 53 Go à télécharger ; Vision reste à Muse Glimmer 1.5 (il ne lit pas les images).

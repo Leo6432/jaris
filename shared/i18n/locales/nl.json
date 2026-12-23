@@ -692,8 +692,6 @@
   "context.settings.backToAuto": "Terug naar Auto",
   "context.settings.card": "Ruimte op je grafische kaart: {memory}",
   "context.settings.locked": "Dit model kan tot {size} gaan, maar daarvoor is {memory} geheugen nodig.",
-  "context.settings.others": "Andere modellen tonen",
-  "context.settings.hideOthers": "Andere modellen verbergen",
   "chat.notice.cut": "Antwoord afgekapt: het is langer dan wat het model in één keer kan schrijven.",
   "chat.notice.forgot": "Heel lang gesprek: het model heeft het begin niet opnieuw gelezen.",
   "chat.notice.continue": "Doorgaan",

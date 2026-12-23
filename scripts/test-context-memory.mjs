@@ -26,12 +26,18 @@ const [LFM, NANBEIGE, GLIMMER, QWEN] = NEEDS.map(({ model }) => model)
 const fitFor = (gb, budgets) => (gb <= budgets.gpuGb ? 'gpu' : gb <= budgets.totalGb ? 'ram' : 'none')
 
 /** contextLimits.ts sur un PC donné : `gpuGb` et `totalGb`, la mémoire que les modèles peuvent y prendre. */
-function pc(gpuGb, totalGb, { cacheGb = 0, freeRamGb = 999, freeVramGb = 0, loaded = [], needs = NEEDS } = {}) {
+function pc(gpuGb, totalGb, { cacheGb = 0, freeRamGb = 999, freeVramGb = 0, loaded = [], needs = NEEDS, installed = needs.map(({ model }) => model) } = {}) {
   const seen = { reads: 0 }
   const module = loadTsModule('electron/services/contextLimits.ts', {
     '../../shared/contextMemory': contextMemory,
     './systemResources': { detectRamGb: () => 32, promptCacheGb: () => cacheGb, detectFreeRamGb: () => freeRamGb, CONTEXT_CHECKPOINTS: 4 },
-    './ollama': { loadedOllamaModels: async () => loaded },
+    './ollama': {
+      loadedOllamaModels: async () => loaded,
+      listInstalledModels: async () => {
+        if (!installed) throw new Error('Ollama injoignable')
+        return installed
+      }
+    },
     './modelChoice': loadModelChoice(),
     './hardwareScan': {
       detectGpu: async () => {
@@ -121,6 +127,28 @@ test('la jauge connaît le vrai modèle derrière « Élevé », et la carte n�
   assert.equal(chosen.chatModel, GLIMMER)
   await Promise.all([machine.contextLimitFor(LFM, null), machine.contextLimitFor(GLIMMER, null)])
   assert.equal(machine.seen.reads, 1)
+})
+
+// Étape 612, Léo (capture : 22 modèles sous « Voir les autres modèles », 2 utilisés) : « enlève ça, en plus on croit que
+// c'est nos modèles ».
+test('étape 612 : seulement les modèles utilisés ou installés, jamais tout le catalogue', async () => {
+  const needs = [...NEEDS, { model: 'gemma4:e4b', needGb: 8.2 }, { model: 'north-mini-code-1.0', needGb: 20.5 }]
+  const shown = async (options, profile = null) => (await pc(7, 64, { needs, ...options }).getContextSettings(profile)).models.map((entry) => entry.model)
+  assert.deepEqual(await shown({ installed: [LFM, NANBEIGE, GLIMMER] }), [LFM, NANBEIGE, GLIMMER])
+  // Installé sans servir à un rôle : montré, après les autres. Ollama écrit `:latest` un modèle sans version.
+  assert.deepEqual(await shown({ installed: [LFM, NANBEIGE, GLIMMER, 'north-mini-code-1.0:latest', 'un-autre:7b'] }), [LFM, NANBEIGE, GLIMMER, 'north-mini-code-1.0'])
+  // Ollama ne répond pas : les modèles utilisés, et celui choisi pour le Chat (la jauge en a besoin).
+  assert.deepEqual(await shown({ installed: null }), [LFM, NANBEIGE, GLIMMER])
+  assert.deepEqual(await shown({ installed: null }, { modelChoices: { chat: 'gemma4:e4b' } }), [LFM, NANBEIGE, GLIMMER, 'gemma4:e4b'])
+})
+
+test('étape 612 : la liste est relue après une suppression ou « Retester la configuration »', () => {
+  const main = read('electron/main.ts')
+  for (const channel of ['deleteUnusedModel', 'runQuickSetup']) {
+    const start = main.indexOf(`ipcMain.handle(IPC_CHANNELS.${channel}`)
+    const handler = main.slice(start, main.indexOf('ipcMain.handle(', start + 20))
+    assert.ok(start > 0 && handler.includes('broadcast(IPC_CHANNELS.modelChoiceChanged)'), channel)
+  }
 })
 
 // Étape 610 (Léo : « faut pas qu'un PC se retrouve avec des paramètres qu'il ne peut pas assumer ») : ce qu'Ollama garde en

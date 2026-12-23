@@ -699,8 +699,6 @@
   "context.settings.backToAuto": "Grįžti į Auto",
   "context.settings.card": "Vieta tavo vaizdo plokštėje: {memory}",
   "context.settings.locked": "Šis modelis gali siekti {size}, bet reikėtų {memory} atminties.",
-  "context.settings.others": "Rodyti kitus modelius",
-  "context.settings.hideOthers": "Slėpti kitus modelius",
   "chat.notice.cut": "Atsakymas nutrauktas: jis ilgesnis, nei modelis gali parašyti vienu kartu.",
   "chat.notice.forgot": "Labai ilgas pokalbis: modelis iš naujo neperskaitė jo pradžios.",
   "chat.notice.continue": "Tęsti",

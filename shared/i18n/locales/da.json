@@ -692,8 +692,6 @@
   "context.settings.backToAuto": "Tilbage til Auto",
   "context.settings.card": "Plads på dit grafikkort: {memory}",
   "context.settings.locked": "Denne model kan nå op på {size}, men det ville kræve {memory} hukommelse.",
-  "context.settings.others": "Vis de andre modeller",
-  "context.settings.hideOthers": "Skjul de andre modeller",
   "chat.notice.cut": "Svaret blev skåret af: det er længere, end modellen kan skrive på én gang.",
   "chat.notice.forgot": "Meget lang samtale: modellen har ikke genlæst begyndelsen.",
   "chat.notice.continue": "Fortsæt",

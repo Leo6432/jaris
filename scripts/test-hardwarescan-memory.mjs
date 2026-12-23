@@ -198,7 +198,7 @@ test('étape 607 : Mistral 5 Nano — au catalogue avec sa note, jamais choisi t
     const catalog = await hs.getModelCatalog(null)
     assert.equal(Object.values(catalog.recommended).includes(NANO), false, `${machine} : « Recommandé » ne le propose pas`)
     const entry = catalog.models.find((m) => m.model === NANO)
-    assert.deepEqual([entry.intelligence, entry.readsImages, entry.needGb, entry.fit], [99, false, 51.9, fit], machine)
+    assert.deepEqual([entry.intelligence, entry.readsImages, entry.needGb, entry.fit], [99, false, 50.3, fit], machine)
     const custom = await hs.pickBestModelsFromBenchmark(new Set(), { name: 'Léo', modelChoice: 'custom', customModels: { large: NANO, vision: NANO, code: NANO } })
     assert.deepEqual([custom.models.large, custom.codeModel], [NANO, NANO], `${machine} : choisi à la main`)
     assert.notEqual(custom.visionModel, NANO, 'il ne lit pas les images')
@@ -218,12 +218,8 @@ test('étape 602 : les poids publiés sont ceux du catalogue, pour chaque modèl
   const catalog = table(read('../electron/services/hardwareScan.ts'), 'MODEL_MEMORY_16K_GB')
   const published = table(read('../shared/publishedMemory.ts'), 'PUBLISHED_MEMORY')
   assert.ok(Object.keys(catalog).length >= 21)
-  // Étape 607 : un modèle ajouté après la dernière mesure de Léo n'a qu'une estimation — jamais publiée comme un poids
-  // mesuré (le bouton « Mesurer le poids » revient pour lui seul).
-  const NANO = 'mistral-5-nano:95b-a7b-q4_K_M'
-  assert.equal(catalog[NANO], 51.9)
-  assert.equal(published[NANO], undefined)
-  delete catalog[NANO]
+  // Étape 613 : Mistral 5 Nano, estimé à 51,9 (étape 607), mesuré par Léo le 23/12.
+  assert.equal(catalog['mistral-5-nano:95b-a7b-q4_K_M'], 50.3)
   assert.equal(JSON.stringify(Object.entries(published).sort()), JSON.stringify(Object.entries(catalog).sort()))
   // Gardé à l'estimation : sa mesure juste après le chargement (23,3) le ferait proposer à des PC de 32 Go.
   assert.equal(catalog['qwen4:35b-a3b'], 37.5)

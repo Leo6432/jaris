@@ -706,8 +706,6 @@
   "context.settings.backToAuto": "Nazaj na Auto",
   "context.settings.card": "Prostor na tvoji grafični kartici: {memory}",
   "context.settings.locked": "Ta model zmore do {size}, vendar bi potreboval {memory} pomnilnika.",
-  "context.settings.others": "Pokaži druge modele",
-  "context.settings.hideOthers": "Skrij druge modele",
   "chat.notice.cut": "Odgovor odrezan: daljši je od tega, kar lahko model napiše naenkrat.",
   "chat.notice.forgot": "Zelo dolg pogovor: model ni znova prebral njegovega začetka.",
   "chat.notice.continue": "Nadaljuj",

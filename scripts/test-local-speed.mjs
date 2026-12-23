@@ -221,10 +221,10 @@ test('étape 539 : une vitesse publiée par modèle de Jaris, chaque nom est un 
   assert.ok(candidates.size >= 10)
   assert.equal(PUBLISHED.PUBLISHED_SPEEDS['north-mini-code-1.0'], 32.2)
   assert.equal(PUBLISHED.PUBLISHED_SPEEDS['lfm3:1.7b'], 150, 'mesure du 23/11 inchangée')
-  assert.equal(PUBLISHED.PUBLISHED_SPEED_REFERENCE.measuredAt, '2026-12-20')
+  assert.equal(PUBLISHED.PUBLISHED_SPEED_REFERENCE.measuredAt, '2026-12-23')
   assert.equal(PUBLISHED.PUBLISHED_SPEEDS['qwen4:35b-a3b'], 26.1, 'mesure du 05/12 (étape 558)')
-  // Étape 607 : Mistral 5 Nano, ajouté après la dernière mesure de Léo.
-  assert.deepEqual([...PUBLISHED.SPEEDS_TO_MEASURE], ['mistral-5-nano:95b-a7b-q4_K_M'], 'un seul modèle attend sa vitesse')
+  assert.deepEqual([...PUBLISHED.SPEEDS_TO_MEASURE], [], 'plus aucun modèle n’attend sa vitesse')
+  assert.equal(PUBLISHED.PUBLISHED_SPEEDS['mistral-5-nano:95b-a7b-q4_K_M'], 28.3, 'mesure du 23/12 (étape 613)')
   assert.equal(PUBLISHED.PUBLISHED_SPEEDS['muse-glimmer-1.5:30b-q4_K'], 4.6, 'mesure du 20/12 (étape 600)')
   assert.equal(PUBLISHED.PUBLISHED_SPEEDS['hf.co/Nanbeige/Nanbeige4.3-3B-GGUF:Q4_K_M'], 57.2, 'mesure du 09/12 (étape 574)')
   assert.equal(PUBLISHED.PUBLISHED_SPEEDS['lfm3-vl:2b'], 192.4, 'mesure du 04/12 (étape 556)')

@@ -706,8 +706,6 @@
   "context.settings.backToAuto": "Wróć do Auto",
   "context.settings.card": "Miejsce na twojej karcie graficznej: {memory}",
   "context.settings.locked": "Ten model może dojść do {size}, ale potrzebowałby {memory} pamięci.",
-  "context.settings.others": "Pokaż inne modele",
-  "context.settings.hideOthers": "Ukryj inne modele",
   "chat.notice.cut": "Odpowiedź ucięta: jest dłuższa niż to, co model może napisać naraz.",
   "chat.notice.forgot": "Bardzo długa rozmowa: model nie przeczytał ponownie jej początku.",
   "chat.notice.continue": "Kontynuuj",

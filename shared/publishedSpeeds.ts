@@ -20,11 +20,12 @@ export const PUBLISHED_SPEED_REFERENCE = {
   // étape 558 : MiniCPM5-15B, K2 Horizon MoVA et Qwen4 35B, Ollama 0.40.21, Jaris 0.94.1, les 04-05/12
   // (jaris-vitesses-2026-12-05.json) ; étape 574 : Nanbeige4.3-3B, Ollama 0.40.21, Jaris 0.100.2, le 09/12
   // (jaris-vitesses-2026-12-09.json) ; étape 600 : Muse Glimmer 1.5, Ollama 0.40.25, Jaris 0.107.1, le 20/12
-  // (jaris-vitesses-2026-12-20.json).
+  // (jaris-vitesses-2026-12-20.json) ; étape 613 : Mistral 5 Nano, Ollama 0.40.25, Jaris 0.112.1, le 23/12
+  // (jaris-vitesses-2026-12-23.json).
   ollama: '0.40.25',
-  jaris: '0.107.1',
+  jaris: '0.112.1',
   testVersion: 1,
-  measuredAt: '2026-12-20'
+  measuredAt: '2026-12-23'
 } as const
 
 export const PUBLISHED_SPEEDS: Record<string, number> = {
@@ -54,7 +55,10 @@ export const PUBLISHED_SPEEDS: Record<string, number> = {
   'hf.co/Nanbeige/Nanbeige4.3-3B-GGUF:Q4_K_M': 57.2,
   // Étape 600 : mesuré par Léo (jaris-vitesses-2026-12-20.json, 4,59 tokens/s) — plus gros que sa carte de 8 Go, il y
   // déborde sur la RAM, comme les autres modèles de 27 à 33 Md (3 à 5 tokens/s).
-  'muse-glimmer-1.5:30b-q4_K': 4.6
+  'muse-glimmer-1.5:30b-q4_K': 4.6,
+  // Étape 613 : mesuré par Léo (jaris-vitesses-2026-12-23.json, 28,31 tokens/s) — 50 Go, presque tout dans la RAM, mais
+  // seulement 6,7 Md de paramètres actifs par mot : six fois plus vite que Muse Glimmer 1.5 (20 Go) sur le même PC.
+  'mistral-5-nano:95b-a7b-q4_K_M': 28.3
 }
 
 /**
@@ -62,5 +66,6 @@ export const PUBLISHED_SPEEDS: Record<string, number> = {
  * jusqu'à son prochain fichier du test de vitesse. Sur un PC qui les a mesurés lui-même, leur vitesse s'affiche. Un
  * modèle de Jaris est soit ici, soit dans PUBLISHED_SPEEDS (vérifié par test), jamais oublié sans le dire.
  */
-// Étape 598 : Muse Glimmer 1.5 y était, le temps que Léo le mesure. Étape 600 : mesuré. Étape 607 : Mistral 5 Nano.
-export const SPEEDS_TO_MEASURE: readonly string[] = ['mistral-5-nano:95b-a7b-q4_K_M']
+// Étape 598 : Muse Glimmer 1.5 y était, le temps que Léo le mesure. Étape 600 : mesuré. Étape 607 : Mistral 5 Nano,
+// mesuré à l'étape 613.
+export const SPEEDS_TO_MEASURE: readonly string[] = []

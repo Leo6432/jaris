@@ -121,6 +121,7 @@ const MEDIUM_CANDIDATES: ModelCandidate[] = [
 //   lecteur d'images), « requires 0.40.25 ». Vérifié avec Ollama 0.40.25 sur l'EN-TÊTE du vrai fichier : architecture
 //   reconnue, capacités completion + tools + thinking, 51,9 Go avec un contexte de 16 384. Réponses : jamais vues ici
 //   (15 Go de RAM), d'où `MANUAL_ONLY_MODELS`. Les tags `nvfp4` et `mlx-bf16` sont au format MLX (Mac).
+//   Étape 613 : Léo l'a fait répondre au test de vitesse (28,3 tokens/s, 50,3 Go) ; ses OUTILS dans Jaris restent à voir.
 const LARGE_CANDIDATES: ModelCandidate[] = [
   { model: 'mistral-5-nano:95b-a7b-q4_K_M', vramGb: 53.0 },
   { model: 'qwen4:35b-a3b', vramGb: 37.0 },
@@ -974,8 +975,9 @@ export const MODEL_MEMORY_16K_GB: Record<string, number> = {
   // ne charge donc le reste qu'au fil de l'usage ; juste après le chargement il n'a pas tout pris (Ollama annonce 34,3).
   // À 23,3 Go, Jaris le proposerait à des PC de 32 Go où il ramerait.
   'qwen4:35b-a3b': 37.5,
-  // Étape 607 : estimation (measure-model-memory.py avec Ollama 0.40.25), à remplacer par une vraie mesure.
-  'mistral-5-nano:95b-a7b-q4_K_M': 51.9
+  // Étape 613 : mesuré par Léo le 23/12 (Jaris 0.112.1, Ollama 0.40.25). Plus que son fichier (49,4 Gio) : tout était bien
+  // chargé, contrairement à qwen4.
+  'mistral-5-nano:95b-a7b-q4_K_M': 50.3 // (51,9)
 }
 
 

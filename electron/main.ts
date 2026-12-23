@@ -2524,6 +2524,8 @@ app.whenReady().then(async () => {
         throw new Error(t('main.modelInUse'))
       }
       await deleteModel(model)
+      // Étape 612 : le réglage du contexte ne montre que les modèles installés, il relit donc la liste.
+      broadcast(IPC_CHANNELS.modelChoiceChanged)
     })
   )
   // Choix d'un rôle par mode (Chat, Code, Vocal). applyModelChoice vérifie que son modèle actuel est
@@ -2544,6 +2546,9 @@ app.whenReady().then(async () => {
     } catch (err) {
       reportSetupFailure('models', err instanceof Error ? err.message : String(err))
       throw err
+    } finally {
+      // Des modèles ont pu être installés et les rôles changer, même quand la fin a échoué (étape 612).
+      broadcast(IPC_CHANNELS.modelChoiceChanged)
     }
   })
   async function prepareModels(onLine: (line: string) => void, event: Electron.IpcMainInvokeEvent): Promise<CapacityScanResult> {

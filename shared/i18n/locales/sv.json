@@ -692,8 +692,6 @@
   "context.settings.backToAuto": "Tillbaka till Auto",
   "context.settings.card": "Plats på ditt grafikkort: {memory}",
   "context.settings.locked": "Den här modellen klarar upp till {size}, men det skulle kräva {memory} minne.",
-  "context.settings.others": "Visa de andra modellerna",
-  "context.settings.hideOthers": "Dölj de andra modellerna",
   "chat.notice.cut": "Svaret klipptes av: det är längre än vad modellen kan skriva på en gång.",
   "chat.notice.forgot": "Mycket lång konversation: modellen läste inte om början.",
   "chat.notice.continue": "Fortsätt",

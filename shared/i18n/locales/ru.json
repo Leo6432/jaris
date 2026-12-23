@@ -706,8 +706,6 @@
   "context.settings.backToAuto": "Вернуть Авто",
   "context.settings.card": "Место на твоей видеокарте: {memory}",
   "context.settings.locked": "Эта модель может дойти до {size}, но понадобится {memory} памяти.",
-  "context.settings.others": "Показать другие модели",
-  "context.settings.hideOthers": "Скрыть другие модели",
   "chat.notice.cut": "Ответ обрезан: он длиннее, чем модель может написать за один раз.",
   "chat.notice.forgot": "Очень длинный разговор: модель не перечитала его начало.",
   "chat.notice.continue": "Продолжить",

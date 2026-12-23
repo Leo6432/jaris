@@ -692,8 +692,6 @@
   "context.settings.backToAuto": "Palaa: Auto",
   "context.settings.card": "Tilaa näytönohjaimessasi: {memory}",
   "context.settings.locked": "Tämä malli yltää kokoon {size}, mutta se vaatisi {memory} muistia.",
-  "context.settings.others": "Näytä muut mallit",
-  "context.settings.hideOthers": "Piilota muut mallit",
   "chat.notice.cut": "Vastaus katkesi: se on pidempi kuin mitä malli voi kirjoittaa kerralla.",
   "chat.notice.forgot": "Hyvin pitkä keskustelu: malli ei lukenut sen alkua uudelleen.",
   "chat.notice.continue": "Jatka",
