@@ -1,7 +1,8 @@
 import { resolveChosenModel } from './modelChoice'
 import { notepadRequest, openNotepadText } from './notepad'
 import { config } from '../config'
-import { chatWithOllama, getModelThinking, listInstalledModels, loadedOllamaModels, type ChatMetrics, type OllamaMessage, type OllamaTool, type ThinkLevel } from './ollama'
+import { contextUsageOf } from './contextUsage'
+import { chatWithOllama, contextLimitOf, getModelThinking, listInstalledModels, loadedOllamaModels, type ChatMetrics, type OllamaMessage, type OllamaTool, type ThinkLevel } from './ollama'
 import { chosenThink, thinkLabel, type ThinkValue } from '../../shared/effort'
 import { listMemoryTitles, notesForQuestion } from './memoryStore'
 import { SEARCH_STOP_RESULT, asksAboutOwnLife, refusedByRequest, reminderDelayFromRequest, searchedEnough, withOwnNotes } from './requestGuards'
@@ -10,7 +11,7 @@ import { TOOLS, createToolExecutor, type ImageHandler, type WebActivityHandler }
 import { didAppLaunch, launchedAppName } from './appLauncher'
 import { GPU_TEMP_LIMIT_C, isScreenQuestion, pickSafeModel, type LiveGpuStatus } from './hardwareScan'
 import { checkOverloadWarning } from './resourceMonitor'
-import type { ReplyNotice, SoundCue } from '../../shared/ipc'
+import type { ContextUsage, ReplyNotice, SoundCue } from '../../shared/ipc'
 import { buildSystemPrompt, dateTimeNote, type ConverseChannel } from './systemPrompt'
 import { describeModelCall, startJournalEntry, type JournalEntry } from './requestJournal'
 import { directBrowserSearch, openBrowserSearch } from './browserSearch'
@@ -528,6 +529,15 @@ export function documentPrompt(document: ChatDocument, question: string): string
 }
 
 /**
+ * Étape 609, Chat seulement : la conversation à donner au modèle selon son contexte (tokens, `null` : inconnu), et ce qui
+ * remplit ce contexte une fois la réponse écrite (la jauge).
+ */
+export interface ChatContext {
+  history: (contextTokens: number | null) => Promise<OllamaMessage[]>
+  onUsage: (usage: ContextUsage) => void
+}
+
+/**
  * Étape 548 (Léo : « PDF / Word dans le Chat ») : la réponse à une question sur un document joint. Le modèle moyen, sans
  * outils ni recherche web — la réponse est DANS le document (une question qui finit par « ? » relançait sinon vers
  * internet), et aucun repérage d'action (mail, rappel, ouverture…) ne lit le contenu du document : seule la question
@@ -539,13 +549,14 @@ export async function answerAboutDocument(
   history: OllamaMessage[],
   signal?: AbortSignal,
   onToken?: (delta: string) => void,
-  onNotice?: (notice: ReplyNotice) => void
+  onNotice?: (notice: ReplyNotice) => void,
+  context?: ChatContext
 ): Promise<string> {
   const profile = await getProfile()
   const model = profile?.models?.medium ?? config.ollama.model
   const language = languageInfo(currentLanguage()).english
-  const message = await chatWithOllama(
-    [
+  let metrics: ChatMetrics | undefined
+  const messages: OllamaMessage[] = [
       {
         role: 'system',
         content:
@@ -554,9 +565,11 @@ export async function answerAboutDocument(
           'guessing. Light Markdown (lists, bold) is allowed.' +
           (document.truncated ? ' Only the beginning of the document was read: say so if the answer may be further on.' : '')
       },
-      ...history,
+      ...(context ? await context.history((await contextLimitOf(model))?.comfort ?? null) : history),
       { role: 'user', content: documentPrompt(document, question) }
-    ],
+    ]
+  const message = await chatWithOllama(
+    messages,
     undefined,
     model,
     false,
@@ -565,9 +578,12 @@ export async function answerAboutDocument(
     onToken,
     undefined,
     (measured) => {
+      metrics = measured
       if (measured.notice) onNotice?.(measured.notice)
     }
   )
+  const usage = contextUsageOf(model, messages, undefined, metrics)
+  if (usage) context?.onUsage(usage)
   const text = normalizeAssistantText(message.content, question).trim()
   if (!text) throw new Error(t('reply.empty'))
   return text
@@ -882,7 +898,8 @@ async function conversation(
   // Étape 273, chat uniquement : chaque recherche web et page lue, pour le bloc dépliable au-dessus de la réponse.
   onWebActivity?: WebActivityHandler,
   // Étape 608, chat uniquement : réponse coupée, ou début de la conversation pas relu (mémoire du modèle pleine).
-  onNotice?: (notice: ReplyNotice) => void
+  onNotice?: (notice: ReplyNotice) => void,
+  context?: ChatContext
 ): Promise<string> {
   // Étape 355 (Duel) : sans raccourci, le modèle fait tout lui-même — c'est lui qu'on juge.
   const shortcuts = !restrictions?.modelOnly
@@ -1183,6 +1200,9 @@ async function conversation(
   const ownNotes = wantsOwnNotes ? await notesForQuestion(prompt) : null
   if (ownNotes) onLog?.('Notes de la mémoire jointes à la question.')
 
+  // Étape 609 : la conversation entière tant qu'elle tient dans le contexte prévu pour CE modèle (sinon son résumé).
+  const past = context ? await context.history((await contextLimitOf(model))?.comfort ?? null) : history
+
   const messages: OllamaMessage[] = [
     {
       role: 'system',
@@ -1192,7 +1212,7 @@ async function conversation(
     // qwen3.5:4b a reproduit un ancien 403 SANS appeler search_web, alors que le service répondait 200.
     // Retirer aussi la question associée évite une suite de demandes anciennes laissées sans réponse.
     // Ce filtre s'applique au chargement comme en session, dans les deux canaux, sans effacer le disque.
-    ...withReplayedMcpCalls(history.filter((message, index) => {
+    ...withReplayedMcpCalls(past.filter((message, index) => {
       const isToolFailure = (entry?: OllamaMessage): boolean =>
         entry?.role === 'assistant' && isToolFailureText(entry.content)
       // Nettoie aussi le vrai échange erroné déjà écrit sur disque : « salut » suivi d'une explication
@@ -1201,9 +1221,9 @@ async function conversation(
         entry?.role === 'assistant' && /\/think\b/i.test(entry.content) &&
         previous?.role === 'user' && directSocialReply(previous.content) !== undefined
       return !isToolFailure(message) &&
-        !(message.role === 'user' && isToolFailure(history[index + 1])) &&
-        !isHallucinatedThinkReply(message, history[index - 1]) &&
-        !(message.role === 'user' && isHallucinatedThinkReply(history[index + 1], message))
+        !(message.role === 'user' && isToolFailure(past[index + 1])) &&
+        !isHallucinatedThinkReply(message, past[index - 1]) &&
+        !(message.role === 'user' && isHallucinatedThinkReply(past[index + 1], message))
     })),
     // La date ici et non dans les consignes : elles restent identiques d'une demande à l'autre, et Ollama n'a pas
     // à les relire (voir dateTimeNote). L'historique garde la question seule, sans la date.
@@ -1252,6 +1272,11 @@ async function conversation(
   // d'Ollama ») : le résultat de la dernière action réussie de CE tour. Si le modèle se tait ensuite, c'est ce
   // résultat (écrit par Jaris, « Bloc-notes a été lancé. ») qui répond — l'action a eu lieu, ce n'est pas une panne.
   let lastActionResult: string | undefined
+  // Étape 609 : ce qui remplit le contexte, après chaque appel au modèle (le dernier compte).
+  const noteUsage = (usedModel: string, sentTools: OllamaTool[] | undefined, measured: ChatMetrics | undefined): void => {
+    const usage = context && contextUsageOf(usedModel, messages, sentTools, measured)
+    if (usage) context.onUsage(usage)
+  }
 
   for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
     const askedAt = Date.now()
@@ -1277,6 +1302,7 @@ async function conversation(
       return finalText
     }
     journal.timed(describeModelCall(model, message, metrics), askedAt)
+    noteUsage(model, tools, metrics)
     if (!message.tool_calls?.length) {
       if (wantsEmailSent && !computerUseCalled && !nudgedForEmail && !reminderOrNoteThisTurn) {
         nudgedForEmail = true
@@ -1519,6 +1545,7 @@ async function conversation(
     (measured) => (metrics = measured)
   )
   journal.timed(describeModelCall(model, last, metrics), askedAt)
+  noteUsage(model, undefined, metrics)
   if (last.tool_calls?.length || !last.content?.trim()) throw new Error(t('reply.tooManyRounds'))
   const finalText = finalize(last.content)
   if (holdStream) onToken?.(finalText)

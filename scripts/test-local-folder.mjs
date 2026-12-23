@@ -106,7 +106,7 @@ function loadSession(dataRoot, replies) {
   const codeGenerator = {
     GenerationStoppedError: class extends Error {},
     isAbortError: () => false,
-    readModelMaxContext: async () => null,
+    codeWindows: async (_model, agentDefault) => ({ modelMax: null, app: 65536, agent: agentDefault }),
     resolveCodeModel: async () => 'code-model',
     describeImageForCode: async () => '',
     withImageDescription: (base) => base,

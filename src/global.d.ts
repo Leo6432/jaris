@@ -62,6 +62,7 @@ import type {
   TestResultsExportResult,
   GeneratedImageSummary,
   ModelCatalog,
+  ContextSettings,
   ModelRole,
   StudioDrawOptions,
   GeneratedVideoSummary,
@@ -141,6 +142,8 @@ declare global {
       getMyModelPicks: () => Promise<MyModelPicks>
       getModelCatalog: () => Promise<ModelCatalog>
       setModelSelection: (choice: 'recommended' | 'custom', custom: Partial<Record<ModelRole, string>>) => Promise<ModelCatalog>
+      getContextSettings: () => Promise<ContextSettings>
+      setContextMax: (model: string, tokens: number | null) => Promise<ContextSettings>
       deleteUnusedModel: (model: string) => Promise<void>
       getModelChoice: (mode: ModelChoiceMode) => Promise<ModelChoiceInfo>
       setThinkChoice: (mode: ModelChoiceMode, think: ThinkValue | null) => Promise<void>

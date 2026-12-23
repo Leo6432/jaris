@@ -23,6 +23,7 @@ function load({ stored = [], recap = null, answer = () => 'Résumé écrit.' } =
   const module = loadTsModule('electron/services/conversationRecap.ts', {
     '../config': { config: { ollama: { model: 'modele-par-defaut' } } },
     './ollama': {
+      contextLimitOf: async () => null,
       preferLoadedModel: async (_candidates, preferred) => preferred,
       chatWithOllama: async (messages, tools, model, think, signal) => {
         calls.push({ messages, tools, model, think })
@@ -30,6 +31,7 @@ function load({ stored = [], recap = null, answer = () => 'Résumé écrit.' } =
       }
     },
     './conversationStore': store,
+    './modelChoice': { choiceTarget: () => null },
     './profileStore': { getProfile: async () => ({ name: 'Léo', models: { medium: 'granite4.2:8b' } }) },
     './assistant': { isToolFailureText: (text) => text.startsWith('ÉCHEC') },
     './conversationSession': session

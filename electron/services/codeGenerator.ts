@@ -1,13 +1,14 @@
 import { copyFile, mkdir, readdir, readFile, rm, writeFile } from 'fs/promises'
 import { isAbsolute, join, relative, resolve, sep } from 'path'
 import { config } from '../config'
-import { chatWithOllama, getModelInfo, getModelThinking, isModelLoaded, listInstalledModels, pullModelIfMissing, ModelTooLargeError, DiskFullError, type OllamaMessage, type OllamaTool, type ThinkLevel } from './ollama'
+import { contextUsageOf } from './contextUsage'
+import { chatWithOllama, contextLimitOf, getModelInfo, getModelThinking, isModelLoaded, listInstalledModels, pullModelIfMissing, ModelTooLargeError, DiskFullError, type ChatMetrics, type OllamaMessage, type OllamaTool, type ThinkLevel } from './ollama'
 import { chosenThink, equivalentThink, type ThinkValue } from '../../shared/effort'
 import { addCssFix, extractCssFix, fixMessages } from './appearanceFix'
 import { pickBestCodeModel } from './hardwareScan'
 import { getProfile } from './profileStore'
 import { IMAGE_FOR_CODE_SYSTEM_PROMPT, describeImage } from './vision'
-import type { CodeActivity, CodeGenProgress, CodeLiveWrite, GeneratedApp, GeneratedAppSummary, Profile } from '../../shared/ipc'
+import type { CodeActivity, CodeGenProgress, CodeLiveWrite, ContextUsage, GeneratedApp, GeneratedAppSummary, Profile } from '../../shared/ipc'
 import { diffLines } from '../../shared/lineDiff'
 import { getDataRoot } from './dataLocation'
 import { writeFileAtomic } from './atomicFile'
@@ -62,14 +63,14 @@ const CODE_NUM_CTX_GRANULARITY = 4096
  * La fenêtre de contexte d'un appel : la demande (messages) + la réponse attendue (le fichier complet, avec
  * 30 % de marge pour ce que la modification ajoute) + la réflexion. Fonction pure, testée à part.
  */
-export function computeCodeNumCtx(messages: OllamaMessage[], expectedOutputChars: number, modelMax: number | null = null): number {
+export function computeCodeNumCtx(messages: OllamaMessage[], expectedOutputChars: number, modelMax: number | null = null, max = CODE_NUM_CTX_MAX): number {
   const promptChars = messages.reduce((total, message) => total + message.content.length, 0)
   const needed =
     Math.ceil(promptChars / CODE_CHARS_PER_TOKEN) +
     Math.ceil((expectedOutputChars * 1.3) / CODE_CHARS_PER_TOKEN) +
     CODE_THINKING_RESERVE_TOKENS
   const rounded = Math.ceil(needed / CODE_NUM_CTX_GRANULARITY) * CODE_NUM_CTX_GRANULARITY
-  const ceiling = modelMax && modelMax > 0 ? Math.min(CODE_NUM_CTX_MAX, modelMax) : CODE_NUM_CTX_MAX
+  const ceiling = modelMax && modelMax > 0 ? Math.min(max, modelMax) : max
   return Math.max(CODE_NUM_CTX_MIN, Math.min(rounded, ceiling))
 }
 
@@ -84,6 +85,18 @@ export async function readModelMaxContext(model: string): Promise<number | null>
     // Diagnostic indisponible : le plafond général s'applique.
   }
   return null
+}
+
+/**
+ * Étape 609 : les fenêtres du mode Code pour ce modèle. Sans réglage : celles d'avant (64k pour une application,
+ * `agentDefault` pour l'agent), jamais plus que ce que la mémoire de ce PC tient. Avec un contexte choisi dans Options →
+ * Modèles : le sien, pour les deux — l'agent l'ouvre d'un coup, pour ne jamais recharger le modèle en route.
+ */
+export async function codeWindows(model: string, agentDefault: number): Promise<{ modelMax: number | null; app: number; agent: number }> {
+  const [modelMax, limit] = await Promise.all([readModelMaxContext(model), contextLimitOf(model)])
+  const most = Math.min(modelMax ?? Number.POSITIVE_INFINITY, limit?.ceiling ?? Number.POSITIVE_INFINITY)
+  const window = (byDefault: number): number => Math.min(limit?.chosen ? limit.comfort : byDefault, most)
+  return { modelMax, app: window(CODE_NUM_CTX_MAX), agent: window(agentDefault) }
 }
 
 /**
@@ -178,6 +191,8 @@ export interface GenerationSteps {
    * précédente la garde : Ollama recharge tout le modèle dès qu'elle change, même pour en demander moins.
    */
   windows?: Map<string, number>
+  /** Étape 609 : ce qui remplissait le contexte au dernier appel terminé (jauge du mode Code). */
+  context?: ContextUsage
 }
 
 export interface ModelStepRunnerOptions {
@@ -185,6 +200,8 @@ export interface ModelStepRunnerOptions {
   /** Réflexion demandée à Ollama (étape 191 : effort choisi par Léo, sinon « high » comme avant). */
   think?: ThinkLevel | ThinkValue
   modelMaxContext: number | null
+  /** Étape 609 : la plus grande fenêtre permise (codeWindows) ; absente : CODE_NUM_CTX_MAX. */
+  maxNumCtx?: number
   /**
    * Étape 386 (Duel) : fenêtre de contexte MINIMALE pour toutes les étapes. Ollama recharge un modèle dès qu'une demande
    * arrive avec une autre fenêtre — et attend pour ça que toutes ses autres demandes en cours finissent. Dans une série
@@ -242,7 +259,7 @@ function contextTooSmallError(numCtx: number): Error {
  * Un appel au modèle de code avec avancement et arrêt (extrait à l'étape 189 pour le Montage, retiré à l'étape
  * 200 ; reste utilisé par le mode Code).
  */
-export function createModelStepRunner({ model, think = 'high', modelMaxContext, minNumCtx, steps, onStatus, onProgress, signal, writeNow }: ModelStepRunnerOptions) {
+export function createModelStepRunner({ model, think = 'high', modelMaxContext, maxNumCtx = CODE_NUM_CTX_MAX, minNumCtx, steps, onStatus, onProgress, signal, writeNow }: ModelStepRunnerOptions) {
   // Étape 416 : une fois « Écrire le code maintenant » demandé, toute la suite de la génération part sans réflexion.
   let hurried = false
   let noThink: Promise<ThinkLevel | ThinkValue> | null = null
@@ -317,7 +334,8 @@ export function createModelStepRunner({ model, think = 'high', modelMaxContext, 
         elapsedMs: now - startedAt,
         phase,
         thinkingChars,
-        ...(phase === 'thinking' && thoughts ? { thinkingText: thoughts } : {})
+        ...(phase === 'thinking' && thoughts ? { thinkingText: thoughts } : {}),
+        ...(steps.context ? { context: steps.context } : {})
       })
     }
     emit()
@@ -336,6 +354,9 @@ export function createModelStepRunner({ model, think = 'high', modelMaxContext, 
     // Étape 416 : la fin de la réflexion de CETTE étape, assez longue pour servir de notes au nouvel essai.
     let notes = ''
     let hurryNow = false
+    const onMetrics = (metrics: ChatMetrics): void => {
+      steps.context = contextUsageOf(model, stepMessages, tools, metrics) ?? steps.context
+    }
     const onToken = (delta: string): void => {
       // Étape 325 : un changement de phase part tout de suite (jamais étranglé) — c'est lui qui fait passer la ligne
       // de « Réfléchit… » à « Écrit index.html », annoncé juste après par `onDelta`.
@@ -360,7 +381,7 @@ export function createModelStepRunner({ model, think = 'high', modelMaxContext, 
     }
     const ask = (numCtx: number): Promise<OllamaMessage> => {
       // Sans bouton « Écrire le code maintenant » (ou déjà utilisé), l'appel reste exactement celui d'avant.
-      if (!writeNow || hurried) return chatWithOllama(stepMessages, tools, model, stepThink, signal, numCtx, onToken, onThinking)
+      if (!writeNow || hurried) return chatWithOllama(stepMessages, tools, model, stepThink, signal, numCtx, onToken, onThinking, onMetrics)
       const inner = new AbortController()
       const stop = (): void => inner.abort()
       const hurry = (): void => {
@@ -373,7 +394,7 @@ export function createModelStepRunner({ model, think = 'high', modelMaxContext, 
       writeNow.addEventListener('abort', hurry)
       // Déjà demandé avant cet appel (pendant la lecture d'une étape précédente) : coupé tout de suite.
       if (writeNow.aborted) hurry()
-      return chatWithOllama(stepMessages, tools, model, stepThink, inner.signal, numCtx, onToken, onThinking).finally(() => {
+      return chatWithOllama(stepMessages, tools, model, stepThink, inner.signal, numCtx, onToken, onThinking, onMetrics).finally(() => {
         signal?.removeEventListener('abort', stop)
         writeNow.removeEventListener('abort', hurry)
       })
@@ -399,8 +420,8 @@ export function createModelStepRunner({ model, think = 'high', modelMaxContext, 
       }
     }
     try {
-      const computed = computeCodeNumCtx(messages, expectedOutputChars, modelMaxContext)
-      const floor = minNumCtx ? Math.min(minNumCtx, modelMaxContext ?? CODE_NUM_CTX_MAX, CODE_NUM_CTX_MAX) : 0
+      const computed = computeCodeNumCtx(messages, expectedOutputChars, modelMaxContext, maxNumCtx)
+      const floor = minNumCtx ? Math.min(minNumCtx, modelMaxContext ?? maxNumCtx, maxNumCtx) : 0
       const windows = (steps.windows ??= new Map())
       const numCtx = Math.max(computed, floor, windows.get(model) ?? 0)
       windows.set(model, numCtx)
@@ -411,7 +432,7 @@ export function createModelStepRunner({ model, think = 'high', modelMaxContext, 
         // Filet de sécurité : l'estimation ci-dessus peut rester trop juste si le modèle réfléchit bien plus
         // longtemps que prévu. Une seule nouvelle tentative, avec le double (dans la limite du modèle) — et
         // seulement si ça change vraiment quelque chose.
-        const larger = Math.min(numCtx * 2, modelMaxContext ?? CODE_NUM_CTX_MAX, CODE_NUM_CTX_MAX)
+        const larger = Math.min(numCtx * 2, modelMaxContext ?? maxNumCtx, maxNumCtx)
         if (!isContextFullError(err)) throw err
         if (larger <= numCtx) throw contextTooSmallError(numCtx)
         windows.set(model, larger)
@@ -1097,10 +1118,10 @@ export async function generateApp(
   }
 
   const model = options.model ?? (await resolveCodeModel(onStatus, profile))
-  const modelMaxContext = await readModelMaxContext(model)
+  const { modelMax: modelMaxContext, app: maxNumCtx } = await codeWindows(model, CODE_NUM_CTX_MAX)
 
   const think = options.think ?? (options.model ? 'high' : await resolveCodeThink(profile, model))
-  const runModelStep = createModelStepRunner({ model, think, modelMaxContext, minNumCtx: options.minNumCtx, steps, onStatus, onProgress, signal, writeNow: options.writeNow })
+  const runModelStep = createModelStepRunner({ model, think, modelMaxContext, maxNumCtx, minNumCtx: options.minNumCtx, steps, onStatus, onProgress, signal, writeNow: options.writeNow })
 
   const withImage = (base: string): string => withImageDescription(base, imageDescription)
 
@@ -1235,7 +1256,7 @@ export async function generateApp(
    * réflexion : quelques règles CSS, dont le résultat est mesuré.
    */
   const fixAppearance = async (html: string, look: NonNullable<GenerateAppOptions['look']>): Promise<{ html: string; remaining: string[] }> => {
-    const quick = createModelStepRunner({ model, think: false, modelMaxContext, minNumCtx: options.minNumCtx, steps, onStatus, onProgress, signal })
+    const quick = createModelStepRunner({ model, think: false, modelMaxContext, maxNumCtx, minNumCtx: options.minNumCtx, steps, onStatus, onProgress, signal })
     let before: string[] = []
     try {
       before = (await look(html)) ?? []

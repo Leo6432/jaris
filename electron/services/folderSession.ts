@@ -4,7 +4,7 @@ import { config } from '../config'
 import { getDataRoot } from './dataLocation'
 import { readFileWithRetries, writeFileAtomic } from './atomicFile'
 import type { RepoAgentResult, RepoChange, RepoFileContent, RepoView } from '../../shared/ipc'
-import { GenerationStoppedError, createModelStepRunner, describeImageForCode, isAbortError, readModelMaxContext, resolveCodeModel, withImageDescription } from './codeGenerator'
+import { GenerationStoppedError, codeWindows, createModelStepRunner, describeImageForCode, isAbortError, resolveCodeModel, withImageDescription } from './codeGenerator'
 import { getProfile } from './profileStore'
 import { mergeSkills } from '../../shared/codeSkills'
 import { runRepoAgent } from './repoAgent'
@@ -152,12 +152,14 @@ export async function runLocalFolderAgent(fullName: string, request: string, opt
       ? withImageDescription(request, await describeImageForCode(options.imageBase64, profile?.visionModel ?? config.ollama.visionModel, options.onStatus))
       : request
     const model = await resolveCodeModel(options.onStatus, profile)
-    const modelMax = await readModelMaxContext(model)
+    const { modelMax, app, agent: agentContext } = await codeWindows(model, AGENT_NUM_CTX)
     const run = createModelStepRunner({
       model,
       think: await agentThink(model),
       modelMaxContext: modelMax,
-      minNumCtx: AGENT_NUM_CTX,
+      // Le filet « fenêtre pleine → une fois le double » (étape 561) reste possible, sauf si la personne a choisi un maximum.
+      maxNumCtx: Math.max(agentContext, app),
+      minNumCtx: agentContext,
       steps: { index: 0, count: 0 },
       onStatus: options.onStatus,
       onProgress: options.onProgress,
@@ -174,7 +176,7 @@ export async function runLocalFolderAgent(fullName: string, request: string, opt
       onNarration: options.onNarration,
       onLive: options.onLive,
       signal: options.signal,
-      maxHistoryChars: historyBudgetChars(Math.min(AGENT_NUM_CTX, modelMax && modelMax > 0 ? modelMax : AGENT_NUM_CTX)),
+      maxHistoryChars: historyBudgetChars(agentContext, agentContext),
       history: options.history,
       // Étape 590 : les fiches de consignes (« skills ») fournies avec Jaris. Étape 592 : plus de fiches de
       // l'utilisateur (bouton « Mes fiches » retiré à la demande de Léo).

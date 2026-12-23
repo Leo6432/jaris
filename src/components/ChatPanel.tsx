@@ -17,6 +17,7 @@ import { useElapsedMs } from '@/lib/useElapsedMs'
 import { pickedFileToImageAttachment, type ImageAttachment } from '@/lib/imageAttachment'
 import type { ChatMessage, ConversationList, PickedChatDocument, WebActivity } from '../../shared/ipc'
 import ModelEffortPicker from './ModelEffortPicker'
+import ContextGauge from './ContextGauge'
 import WebActivityBlock from './WebActivityBlock'
 import { mergeWebActivity } from '@/lib/webActivity'
 import { BellIcon, CheckIcon, CopyIcon, DownloadIcon, DrawIcon, GlobeIcon, ScreenIcon, SpeakerIcon, StopIcon } from './icons'
@@ -557,7 +558,13 @@ export default function ChatPanel(): JSX.Element {
              panneau ne soit rouvert s'arrête aussi — même « Jaris réfléchit », même carré. */
           busy={sending || externalBusy}
           onStop={() => window.jaris.cancelChat()}
-          extraActions={<ModelEffortPicker mode="chat" disabled={sending || externalBusy} />}
+          extraActions={
+            <>
+              {/* Étape 609 : ce que la conversation affichée prend dans le contexte (dernière réponse qui a servi le modèle). */}
+              <ContextGauge mode="chat" usage={[...messages].reverse().find((message) => message.context)?.context ?? null} />
+              <ModelEffortPicker mode="chat" disabled={sending || externalBusy} />
+            </>
+          }
           attachment={attachment}
           onAttachmentChange={(next) => {
             setAttachment(next)

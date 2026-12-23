@@ -23,6 +23,7 @@ import ShortcutRecorder from './ShortcutRecorder'
 import { effectiveShowShortcut, effectiveTalkShortcut } from '../../shared/shortcuts'
 import McpSettings from './McpSettings'
 import MyModelPicks from './MyModelPicks'
+import ContextLimits from './ContextLimits'
 import ModelSelection from './ModelSelection'
 import ModelPullBar from './ModelPullBar'
 import JarisOrb from './JarisOrb'
@@ -174,6 +175,8 @@ interface OptionsMenuProps {
    * option (tests, ancien usage), le composant garde son bouton et sa page plein écran.
    */
   embedded?: boolean
+  /** Étape 609 : ouvert depuis la jauge du contexte, directement sur ce réglage. */
+  showContext?: boolean
   /**
    * Étape 269 (façon Codex) : emplacement de la colonne de liste, à côté de la barre d'icônes. Fourni, les
    * sections d'Options s'y affichent à la place d'une seconde colonne dans la page ; absent (liste repliée,
@@ -182,10 +185,10 @@ interface OptionsMenuProps {
   navSlot?: HTMLElement | null
 }
 
-export default function OptionsMenu({ embedded = false, navSlot = null }: OptionsMenuProps = {}): JSX.Element {
+export default function OptionsMenu({ embedded = false, navSlot = null, showContext = false }: OptionsMenuProps = {}): JSX.Element {
   const [openState, setOpen] = useState(false)
   const open = embedded || openState
-  const [tab, setTab] = useState<Tab>('voix')
+  const [tab, setTab] = useState<Tab>(showContext ? 'modeles' : 'voix')
   const [error, setError] = useState<string | null>(null)
   const [profile, setProfile] = useState<Profile | null>(null)
   const [voiceIndex, setVoiceIndex] = useState(DEFAULT_VOICE_INDEX)
@@ -1200,6 +1203,10 @@ export default function OptionsMenu({ embedded = false, navSlot = null }: Option
                   <strong>{formatModelName(profile.codeModel)}</strong>
                 </SettingRow>
               )}
+            </SettingGroup>
+            {/* Étape 609 : le contexte maximal de chaque modèle, avec son poids sur ce PC. */}
+            <SettingGroup title={t('context.settings.title')} description={t('context.settings.lead')}>
+              <ContextLimits reveal={showContext} />
             </SettingGroup>
           </div>
         )}

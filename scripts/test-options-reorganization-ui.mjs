@@ -418,7 +418,8 @@ test('Modèles regroupe VRAIMENT mémoire et matériel, sans fichiers/moteur loc
     // Titres alignés sur la copie exacte de la maquette (étape 119) : "Mémoire de conversation" et "Ce que
     // ta machine fait tourner" au lieu de "Longueur de mémoire"/"Les paliers de configuration".
     // Léo (« tout automatique ») : plus de réglage de mémoire, Jaris la calcule pour chaque demande.
-    assert.deepEqual(titles, ['Ce que ta machine fait tourner'])
+    // Étape 609 (Léo : « choisir le contexte max de chaque modèle ») : un réglage facultatif, automatique par défaut.
+    assert.deepEqual(titles, ['Ce que ta machine fait tourner', 'Contexte maximum'])
     const content = await page.textContent('.options-page__content')
     assert.ok(!content.includes('Dossier de Jaris'), 'le dossier de Jaris ne doit pas être dans Modèles')
     assert.ok(!(await page.$('.options-menu__models-location-list')), 'la liste des emplacements ne doit plus être dans Modèles')

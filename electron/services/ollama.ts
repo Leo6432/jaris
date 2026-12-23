@@ -86,6 +86,8 @@ export interface ChatMetrics {
   promptMs?: number
   outputTokens?: number
   outputMs?: number
+  /** Étape 609 : la fenêtre de contexte ouverte pour cette demande. */
+  window?: number
   thinkingChars: number
   /** Étape 608 : ce que l'utilisateur doit savoir de cette réponse (coupée, ou début de la conversation pas relu). */
   notice?: ReplyNotice
@@ -226,7 +228,11 @@ export function visibleReplySoFar(content: string): string {
 // Premier palier 16k : consignes + outils de Jaris pèsent déjà ~4 500 tokens, plus la réflexion et la réponse —
 // presque toute demande de conversation y arrive. Le même plancher pour le préchargement, la vision et la correction
 // de la voix évite qu'un modèle partagé soit rechargé entre deux usages (8k pour l'un, 16k pour l'autre).
-export const AUTO_CONTEXT_STEPS = [16384, 32768, 65536, 131072, 262144]
+// Étape 609 (Léo : « pourquoi il va pas jusqu'à 1M même s'il peut ? ») : jusqu'à 1M, si le modèle et la mémoire du PC
+// le permettent (contextLimitOf). Mêmes tailles que shared/contextMemory.ts (imposé par test-context-memory.mjs).
+export const AUTO_CONTEXT_STEPS = [16384, 32768, 65536, 131072, 262144, 524288, 1048576]
+/** Un modèle dont Jaris ne connaît pas le poids : la limite d'avant l'étape 609. */
+const UNKNOWN_CONTEXT_MAX = 262144
 /** Réflexion + réponse : qwen3.5:9b a rempli 8192 tokens à réfléchir (capture de Léo). */
 const AUTO_REPLY_RESERVE = 8192
 /** Prudent, comme le mode Code (étape 159) : mieux vaut un palier de trop qu'une fenêtre pleine. */
@@ -313,8 +319,9 @@ async function requestChat(
 ): Promise<OllamaMessage> {
   let measured: ChatMetrics | undefined
   const onMetrics = (metrics: ChatMetrics): void => {
-    measured = metrics
-    reportTo?.(metrics)
+    // Étape 609 : la fenêtre ouverte pour cet appel, pour la jauge du contexte.
+    measured = { ...metrics, window: numCtx }
+    reportTo?.(measured)
   }
   const options = body.options as { num_ctx?: number } | undefined
   const auto = options?.num_ctx === undefined
@@ -854,10 +861,31 @@ export async function modelNativeContext(model: string): Promise<number | null> 
   }
 }
 
-/** La fenêtre demandée, ramenée au maximum du modèle quand elle le dépasse. */
+/**
+ * Étape 609 : ce que ce PC et la personne autorisent pour un modèle (contextLimits.ts, branché par main.ts). `ceiling` :
+ * jamais une fenêtre plus grande ; `comfort` : la taille qu'une conversation remplit avant d'être résumée ; `chosen` :
+ * réglé dans Options → Modèles, plutôt qu'automatique.
+ */
+export interface ContextLimit {
+  ceiling: number
+  comfort: number
+  chosen: boolean
+}
+let contextLimitSource: ((model: string) => Promise<ContextLimit | null>) | null = null
+export function setContextLimitSource(source: ((model: string) => Promise<ContextLimit | null>) | null): void {
+  contextLimitSource = source
+}
+
+/** `null` : limites inconnues (modèle hors du catalogue, lecture ratée), ou travail envoyé à une autre machine. */
+export async function contextLimitOf(model: string): Promise<ContextLimit | null> {
+  if (!contextLimitSource || config.ollama.remote) return null
+  return contextLimitSource(model).catch(() => null)
+}
+
+/** La fenêtre demandée, ramenée au maximum du modèle, à ce que la mémoire du PC tient et au réglage de la personne. */
 export async function fitToModelContext(model: string, numCtx: number): Promise<number> {
-  const native = await modelNativeContext(model)
-  return native !== null && native < numCtx ? native : numCtx
+  const [native, limit] = await Promise.all([modelNativeContext(model), contextLimitOf(model)])
+  return Math.min(numCtx, native ?? Number.POSITIVE_INFINITY, limit?.ceiling ?? UNKNOWN_CONTEXT_MAX)
 }
 
 export async function getModelThinking(model: string): Promise<ModelThinking | null> {

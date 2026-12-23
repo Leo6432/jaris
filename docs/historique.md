@@ -15417,3 +15417,44 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
     test-options-reorganization-ui.mjs. Vérifié aussi avec le vrai Ollama : texte trop long, texte qui tient, ancien
     message trop long. **Pas vérifié sur un vrai Windows.**
   - Léo a vu les quatre captures (Classement, texte trop long, réponse coupée, conversation très longue), puis « Publier ».
+
+- **Étape 609 (0.112.0) — Jauge du contexte et contexte maximal de chaque modèle (Léo : « ajoute un truc pour voir le
+  contexte comme Claude, et dans paramètres choisir le contexte max de chaque modèle, mais fais un truc stylé, et ça doit
+  bien sûr voir le matériel de l'utilisateur et pas proposer 1M de contexte s'il a un PC nul, mais Jaris sait ou pas le
+  poids avec chacun des contextes »).** Cette demande REMPLACE le retrait de l'étape 301.
+  - **Le poids de chaque taille** : avant, seul celui à 16k était connu (MODEL_MEMORY_16K_GB). `shared/contextMemory.ts`
+    donne maintenant le plan de mémoire d'Ollama 0.40.25 pour les 22 modèles, de 16k à leur maximum. Relevé par
+    `scripts/measure-model-memory.py --contexts` : l'en-tête du fichier suffit, le modèle n'est jamais chargé. Poids affiché
+    = poids à 16k (mesuré chez Léo) + ce que le contexte ajoute. Très inégal : Muse Glimmer 1.5 passe de 20 à 35,8 Go à
+    1M ; Nanbeige 3B, de 6,2 à 98,8 Go à 512k. Un nouveau modèle a sa ligne (imposé par test-context-memory.mjs).
+  - **contextLimits.ts** (main) décide pour CE PC : `ceiling` (jamais une fenêtre plus grande ; branché dans
+    `fitToModelContext`, donc sur tous les chemins), `comfort` (la taille qu'une conversation remplit avant d'être
+    résumée), `chosen`. Sans réglage : la plus grande taille qui tient sur la carte, 64k au plus ; un modèle qui déborde
+    déjà sur la RAM prend plus grand si ça ajoute moins de 10 %. Une taille impossible n'est pas proposée, et le main la
+    refuse. Réglage : `Profile.contextMax` ; choisir la taille automatique = plus de réglage. Rien n'est limité si le
+    travail part sur une autre machine (mode Machine).
+  - Les fenêtres automatiques montent jusqu'à 1M (avant : 256k), si le modèle, la mémoire et le réglage le permettent.
+  - **Trouvé en route** : le Chat n'envoyait que 4 800 caractères de conversation à TOUS les modèles, même à 1M de
+    contexte — une jauge n'aurait jamais dépassé quelques pour cent. `chatHistoryBudget` suit maintenant le contexte du
+    modèle qui répond (à 16k, exactement comme avant) ; la conversation part entière tant qu'elle tient, puis son début
+    est résumé (conversationRecap.ts, en plusieurs passes si elle est longue). C'est le plus petit contexte des modèles
+    du Chat qui déclenche le résumé : en Auto, Jaris peut changer de modèle d'un message à l'autre.
+  - **Mode Code** (`codeWindows`) : sans réglage, 64k pour une application et 32k pour l'agent, comme avant ; avec un
+    réglage, sa taille, pour les deux.
+  - **La jauge** (`ContextGauge.tsx`) : anneau et pourcentage à côté du choix de modèle, dans le Chat et le Code. Le total
+    est celui d'Ollama (`prompt_eval_count` + réponse) ; Ollama ne donne pas le détail, il est réparti selon la longueur
+    de chaque partie (`contextUsage.ts`). La mesure voyage AVEC le message (`ChatMessage.context`, ligne « A travaillé »
+    du Code) : aucun état à part, donc jamais la mesure d'une autre conversation. Visible dès l'ouverture, avec le
+    maximum connu d'avance (leçon de l'étape 300).
+  - **Le réglage** (`ContextLimits.tsx`, Options → Modèles) : une barre par taille, haute comme sa mémoire, verte sur la
+    carte, ambre avec la RAM, trait pointillé = place sur la carte. « Régler le maximum » dans la jauge y mène.
+  - **Deux défauts du même genre corrigés** : un choix « Élevé » est enregistré `role:large`, qui n'est pas un nom de
+    modèle. La jauge cherchait ce nom, et au démarrage la voix demandait à Ollama de précharger `role:large` : rien
+    n'était préchargé, la première phrase était lente. `choiceTarget` (modelChoice.ts) donne le vrai modèle.
+  - Tests : test-context-memory.mjs, test-context-usage.mjs, test-context-gauge-ui.mjs, et des cas dans
+    test-context-limits.mjs, test-codegen-context.mjs, test-chat-session-restore.mjs, test-assistant-history.mjs.
+    Vérifié aussi avec le vrai Ollama 0.40.25 (lfm3:1.7b, trois questions de suite) : 736 tokens à la jauge, 735 dans son
+    journal. **Pas vérifié sur un vrai Windows**, et la lenteur d'un très grand contexte n'a pas été mesurée.
+  - Robot (`monkey-test.mjs`) : son faux `createConversation` redonnait un identifiant déjà pris après une suppression
+    (« same key ») ; défaut du robot, pas de Jaris (`randomUUID`).
+  - Léo a vu trois captures (la jauge, le réglage sur un PC comme le sien, le même sur un petit PC), puis « Publier ».

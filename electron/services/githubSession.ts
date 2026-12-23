@@ -1,7 +1,7 @@
 import { config } from '../config'
 import { chosenThink } from '../../shared/effort'
 import type { CodeActivity, CodeGenProgress, CodeLiveWrite, CodeNarration, GithubDeviceCode, GithubLostConnection, GithubRepoSummary, GithubStatus, RepoAgentResult, RepoChange, RepoCommitResult, RepoFileContent, RepoView } from '../../shared/ipc'
-import { GenerationStoppedError, createModelStepRunner, describeImageForCode, isAbortError, readModelMaxContext, resolveCodeModel, withImageDescription } from './codeGenerator'
+import { GenerationStoppedError, codeWindows, createModelStepRunner, describeImageForCode, isAbortError, resolveCodeModel, withImageDescription } from './codeGenerator'
 import {
   GithubClient,
   GithubError,
@@ -466,9 +466,11 @@ export async function agentThink(model: string): Promise<ThinkLevel | ThinkValue
 }
 
 /** Mémoire de travail laissée à l'historique : la fenêtre du modèle, moins la place de sa réponse et de sa réflexion. */
-export function historyBudgetChars(modelMax: number | null): number {
-  const tokens = Math.min(65536, modelMax && modelMax > 0 ? modelMax : 65536)
-  return Math.max(20_000, Math.min(90_000, Math.floor((tokens - 16384) * 2.5)))
+export function historyBudgetChars(modelMax: number | null, max = 65536): number {
+  const most = Math.max(65536, max)
+  const tokens = Math.min(most, modelMax && modelMax > 0 ? modelMax : most)
+  // Étape 609 : au-delà de 64k (contexte choisi par la personne), le budget suit la fenêtre au lieu de s'arrêter à 90 000.
+  return Math.max(20_000, Math.min(most > 65536 ? Infinity : 90_000, Math.floor((tokens - 16384) * 2.5)))
 }
 
 export interface RunGithubAgentOptions {
@@ -578,12 +580,14 @@ export async function runGithubAgent(fullName: string, request: string, options:
       ? withImageDescription(request, await describeImageForCode(options.imageBase64, profile?.visionModel ?? config.ollama.visionModel, options.onStatus))
       : request
     const model = await resolveCodeModel(options.onStatus, profile)
-    const modelMax = await readModelMaxContext(model)
+    const { modelMax, app, agent: agentContext } = await codeWindows(model, AGENT_NUM_CTX)
     const run = createModelStepRunner({
       model,
       think: await agentThink(model),
       modelMaxContext: modelMax,
-      minNumCtx: AGENT_NUM_CTX,
+      // Le filet « fenêtre pleine → une fois le double » (étape 561) reste possible, sauf si la personne a choisi un maximum.
+      maxNumCtx: Math.max(agentContext, app),
+      minNumCtx: agentContext,
       // Nombre d'étapes inconnu d'avance : « Étape 3 », sans « sur N » (voir formatCodeGenProgress).
       steps: { index: 0, count: 0 },
       onStatus: options.onStatus,
@@ -610,7 +614,7 @@ export async function runGithubAgent(fullName: string, request: string, options:
       onLive: options.onLive,
       signal: options.signal,
       // Le budget de l'historique suit la fenêtre FIXE (étape 561), pas la limite du modèle.
-      maxHistoryChars: historyBudgetChars(Math.min(AGENT_NUM_CTX, modelMax && modelMax > 0 ? modelMax : AGENT_NUM_CTX)),
+      maxHistoryChars: historyBudgetChars(agentContext, agentContext),
       history: options.history,
       // Étape 590 : les fiches de consignes (« skills ») fournies avec Jaris. Étape 592 : plus de fiches de
       // l'utilisateur (bouton « Mes fiches » retiré à la demande de Léo).

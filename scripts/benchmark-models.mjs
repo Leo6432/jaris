@@ -1275,7 +1275,7 @@ async function postChat(body) {
  * - toute erreur sauf fenêtre pleine, délai ou Ollama arrêté : un second essai SANS le champ `think`.
  * Copies des constantes vérifiées par scripts/test-benchmark-cases.mjs.
  */
-const AUTO_CONTEXT_STEPS = [16384, 32768, 65536, 131072, 262144]
+const AUTO_CONTEXT_STEPS = [16384, 32768, 65536, 131072, 262144, 524288, 1048576]
 const AUTO_REPLY_RESERVE = 8192
 const AUTO_CHARS_PER_TOKEN = 2.5
 const AUTO_STICKY_MS = 5 * 60_000

@@ -30,6 +30,8 @@ dépôt GitHub), Image (FLUX 3 Image Klein, dessine et modifie, niveaux Q2 à Q8
   appels dans `ollama.ts`. Choix des modèles par rôle
   (Faible/Moyen/Élevé, Vision, Code, Image, Vidéo, pilotage) : `hardwareScan.ts`, scores dans
   `shared/modelScores.ts` (notes d'Artificial Analysis), vitesses `shared/publishedSpeeds.ts`, tests des modèles `scripts/benchmark-*.mjs`.
+  Contexte : maximum de chaque modèle sur CE PC `contextLimits.ts` (poids par taille : `shared/contextMemory.ts`, une ligne
+  par modèle, `scripts/measure-model-memory.py --contexts`), jauge `contextUsage.ts`/`ContextGauge.tsx`.
 - Web : `webSearch.ts` (DuckDuckGo puis Startpage dans une fenêtre cachée, plus de Docker), `webPage.ts`.
 - Outils MCP (serveurs de Léo, Options → Outils MCP) : `mcpHub.ts`, `shared/mcp.ts`, `McpSettings.tsx` ; branchés à
   `converse()` par `setExtraToolSource` (jamais depuis le téléphone).

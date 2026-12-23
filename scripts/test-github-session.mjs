@@ -129,7 +129,8 @@ function setup({ clientId = 'cid', token = null, files = { 'README.md': '# Proje
     './codeGenerator': {
       GenerationStoppedError,
       isAbortError: (err) => err?.name === 'AbortError',
-      readModelMaxContext: async () => null,
+      // Étape 609 : les fenêtres du mode Code (codeWindows), ici sans limite de mémoire ni réglage.
+      codeWindows: async (_model, agentDefault) => state.windows ?? { modelMax: null, app: 65536, agent: agentDefault },
       resolveCodeModel: async () => {
         state.order = [...(state.order ?? []), 'code']
         return 'code-model'

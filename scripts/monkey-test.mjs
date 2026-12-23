@@ -81,13 +81,26 @@ const conversations = [
   { id: 'b', title: 'Relance facture', createdAt: '', updatedAt: new Date(now - 86400e3).toISOString(), messageCount: 4 }
 ]
 let activeId = 'a'
+let created = 0
 const threads = {
-  a: [{ role: 'user', content: 'salut' }, { role: 'assistant', content: 'Salut Léo ! **Comment** puis-je t’aider ?' }],
+  a: [{ role: 'user', content: 'salut' }, { role: 'assistant', content: 'Salut Léo ! **Comment** puis-je t’aider ?', context: { model: 'lfm3:1.7b', window: 16384, used: 5200, parts: { instructions: 4500, conversation: 300, documents: 0, reply: 400 } } }],
   b: [{ role: 'user', content: 'écris une relance' }, { role: 'assistant', content: '- point 1\n- point 2\n\n` + '```js\\nconsole.log(1)\\n```' + String.raw`' }]
 }
 const list = () => ({ conversations: conversations.map((c) => ({ ...c })), activeId })
 const replies = ['D’accord.', 'Voici une liste :\n\n1. un\n2. deux', '| a | b |\n|---|---|\n| 1 | 2 |', 'Un très long mot ' + 'x'.repeat(400), '# Titre\n\nTexte **gras** et [lien](https://example.com).']
 let sending = 0
+const contextSteps = (list) => list.map(([tokens, gb, fit]) => ({ tokens, gb, fit }))
+let contextSettings: ContextSettings = {
+  gpuGb: 7, totalGb: 33, chatModel: 'hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M', codeModel: 'hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M',
+  models: [
+    { model: 'lfm3:1.7b', usedIn: ['Faible'], automatic: 65536, chosen: null, largest: 262144, limits: { chat: 65536, app: 65536, agent: 32768 },
+      steps: contextSteps([[16384, 2.2, 'gpu'], [32768, 2.4, 'gpu'], [65536, 2.9, 'gpu'], [131072, 3.9, 'gpu'], [262144, 5.7, 'gpu']]) },
+    { model: 'hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M', usedIn: ['Moyen', 'Élevé', 'Code'], automatic: 16384, chosen: null, largest: 131072, limits: { chat: 16384, app: 65536, agent: 32768 },
+      steps: contextSteps([[16384, 6, 'gpu'], [32768, 8.5, 'ram'], [65536, 13.4, 'ram'], [131072, 23.2, 'ram'], [262144, 42.8, 'none'], [524288, 82, 'none']]) },
+    { model: 'gemma4:e4b', usedIn: [], automatic: 32768, chosen: null, largest: 131072, limits: { chat: 32768, app: 65536, agent: 32768 },
+      steps: contextSteps([[16384, 8.2, 'ram'], [32768, 8.5, 'ram'], [65536, 9.3, 'ram'], [131072, 10.8, 'ram']]) }
+  ]
+}
 export const FAKES: Fakes = {
   getProfile: { startup: true, value: () => ({ name: 'Léo', capacityScanDone: true, models: { flash: 'lfm3:1.7b', medium: 'hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M', large: 'hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M' }, theme: 'system', changelogSeen: '0.0.0' }) },
   getRuntimeSetupStatus: { startup: true, value: () => ({ ready: true, pythonReady: true, ollamaReady: true }) },
@@ -100,7 +113,7 @@ export const FAKES: Fakes = {
   getAppVersion: { startup: true, value: () => '0.93.2' },
   getChatBusy: { startup: true, value: () => sending > 0 },
   listConversations: { startup: true, value: list },
-  createConversation: { value: () => { const id = 'c' + (conversations.length + 1); conversations.unshift({ id, title: 'Nouvelle conversation', createdAt: '', updatedAt: new Date().toISOString(), messageCount: 0 }); threads[id] = []; activeId = id; return list() } },
+  createConversation: { value: () => { const id = 'c' + ++created; conversations.unshift({ id, title: 'Nouvelle conversation', createdAt: '', updatedAt: new Date().toISOString(), messageCount: 0 }); threads[id] = []; activeId = id; return list() } },
   selectConversation: { value: (id) => { if (threads[id]) activeId = id; return list() } },
   deleteConversation: { value: (id) => { const i = conversations.findIndex((c) => c.id === id); if (i >= 0) conversations.splice(i, 1); delete threads[id]; if (activeId === id) activeId = conversations[0]?.id ?? null; return list() } },
   getChatHistory: { startup: true, value: () => (threads[activeId] ?? []).map((m) => ({ ...m })) },
@@ -139,6 +152,12 @@ export const FAKES: Fakes = {
     { model: "hf.co/bartowski/Nanbeige_Nanbeige4.3-33B-GGUF:Q4_K_M", contextTokens: 524288, vramGb: 25.3, category: "Puissant", readsImages: false, usedIn: [], intelligence: 20, localSpeed: 3.3, localSpeedKind: 'published', quantization: "Q4_K_M" },
     { model: "hf.co/IFM/K2-Horizon-32B-GGUF:Q4_K_M", contextTokens: 524288, vramGb: 25.8, category: "Puissant", readsImages: false, usedIn: [], intelligence: 14, localSpeed: 3.2, localSpeedKind: 'published', quantization: "Q4_K_M" }
   ] }) },
+  // Étape 609 : le contexte maximal (carte de 8 Go) — un modèle léger, un qui déborde, une taille impossible.
+  getContextSettings: { startup: true, value: () => contextSettings },
+  setContextMax: { value: (model, tokens) => {
+    contextSettings = { ...contextSettings, models: contextSettings.models.map((m) => (m.model === model ? { ...m, chosen: tokens as number | null, limits: { chat: (tokens as number | null) ?? m.automatic, app: (tokens as number | null) ?? 65536, agent: (tokens as number | null) ?? 32768 } } : m)) }
+    return contextSettings
+  } },
   getErrorReports: { startup: true, value: () => ({ asked: true, enabled: false }) },
   scheduledTasksList: { startup: true, value: () => ({ tasks: [], running: null }) },
   mcpList: { startup: true, value: () => [] },
@@ -168,6 +187,7 @@ export const FAKES: Fakes = {
  */
 const FAKES_TYPE = `
 type Bridge = Window['jaris']
+type ContextSettings = Awaited<ReturnType<Bridge['getContextSettings']>>
 type Fake<F> = F extends (...args: infer A) => infer R ? { startup?: boolean; value: (...args: A) => Awaited<R> | Promise<Awaited<R>> } : never
 type Fakes = { [K in keyof Bridge]?: Fake<Bridge[K]> }
 `

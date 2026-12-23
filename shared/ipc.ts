@@ -144,6 +144,11 @@ export interface Profile {
    */
   modelChoice?: 'recommended' | 'custom'
   customModels?: Partial<Record<ModelRole, string>>
+  /**
+   * Étape 609 (Léo : « dans paramètres, choisir le contexte max de chaque modèle ») : le contexte maximal choisi, par
+   * modèle (tokens). Absent : Jaris décide d'après la mémoire de ce PC (contextLimits.ts).
+   */
+  contextMax?: Record<string, number>
   /** Étape 538 : le son d'ouverture quand Jaris est prêt (absent = oui ; coupé dans Options → Général). */
   startupSound?: boolean
   /** Voix Supertonic HD choisie dans le menu Options (ex: "M3"), vide = valeur par défaut de .env. */
@@ -333,6 +338,51 @@ export interface ConversationEntry {
   web?: WebActivity[]
   /** Étape 608 : réponse coupée, ou début de la conversation pas relu — redit après un redémarrage. */
   notice?: ReplyNotice
+  /** Étape 609 : ce qui remplissait le contexte du modèle à cette réponse, pour la jauge à la réouverture. */
+  context?: ContextUsage
+}
+
+/**
+ * Étape 609 (Léo : « ajoute un truc pour voir le contexte, comme Claude ») : ce qui remplit le contexte du modèle, en
+ * tokens comptés par Ollama. `window` : la taille ouverte pour cette demande (Jaris l'agrandit quand il faut) — la limite
+ * affichée, elle, vient du réglage du modèle (ContextSettings).
+ */
+export interface ContextUsage {
+  model: string
+  window: number
+  used: number
+  parts: { instructions: number; conversation: number; documents: number; reply: number }
+}
+
+/** Étape 609 : une taille de contexte d'un modèle, sa mémoire (Go) et ce qu'elle donne sur ce PC (comme CatalogModel.fit). */
+export interface ContextStepChoice {
+  tokens: number
+  gb: number
+  fit: 'gpu' | 'ram' | 'none'
+}
+
+export interface ModelContextSetting {
+  model: string
+  /** Les rôles où Jaris l'utilise, déjà traduits (vide : pas utilisé). */
+  usedIn: string[]
+  steps: ContextStepChoice[]
+  /** La taille que Jaris prend sans réglage, et celle choisie par la personne (`null` : automatique). */
+  automatic: number
+  chosen: number | null
+  /** La plus grande taille que ce PC peut tenir : les suivantes ne sont pas proposées. */
+  largest: number
+  /** La limite qui s'applique : conversation du Chat, application du mode Code, agent sur un dépôt ou un dossier. */
+  limits: { chat: number; app: number; agent: number }
+}
+
+export interface ContextSettings {
+  models: ModelContextSetting[]
+  /** Mémoire que les modèles peuvent prendre ici : sur la carte graphique, et avec la RAM en plus (Go). */
+  gpuGb: number
+  totalGb: number
+  /** Le modèle montré par la jauge avant la première réponse. */
+  chatModel: string
+  codeModel: string
 }
 
 /**
@@ -714,6 +764,8 @@ export interface ChatMessage {
   web?: WebActivity[]
   /** Étape 608 : mémoire de travail du modèle pleine, dit sous la réponse. */
   notice?: ReplyNotice
+  /** Étape 609 : ce qui remplissait le contexte du modèle (jauge du champ de saisie). */
+  context?: ContextUsage
 }
 
 /**
@@ -1020,6 +1072,8 @@ export interface CodeGenProgress {
    * deux phases muettes, normales, qui peuvent durer longtemps. Ensuite il réfléchit (`thinking`) ou écrit (`writing`).
    */
   phase: 'loading' | 'reading' | 'thinking' | 'writing'
+  /** Étape 609 : ce qui remplit le contexte du modèle, dès qu'un premier appel est terminé. */
+  context?: ContextUsage
   /**
    * Étape 326 (Léo : 35 min de « Réfléchit… » sans rien voir bouger) : la fin de ce que le modèle pense, reçue au fil
    * de l'eau, pendant qu'il réfléchit seulement — l'écran la montre sous une petite flèche, comme Claude ou ChatGPT.
@@ -1256,6 +1310,8 @@ export const IPC_CHANNELS = {
   /** Étape 587 : le catalogue complet (qui tourne ici) et le choix Recommandé / Personnalisé. */
   getModelCatalog: 'jaris:get-model-catalog',
   setModelSelection: 'jaris:set-model-selection',
+  getContextSettings: 'jaris:get-context-settings',
+  setContextMax: 'jaris:set-context-max',
   /** renderer -> main : supprime un modèle installé que Jaris n'utilise pour AUCUN rôle (revérifié côté main). */
   deleteUnusedModel: 'jaris:delete-unused-model',
   /** renderer -> main : choix du modèle d'un mode (Auto ou un modèle installé), étape 141. */

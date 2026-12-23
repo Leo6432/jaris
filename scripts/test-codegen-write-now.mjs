@@ -27,6 +27,7 @@ function setup(script, { thinking = { canThink: true, values: [true, false], def
     'fs/promises': { mkdir: async () => {}, writeFile: async () => {} },
     path: { join: (...parts) => parts.join('/') },
     './ollama': {
+      contextLimitOf: async () => null,
       isModelLoaded: async () => true,
       getModelThinking: async () => thinking,
       chatWithOllama: async (messages, _tools, _model, think, signal, _numCtx, onToken, onThinking) => {

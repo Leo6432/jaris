@@ -1,4 +1,4 @@
-import type { CodeActivity } from '../../shared/ipc'
+import type { CodeActivity, ContextUsage } from '../../shared/ipc'
 import {
   MAX_CODE_HISTORY,
   MAX_CODE_REPOS,
@@ -48,7 +48,7 @@ export type ChatTurn =
   | { id: number; kind: 'reply' | 'note'; text: string }
   | { id: number; kind: 'activity'; activity: CodeActivity }
   /** Étape 290 : « Travaillé pendant 2 min 10 » (ou « Arrêté après… »), à la place du bandeau vert de fin. */
-  | { id: number; kind: 'worked'; durationMs: number; stopped?: boolean }
+  | { id: number; kind: 'worked'; durationMs: number; stopped?: boolean; /** Étape 609 : pour la jauge du contexte. */ context?: ContextUsage }
   /**
    * Étape 290 : la carte « N fichiers modifiés », comme ChatGPT. Étape 302 : `commit`, une fois ces changements
    * enregistrés sur GitHub — gardé avec la conversation, pour pouvoir les revoir même après une relance de Jaris.

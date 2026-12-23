@@ -54,6 +54,7 @@ function setup(responses, { onBeforeCall, loaded = async () => true, thoughts = 
     },
     path: { join: (...parts) => parts.join('/') },
     './ollama': {
+      contextLimitOf: async () => null,
       // Étape 291 : le modèle est-il déjà chargé ? (« Charge le modèle… » avant le premier mot)
       isModelLoaded: (...args) => loaded(...args),
       chatWithOllama: async (messages, _tools, _model, _think, signal, _numCtx, onToken, onThinking) => {

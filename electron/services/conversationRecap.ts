@@ -1,10 +1,11 @@
 import { config } from '../config'
-import { chatWithOllama, preferLoadedModel, type OllamaMessage } from './ollama'
+import { chatWithOllama, contextLimitOf, preferLoadedModel, type OllamaMessage } from './ollama'
 import { getConversationEntries, getConversationRecap, setConversationRecap } from './conversationStore'
 import { getProfile } from './profileStore'
+import { choiceTarget } from './modelChoice'
 import { isToolFailureText } from './assistant'
-import type { ConversationEntry, ConversationRecap } from '../../shared/ipc'
-import { CHAT_HISTORY_MAX_CHARS, CHAT_WHOLE_EXCHANGES } from './conversationSession'
+import type { ConversationEntry, ConversationRecap, Profile } from '../../shared/ipc'
+import { CHAT_HISTORY_MAX_CHARS, CHAT_WHOLE_EXCHANGES, chatHistoryBudget } from './conversationSession'
 
 /**
  * Étape 606 : le début d'une longue conversation du Chat, résumé. Jaris n'envoyait au modèle que les 6 derniers
@@ -15,8 +16,10 @@ import { CHAT_HISTORY_MAX_CHARS, CHAT_WHOLE_EXCHANGES } from './conversationSess
 
 /** Autant d'échanges sortis des derniers avant de résumer : un résumé tous les 4 échanges, pas un à chaque message. */
 export const RECAP_BATCH = 4
-/** Une vieille conversation jamais résumée : ses derniers échanges seulement, la demande doit rester petite. */
+/** Autant d'échanges au plus par demande de résumé : elle doit rester petite. */
 const RECAP_MAX_ENTRIES = 24
+/** Étape 609 : une longue conversation gardée entière jusque-là se résume en plusieurs fois, du début vers la fin. */
+const RECAP_MAX_PASSES = 4
 /** Ce qui est donné au modèle de chaque échange, et ce qui est gardé de sa réponse. */
 const PROMPT_LIMIT = 700
 const REPLY_LIMIT = 700
@@ -26,14 +29,28 @@ const exchangeChars = (entry: ConversationEntry): number => entry.transcript.len
 
 /**
  * Les échanges à résumer maintenant (vide : rien à faire). Les derniers restent entiers ; les autres, pas encore dans le
- * résumé, attendent d'être assez nombreux — sauf si le tout devient trop long pour la fenêtre du modèle.
+ * résumé, attendent d'être assez nombreux — sauf si le tout devient trop long pour la fenêtre du modèle. Étape 609 : avec
+ * un plus grand contexte (`budgetChars`), rien n'est résumé tant que la conversation y tient entière.
  */
-export function entriesToRecap(entries: ConversationEntry[], recap: ConversationRecap | null): ConversationEntry[] {
+export function entriesToRecap(
+  entries: ConversationEntry[],
+  recap: ConversationRecap | null,
+  budgetChars: number = CHAT_HISTORY_MAX_CHARS
+): ConversationEntry[] {
   const uncovered = recap ? entries.filter((entry) => entry.timestamp > recap.through) : entries
   const older = uncovered.slice(0, Math.max(0, uncovered.length - CHAT_WHOLE_EXCHANGES))
   if (!older.length) return []
-  const tooLong = uncovered.reduce((sum, entry) => sum + exchangeChars(entry), 0) > CHAT_HISTORY_MAX_CHARS
-  return older.length >= RECAP_BATCH || tooLong ? older : []
+  const tooLong = uncovered.reduce((sum, entry) => sum + exchangeChars(entry), 0) > budgetChars
+  const enough = budgetChars === CHAT_HISTORY_MAX_CHARS && older.length >= RECAP_BATCH
+  return enough || tooLong ? older : []
+}
+
+/** La place de la conversation chez le plus petit des modèles qui peuvent répondre au Chat : c'est lui qui a besoin du résumé. */
+async function smallestBudget(profile: Profile | null): Promise<number> {
+  const chosen = choiceTarget(profile, 'chat')
+  const models = chosen ? [chosen] : Object.values(profile?.models ?? {})
+  const limits = await Promise.all(models.map((model) => contextLimitOf(model)))
+  return Math.min(...limits.map((limit) => (limit ? chatHistoryBudget(limit.comfort) : CHAT_HISTORY_MAX_CHARS)), models.length ? Infinity : CHAT_HISTORY_MAX_CHARS)
 }
 
 const shorten = (text: string, max: number): string => (text.length > max ? `${text.slice(0, max)} […]` : text)
@@ -42,7 +59,6 @@ export function recapMessages(older: ConversationEntry[], recap: ConversationRec
   // Un échec d'outil d'il y a dix messages n'apprend rien au modèle, et l'inciterait à le répéter (comme dans converse()).
   const exchanges = older
     .filter((entry) => !isToolFailureText(entry.reply))
-    .slice(-RECAP_MAX_ENTRIES)
     .map((entry) => `Utilisateur : ${shorten(entry.transcript, PROMPT_LIMIT)}\nJaris : ${shorten(entry.reply, REPLY_LIMIT)}`)
   return [
     {
@@ -72,17 +88,22 @@ export function recapMessages(older: ConversationEntry[], recap: ConversationRec
  */
 export async function updateConversationRecap(conversationId: string, signal: AbortSignal): Promise<void> {
   try {
-    const [entries, recap] = await Promise.all([getConversationEntries(conversationId, 300), getConversationRecap(conversationId)])
-    const older = entriesToRecap(entries, recap)
+    const [entries, saved, profile] = await Promise.all([getConversationEntries(conversationId, 300), getConversationRecap(conversationId), getProfile()])
+    const older = entriesToRecap(entries, saved, await smallestBudget(profile)).slice(-RECAP_MAX_ENTRIES * RECAP_MAX_PASSES)
     if (!older.length || signal.aborted) return
-    const profile = await getProfile()
     // Le modèle déjà chargé (celui qui vient de répondre), comme la mémoire automatique : jamais un rechargement de plus.
     const model = await preferLoadedModel(Object.values(profile?.models ?? {}), profile?.models?.medium ?? config.ollama.model)
-    if (signal.aborted) return
-    const message = await chatWithOllama(recapMessages(older, recap), undefined, model, false, signal)
-    const text = message.content.trim()
-    if (signal.aborted || !text) return
-    await setConversationRecap(conversationId, { text: shorten(text, RECAP_MAX_CHARS), through: older[older.length - 1].timestamp })
+    let recap = saved
+    // Enregistré après chaque passe : une nouvelle demande peut arrêter la suite, reprise là après la réponse suivante.
+    for (let from = 0; from < older.length; from += RECAP_MAX_ENTRIES) {
+      if (signal.aborted) return
+      const batch = older.slice(from, from + RECAP_MAX_ENTRIES)
+      const message = await chatWithOllama(recapMessages(batch, recap), undefined, model, false, signal)
+      const text = message.content.trim()
+      if (signal.aborted || !text) return
+      recap = { text: shorten(text, RECAP_MAX_CHARS), through: batch[batch.length - 1].timestamp }
+      await setConversationRecap(conversationId, recap)
+    }
   } catch (err) {
     if (!signal.aborted) console.info(`[résumé] conversation non résumée : ${err instanceof Error ? err.message : String(err)}`)
   }

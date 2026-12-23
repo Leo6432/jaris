@@ -47,6 +47,13 @@ function modelForRole(profile: Profile | null, value: string, mode: ModelChoiceM
   }
 }
 
+/** Le modèle derrière le choix enregistré (« role:large » n'est pas un nom de modèle), sans vérifier qu'il est installé. */
+export function choiceTarget(profile: Profile | null, mode: ModelChoiceMode): string | null {
+  const chosen = profile?.modelChoices?.[mode]
+  if (!chosen) return null
+  return chosen.startsWith('role:') ? modelForRole(profile, chosen, mode) : chosen
+}
+
 /** Ollama range un modèle sans tag sous `:latest` : les deux écritures désignent le même modèle. */
 function withTag(name: string): string {
   const lastSegment = name.slice(name.lastIndexOf('/') + 1)
@@ -72,9 +79,8 @@ export function selectableModels(installed: string[]): string[] {
  * réponse avec « modèle introuvable » — Léo n'aurait aucun moyen de comprendre pourquoi Jaris ne répond plus.
  */
 export function resolveChosenModel(profile: Profile | null, mode: ModelChoiceMode, installed: string[]): string | null {
-  const chosen = profile?.modelChoices?.[mode]
-  if (!chosen || mode === 'code') return null
-  const model = chosen.startsWith('role:') ? modelForRole(profile, chosen, mode) : chosen
+  if (mode === 'code') return null
+  const model = choiceTarget(profile, mode)
   return model && isInstalled(model, selectableModels(installed)) ? model : null
 }
 

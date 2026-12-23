@@ -1,0 +1,157 @@
+import { CONTEXT_STEPS, contextGrowthGb, contextStepsOf } from '../../shared/contextMemory'
+import type { ContextSettings, ContextStepChoice, ModelContextSetting, Profile } from '../../shared/ipc'
+import { detectRamGb } from './systemResources'
+import { detectGpu, fitFor, listCatalogNeeds, modelRoleUsage, memoryBudgets, type MemoryBudgets } from './hardwareScan'
+import { choiceTarget } from './modelChoice'
+import type { ContextLimit } from './ollama'
+
+/**
+ * Étape 609 (Léo : « dans paramètres, choisir le contexte max de chaque modèle… ça doit voir le matériel de l'utilisateur
+ * et pas proposer 1M de contexte s'il a un PC nul ») : ce que CE PC peut tenir, modèle par modèle et taille par taille.
+ * Le poids d'une taille = le poids à 16 384 (mesuré) + ce que le contexte ajoute (shared/contextMemory.ts).
+ */
+
+/** Sans choix de la personne, le contexte ne dépasse jamais 64k : au-delà, relire la conversation prend trop longtemps. */
+export const AUTOMATIC_MAX = 65536
+/** Un contexte qui n'ajoute pas plus de 10 % au poids du modèle ne change presque rien, même quand la place manque. */
+const LIGHT_GROWTH = 1.1
+/** Mode Code, sans choix de la personne : les fenêtres d'avant l'étape 609 (codeGenerator.ts, githubSession.ts). */
+const CODE_APP_MAX = 65536
+const CODE_AGENT_CONTEXT = 32768
+
+/** Chaque taille de contexte du modèle, avec sa mémoire et ce qu'elle donne sur ce PC. Pure. */
+export function contextChoices(model: string, needGb: number, budgets: MemoryBudgets): ContextStepChoice[] {
+  return contextStepsOf(model).flatMap((tokens) => {
+    const growth = contextGrowthGb(model, tokens)
+    if (growth === null) return []
+    const gb = Math.round((needGb + growth) * 10) / 10
+    return [{ tokens, gb, fit: fitFor(gb, budgets) }]
+  })
+}
+
+/**
+ * Le contexte qu'une conversation peut remplir sans que rien ne ralentisse : tout tient sur la carte — ou, pour un modèle
+ * qui déborde déjà sur la RAM, le contexte ne pèse presque rien. Jamais moins que le premier palier. Pure.
+ */
+export function automaticContext(choices: ContextStepChoice[]): number {
+  const first = choices[0]
+  if (!first) return CONTEXT_STEPS[0]
+  const light = choices.filter(
+    (choice) => choice.tokens <= AUTOMATIC_MAX && (choice.fit === 'gpu' || (first.fit === 'ram' && choice.fit === 'ram' && choice.gb <= first.gb * LIGHT_GROWTH))
+  )
+  return (light[light.length - 1] ?? first).tokens
+}
+
+/**
+ * La plus grande taille que la mémoire de ce PC peut tenir (au moins le premier palier). Un modèle déjà plus lourd que la
+ * place prévue (petit PC, ou choisi quand même) garde les tailles qui n'y ajoutent presque rien. Pure.
+ */
+export function largestContext(choices: ContextStepChoice[]): number {
+  const first = choices[0]
+  const possible = choices.filter((choice) => choice.fit !== 'none' || (first.fit === 'none' && choice.gb <= first.gb * LIGHT_GROWTH))
+  return (possible[possible.length - 1] ?? choices[0])?.tokens ?? CONTEXT_STEPS[0]
+}
+
+/**
+ * Les limites qui en découlent. Sans choix : la conversation reste entière jusqu'à la taille automatique, et un long
+ * document peut aller jusqu'à ce que la mémoire tient. Avec un choix : c'est lui, partout — ramené à ce que ce PC peut
+ * tenir (réglage fait sur une autre machine, carte changée). Pure.
+ */
+export function contextLimits(choices: ContextStepChoice[], chosen: number | null): ContextLimit {
+  const largest = largestContext(choices)
+  if (chosen === null) return { ceiling: largest, comfort: automaticContext(choices), chosen: false }
+  const allowed = choices.filter((choice) => choice.tokens <= Math.min(chosen, largest))
+  const max = (allowed[allowed.length - 1] ?? choices[0])?.tokens ?? largest
+  return { ceiling: max, comfort: max, chosen: true }
+}
+
+const bareName = (model: string): string => model.replace(/:latest$/, '')
+
+function chosenFor(profile: Profile | null | undefined, model: string): number | null {
+  const value = profile?.contextMax?.[bareName(model)]
+  return typeof value === 'number' && value > 0 ? value : null
+}
+
+/**
+ * La mémoire de ce PC, relevée une fois : ces limites servent à CHAQUE demande, et lire la carte lance un programme
+ * (jusqu'à plusieurs secondes sans carte NVIDIA). Aucune carte trouvée peut venir d'une lecture ratée : elle est refaite
+ * en arrière-plan toutes les 10 minutes, sans jamais faire attendre une demande.
+ */
+const RECHECK_MS = 10 * 60_000
+let cached: { budgets: MemoryBudgets; at: number } | null = null
+let reading: Promise<MemoryBudgets> | null = null
+
+export function pcMemoryBudgets(): Promise<MemoryBudgets> {
+  const read = (): Promise<MemoryBudgets> =>
+    (reading ??= detectGpu()
+      .then(({ vramGb }) => {
+        const budgets = memoryBudgets(vramGb, detectRamGb())
+        cached = { budgets, at: Date.now() }
+        return budgets
+      })
+      .finally(() => {
+        reading = null
+      }))
+  if (!cached) return read()
+  if (cached.budgets.gpuGb === 0 && Date.now() - cached.at > RECHECK_MS) void read().catch(() => {})
+  return Promise.resolve(cached.budgets)
+}
+
+/** Les limites d'un modèle sur ce PC ; `null` : Jaris ne connaît pas son poids (modèle hors du catalogue). */
+export async function contextLimitFor(model: string, profile: Profile | null): Promise<ContextLimit | null> {
+  const need = listCatalogNeeds().find((entry) => entry.model === bareName(model))
+  if (!need) return null
+  const choices = contextChoices(need.model, need.needGb, await pcMemoryBudgets())
+  return choices.length ? contextLimits(choices, chosenFor(profile, need.model)) : null
+}
+
+/** Tout ce que l'écran affiche : les modèles utilisés d'abord, puis les autres qui tournent ici, du plus léger au plus lourd. */
+export async function getContextSettings(profile: Profile | null): Promise<ContextSettings> {
+  const budgets = await pcMemoryBudgets()
+  const { usage, models: active } = await modelRoleUsage(profile)
+  const order = [...usage.keys()]
+  const rank = (model: string): number => (usage.has(model) ? order.indexOf(model) : order.length)
+  const models = listCatalogNeeds()
+    .map(({ model, needGb }): ModelContextSetting => {
+      const steps = contextChoices(model, needGb, budgets)
+      const limits = contextLimits(steps, chosenFor(profile, model))
+      return {
+        model,
+        usedIn: usage.get(model) ?? [],
+        steps,
+        automatic: automaticContext(steps),
+        largest: largestContext(steps),
+        chosen: limits.chosen ? limits.comfort : null,
+        limits: {
+          chat: limits.comfort,
+          app: limits.chosen ? limits.comfort : Math.min(CODE_APP_MAX, limits.ceiling),
+          agent: limits.chosen ? limits.comfort : Math.min(CODE_AGENT_CONTEXT, limits.ceiling)
+        }
+      }
+    })
+    // Un modèle trop gros pour ce PC n'a aucune taille à régler, sauf s'il est utilisé quand même (choix de la personne).
+    .filter((entry) => entry.steps.length > 0 && (entry.usedIn.length > 0 || entry.steps[0].fit !== 'none'))
+    .sort((a, b) => rank(a.model) - rank(b.model) || a.steps[0].gb - b.steps[0].gb)
+  return {
+    models,
+    gpuGb: budgets.gpuGb,
+    totalGb: budgets.totalGb,
+    chatModel: choiceTarget(profile, 'chat') ?? active.medium,
+    codeModel: active.code
+  }
+}
+
+/**
+ * Le réglage envoyé par l'écran, revérifié ici : un modèle du catalogue, une taille qui existe pour lui et que ce PC peut
+ * tenir. `null`, ou la taille automatique : plus de réglage, Jaris décide. `undefined` : demande refusée.
+ */
+export async function checkedContextMax(profile: Profile | null, model: unknown, tokens: unknown): Promise<Record<string, number> | undefined> {
+  const entry = listCatalogNeeds().find((candidate) => candidate.model === model)
+  if (!entry) return undefined
+  const { [entry.model]: _previous, ...rest } = profile?.contextMax ?? {}
+  if (tokens === null) return rest
+  const choices = contextChoices(entry.model, entry.needGb, await pcMemoryBudgets())
+  const step = choices.find((choice) => choice.tokens === tokens && choice.tokens <= largestContext(choices))
+  if (!step) return undefined
+  return step.tokens === automaticContext(choices) ? rest : { ...rest, [entry.model]: step.tokens }
+}

@@ -1191,6 +1191,55 @@ export function describeModelsToTest(
  */
 export async function getModelOverview(profile?: Profile | null): Promise<ModelOverviewResult> {
   const scores = currentScores()
+  const { usage: usageByModel, vramGb, picks } = await modelRoleUsage(profile)
+
+  // Étape 601 : ce que chaque modèle donne sur ce PC, pour les couleurs du graphique (même calcul que getModelCatalog).
+  const budgets = memoryBudgets(vramGb, detectRamGb())
+  // Étape 471 : « VRAM nécessaire » = la mémoire réelle avec un contexte de 16 384 (MODEL_MEMORY_16K_GB).
+  const entries: ModelOverviewEntry[] = [...ALL_MODELS]
+    .sort((a, b) => memoryNeedGb(a) - memoryNeedGb(b))
+    .map((c) => ({
+      model: c.model,
+      vramGb: memoryNeedGb(c),
+      fit: fitFor(memoryNeedGb(c), budgets),
+      category: modelCategory(c.vramGb),
+      readsImages: READS_IMAGES.has(c.model),
+      usedIn: usageByModel.get(c.model) ?? [],
+      // Étape 555 : les notes d'Artificial Analysis (shared/modelScores.ts), seules à choisir les modèles.
+      intelligence: noteFor(scores, c.model) ?? null,
+      contextTokens: MODEL_CONTEXT_TOKENS[c.model] ?? null,
+      ...shownMeasures(c.model)
+    }))
+
+  return { vramGb, entries, codeModel: picks.code.model }
+}
+
+/** Ce que les modèles ont le droit de prendre ici (Go) : sur la carte graphique, et avec la RAM en plus. */
+export interface MemoryBudgets {
+  gpuGb: number
+  totalGb: number
+}
+
+export function memoryBudgets(vramGb: number | null, ramGb: number): MemoryBudgets {
+  const gpuGb = vramGb !== null ? Math.max(0, vramGb - GPU_RESERVED_GB) : 0
+  return { gpuGb, totalGb: gpuGb + ramForModelsGb(ramGb, 'models') }
+}
+
+/** `gpu` : tient sur la carte (rapide) ; `ram` : avec la RAM en plus (plus lent) ; `none` : trop gros pour ce PC. */
+export function fitFor(needGb: number, budgets: MemoryBudgets): 'gpu' | 'ram' | 'none' {
+  return needGb <= budgets.gpuGb ? 'gpu' : needGb <= budgets.totalGb ? 'ram' : 'none'
+}
+
+/** Étape 609 : tous les modèles du catalogue et leur poids à 16 384 (contextLimits.ts). */
+export function listCatalogNeeds(): { model: string; needGb: number }[] {
+  return ALL_MODELS.map((c) => ({ model: c.model, needGb: memoryNeedGb(c) }))
+}
+
+/** Le modèle de chaque rôle, et pour chaque modèle utilisé les noms (traduits) de ses rôles, dans leur ordre. */
+export async function modelRoleUsage(
+  profile?: Profile | null
+): Promise<{ models: Record<ModelRole, string>; usage: Map<string, string[]>; vramGb: number | null; picks: Record<ModelRole, ModelOverviewEntry> }> {
+  const scores = currentScores()
   const { vramGb } = await detectGpu()
   const picks = withCustomPicks(computeModelPicks(vramGb, detectRamGb(), scores, new Set(), {}, RECOMMENDED_MEMORY), profile, scores)
   const activeModels = {
@@ -1211,28 +1260,7 @@ export async function getModelOverview(profile?: Profile | null): Promise<ModelO
   addUsage(activeModels.large, t('role.large'))
   addUsage(activeModels.vision, t('role.vision'))
   addUsage(activeModels.code, t('app.mode.code'))
-
-  // Étape 601 : ce que chaque modèle donne sur ce PC, pour les couleurs du graphique (même calcul que getModelCatalog).
-  const gpuBudget = vramGb !== null ? Math.max(0, vramGb - GPU_RESERVED_GB) : 0
-  const ramBudget = gpuBudget + ramForModelsGb(detectRamGb(), 'models')
-  const fitOf = (need: number): 'gpu' | 'ram' | 'none' => (vramGb !== null && need <= gpuBudget ? 'gpu' : need <= ramBudget ? 'ram' : 'none')
-  // Étape 471 : « VRAM nécessaire » = la mémoire réelle avec un contexte de 16 384 (MODEL_MEMORY_16K_GB).
-  const entries: ModelOverviewEntry[] = [...ALL_MODELS]
-    .sort((a, b) => memoryNeedGb(a) - memoryNeedGb(b))
-    .map((c) => ({
-      model: c.model,
-      vramGb: memoryNeedGb(c),
-      fit: fitOf(memoryNeedGb(c)),
-      category: modelCategory(c.vramGb),
-      readsImages: READS_IMAGES.has(c.model),
-      usedIn: usageByModel.get(c.model) ?? [],
-      // Étape 555 : les notes d'Artificial Analysis (shared/modelScores.ts), seules à choisir les modèles.
-      intelligence: noteFor(scores, c.model) ?? null,
-      contextTokens: MODEL_CONTEXT_TOKENS[c.model] ?? null,
-      ...shownMeasures(c.model)
-    }))
-
-  return { vramGb, entries, codeModel: picks.code.model }
+  return { models: activeModels, usage: usageByModel, vramGb, picks }
 }
 
 /**
@@ -1505,15 +1533,14 @@ export async function getModelCatalog(profile?: Profile | null): Promise<ModelCa
   const { vramGb } = await detectGpu()
   const ramGb = detectRamGb()
   const scores = currentScores()
-  const gpuBudget = vramGb !== null ? Math.max(0, vramGb - GPU_RESERVED_GB) : 0
-  const ramBudget = gpuBudget + ramForModelsGb(ramGb, 'models')
+  const budgets = memoryBudgets(vramGb, ramGb)
   const models = [...ALL_MODELS]
     .map((c) => ({ c, need: memoryNeedGb(c) }))
     .sort((a, b) => a.need - b.need)
     .map(({ c, need }): CatalogModel => ({
       model: c.model,
       needGb: need,
-      fit: vramGb !== null && need <= gpuBudget ? 'gpu' : need <= ramBudget ? 'ram' : 'none',
+      fit: fitFor(need, budgets),
       readsImages: READS_IMAGES.has(c.model),
       intelligence: noteFor(scores, c.model) ?? null
     }))

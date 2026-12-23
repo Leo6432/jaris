@@ -179,7 +179,7 @@ test('un écran qui plante affiche son message à sa place, sans vider le reste'
 test('App.tsx protège chaque écran (et on peut toujours quitter le Cerveau)', () => {
   const app = readFileSync(join(projectRoot, 'src/App.tsx'), 'utf8')
   for (const panel of ['ChatPanel', 'CodePanel', 'ImagePanel', 'VideoPanel', 'OptionsMenu']) {
-    assert.match(app, new RegExp(`<ErrorBoundary [^>]*>\\s*<${panel}(?: embedded)?(?: navSlot=\\{[^}]+\\})? />`), `${panel} protégé`)
+    assert.match(app, new RegExp(`<ErrorBoundary [^>]*>\\s*<${panel}(?: embedded)?(?: navSlot=\\{[^}]+\\})?(?: showContext=\\{[^}]+\\})? />`), `${panel} protégé`)
   }
   // Étape 293 : les noms d'écran passent par le catalogue (« L'Agent vocal » en français).
   assert.match(app, /<ErrorBoundary label=\{t\('app\.boundary\.voice'\)\}>\s*<div className="app app--voice[^"]*"/)

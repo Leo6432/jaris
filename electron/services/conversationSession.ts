@@ -18,6 +18,20 @@ const MAX_HISTORY_MESSAGES = 12
 export const CHAT_WHOLE_EXCHANGES = MAX_HISTORY_MESSAGES / 2
 const CHAT_KEPT_EXCHANGES = 12
 export const CHAT_HISTORY_MAX_CHARS = 4800
+/** Étape 609 : assez d'échanges relus pour qu'une longue conversation parte entière à un modèle au grand contexte. */
+const CHAT_LOADED_EXCHANGES = 300
+
+/**
+ * Étape 609 (Léo : « voir le contexte comme Claude, et choisir le contexte max ») : ces 4 800 caractères valaient pour
+ * TOUS les modèles — un modèle à 1M de contexte oubliait la conversation aussi vite qu'un modèle à 16k. Elle reste
+ * maintenant entière tant qu'elle tient dans le contexte prévu pour le modèle (contextLimits.ts), et n'est résumée
+ * qu'ensuite. Déduits : la place de la réponse et de la réflexion (8 192, comme ollama.ts) et celle des consignes et des
+ * outils ; à 2,5 caractères par token, 16 384 redonnent exactement les 4 800 d'avant.
+ */
+const RESERVED_TOKENS = 14464
+export function chatHistoryBudget(contextTokens: number): number {
+  return Math.max(CHAT_HISTORY_MAX_CHARS, Math.floor((contextTokens - RESERVED_TOKENS) * 2.5))
+}
 
 /**
  * Étape 47 : session PARTAGÉE entre le pipeline vocal et le mode Chat (auparavant deux copies indépendantes,
@@ -40,7 +54,7 @@ let loaded = false
 async function ensureLoaded(): Promise<void> {
   if (loaded) return
   loaded = true
-  const pastEntries = await getConversationHistory(CHAT_KEPT_EXCHANGES)
+  const pastEntries = await getConversationHistory(CHAT_LOADED_EXCHANGES)
   exchanges = pastEntries.map((entry) => ({ prompt: entry.transcript, reply: entry.reply, at: Date.parse(entry.timestamp) || 0 }))
 }
 
@@ -76,17 +90,25 @@ function asMessages(list: TimedExchange[]): OllamaMessage[] {
 /**
  * Étape 606 : ce que le modèle voit de la conversation au Chat — le résumé de son début, puis les échanges qui n'y sont
  * pas. Le résumé est un échange comme un autre (question + accusé de réception) : un message « système » au milieu est
- * refusé par le gabarit de certains modèles.
+ * refusé par le gabarit de certains modèles. Étape 609 : `budgetChars` (chatHistoryBudget) selon le modèle qui répond ;
+ * une conversation qui y tient part entière, même si un résumé existe déjà pour un modèle plus petit.
  */
-export async function getChatHistory(): Promise<OllamaMessage[]> {
+export async function getChatHistory(budgetChars: number = CHAT_HISTORY_MAX_CHARS): Promise<OllamaMessage[]> {
   await ensureLoaded()
+  const chars = (list: TimedExchange[]): number => list.reduce((sum, e) => sum + e.prompt.length + e.reply.length, 0)
+  const large = budgetChars > CHAT_HISTORY_MAX_CHARS
+  if (large && exchanges.length < CHAT_LOADED_EXCHANGES && chars(exchanges) <= budgetChars) return asMessages(exchanges)
   const recap = await getConversationRecap().catch(() => null)
   const through = recap ? Date.parse(recap.through) || 0 : 0
   const uncovered = exchanges.filter((e) => e.at > through)
   // Jamais moins que les derniers échanges, même déjà résumés : « répète juste l'adresse » porte sur eux.
   let sent = uncovered.length >= CHAT_WHOLE_EXCHANGES ? uncovered : exchanges.slice(-CHAT_WHOLE_EXCHANGES)
-  const chars = (list: TimedExchange[]): number => list.reduce((sum, e) => sum + e.prompt.length + e.reply.length, 0)
-  while (sent.length > CHAT_WHOLE_EXCHANGES && chars(sent) > CHAT_HISTORY_MAX_CHARS) sent = sent.slice(1)
+  if (!large) sent = sent.slice(-CHAT_KEPT_EXCHANGES)
+  let total = chars(sent)
+  while (sent.length > CHAT_WHOLE_EXCHANGES && total > budgetChars) {
+    total -= chars(sent.slice(0, 1))
+    sent = sent.slice(1)
+  }
   if (!recap) return asMessages(sent)
   return [
     { role: 'user', content: `Pour mémoire, le résumé du début de notre conversation :\n${recap.text}` },
@@ -98,7 +120,7 @@ export async function getChatHistory(): Promise<OllamaMessage[]> {
 /** Ajoute un échange et retaille la fenêtre glissante — appelé par le canal (voix ou chat) qui vient de répondre. */
 export function pushSessionExchange(prompt: string, reply: string, at = Date.now()): void {
   exchanges.push({ prompt, reply, at })
-  exchanges.splice(0, Math.max(0, exchanges.length - CHAT_KEPT_EXCHANGES))
+  exchanges.splice(0, Math.max(0, exchanges.length - CHAT_LOADED_EXCHANGES))
 }
 
 /** Vidé en même temps que conversation-history.json (voir clearConversationHistory), depuis le menu Options. */

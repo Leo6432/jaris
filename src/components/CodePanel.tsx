@@ -8,8 +8,9 @@ import { formatCodeLive, formatDuration } from '@/lib/formatCodeGenProgress'
 import { formatRecentDate } from '@/lib/formatRecentDate'
 import { playSoundCueIfEnabled } from '@/lib/soundDesign'
 import type { ImageAttachment } from '@/lib/imageAttachment'
-import type { CodeActivity, CodeCommandAnswer, CodeCommandRequest, CodeGenProgress, CodeLiveWrite, CodeNarration, GeneratedApp, GeneratedAppSummary } from '../../shared/ipc'
+import type { CodeActivity, CodeCommandAnswer, CodeCommandRequest, CodeGenProgress, CodeLiveWrite, CodeNarration, ContextUsage, GeneratedApp, GeneratedAppSummary } from '../../shared/ipc'
 import ModelEffortPicker from './ModelEffortPicker'
+import ContextGauge from './ContextGauge'
 import GithubPicker from './GithubPicker'
 import BranchPicker from './BranchPicker'
 import RepoChanges from './RepoChanges'
@@ -427,6 +428,8 @@ export default function CodePanel(): JSX.Element {
   /** Le dépôt en cours de travail, tel qu'à l'envoi : y revenir ne le rouvre JAMAIS côté main (sa session de travail
    *  serait remplacée sous les pieds de l'agent, githubSession.ts). */
   const workRepoRef = useRef<RepoView | null>(null)
+  /** Étape 609 : ce que le travail en cours prend dans le contexte du modèle (jauge, puis sa ligne de fin). */
+  const workContextRef = useRef<ContextUsage | null>(null)
   /** Étape 562 : une commande de l'agent qui attend l'accord de Léo (une seule à la fois : l'agent attend sa réponse). */
   const [commandRequest, setCommandRequest] = useState<CodeCommandRequest | null>(null)
   useReportActivity('code', generating ? 'thinking' : null)
@@ -533,7 +536,10 @@ export default function CodePanel(): JSX.Element {
   }, [])
 
   useEffect(() => {
-    const offProgress = window.jaris.onCodeGenProgress(setProgress)
+    const offProgress = window.jaris.onCodeGenProgress((next) => {
+      if (next.context) workContextRef.current = next.context
+      setProgress(next)
+    })
     const offLive = window.jaris.onCodeGenLive(setLive)
     const offCommand = window.jaris.onCodeCommandRequest(setCommandRequest)
     return () => {
@@ -586,8 +592,14 @@ export default function CodePanel(): JSX.Element {
     workingKeyRef.current = key
     workBufRef.current = turnsRef.current
     workRepoRef.current = repoView
+    workContextRef.current = null
     narrationTurnsRef.current = new Map()
     setWorkingKey(key)
+  }
+
+  /** Étape 609 : ce que ce travail prenait dans le contexte du modèle, gardé avec sa ligne de fin (jauge). */
+  function workContext(): { context?: ContextUsage } {
+    return workContextRef.current ? { context: workContextRef.current } : {}
   }
 
   /** Fin d'un travail (réussi, arrêté, en échec) : sa conversation est enregistrée ; regardé ailleurs, l'écran ne bouge pas. */
@@ -717,7 +729,7 @@ export default function CodePanel(): JSX.Element {
       // Étape 604 : on regarde autre chose ? L'écran ne saute pas sur ce dépôt ; le rouvrir le montrera à jour.
       if (!awayNow()) setRepo(result.view)
       // Étape 290 (Léo : « à la fin ça doit faire comme ChatGPT ») : la durée, la réponse, puis la carte des fichiers.
-      pushTurn({ kind: 'worked', durationMs: Date.now() - startedAt })
+      pushTurn({ kind: 'worked', durationMs: Date.now() - startedAt, ...workContext() })
       addTurn('reply', result.summary)
       // Les fichiers viennent des changements RÉELLEMENT préparés, jamais de ce que le modèle dit avoir fait : vu
       // avec un vrai modèle, le résumé peut annoncer un changement qui n'a pas eu lieu.
@@ -738,7 +750,7 @@ export default function CodePanel(): JSX.Element {
       void playSoundCueIfEnabled('success')
     } catch (err) {
       if (stoppedRef.current) {
-        pushTurn({ kind: 'worked', durationMs: Date.now() - startedAt, stopped: true })
+        pushTurn({ kind: 'worked', durationMs: Date.now() - startedAt, stopped: true, ...workContext() })
         // Ce qui a été préparé avant l'arrêt reste affiché (et annulable) : rien n'est perdu ni enregistré.
         if (!awayNow()) void window.jaris.githubOpenRepo(current.fullName).then(setRepo).catch(() => {})
       } else {
@@ -912,7 +924,7 @@ export default function CodePanel(): JSX.Element {
       }
       // Fin annoncée comme sur ChatGPT (étape 290) : la durée, puis la carte du fichier écrit — et un bip si les sons
       // sont activés : une génération peut durer plusieurs minutes, pendant lesquelles Léo fait autre chose.
-      pushTurn({ kind: 'worked', durationMs: Date.now() - startedAt })
+      pushTurn({ kind: 'worked', durationMs: Date.now() - startedAt, ...workContext() })
       const diff = diffLines(previousHtml, result.html)
       pushTurn({ kind: 'changes', files: [{ path: 'index.html', kind: previousHtml === null ? 'added' : 'modified', added: diff.added, removed: diff.removed }] })
       void playSoundCueIfEnabled('success')
@@ -921,7 +933,7 @@ export default function CodePanel(): JSX.Element {
       // Un arrêt demandé n'est pas une panne : il s'affiche dans le bandeau, au même endroit que
       // l'avancement qu'il interrompt, jamais en rouge.
       if (stoppedRef.current) {
-        pushTurn({ kind: 'worked', durationMs: Date.now() - startedAt, stopped: true })
+        pushTurn({ kind: 'worked', durationMs: Date.now() - startedAt, stopped: true, ...workContext() })
       } else {
         reportWorkError(err instanceof Error ? err.message : String(err))
         void playSoundCueIfEnabled('error')
@@ -1067,6 +1079,12 @@ export default function CodePanel(): JSX.Element {
   const activeConversation = appResult ? appConversationKey(appResult.path) : repo ? repoConversationKey(repo.fullName) : draftKey
   /** On regarde le travail en cours : sa ligne en direct, sa réflexion et son bouton « Arrêter » sont à l'écran. */
   const watching = generating && workingKey === activeConversation
+  // Étape 609 : le travail regardé, en direct ; sinon le dernier de la conversation affichée.
+  const shownContext = useMemo((): ContextUsage | null => {
+    if (watching && progress?.context) return progress.context
+    for (const turn of [...turns].reverse()) if (turn.kind === 'worked' && turn.context) return turn.context
+    return null
+  }, [watching, progress, turns])
   useEffect(() => {
     const owner = conversationOwnerRef.current
     if (generating || !owner || owner !== activeConversation) return
@@ -1379,6 +1397,7 @@ export default function CodePanel(): JSX.Element {
                     loginRequest={githubLoginRequest}
                   />
                   {repo && !repo.local && <BranchPicker repo={repo} onChange={changeBranch} disabled={generating || committing} />}
+                  <ContextGauge mode={repo ? 'agent' : 'app'} usage={shownContext} />
                   <ModelEffortPicker mode="code" disabled={generating} />
                 </>
               }

@@ -1,17 +1,17 @@
 import { randomUUID } from 'crypto'
 import { config } from '../config'
-import { answerAboutDocument, converse, documentPrompt, type ChatDocument, type ConverseRestrictions } from './assistant'
+import { answerAboutDocument, converse, documentPrompt, type ChatContext, type ChatDocument, type ConverseRestrictions } from './assistant'
 import type { OllamaMessage } from './ollama'
 import { IMAGE_CHAT_SYSTEM_PROMPT, describeImage } from './vision'
 import { appendConversationEntry, getActiveConversationId, getConversationHistory } from './conversationStore'
-import { clearSessionHistory, getChatHistory, pushSessionExchange } from './conversationSession'
+import { chatHistoryBudget, clearSessionHistory, getChatHistory, pushSessionExchange } from './conversationSession'
 import { updateConversationRecap } from './conversationRecap'
 import { cancelMemoryExtraction, extractMemoryFromExchange } from './memoryExtractor'
 import { getModelGpuStatus } from './hardwareScan'
 import { getProfile } from './profileStore'
 import { checkGpuTempSafety } from './resourceMonitor'
 import { readGeneratedImageDataUrl, type GeneratedImage } from './imageGenerator'
-import type { ChatMessage, ReplyNotice, SoundCue, WebActivity } from '../../shared/ipc'
+import type { ChatMessage, ContextUsage, ReplyNotice, SoundCue, WebActivity } from '../../shared/ipc'
 import { t } from '../../shared/i18n'
 
 /**
@@ -125,7 +125,8 @@ class ChatSession {
         ...(images[i] ? { image: images[i] as string } : {}),
         // Étape 273 : le bloc « A cherché sur le web » revient après un redémarrage.
         ...(entry.web?.length ? { web: entry.web } : {}),
-        ...(entry.notice ? { notice: entry.notice } : {})
+        ...(entry.notice ? { notice: entry.notice } : {}),
+        ...(entry.context ? { context: entry.context } : {})
       }
     ]), ...inProgress].slice(-MAX_VISIBLE_MESSAGES)
   }
@@ -191,10 +192,11 @@ class ChatSession {
     signal: AbortSignal,
     onToken: (delta: string) => void,
     onLog: (message: string) => void,
-    onNotice: (notice: ReplyNotice) => void
+    onNotice: (notice: ReplyNotice) => void,
+    context: ChatContext
   ): Promise<string> {
     onLog(t('chat.readingDocument', { name: document.name }))
-    return answerAboutDocument(document, question, history, signal, onToken, onNotice)
+    return answerAboutDocument(document, question, history, signal, onToken, onNotice, context)
   }
 
   private async answerAboutImage(prompt: string, imageBase64: string, onLog: (message: string) => void): Promise<string> {
@@ -336,6 +338,14 @@ class ChatSession {
     const noteNotice = (seen: ReplyNotice): void => {
       notice = seen
     }
+    // Étape 609 : la conversation selon le contexte du modèle qui répond, et ce qu'elle y prend (jauge).
+    let usage: ContextUsage | null = null
+    const context: ChatContext = {
+      history: (contextTokens) => getChatHistory(contextTokens === null ? undefined : chatHistoryBudget(contextTokens)),
+      onUsage: (seen) => {
+        usage = seen
+      }
+    }
     try {
       const profile = await getProfile()
       // Étape 47 : session partagée avec le pipeline vocal (conversationSession.ts), relue à chaque envoi —
@@ -343,7 +353,7 @@ class ChatSession {
       // Étape 606 : le début d'une longue conversation y est résumé (conversationRecap.ts), au lieu d'être oublié.
       const history = await getChatHistory()
       reply = document
-        ? await this.answerAboutDocument(document, question, history, controller.signal, relayToken, onLog, noteNotice)
+        ? await this.answerAboutDocument(document, question, history, controller.signal, relayToken, onLog, noteNotice, context)
         : imageBase64
         ? await this.answerAboutImage(prompt, imageBase64, onLog)
         : await converse(
@@ -362,7 +372,8 @@ class ChatSession {
             },
             restrictions,
             relayWeb,
-            noteNotice
+            noteNotice,
+            context
           )
       if (gpuStatus.action === 'warn') reply = `${gpuStatus.message}\n\n${reply}`
       // La lecture d'une image ne s'interrompt pas en route : sa réponse arrivée après « Arrêter » est écartée.
@@ -399,7 +410,8 @@ class ChatSession {
       content: reply,
       ...(imageUrl ? { image: imageUrl } : {}),
       ...(web.length ? { web } : {}),
-      ...(notice ? { notice } : {})
+      ...(notice ? { notice } : {}),
+      ...(usage ? { context: usage } : {})
     })
     await appendConversationEntry(
       {
@@ -409,7 +421,8 @@ class ChatSession {
         reply,
         ...(image ? { image: image.fileName } : {}),
         ...(web.length ? { web } : {}),
-        ...(notice ? { notice } : {})
+        ...(notice ? { notice } : {}),
+        ...(usage ? { context: usage } : {})
       },
       conversationId
     )

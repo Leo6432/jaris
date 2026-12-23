@@ -32,7 +32,7 @@ function setup(chat, execute, writeNote = async () => assert.fail('pas de docume
   const config = { ollama: { model: 'test', visionModel: 'vision', numCtx: 8192 } }
   const modules = {
     '../config': { config },
-    './ollama': { chatWithOllama: chat, listInstalledModels: async () => installed, getModelThinking: async () => thinking },
+    './ollama': { chatWithOllama: chat, listInstalledModels: async () => installed, getModelThinking: async () => thinking, contextLimitOf: async () => ({ ceiling: 262144, comfort: 65536, chosen: false }) },
     './systemPrompt': systemPromptModule,
     './memoryStore': { listMemoryTitles: async () => [] },
     './profileStore': { getProfile: async () => profile },
@@ -1206,4 +1206,29 @@ test('étape 552 : « j’ai plus de connection » arrive au modèle comme « je
   await converse("j'ai plus de connection, je fait quoi ?", null, () => {}, undefined, past)
   assert.match(seen[0].at(-1), /^\(Nous sommes le .+\.\) je n'ai plus de connection, je fait quoi \?$/)
   assert.ok(seen[0].includes("j'ai plus de batterie"), 'un ancien message de l’historique a été réécrit')
+})
+
+test('étape 609 : au Chat, la conversation est prise à la taille du modèle qui répond, et sa place dans le contexte est rendue', async () => {
+  let sent
+  const converse = setup(async (messages, _tools, _model, _think, _signal, _numCtx, _onToken, _images, onMetrics) => {
+    sent = messages
+    onMetrics?.({ promptTokens: 2000, outputTokens: 40, window: 65536, thinkingChars: 0 })
+    return { role: 'assistant', content: 'Bien sûr.' }
+  }, async () => assert.fail('aucun outil attendu'))
+  const asked = []
+  const usages = []
+  const context = {
+    history: async (tokens) => {
+      asked.push(tokens)
+      return [{ role: 'user', content: 'tout début de la conversation' }, { role: 'assistant', content: 'noté' }]
+    },
+    onUsage: (usage) => usages.push(usage)
+  }
+  await converse('Raconte la suite de notre histoire de pirates', null, () => {}, undefined, history, undefined, undefined, 'chat', undefined, undefined, undefined, undefined, undefined, undefined, context)
+  assert.deepEqual(asked, [65536])
+  assert.equal(sent.some((message) => message.content === 'tout début de la conversation'), true)
+  assert.equal(sent.some((message) => message.content === 'Appelle-moi Léo'), false, 'pas l’historique court en plus')
+  assert.equal(usages.length, 1)
+  assert.equal(usages[0].used, 2040)
+  assert.equal(usages[0].model, 'test')
 })

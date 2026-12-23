@@ -18,6 +18,8 @@ const source = ts.transpileModule(readFileSync(new URL('../electron/services/cha
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
 }).outputText
 
+const USAGE = { model: 'm', window: 65536, used: 5000, parts: { instructions: 4000, conversation: 500, documents: 0, reply: 500 } }
+
 function setup(pastEntries, { historyDelayMs = 0, onConverse = null, store = null } = {}) {
   const appended = []
   const calls = { converse: 0, vision: [], exchanges: [], memoryCancels: 0, cancelsSeenByConverse: [], documents: [], recaps: [] }
@@ -58,6 +60,12 @@ function setup(pastEntries, { historyDelayMs = 0, onConverse = null, store = nul
           return 'Il était une fois'
         }
         if (prompt.startsWith('livre entier')) throw Object.assign(new Error('Ton texte est trop long pour ce modèle.'), { name: 'PromptTooLongError' })
+        // Étape 609 : rest[13] = la conversation selon le contexte du modèle, et ce qui le remplit (jauge).
+        if (prompt.startsWith('jauge')) {
+          calls.budgets = [await rest[13].history(65536), await rest[13].history(null)]
+          rest[13].onUsage(USAGE)
+          return 'mesurée'
+        }
         if (onConverse) return onConverse(prompt)
         if (prompt.startsWith('dessine')) {
           rest[9]({ path: '/donnees/generated-images/chat.png', fileName: 'chat.png' })
@@ -87,7 +95,8 @@ function setup(pastEntries, { historyDelayMs = 0, onConverse = null, store = nul
     },
     './conversationSession': {
       clearSessionHistory: () => {},
-      getChatHistory: async () => [],
+      chatHistoryBudget: (tokens) => tokens * 2,
+      getChatHistory: async (budget) => (budget === undefined ? [] : [budget]),
       pushSessionExchange: (prompt, reply) => { calls.exchanges.push([prompt, reply]) }
     },
     './conversationRecap': { updateConversationRecap: async (id) => { calls.recaps.push(id) } },
@@ -474,4 +483,15 @@ test('étape 608 : texte trop long — le message dit seul quoi faire, sans « J
   assert.match(message.content, /Ton texte est trop long pour ce modèle\.$/)
   assert.doesNotMatch(message.content, /réfléchir/)
   assert.equal(appended.length, 0, 'un échec n’est pas enregistré comme une réponse')
+})
+
+test('étape 609 : la place prise dans le contexte suit la réponse, est enregistrée, et revient après un redémarrage', async () => {
+  const { chatSession, appended, calls } = setup([])
+  const message = await chatSession.send('jauge', () => {}, () => {})
+  assert.deepEqual(message.context, USAGE)
+  assert.deepEqual(appended[0].context, USAGE)
+  assert.deepEqual(calls.budgets.map((sent) => [...sent]), [[131072], []], 'la conversation est demandée à la taille du modèle ; inconnue : comme avant')
+  const restarted = setup([{ id: '1', timestamp: 't1', transcript: 'a', reply: 'b', context: USAGE }])
+  assert.deepEqual((await restarted.chatSession.getVisibleMessages())[1].context, USAGE)
+  assert.equal('context' in (await chatSession.send('bonjour', () => {}, () => {})), false)
 })

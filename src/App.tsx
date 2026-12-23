@@ -30,6 +30,7 @@ import logo160 from '@/assets/jaris-logo-160.png'
 import ChangelogPanel from './components/ChangelogPanel'
 import { LATEST_CHANGELOG_VERSION } from './lib/changelog'
 import { t, tn, useLanguage } from '@/lib/i18n'
+import { OPEN_CONTEXT_SETTINGS } from '@/lib/contextSettings'
 import { ipcErrorMessage } from '@/lib/ipcError'
 import { ICON_SUPPORT, SUPPORT_URL } from '@/lib/support'
 import SetupSupport from './components/SetupSupport'
@@ -287,6 +288,23 @@ export default function App(): JSX.Element {
   )
   // Options est un écran du rail, pas un mode : le mode réel (écoute, widget) reste celui d'avant.
   const [optionsShown, setOptionsShown] = useState(false)
+  // Étape 609 : ouvert depuis la jauge du contexte — directement sur Modèles, au réglage du contexte.
+  const [contextAsked, setContextAsked] = useState(false)
+  useEffect(() => {
+    const open = (): void => {
+      setMemoryGraph(null)
+      setMachineShown(false)
+      setNewsShown(false)
+      setTasksShown(false)
+      setContextAsked(true)
+      setOptionsShown(true)
+    }
+    window.addEventListener(OPEN_CONTEXT_SETTINGS, open)
+    return () => window.removeEventListener(OPEN_CONTEXT_SETTINGS, open)
+  }, [])
+  useEffect(() => {
+    if (!optionsShown) setContextAsked(false)
+  }, [optionsShown])
   // Étape 437 : la page Machine (machine louée), un écran du rail comme Options ; `machineConnected` allume sa pastille.
   const [machineShown, setMachineShown] = useState(false)
   // Étape 541 : la page des tâches planifiées, un écran de la colonne comme Machine ou Options.
@@ -1075,7 +1093,7 @@ export default function App(): JSX.Element {
 
             {optionsShown && (
               <ErrorBoundary label={t('app.boundary.options')}>
-                <OptionsMenu embedded navSlot={panelOpen ? recentsSlot : null} />
+                <OptionsMenu embedded navSlot={panelOpen ? recentsSlot : null} showContext={contextAsked} />
               </ErrorBoundary>
             )}
 

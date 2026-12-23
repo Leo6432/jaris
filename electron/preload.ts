@@ -60,6 +60,7 @@ import {
   type TestResultsExportResult,
   type GeneratedImageSummary,
   type ModelCatalog,
+  type ContextSettings,
   type ModelRole,
   type StudioDrawOptions,
   type GeneratedVideoSummary,
@@ -168,6 +169,8 @@ const api = {
   getModelCatalog: (): Promise<ModelCatalog> => invoke(IPC_CHANNELS.getModelCatalog),
   setModelSelection: (choice: 'recommended' | 'custom', custom: Partial<Record<ModelRole, string>>): Promise<ModelCatalog> =>
     invoke(IPC_CHANNELS.setModelSelection, choice, custom),
+  getContextSettings: (): Promise<ContextSettings> => invoke(IPC_CHANNELS.getContextSettings),
+  setContextMax: (model: string, tokens: number | null): Promise<ContextSettings> => invoke(IPC_CHANNELS.setContextMax, model, tokens),
   deleteUnusedModel: (model: string): Promise<void> => invoke(IPC_CHANNELS.deleteUnusedModel, model),
   getModelChoice: (mode: ModelChoiceMode): Promise<ModelChoiceInfo> => invoke(IPC_CHANNELS.getModelChoice, mode),
   setThinkChoice: (mode: ModelChoiceMode, think: ThinkValue | null): Promise<void> =>

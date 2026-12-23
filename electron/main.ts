@@ -60,7 +60,8 @@ import {
 } from './services/dependencyServices'
 import { engineModelsDir } from './services/ollamaEngine'
 import { Agent as UndiciAgent } from 'undici'
-import { deleteModel, getModelThinking, listInstalledModels, preloadModel, setChatDispatcher, setModelsViewRepair, waitForOllama } from './services/ollama'
+import { checkedContextMax, contextLimitFor, getContextSettings, pcMemoryBudgets } from './services/contextLimits'
+import { deleteModel, getModelThinking, listInstalledModels, preloadModel, setChatDispatcher, setContextLimitSource, setModelsViewRepair, waitForOllama } from './services/ollama'
 import { getMeasuredSpeeds, loadModelSpeeds } from './services/speedStore'
 import { PUBLISHED_SPEED_REFERENCE, PUBLISHED_SPEEDS } from '../shared/publishedSpeeds'
 import { buildSpeedExport, getSpeedTestModels, isSpeedTestRunning, runSpeedTest, stopSpeedTest } from './services/speedTest'
@@ -80,7 +81,7 @@ import { parseTaskDraft, taskDraftProblem, type ScheduledTasksView } from '../sh
 import { setMcpBrowserOpener, setMcpSecretBox } from './services/mcpAuth'
 import { resolveSpeed } from '../shared/localSpeed'
 import { StartupProgress } from './services/startupProgress'
-import { applyModelChoice, buildModelChoiceInfo, MODEL_CHOICE_MODES, resolveChosenModel } from './services/modelChoice'
+import { applyModelChoice, buildModelChoiceInfo, choiceTarget, MODEL_CHOICE_MODES, resolveChosenModel } from './services/modelChoice'
 import { chosenThink, isAcceptedThink, thinkOptions, thinkingKind, type StoredThinkChoice } from '../shared/effort'
 import { getStorageStatus, programMoveCommandLine, reconcileStorage, relocateEverything } from './services/relocation'
 import { alignOllamaModelsVariable, repairOllamaModelsView, windowsModelsViewDeps } from './services/ollamaModelsVariable'
@@ -1437,7 +1438,7 @@ const STARTUP_ENGINE_CONFIRM_MS = 10_000
 async function warmUpConversationModel(): Promise<boolean> {
   const profile = await getProfile()
   // Le modèle choisi à la main pour la voix, sinon le palier rapide.
-  const model = profile?.modelChoices?.voice || profile?.models?.flash
+  const model = choiceTarget(profile, 'voice') || profile?.models?.flash
   if (!model) return false
   // Fenêtre automatique (ollama.ts) : la même que la première vraie demande.
   return preloadModel(model)
@@ -2085,6 +2086,10 @@ app.whenReady().then(async () => {
   setMachineBusySource(() => (isModelTestRunning() ? 'test' : null))
   // La carte de ce PC ne compte plus pour choisir un modèle quand ils tournent sur la machine (getModelGpuStatus).
   setModelsRemoteSource(() => config.ollama.remote)
+  // Étape 609 : jamais un contexte plus grand que ce que la mémoire de ce PC tient, ou que le réglage de la personne. La
+  // carte est lue maintenant : la première question n'a pas à l'attendre.
+  setContextLimitSource(async (model) => contextLimitFor(model, await getProfile()))
+  void pcMemoryBudgets().catch(() => {})
   // Étape 536 : en « Le plus de modèles », la mémoire libre de la carte ne fait plus prendre un modèle plus petit.
   setMemoryModeSource(() => 'balanced') // Étape 587 : « Recommandé » = l'ancien Équilibré ; les 3 choix de mémoire sont remplacés.
   onMachineChanged((view) => broadcast(IPC_CHANNELS.machineChanged, view))
@@ -2398,6 +2403,17 @@ app.whenReady().then(async () => {
     }
     await patchProfile({ modelChoice: choice === 'custom' ? 'custom' : 'recommended', customModels: picked })
     return getModelCatalog(await getProfile())
+  })
+  // Étape 609 : le contexte maximal de chaque modèle, d'après la mémoire de ce PC. Le choix est revérifié ici ; la jauge du
+  // Chat et du mode Code le relit aussitôt.
+  ipcMain.handle(IPC_CHANNELS.getContextSettings, async () => getContextSettings(await getProfile()))
+  ipcMain.handle(IPC_CHANNELS.setContextMax, async (_event, model: unknown, tokens: unknown) => {
+    const contextMax = await checkedContextMax(await getProfile(), model, tokens)
+    if (contextMax) {
+      await patchProfile({ contextMax })
+      broadcast(IPC_CHANNELS.modelChoiceChanged)
+    }
+    return getContextSettings(await getProfile())
   })
   ipcMain.handle(IPC_CHANNELS.getMyModelPicks, () => runWithLocalOllama(async () => {
     const picks = await getMyModelPicks(await getProfile())

@@ -35,6 +35,7 @@ function setup(responses) {
     './atomicFile': { writeFileAtomic: async () => {} },
     path: posixPath,
     './ollama': {
+      contextLimitOf: async () => null,
       isModelLoaded: async () => true,
       chatWithOllama: async (messages, _tools, _model, think, _signal, numCtx, onToken) => {
         calls.push(messages)

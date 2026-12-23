@@ -52,7 +52,9 @@ export function i18nModules() {
     // Étape 606 : module pur (la demande lue par le code), sans rien à simuler — le vrai, partout où assistant.ts est testé.
     './requestGuards': loadTsModule('electron/services/requestGuards.ts'),
     // Étape 608 : table pure (contexte maximal de chaque modèle), lue par hardwareScan.ts.
-    '../../shared/modelContexts': loadTsModule('shared/modelContexts.ts')
+    '../../shared/modelContexts': loadTsModule('shared/modelContexts.ts'),
+    // Étape 609 : module pur (ce qui remplit le contexte, d'après les comptes d'Ollama).
+    './contextUsage': loadTsModule('electron/services/contextUsage.ts')
   })
   return i18n
 }

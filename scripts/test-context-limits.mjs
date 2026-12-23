@@ -100,6 +100,24 @@ test('anciens messages trop longs, question courte : répond, et dit que le déb
   assert.deepEqual(sent.at(-1), [32768, true], 'Ollama laisse les anciens messages de côté')
 })
 
+test('étape 609 : la fenêtre ne dépasse jamais ce que la mémoire du PC ou le réglage permet, et monte jusqu’à 1M sinon', async () => {
+  modelMax = 1048576
+  respond = ollamaCounting(3)
+  const long = 'a'.repeat(1_200_000)
+  const open = async (limit) => {
+    chats.length = 0
+    const ollama = loadOllama()
+    if (limit) ollama.setContextLimitSource(async () => limit)
+    let window
+    await ollama.chatWithOllama([{ role: 'user', content: long }], undefined, 'm', 'low', undefined, undefined, undefined, undefined, (metrics) => (window = metrics.window)).catch(() => {})
+    return { max: Math.max(...chats.map((body) => body.options.num_ctx)), window }
+  }
+  assert.equal((await open({ ceiling: 1048576, comfort: 65536, chosen: false })).max, 524288, '400 000 tokens : la taille juste au-dessus')
+  assert.equal((await open({ ceiling: 1048576, comfort: 65536, chosen: false })).window, 524288, 'la fenêtre ouverte est donnée à la jauge')
+  assert.equal((await open({ ceiling: 131072, comfort: 131072, chosen: true })).max, 131072)
+  assert.equal((await open(null)).max, 262144, 'poids inconnu : la limite d’avant')
+})
+
 test('réponse encore coupée après deux suites : rendue, avec l’avertissement', async () => {
   modelMax = 262144
   respond = ollamaCounting(3, { reply: 'a', done: 'length' })

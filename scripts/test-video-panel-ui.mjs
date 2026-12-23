@@ -165,6 +165,7 @@ test('accueil (étape 213) : les dernières vidéos en vignettes, comme les imag
 test('étape 606 : une idée remplit le champ sans lancer la vidéo ; les idées partent avec l’accueil', options, async () => {
   await withPage(async (page) => {
     const ideas = page.locator('.home-ideas__idea')
+    await ideas.first().waitFor()
     assert.equal(await ideas.count(), 3)
     await ideas.nth(1).click()
     assert.equal(await page.inputValue('.composer textarea'), "Un chat roux qui court dans l'herbe")

@@ -177,7 +177,7 @@ test('chatWithOllama transmet les mesures d’Ollama (réponse d’un bloc, comm
   const chat = loadOllama({ ok: true, status: 200, json: async () => data })
   let metrics
   await chat([{ role: 'user', content: 'x' }], [], 'm', 'medium', undefined, 8192, undefined, undefined, (m) => (metrics = m))
-  assert.equal(JSON.stringify(metrics), JSON.stringify({ loadMs: 41000, promptTokens: 4300, promptMs: 2200, outputTokens: 1200, outputMs: 48000, thinkingChars: 6 }))
+  assert.equal(JSON.stringify(metrics), JSON.stringify({ loadMs: 41000, promptTokens: 4300, promptMs: 2200, outputTokens: 1200, outputMs: 48000, thinkingChars: 6, window: 8192 }))
 })
 
 test('chatWithOllama transmet les mesures d’Ollama en streaming (Chat), réflexion comptée', async () => {

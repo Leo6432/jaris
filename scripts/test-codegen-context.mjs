@@ -134,7 +134,7 @@ class FakeContextFullError extends Error {
  * `answer(numCtx, callIndex)` décide de chaque réponse simulée : une chaîne (réponse du modèle) ou `'full'`
  * (fenêtre pleine). `modelMax` : la limite que renverrait `/api/show`.
  */
-function setupCodegen(answer, { modelMax = 262144 } = {}) {
+function setupCodegen(answer, { modelMax = 262144, limit = null } = {}) {
   const numCtxs = []
   const statusLines = []
   const exports = load('../electron/services/codeGenerator.ts', {
@@ -149,6 +149,7 @@ function setupCodegen(answer, { modelMax = 262144 } = {}) {
     './atomicFile': { writeFileAtomic: async () => {} },
     path: { join: (...parts) => parts.join('/'), isAbsolute: () => true, relative: () => '', resolve: (p) => p, sep: '/' },
     './ollama': {
+      contextLimitOf: async () => limit,
       // Étape 291 : le modèle est-il déjà chargé ? (« Charge le modèle… » avant le premier mot)
       isModelLoaded: async () => true,
       chatWithOllama: async (_messages, _tools, _model, _think, _signal, numCtx) => {
@@ -184,6 +185,22 @@ function bigApp(chars) {
   const rule = '.bouton-jouer { background: #37e2ff; border-radius: 8px; padding: 12px 20px; }\n'
   return `<!DOCTYPE html><html><head><style>\n${rule.repeat(Math.ceil(chars / rule.length))}</style></head><body></body></html>`
 }
+
+test('étape 609 : le mode Code suit le contexte choisi et la mémoire du PC', async () => {
+  const windows = async (options) => {
+    const { app, agent } = await setupCodegen(() => VALID_HTML, options).exports.codeWindows('m', 32768)
+    return [app, agent]
+  }
+  assert.deepEqual(await windows({}), [65536, 32768], 'sans limite connue : comme avant')
+  assert.deepEqual(await windows({ limit: { ceiling: 262144, comfort: 16384, chosen: false } }), [65536, 32768], 'sans réglage : comme avant')
+  assert.deepEqual(await windows({ limit: { ceiling: 32768, comfort: 16384, chosen: false } }), [32768, 32768], 'jamais plus que la mémoire du PC')
+  assert.deepEqual(await windows({ limit: { ceiling: 262144, comfort: 262144, chosen: true } }), [262144, 262144])
+  assert.deepEqual(await windows({ modelMax: 131072, limit: { ceiling: 262144, comfort: 262144, chosen: true } }), [131072, 131072])
+  // Une grosse application profite vraiment du contexte choisi, au lieu de s'arrêter à 64k.
+  const app = setupCodegen(() => VALID_HTML, { limit: { ceiling: 262144, comfort: 262144, chosen: true } })
+  await app.generateApp('change la couleur du bouton', bigApp(150_000))
+  assert.ok(app.numCtxs[0] > 65536, `${app.numCtxs[0]} tokens`)
+})
 
 test('nouvelle application : même fenêtre qu’avant l’étape 159 (16384), celle qui fonctionnait déjà', async () => {
   const app = setupCodegen(() => VALID_HTML)
