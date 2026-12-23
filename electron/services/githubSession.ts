@@ -27,12 +27,12 @@ import {
   commandShell,
   extractRepoArchive,
   readWorkspaceMarker,
+  clearWorkspace,
   runCommand,
   syncWorkspaceFiles,
   workspaceDir,
   writeWorkspaceMarker
 } from './codeWorkspace'
-import { rm } from 'fs/promises'
 import { brokenScriptAfterChange, isSyntaxCheckedFile } from './scriptSyntax'
 import type { ThinkValue } from '../../shared/effort'
 import { t } from '../../shared/i18n'
@@ -512,7 +512,7 @@ async function prepareWorkspace(session: RepoSession, onStatus: (message: string
       await extractRepoArchive(archive, dir)
     } else {
       // Dépôt tout neuf, sans commit (étape 279) : une copie vide, que les changements préparés remplissent.
-      await rm(dir, { recursive: true, force: true })
+      await clearWorkspace(dir)
     }
     await writeWorkspaceMarker(dir, snapshot.commitSha, snapshot.branch)
     session.workspaceSynced = new Set()

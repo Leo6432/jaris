@@ -15486,7 +15486,9 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
     un programme lancé pile au moment de l'arrêt échappe à `taskkill /T`, garde la sortie ouverte et écrit encore ;
     `runCommand` attendait sa fin pour toujours. Arrêtée, une commande est maintenant rendue en 3 s au plus et sa sortie
     fermée (le programme échappé s'arrête en écrivant ; un programme muet, lui, peut rester en arrière-plan). Reproduit
-    ici avec un programme détaché. CI : 45 minutes au maximum (`timeout-minutes`).
+    ici avec un programme détaché. CI : 45 minutes au maximum (`timeout-minutes`). Premier essai à la CI Windows : la
+    commande rendue en 3 s, mais le dossier encore « occupé » (EBUSY) au moment de l'effacer — la copie de travail d'un
+    dépôt avait le même risque, son effacement est réessayé (`clearWorkspace`).
   - `measure-model-memory.py --contexts` affiche aussi le point de reprise (`CHECKPOINT_GB`, shared/contextMemory.ts).
   - Tests : test-context-memory.mjs, test-context-limits.mjs, test-codegen-context.mjs, test-engine-install-retry.mjs (13
     défauts réintroduits, tous attrapés). **Pas vérifié sur un vrai Windows**, ni avec une vraie carte graphique.

@@ -101,10 +101,18 @@ export function workspacePath(archivePath: string): string | null {
 /** Au-delà, l'archive n'est pas copiée (le dépôt est trop gros pour une copie de travail rapide). */
 export const MAX_ARCHIVE_BYTES = 300_000_000
 
+/**
+ * Efface la copie de travail. Étape 610 : Windows garde le dossier d'une commande tout juste arrêtée « occupé » un instant
+ * de plus (EBUSY, vu à la CI) — réessayé pendant 3 secondes au plus.
+ */
+export async function clearWorkspace(dir: string): Promise<void> {
+  await rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
+}
+
 /** Écrit l'archive (tar.gz) d'un dépôt dans `dir`, vidé avant. Les liens symboliques ne sont jamais recréés. */
 export async function extractRepoArchive(gzipped: Buffer, dir: string): Promise<number> {
   const tar = gunzipSync(gzipped, { maxOutputLength: MAX_ARCHIVE_BYTES })
-  await rm(dir, { recursive: true, force: true })
+  await clearWorkspace(dir)
   await mkdir(dir, { recursive: true })
   let files = 0
   for (const entry of parseTar(tar)) {

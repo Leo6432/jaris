@@ -63,6 +63,21 @@ const archive = Buffer.concat([
   Buffer.alloc(1024)
 ])
 
+/**
+ * Windows garde le dossier d'un programme arrêté « occupé » un instant de plus (EBUSY à la CI, rmSync ne réessaie pas ce
+ * cas) : réessayé, et jamais une erreur de ménage à la place du vrai résultat du test.
+ */
+async function cleanUp(dir) {
+  for (let i = 0; i < 25; i++) {
+    try {
+      rmSync(dir, { recursive: true, force: true })
+      return
+    } catch {
+      await new Promise((resolve) => setTimeout(resolve, 200))
+    }
+  }
+}
+
 test('parseTar : fichiers, dossiers, chemin long (pax), lien gardé comme « autre »', () => {
   const entries = workspace.parseTar(archive)
   const files = entries.filter((entry) => entry.type === 'file').map((entry) => entry.path)
@@ -148,7 +163,7 @@ test('runCommand : sortie et code de retour ; arrêtée faute de signe de vie ; 
     setTimeout(() => controller.abort(), 300)
     await assert.rejects(running, (err) => err.name === 'AbortError')
   } finally {
-    rmSync(cwd, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
+    await cleanUp(cwd)
   }
 })
 
@@ -173,6 +188,6 @@ test('étape 610 : un programme qui échappe à l’arrêt et écrit sans fin ne
     } catch {
       // Déjà terminé : sa sortie a été fermée.
     }
-    rmSync(cwd, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
+    await cleanUp(cwd)
   }
 })
