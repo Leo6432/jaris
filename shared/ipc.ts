@@ -331,7 +331,16 @@ export interface ConversationEntry {
   image?: string
   /** Étape 273 : recherches et pages lues pendant cette réponse, réaffichées après un redémarrage. */
   web?: WebActivity[]
+  /** Étape 608 : réponse coupée, ou début de la conversation pas relu — redit après un redémarrage. */
+  notice?: ReplyNotice
 }
+
+/**
+ * Étape 608 (Léo : « ça se passe quoi si le contexte est au max ? ») : ce que l'utilisateur doit savoir d'une réponse
+ * quand la mémoire de travail du modèle est pleine — `cut` : la réponse s'arrête en route, malgré deux fenêtres plus
+ * grandes ; `forgot` : la conversation est trop longue, le modèle n'en a pas relu le début.
+ */
+export type ReplyNotice = 'cut' | 'forgot'
 
 /**
  * Emplacement réel actuel des trois briques lourdes de Jaris (modèles Ollama, environnement Python, cache
@@ -584,6 +593,8 @@ export interface ModelOverviewEntry {
    */
   localSpeed: number | null
   localSpeedKind: 'measured' | 'published' | null
+  /** Étape 608 : la plus grande fenêtre de contexte du modèle, en tokens (shared/modelContexts.ts) ; `null` si inconnue. */
+  contextTokens?: number | null
   /** Étape 331 : version compressée téléchargée (« Q4_K_M », « Q8_0 », « MXFP4 »), voir MODEL_QUANTIZATION. */
   quantization?: string | null
   /**
@@ -701,6 +712,8 @@ export interface ChatMessage {
   stopped?: boolean
   /** Étape 273 : recherches web et pages lues pour cette réponse (bloc dépliable au-dessus d'elle). */
   web?: WebActivity[]
+  /** Étape 608 : mémoire de travail du modèle pleine, dit sous la réponse. */
+  notice?: ReplyNotice
 }
 
 /**

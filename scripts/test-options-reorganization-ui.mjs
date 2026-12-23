@@ -204,9 +204,9 @@ const overrides = {
     // Étape 555 : la note d'Artificial Analysis (ModelOverviewEntry : intelligence) à la place de la note UGI et
     // des points de duel ; plus de total des duels. Un 0 de code est une vraie note (jamais confondue avec « pas de note »).
     entries: window.__overviewEntries ?? [
-      { model: 'ministral-3:3b', vramGb: 3.0, category: 'Rapide', readsImages: true, usedIn: ['Rapide', 'Médium'], intelligence: 13.5, localSpeed: null, localSpeedKind: null },
+      { model: 'ministral-3:3b', vramGb: 3.0, category: 'Rapide', readsImages: true, usedIn: ['Rapide', 'Médium'], intelligence: 13.5, contextTokens: 262144, localSpeed: null, localSpeedKind: null },
       { model: 'qwen3:1.7b', vramGb: 2, category: 'Rapide', readsImages: false, usedIn: [], intelligence: null, localSpeed: null, localSpeedKind: null },
-      { model: 'gemma4:31b', vramGb: 20, category: 'Puissant', readsImages: true, usedIn: ['Vision'], intelligence: 38.91, localSpeed: null, localSpeedKind: null }
+      { model: 'gemma4:31b', vramGb: 20, category: 'Puissant', readsImages: true, usedIn: ['Vision'], intelligence: 38.91, contextTokens: 1048576, localSpeed: null, localSpeedKind: null }
     ]
   })
 }
@@ -533,9 +533,9 @@ test('« Tous les modèles » a quitté les Options : c’est l’écran « Clas
     // (Léo : l'Intelligence Index v5.0.2 « est un benchmark aussi de code »). Étape 556 (Léo : « mets lit image avec
     // croix ou une coche dans le tableau ») : une colonne Images entre Intelligence et Vitesse — cinq colonnes.
     const headers = await page.$$eval('.options-page--models thead th', (els) => els.map((el) => el.textContent?.trim() ?? ''))
-    assert.equal(headers.length, 5, `colonnes : ${headers}`)
+    assert.equal(headers.length, 6, `colonnes : ${headers}`)
     // Étape 601 (maquette validée par Léo) : la note d'abord, puis « Mémoire » (l'ancienne « VRAM nécessaire »).
-    assert.ok(headers[0] === 'Modèle' && headers[1].startsWith('Intelligence') && headers[2].startsWith('Mémoire') && headers[3] === 'Images' && headers[4].startsWith('Vitesse'), `colonnes : ${headers}`)
+    assert.ok(headers[0] === 'Modèle' && headers[1].startsWith('Intelligence') && headers[2].startsWith('Mémoire') && headers[3].startsWith('Contexte') && headers[4] === 'Images' && headers[5].startsWith('Vitesse'), `colonnes : ${headers}`)
     assert.ok(!headers.some((h) => /UGI|Duels|Omniscience|Terminal|Appel d'outils|Demandes|Code/.test(h)), `anciennes colonnes encore là : ${headers}`)
     // La note dit d'où elle vient, en infobulle sur son titre.
     assert.equal(
@@ -547,7 +547,10 @@ test('« Tous les modèles » a quitté les Options : c’est l’écran « Clas
     assert.equal(await page.locator('.options-page--models .options-menu__no-vision, .options-page--models .options-menu__duel-points, .options-page--models .options-menu__duel-count').count(), 0, 'plus de croix ni de points de duel')
     // Étape 556 : une coche pour un modèle qui lit les images, une croix sinon, dites en toutes lettres (lecteur d'écran,
     // infobulle) ; le titre de la colonne explique pourquoi elle compte (le rôle Vision).
-    assert.deepEqual([rows[0][3], rows[1][3], rows[2][3]], ['✓', '✗', '✓'])
+    assert.deepEqual([rows[0][4], rows[1][4], rows[2][4]], ['✓', '✗', '✓'])
+    // Étape 608 : la plus grande fenêtre de contexte, « — » quand elle est inconnue.
+    assert.deepEqual([rows[0][3], rows[1][3], rows[2][3]], ['256k', '—', '1M'])
+    assert.match(await page.$eval('.options-page--models thead th:nth-child(4)', (el) => el.title), /lire et écrire en une fois/)
     assert.deepEqual(
       await page.$$eval('.options-page--models tbody tr:not(.options-menu__model-row--future) .options-menu__images', (els) =>
         els.map((el) => [el.getAttribute('role'), el.getAttribute('aria-label'), el.title])
@@ -555,14 +558,14 @@ test('« Tous les modèles » a quitté les Options : c’est l’écran « Clas
       [['img', 'Lit les images', 'Lit les images'], ['img', 'Ne lit pas les images', 'Ne lit pas les images'], ['img', 'Lit les images', 'Lit les images']]
     )
     assert.equal(
-      await page.$eval('.options-page--models thead th:nth-child(4)', (el) => el.title),
+      await page.$eval('.options-page--models thead th:nth-child(5)', (el) => el.title),
       'Lit les images : seuls ces modèles peuvent tenir le rôle Vision'
     )
     const marks = await page.$$eval('.options-page--models .options-menu__images', (els) => els.map((el) => getComputedStyle(el).color))
     assert.notEqual(marks[0], marks[1], 'la coche et la croix ne se confondent pas')
     // Vitesse : « — » sans mesure.
-    assert.equal(rows[0][4], '—', `Vitesse doit rester "—" sans mesure publiée : ${rows[0][4]}`)
-    assert.equal(rows[0].length, 5, `cinq cases par ligne : ${rows[0]}`)
+    assert.equal(rows[0][5], '—', `Vitesse doit rester "—" sans mesure publiée : ${rows[0][5]}`)
+    assert.equal(rows[0].length, 6, `six cases par ligne : ${rows[0]}`)
     // Un modèle non retenu : sa ligne sous le nom ne donne que la catégorie (vérifié plus haut, metas[1]).
   })
 })
@@ -851,7 +854,7 @@ test('Classement : la colonne Vitesse dit d’où vient chaque vitesse (publiée
     await openRanking(page)
     await page.waitForSelector('.options-page--models .options-menu__model-overview')
     const cell = (model) =>
-      page.$eval(`.options-page--models tbody tr:has(.options-menu__model-name[title="${model}"]) td:nth-child(5)`, (td) => {
+      page.$eval(`.options-page--models tbody tr:has(.options-menu__model-name[title="${model}"]) td:nth-child(6)`, (td) => {
         const source = td.querySelector('.options-menu__speed-source')
         const value = [...td.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim()
         const below = source ? (() => {
@@ -870,7 +873,7 @@ test('Classement : la colonne Vitesse dit d’où vient chaque vitesse (publiée
     assert.equal(await page.locator('.options-page--models tbody', { hasText: 'ce PC' }).count(), 0, '« ce PC » n’est plus écrit dans le tableau')
     // Sans vitesse : « — » seul, sans machine de mesure inventée.
     assert.deepEqual(await cell('gemma4:31b'), { value: '—', source: null, below: null, title: null })
-    const header = await page.$eval('.options-page--models thead th:nth-child(5)', (th) => {
+    const header = await page.$eval('.options-page--models thead th:nth-child(6)', (th) => {
       const source = th.querySelector('.options-menu__speed-source')
       const button = th.querySelector('button').getBoundingClientRect()
       return { text: th.textContent.trim(), source: source?.textContent ?? null, below: source ? source.getBoundingClientRect().top >= button.bottom - 1 : null }
@@ -879,7 +882,7 @@ test('Classement : la colonne Vitesse dit d’où vient chaque vitesse (publiée
     assert.equal(header.source, 'GeForce RTX 3070', 'la carte de mesure, une fois, sous le titre')
     assert.equal(header.below, true, '« GeForce RTX 3070 » sous « Vitesse », pas à côté')
     assert.equal(await page.locator('.options-page--models tbody .options-menu__speed-source', { hasText: 'GeForce' }).count(), 0, 'plus répété sous chaque vitesse')
-    assert.equal(await page.getAttribute('.options-page--models thead th:nth-child(5)', 'title'), 'Vitesse de génération (tokens/s)')
+    assert.equal(await page.getAttribute('.options-page--models thead th:nth-child(6)', 'title'), 'Vitesse de génération (tokens/s)')
     // Étape 556 (Léo, capture : « Vitesse est pas au même endroit… mettre GeForce RTX en bas, pas Vitesse en haut ») :
     // tous les titres commencent sur la même ligne ; « GeForce RTX 3070 » est la seule chose en dessous.
     const tops = await page.$$eval('.options-page--models thead th', (ths) =>
@@ -1022,7 +1025,7 @@ test('étape 601 : les titres de colonnes trient, flèche toujours visible ; plu
     // chacun avec sa flèche ↕ TOUJOURS visible (sans elle, un titre cliquable ressemble à du texte mort).
     assert.equal(await page.locator('.options-page--models .options-menu__sort-chip').count(), 0)
     const buttons = await page.$$eval('.options-page--models thead .options-menu__sort-button', (els) => els.map((el) => el.textContent?.trim()))
-    assert.deepEqual(buttons, ['Intelligence ↕', 'Mémoire ↕', 'Vitesse ↕'], `titres triables attendus : ${buttons.join(', ')}`)
+    assert.deepEqual(buttons, ['Intelligence ↕', 'Mémoire ↕', 'Contexte ↕', 'Vitesse ↕'], `titres triables attendus : ${buttons.join(', ')}`)
     const style = await page.$eval('.options-page--models thead .options-menu__sort-button', (el) => getComputedStyle(el).cursor)
     assert.equal(style, 'pointer', 'le titre doit se signaler comme cliquable')
 
@@ -1066,6 +1069,12 @@ test('cliquer une colonne trie "Tous les modèles" ; une seconde fois inverse le
     await page.locator('.options-menu__sort-button', { hasText: 'Intelligence' }).first().click()
     assert.deepEqual(await models(), ['ministral-3:3b', 'gemma4:31b', 'qwen3:1.7b'], 'sens inversé : un modèle sans note reste en dernier')
 
+    // Étape 608 : le contexte, le plus grand d'abord ; inconnu toujours en dernier. Le graphique garde ses trois lectures.
+    await page.locator('.options-menu__sort-button', { hasText: 'Contexte' }).click()
+    assert.deepEqual(await models(), ['gemma4:31b', 'ministral-3:3b', 'qwen3:1.7b'], 'le plus grand contexte en tête')
+    await page.locator('.options-menu__sort-button', { hasText: 'Contexte' }).click()
+    assert.deepEqual(await models(), ['ministral-3:3b', 'gemma4:31b', 'qwen3:1.7b'], 'sens inversé, contexte inconnu en dernier')
+    assert.deepEqual(await page.$$eval('.models-chart__tab', (tabs) => tabs.map((tab) => tab.textContent)), ['Intelligence', 'Vitesse', 'Mémoire'])
   })
 })
 
@@ -1512,7 +1521,7 @@ test('Classement : titres et valeurs des colonnes chiffrées centrés l’un sou
         })
     })
     // Étape 555 : VRAM, Intelligence, Vitesse.
-    assert.deepEqual(columns.map((c) => c.name.replace(/\s*↕$/, '')), ['Intelligence', 'Mémoire', 'Images', 'Vitesse'])
+    assert.deepEqual(columns.map((c) => c.name.replace(/\s*↕$/, '')), ['Intelligence', 'Mémoire', 'Contexte', 'Images', 'Vitesse'])
     for (const c of columns) {
       assert.ok(Math.abs(c.value - c.cell) <= 3, `${c.name} : valeur décalée dans sa colonne (${c.value} pour un centre à ${c.cell})`)
       assert.ok(Math.abs(c.title - c.cell) <= 3, `${c.name} : titre décalé dans sa colonne (${c.title} pour un centre à ${c.cell})`)

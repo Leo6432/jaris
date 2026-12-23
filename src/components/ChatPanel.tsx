@@ -25,6 +25,7 @@ import { MCP_LOGOS } from '@/assets/mcp-logos'
 import { catalogEntry } from '../../shared/mcpCatalog'
 import type { McpServerView } from '../../shared/mcp'
 import { t } from '@/lib/i18n'
+import { REPLY_NOTICE_TEXT } from '../../shared/replyNotice'
 
 /**
  * Mode Chat (étape 30) : la même conversation que la voix, au clavier. Le fil vit côté main
@@ -443,6 +444,18 @@ export default function ChatPanel(): JSX.Element {
               {/* Étape 272 : réponse coupée par « Arrêter » — dit discrètement, pour qu'une phrase tronquée ne
                   passe pas pour une réponse complète. */}
               {message.stopped && message.content !== t('chat.stopped') && <p className="chat-panel__stopped">{t('chat.stopped')}</p>}
+              {/* Étape 608 : mémoire de travail du modèle pleine — dit sous la réponse, avec « Continuer » pour une
+                  réponse coupée (seulement la dernière : la suite d'une vieille réponse partirait hors de propos). */}
+              {message.notice && (
+                <p className="chat-panel__notice" role="note">
+                  <span>{t(REPLY_NOTICE_TEXT[message.notice])}</span>
+                  {message.notice === 'cut' && index === messages.length - 1 && !sending && (
+                    <button type="button" className="chat-panel__notice-button" onClick={() => void send(t('chat.notice.continue.prompt'))}>
+                      {t('chat.notice.continue')}
+                    </button>
+                  )}
+                </p>
+              )}
               {/* Étape 426 : sous chaque réponse, comme ChatGPT — « Copier » (toujours visible sous la dernière, au
                   survol sous les autres). */}
               {message.role === 'assistant' && message.content.trim() && (

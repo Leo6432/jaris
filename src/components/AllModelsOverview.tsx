@@ -9,6 +9,7 @@ import { formatDecimal, t } from '@/lib/i18n'
 import { ModelSourceBadge } from './ModelSourceBadge'
 import type { MessageKey } from '../../shared/i18n'
 import { FUTURE_MODELS } from '../../shared/futureModels'
+import { formatContext } from '../../shared/modelContexts'
 import { publishedSpeedGpu, shownSpeed, speedSourceLabel } from '../lib/shownSpeed'
 import { ipcErrorMessage } from '@/lib/ipcError'
 
@@ -69,7 +70,9 @@ const CATEGORY_LABELS: Record<ModelCategory, MessageKey> = { Rapide: 'role.flash
  * Étape 555 (Léo : « on utilise Artificial Analysis ») : une seule colonne de note, l'Intelligence Index v5.0.2
  * d'Artificial Analysis, qui choisit tous les rôles (Code compris) — plus d'UGI ni de duels. Source citée sous le tableau.
  */
-type SortKey = 'vramGb' | 'intelligence' | 'localSpeed'
+type SortKey = 'vramGb' | 'intelligence' | 'localSpeed' | 'contextTokens'
+/** Étape 608 : le graphique garde ses trois lectures (validées par Léo) ; « Contexte » n'est qu'une colonne du tableau. */
+type ChartKey = Exclude<SortKey, 'contextTokens'>
 type SortState = { key: SortKey; dir: 'asc' | 'desc' } | null
 
 /** Sens de lecture "utile" au premier clic sur chaque colonne : VRAM du plus léger au plus lourd, les 3
@@ -77,14 +80,16 @@ type SortState = { key: SortKey; dir: 'asc' | 'desc' } | null
 const DEFAULT_SORT_DIR: Record<SortKey, 'asc' | 'desc'> = {
   vramGb: 'asc',
   intelligence: 'desc',
-  localSpeed: 'desc'
+  localSpeed: 'desc',
+  contextTokens: 'desc'
 }
 
 const SORT_LABELS: Record<SortKey, MessageKey> = {
   // Étape 601 : « Mémoire », comme l'onglet du graphique (la colonne dit ce que le modèle prend, carte ET RAM).
   vramGb: 'models.chart.memory',
   intelligence: 'models.sort.intelligence',
-  localSpeed: 'models.sort.speed'
+  localSpeed: 'models.sort.speed',
+  contextTokens: 'models.sort.context'
 }
 
 /**
@@ -175,8 +180,8 @@ function SortButton({ sortKey, sort, onSort }: { sortKey: SortKey; sort: SortSta
  * CE PC : utilisé par Jaris (accent), il tourne (gris), trop gros (gris sombre). Un modèle sans valeur n'a pas de barre.
  * Fenêtre étroite : le graphique défile de côté plutôt que d'écraser les noms.
  */
-const CHART_METRICS: SortKey[] = ['intelligence', 'localSpeed', 'vramGb']
-const CHART_LABELS: Record<SortKey, MessageKey> = { intelligence: 'models.sort.intelligence', localSpeed: 'models.chip.speed', vramGb: 'models.chart.memory' }
+const CHART_METRICS: ChartKey[] = ['intelligence', 'localSpeed', 'vramGb']
+const CHART_LABELS: Record<ChartKey, MessageKey> = { intelligence: 'models.sort.intelligence', localSpeed: 'models.chip.speed', vramGb: 'models.chart.memory' }
 
 function chartState(entry: ModelOverviewEntry): 'used' | 'fits' | 'big' {
   if (entry.usedIn?.length) return 'used'
@@ -184,7 +189,7 @@ function chartState(entry: ModelOverviewEntry): 'used' | 'fits' | 'big' {
 }
 
 function ModelsChart({ entries }: { entries: ModelOverviewEntry[] }): JSX.Element | null {
-  const [metric, setMetric] = useState<SortKey>('intelligence')
+  const [metric, setMetric] = useState<ChartKey>('intelligence')
   const bars = useMemo(
     () =>
       entries
@@ -357,6 +362,10 @@ export default function ModelsRanking({ active = true }: { active?: boolean }): 
                               <th className="options-menu__col-num">
                                 <SortButton sortKey="vramGb" sort={sort} onSort={toggleSort} />
                               </th>
+                              {/* Étape 608 (Léo) : la plus grande fenêtre de contexte du modèle, lue dans son fichier. */}
+                              <th className="options-menu__col-num" title={t('models.col.context.title')}>
+                                <SortButton sortKey="contextTokens" sort={sort} onSort={toggleSort} />
+                              </th>
                               <th className="options-menu__col-num" title={t('models.col.images.title', { role: t('role.vision') })}>
                                 {t('models.col.images')}
                               </th>
@@ -391,6 +400,7 @@ export default function ModelsRanking({ active = true }: { active?: boolean }): 
                                 </td>
                                 <ScoreCell value={entry.intelligence ?? null} max={maxIntelligence} />
                                 <td className="options-menu__col-num">{t('unit.gb', { value: formatDecimal(entry.vramGb) })}</td>
+                                <td className="options-menu__col-num">{entry.contextTokens ? formatContext(entry.contextTokens) : '—'}</td>
                                 <ImagesCell readsImages={entry.readsImages} />
                                 <SpeedCell entry={entry} />
                               </tr>
@@ -408,11 +418,12 @@ export default function ModelsRanking({ active = true }: { active?: boolean }): 
                                     <span className="options-menu__future-badge">{t('models.future')}</span>
                                   </span>
                                 </td>
-                                {/* Note, mémoire, images et vitesse : une case chacune (étape 601 : la note d'abord). */}
+                                {/* Note, mémoire, contexte, images et vitesse : une case chacune (étape 601 : la note d'abord). */}
                                 <td className="options-menu__col-num">—</td>
                                 <td className="options-menu__col-num">
                                   {entry.vramGb === null ? '—' : t('unit.gb', { value: formatDecimal(entry.vramGb) })}
                                 </td>
+                                <td className="options-menu__col-num">—</td>
                                 <td className="options-menu__col-num">—</td>
                                 <td className="options-menu__col-num">—</td>
                               </tr>

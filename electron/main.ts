@@ -149,6 +149,7 @@ import { appIconFor, createAppIcon, createTrayIcon, trayIconFor, writeTaskbarIco
 import { isOrbEmotion, type OrbEmotion } from '../shared/emotionColors'
 import { languageState, loadLanguageSetting, saveLanguageSetting } from './services/language'
 import { t } from '../shared/i18n'
+import { REPLY_NOTICE_TEXT } from '../shared/replyNotice'
 import { effectiveShowShortcut, effectiveTalkShortcut, parseAccelerator } from '../shared/shortcuts'
 import { circleCancel, circleCaptureOpen, circleDone, circleFrameFor, startCircleCapture } from './services/circleCapture'
 import type { LanguageSetting } from '../shared/i18n/languages'
@@ -1316,7 +1317,9 @@ function getPhoneAccess(): PhoneAccessManager {
           mode
         )
         broadcast(IPC_CHANNELS.chatHistoryChanged)
-        return { reply: message.content, ...(message.image ? { image: message.image } : {}) }
+        // Étape 608 : la page du téléphone n'a que le texte — l'avertissement (réponse coupée…) y est ajouté à la fin.
+        const notice = message.notice ? `\n\n${t(REPLY_NOTICE_TEXT[message.notice])}` : ''
+        return { reply: `${message.content}${mode === 'voice' ? '' : notice}`, ...(message.image ? { image: message.image } : {}) }
       },
       // Onglet Vocal : la même voix que sur le PC (Options → Voix), synthétisée ici puis jouée sur le téléphone.
       speak: (text) => synthesizeSpeech(text),

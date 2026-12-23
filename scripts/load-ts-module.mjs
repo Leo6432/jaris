@@ -50,7 +50,9 @@ export function i18nModules() {
     './i18n/languages': languages,
     '../../shared/i18n/fr': fr,
     // Étape 606 : module pur (la demande lue par le code), sans rien à simuler — le vrai, partout où assistant.ts est testé.
-    './requestGuards': loadTsModule('electron/services/requestGuards.ts')
+    './requestGuards': loadTsModule('electron/services/requestGuards.ts'),
+    // Étape 608 : table pure (contexte maximal de chaque modèle), lue par hardwareScan.ts.
+    '../../shared/modelContexts': loadTsModule('shared/modelContexts.ts')
   })
   return i18n
 }

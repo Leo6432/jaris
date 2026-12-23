@@ -5,6 +5,7 @@ import { formatChatProgress } from '@/lib/formatChatProgress'
 import { ELAPSED_HINT_MS, formatDuration } from '@/lib/formatCodeGenProgress'
 import { useElapsedMs } from '@/lib/useElapsedMs'
 import { t } from '@/lib/i18n'
+import { REPLY_NOTICE_TEXT } from '../../shared/replyNotice'
 import { fileToImageAttachment, findImageInDataTransfer, firstFileInDataTransfer, type ImageAttachment } from '@/lib/imageAttachment'
 import { ipcErrorMessage } from '@/lib/ipcError'
 import { DocumentIcon } from './icons'
@@ -189,7 +190,8 @@ export default function ChatWidget({ inactive = false }: { inactive?: boolean })
 
     try {
       const message = await window.jaris.sendChatMessage(prompt, image?.base64, doc?.id)
-      setReply(message.content)
+      // Étape 608 : la carte n'a que le texte — l'avertissement (réponse coupée…) y est ajouté à la fin.
+      setReply(message.notice ? `${message.content}\n\n*${t(REPLY_NOTICE_TEXT[message.notice])}*` : message.content)
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
     } finally {

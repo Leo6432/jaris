@@ -10,7 +10,7 @@ import { TOOLS, createToolExecutor, type ImageHandler, type WebActivityHandler }
 import { didAppLaunch, launchedAppName } from './appLauncher'
 import { GPU_TEMP_LIMIT_C, isScreenQuestion, pickSafeModel, type LiveGpuStatus } from './hardwareScan'
 import { checkOverloadWarning } from './resourceMonitor'
-import type { SoundCue } from '../../shared/ipc'
+import type { ReplyNotice, SoundCue } from '../../shared/ipc'
 import { buildSystemPrompt, dateTimeNote, type ConverseChannel } from './systemPrompt'
 import { describeModelCall, startJournalEntry, type JournalEntry } from './requestJournal'
 import { directBrowserSearch, openBrowserSearch } from './browserSearch'
@@ -538,7 +538,8 @@ export async function answerAboutDocument(
   question: string,
   history: OllamaMessage[],
   signal?: AbortSignal,
-  onToken?: (delta: string) => void
+  onToken?: (delta: string) => void,
+  onNotice?: (notice: ReplyNotice) => void
 ): Promise<string> {
   const profile = await getProfile()
   const model = profile?.models?.medium ?? config.ollama.model
@@ -561,7 +562,11 @@ export async function answerAboutDocument(
     false,
     signal,
     undefined, // fenêtre automatique (ollama.ts) : elle suit la longueur du document
-    onToken
+    onToken,
+    undefined,
+    (measured) => {
+      if (measured.notice) onNotice?.(measured.notice)
+    }
   )
   const text = normalizeAssistantText(message.content, question).trim()
   if (!text) throw new Error(t('reply.empty'))
@@ -875,7 +880,9 @@ async function conversation(
   // Étape 214 : message venu du téléphone — seuls certains outils existent pour ce tour (voir phoneAccess.ts).
   restrictions?: ConverseRestrictions,
   // Étape 273, chat uniquement : chaque recherche web et page lue, pour le bloc dépliable au-dessus de la réponse.
-  onWebActivity?: WebActivityHandler
+  onWebActivity?: WebActivityHandler,
+  // Étape 608, chat uniquement : réponse coupée, ou début de la conversation pas relu (mémoire du modèle pleine).
+  onNotice?: (notice: ReplyNotice) => void
 ): Promise<string> {
   // Étape 355 (Duel) : sans raccourci, le modèle fait tout lui-même — c'est lui qu'on juge.
   const shortcuts = !restrictions?.modelOnly
@@ -1355,6 +1362,7 @@ async function conversation(
       }
       const finalText = finalize(message.content)
       if (holdStream) onToken?.(finalText)
+      if (metrics?.notice) onNotice?.(metrics.notice)
       return finalText
     }
 
@@ -1514,5 +1522,6 @@ async function conversation(
   if (last.tool_calls?.length || !last.content?.trim()) throw new Error(t('reply.tooManyRounds'))
   const finalText = finalize(last.content)
   if (holdStream) onToken?.(finalText)
+  if (metrics?.notice) onNotice?.(metrics.notice)
   return finalText
 }

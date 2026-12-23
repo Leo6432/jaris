@@ -6014,6 +6014,37 @@ a.rail__item {
   font-size: 12px;
 }
 
+/* Étape 608 : mémoire de travail du modèle pleine (réponse coupée, début de la conversation pas relu). */
+.chat-panel__notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin: 8px 0 0;
+  color: var(--hud-text-dim);
+  font-size: 12.5px;
+}
+
+.chat-panel__notice > span {
+  min-width: 0;
+}
+
+.chat-panel__notice-button {
+  flex: 0 0 auto;
+  padding: 5px 12px;
+  border: 1px solid var(--hud-line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--hud-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.chat-panel__notice-button:hover,
+.chat-panel__notice-button:focus-visible {
+  background: rgba(var(--jv-ink-rgb), 0.08);
+}
+
 /* ==========================================================================
    Étape 273 : recherches web dépliables au-dessus d'une réponse du Chat, façon Claude (Léo : « une petite flèche
    pour voir ce qu'il recherche »). Discret : la réponse reste la première chose lue.

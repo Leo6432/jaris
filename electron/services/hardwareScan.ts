@@ -21,6 +21,7 @@ import type {
 } from '../../shared/ipc'
 import { t } from '../../shared/i18n'
 import { MODEL_SCORES, type ModelScore } from '../../shared/modelScores'
+import { MODEL_CONTEXT_TOKENS } from '../../shared/modelContexts'
 import type { ResolvedSpeed } from '../../shared/localSpeed'
 
 const execAsync = promisify(exec)
@@ -1227,6 +1228,7 @@ export async function getModelOverview(profile?: Profile | null): Promise<ModelO
       usedIn: usageByModel.get(c.model) ?? [],
       // Étape 555 : les notes d'Artificial Analysis (shared/modelScores.ts), seules à choisir les modèles.
       intelligence: noteFor(scores, c.model) ?? null,
+      contextTokens: MODEL_CONTEXT_TOKENS[c.model] ?? null,
       ...shownMeasures(c.model)
     }))
 

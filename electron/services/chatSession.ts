@@ -11,7 +11,7 @@ import { getModelGpuStatus } from './hardwareScan'
 import { getProfile } from './profileStore'
 import { checkGpuTempSafety } from './resourceMonitor'
 import { readGeneratedImageDataUrl, type GeneratedImage } from './imageGenerator'
-import type { ChatMessage, SoundCue, WebActivity } from '../../shared/ipc'
+import type { ChatMessage, ReplyNotice, SoundCue, WebActivity } from '../../shared/ipc'
 import { t } from '../../shared/i18n'
 
 /**
@@ -124,7 +124,8 @@ class ChatSession {
         content: entry.reply,
         ...(images[i] ? { image: images[i] as string } : {}),
         // Étape 273 : le bloc « A cherché sur le web » revient après un redémarrage.
-        ...(entry.web?.length ? { web: entry.web } : {})
+        ...(entry.web?.length ? { web: entry.web } : {}),
+        ...(entry.notice ? { notice: entry.notice } : {})
       }
     ]), ...inProgress].slice(-MAX_VISIBLE_MESSAGES)
   }
@@ -189,10 +190,11 @@ class ChatSession {
     history: OllamaMessage[],
     signal: AbortSignal,
     onToken: (delta: string) => void,
-    onLog: (message: string) => void
+    onLog: (message: string) => void,
+    onNotice: (notice: ReplyNotice) => void
   ): Promise<string> {
     onLog(t('chat.readingDocument', { name: document.name }))
-    return answerAboutDocument(document, question, history, signal, onToken)
+    return answerAboutDocument(document, question, history, signal, onToken, onNotice)
   }
 
   private async answerAboutImage(prompt: string, imageBase64: string, onLog: (message: string) => void): Promise<string> {
@@ -328,6 +330,12 @@ class ChatSession {
       if (!activity.pending) web.push(activity)
       onWebActivity?.(activity)
     }
+    // Étape 608 : mémoire de travail du modèle pleine (réponse coupée, début de la conversation pas relu) — dit sous la
+    // réponse, et gardé avec elle.
+    let notice: ReplyNotice | null = null
+    const noteNotice = (seen: ReplyNotice): void => {
+      notice = seen
+    }
     try {
       const profile = await getProfile()
       // Étape 47 : session partagée avec le pipeline vocal (conversationSession.ts), relue à chaque envoi —
@@ -335,7 +343,7 @@ class ChatSession {
       // Étape 606 : le début d'une longue conversation y est résumé (conversationRecap.ts), au lieu d'être oublié.
       const history = await getChatHistory()
       reply = document
-        ? await this.answerAboutDocument(document, question, history, controller.signal, relayToken, onLog)
+        ? await this.answerAboutDocument(document, question, history, controller.signal, relayToken, onLog, noteNotice)
         : imageBase64
         ? await this.answerAboutImage(prompt, imageBase64, onLog)
         : await converse(
@@ -353,7 +361,8 @@ class ChatSession {
               generated = image
             },
             restrictions,
-            relayWeb
+            relayWeb,
+            noteNotice
           )
       if (gpuStatus.action === 'warn') reply = `${gpuStatus.message}\n\n${reply}`
       // La lecture d'une image ne s'interrompt pas en route : sa réponse arrivée après « Arrêter » est écartée.
@@ -369,7 +378,8 @@ class ChatSession {
       // logique que pour un outil qui échoue (voir assistant.ts) : ne jamais cacher la vraie cause.
       return this.finish(exchangeId, conversationId, {
         role: 'assistant',
-        content: t('chat.cannotThink', { detail }),
+        // Étape 608 : un texte trop long n'est pas une panne ; le message dit seul ce qu'il faut faire.
+        content: (err as { name?: string } | null)?.name === 'PromptTooLongError' ? detail : t('chat.cannotThink', { detail }),
         ...(web.length ? { web } : {})
       })
     }
@@ -388,7 +398,8 @@ class ChatSession {
       role: 'assistant',
       content: reply,
       ...(imageUrl ? { image: imageUrl } : {}),
-      ...(web.length ? { web } : {})
+      ...(web.length ? { web } : {}),
+      ...(notice ? { notice } : {})
     })
     await appendConversationEntry(
       {
@@ -397,7 +408,8 @@ class ChatSession {
         transcript: prompt,
         reply,
         ...(image ? { image: image.fileName } : {}),
-        ...(web.length ? { web } : {})
+        ...(web.length ? { web } : {}),
+        ...(notice ? { notice } : {})
       },
       conversationId
     )

@@ -47,6 +47,7 @@ import release01072 from '@/assets/changelog/0.107.2.webp'
 import release01080 from '@/assets/changelog/0.108.2.webp'
 import release01090 from '@/assets/changelog/0.109.1.webp'
 import release01100 from '@/assets/changelog/0.110.1.webp'
+import release01110 from '@/assets/changelog/0.111.0.webp'
 
 /**
  * Étape 546 (Léo : « en bas à gauche, ajoute un changelog avec toutes les mises à jour, avec une image, pour présenter, et
@@ -67,6 +68,13 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '0.111.0', // étape 608 (contexte plein : avertissements, colonne « Contexte » du Classement)
+    date: '2026-12-23',
+    image: release01110,
+    title: 'changelog.v01110.title',
+    items: ['changelog.v01110.limits', 'changelog.v01110.context']
+  },
   {
     version: '0.110.1', // étape 607 (Mistral 5 Nano) + 606 (consignes courtes et garde-fous, résumé des longues conversations, notes, affichage des applications, accueils)
     date: '2026-12-21',

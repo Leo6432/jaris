@@ -86,9 +86,13 @@ export async function readModelMaxContext(model: string): Promise<number | null>
   return null
 }
 
-/** Reconnu par son nom, pour la même raison qu'isAbortError ci-dessous (realm des tests, classe importée). */
+/**
+ * Reconnu par son nom, pour la même raison qu'isAbortError ci-dessous (realm des tests, classe importée). Étape 608 :
+ * une demande refusée car trop longue pour sa fenêtre se traite pareil — une fenêtre plus grande, sinon le vrai message.
+ */
 function isContextFullError(error: unknown): boolean {
-  return (error as { name?: string } | null)?.name === 'ContextFullError'
+  const name = (error as { name?: string } | null)?.name
+  return name === 'ContextFullError' || name === 'PromptTooLongError'
 }
 
 /** Rythme du battement de cœur d'avancement pendant une étape (voir runModelStep, étape 99). */

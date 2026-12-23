@@ -61,9 +61,9 @@ const known = {
   // Le Classement. Étape 555 : au format réel (ModelOverviewEntry) — les notes d'Artificial Analysis à la place de la note
   // UGI et des points de duel, et des vitesses publiées (« GeForce RTX 3070 » écrit dessous) ou mesurées (« ce PC »).
   getModelOverview: async () => ({ vramGb: 8, codeModel: 'qwen2.5-coder:7b', entries: [
-    { model: 'ministral-3:3b', vramGb: 3, category: 'Rapide', readsImages: true, usedIn: ['Rapide', 'Médium'], intelligence: 13.5, localSpeed: 88.2, localSpeedKind: 'published' },
-    { model: 'qwen3:1.7b', vramGb: 2, category: 'Rapide', readsImages: false, usedIn: [], intelligence: null, localSpeed: 160, localSpeedKind: 'measured' },
-    { model: 'gemma4:31b', vramGb: 20, category: 'Puissant', readsImages: true, usedIn: ['Vision'], intelligence: 38.91, localSpeed: 21.4, localSpeedKind: 'published' }
+    { model: 'ministral-3:3b', contextTokens: 262144, vramGb: 3, category: 'Rapide', readsImages: true, usedIn: ['Rapide', 'Médium'], intelligence: 13.5, localSpeed: 88.2, localSpeedKind: 'published' },
+    { model: 'qwen3:1.7b', contextTokens: 40960, vramGb: 2, category: 'Rapide', readsImages: false, usedIn: [], intelligence: null, localSpeed: 160, localSpeedKind: 'measured' },
+    { model: 'gemma4:31b', contextTokens: 262144, vramGb: 20, category: 'Puissant', readsImages: true, usedIn: ['Vision'], intelligence: 38.91, localSpeed: 21.4, localSpeedKind: 'published' }
   ] })
 }
 window.jaris = new Proxy(known, {
@@ -269,8 +269,8 @@ for (const scheme of ['dark', 'light']) {
           })
         }
       })
-      // Étape 556 : la colonne Images (coche ou croix) — cinq colonnes, toutes visibles à 760 px.
-      assert.equal(table.columns, 5)
+      // Étape 556 : la colonne Images (coche ou croix) ; étape 608 : Contexte — six colonnes, toutes visibles à 760 px.
+      assert.equal(table.columns, 6)
       assert.deepEqual(table.hidden, [], `colonnes cachées : ${table.hidden.join(', ')}`)
       // Étape 555 (Léo) : « GeForce RTX 3070 » une fois, sous le titre ; étape 557 : plus de « ce PC ».
       assert.deepEqual(table.sources.map((s) => s.text), ['GeForce RTX 3070'])

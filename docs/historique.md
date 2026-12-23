@@ -15388,3 +15388,32 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
   - `FUTURE_MODELS` est vide ; la liste reste pour le prochain modèle annoncé mais pas lançable.
   - Tests : test-hardwarescan-memory.mjs (étape 607), test-hardwarescan-min-ollama.mjs, test-local-speed.mjs,
     test-options-reorganization-ui.mjs (plus « futur »).
+
+- **Étape 608 (0.111.0) — Contexte : une colonne au Classement, et plus jamais une coupe passée sous silence (Léo : « mais on met
+  jamais la fenêtre de contexte dans classement ? », « ça se passe quoi si le contexte est au max ? », puis « ajoute les
+  deux mais envoie screen avant »).**
+  - **Ce qui se passait** (vrai Ollama 0.40.25, lfm3:1.7b, fenêtre de 2048) : une demande trop longue est coupée par le
+    DÉBUT, HTTP 200, sans rien dire. « Mon code est PAPILLON » en première ligne d'un long texte : oublié, et le modèle
+    répond comme s'il avait tout lu. `/api/chat` accepte `truncate: false` : il refuse alors en 400 avec le compte exact
+    (« request (4024 tokens) exceeds the available context size (2048 tokens) »).
+  - **ollama.ts** : toute demande part avec `truncate: false`. Refusée → la fenêtre s'agrandit d'après le compte EXACT
+    (l'estimation de 2,5 caractères par token est trop courte en chinois ou en japonais : ces textes-là étaient coupés
+    bien avant le maximum). Déjà la plus grande fenêtre : si le DERNIER message tient, les anciens sont laissés de côté
+    (`truncate: true`) et l'avertissement `forgot` part avec la réponse ; sinon `PromptTooLongError` dit la taille du
+    texte et ce que le modèle peut en lire. Une réponse encore coupée après ses deux suites (étape 532) : `cut`.
+  - L'avertissement passe par `ChatMetrics.notice` → `onNotice` de `converse()` → `ChatMessage.notice`, gardé dans la
+    conversation. Affiché sous la réponse (Chat, avec « Continuer » pour la dernière réponse coupée), et ajouté au texte
+    dans le widget et sur le téléphone ; jamais lu à voix haute. Textes en un seul endroit : `shared/replyNotice.ts`.
+  - **Mode Code** : sa fenêtre est fixée par lui ; un refus y est traité comme une fenêtre pleine (nouvel essai au
+    double, sinon son message habituel). Vision : un long texte joint à une image a sa propre fenêtre.
+  - « Le modèle met trop longtemps… » conseillait de réduire « la longueur de mémoire dans Options → Modèles », un
+    réglage retiré depuis longtemps : phrase enlevée dans les 24 langues.
+  - **Classement** : colonne « Contexte », triable (`shared/modelContexts.ts`). Les 22 valeurs viennent de l'EN-TÊTE du
+    fichier GGUF de chaque modèle (`<architecture>.context_length`, registres d'Ollama et de Hugging Face), jamais d'une
+    fiche. C'est le maximum du modèle : Jaris commence à 16k et agrandit tout seul, jusqu'à 256k. Le graphique ne change
+    pas (Léo : « c'est parfait, il doit rester comme ça »), et pas de jauge de contexte dans les chats (retirée à sa
+    demande, étape 301).
+  - Tests : test-context-limits.mjs, test-chat-session-restore.mjs, test-chat-conversations-ui.mjs,
+    test-options-reorganization-ui.mjs. Vérifié aussi avec le vrai Ollama : texte trop long, texte qui tient, ancien
+    message trop long. **Pas vérifié sur un vrai Windows.**
+  - Léo a vu les quatre captures (Classement, texte trop long, réponse coupée, conversation très longue), puis « Publier ».

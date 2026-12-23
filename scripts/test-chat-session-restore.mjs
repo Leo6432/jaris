@@ -52,6 +52,12 @@ function setup(pastEntries, { historyDelayMs = 0, onConverse = null, store = nul
           rest[11]?.({ kind: 'search', query: 'météo Rennes', results: [{ title: 'Météo Rennes', url: 'https://meteofrance.com/rennes' }] })
           return 'Il fera 17 °C.'
         }
+        // Étape 608 : rest[12] = onNotice (réponse coupée, début de la conversation pas relu) ; un texte trop long échoue.
+        if (prompt.startsWith('roman')) {
+          rest[12]?.('cut')
+          return 'Il était une fois'
+        }
+        if (prompt.startsWith('livre entier')) throw Object.assign(new Error('Ton texte est trop long pour ce modèle.'), { name: 'PromptTooLongError' })
         if (onConverse) return onConverse(prompt)
         if (prompt.startsWith('dessine')) {
           rest[9]({ path: '/donnees/generated-images/chat.png', fileName: 'chat.png' })
@@ -448,4 +454,24 @@ test('étape 548 : un document joint — réponse tirée du document, nom affich
   // Un document envoyé seul est résumé.
   await chatSession.send('', () => {}, () => {}, undefined, undefined, undefined, undefined, 'chat', undefined, document)
   assert.equal(calls.documents[1].question, 'Résume ce document.')
+})
+
+// Étape 608 (Léo : « ça se passe quoi si le contexte est au max ? ») : plus jamais une coupe passée sous silence.
+test('étape 608 : réponse coupée — l’avertissement suit la réponse, est enregistré, et revient après un redémarrage', async () => {
+  const { chatSession, appended } = setup([])
+  const message = await chatSession.send('roman sur un phare', () => {}, () => {})
+  assert.equal(message.notice, 'cut')
+  assert.equal(appended[0].notice, 'cut')
+  const restarted = setup([{ id: '1', timestamp: 't1', transcript: 'roman', reply: 'Il était une fois', notice: 'cut' }])
+  assert.equal((await restarted.chatSession.getVisibleMessages())[1].notice, 'cut')
+  // Une réponse normale n'en a pas.
+  assert.equal('notice' in (await chatSession.send('bonjour', () => {}, () => {})), false)
+})
+
+test('étape 608 : texte trop long — le message dit seul quoi faire, sans « Je n’arrive pas à réfléchir »', async () => {
+  const { chatSession, appended } = setup([])
+  const message = await chatSession.send('livre entier', () => {}, () => {})
+  assert.match(message.content, /Ton texte est trop long pour ce modèle\.$/)
+  assert.doesNotMatch(message.content, /réfléchir/)
+  assert.equal(appended.length, 0, 'un échec n’est pas enregistré comme une réponse')
 })

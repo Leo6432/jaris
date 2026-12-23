@@ -3,7 +3,7 @@ import { parseModelThinking, type ModelThinking, type ThinkValue } from '../../s
 import { DISK_SAFETY_MARGIN_GB, detectFreeDiskGb, getDownloadBudgetGb } from './systemResources'
 import { importHuggingFaceModel } from './huggingFaceImport'
 import { formatDecimal, t } from '../../shared/i18n'
-import type { ModelPullProgress } from '../../shared/ipc'
+import type { ModelPullProgress, ReplyNotice } from '../../shared/ipc'
 
 export interface OllamaToolCall {
   function: { name: string; arguments: Record<string, unknown> }
@@ -87,6 +87,8 @@ export interface ChatMetrics {
   outputTokens?: number
   outputMs?: number
   thinkingChars: number
+  /** Étape 608 : ce que l'utilisateur doit savoir de cette réponse (coupée, ou début de la conversation pas relu). */
+  notice?: ReplyNotice
 }
 
 /**
@@ -149,6 +151,33 @@ export class ContextFullError extends Error {
     this.name = 'ContextFullError'
   }
 }
+
+/**
+ * Étape 608 (Léo : « ça se passe quoi si le contexte est au max ? ») : la demande elle-même ne tient pas dans la fenêtre.
+ * Par défaut, Ollama coupe alors le DÉBUT du texte sans rien dire et répond quand même (vérifié avec un vrai Ollama
+ * 0.40.25 : le code donné en première ligne est « oublié », HTTP 200). Avec `truncate: false`, il refuse et donne le
+ * compte exact : requestChat agrandit la fenêtre, et ne montre cette erreur que si le modèle ne peut vraiment pas tout
+ * lire. `tokens` : le compte d'Ollama, `null` s'il ne l'a pas donné.
+ */
+export class PromptTooLongError extends Error {
+  constructor(
+    readonly model: string,
+    readonly numCtx: number,
+    readonly tokens: number | null,
+    size?: { chars: number; max: number }
+  ) {
+    super(
+      size
+        ? t('ollama.promptTooLong', { count: formatDecimal(size.chars, 0), max: formatDecimal(size.max, 0) })
+        : t('ollama.promptTooLongUnknown')
+    )
+    this.name = 'PromptTooLongError'
+  }
+}
+
+/** Le refus d'Ollama : « request (4024 tokens) exceeds the available context size (2048 tokens) », ou sans les comptes. */
+const PROMPT_TOO_LONG = /exceeds? (?:the )?(?:available |maximum )?context/i
+const PROMPT_TOKENS = /request \((\d+) tokens\)/i
 
 export type ThinkLevel = 'low' | 'medium' | 'high'
 
@@ -249,14 +278,44 @@ const CONTINUE_MAX_CTX = 65536
 /** Réponses rendues coupées par la fenêtre (texte commencé) : marquées ici, sans rien ajouter au message lui-même. */
 const cutReplies = new WeakSet<OllamaMessage>()
 
+/** Étape 608 : place gardée pour répondre quand la conversation remplit la plus grande fenêtre du modèle. */
+const MIN_REPLY_ROOM = 1024
+
+/**
+ * Étape 608 : la demande dépasse la plus grande fenêtre possible. Est-ce le DERNIER message (il ne sera jamais lu en
+ * entier : on le dit, avec ce que le modèle peut lire), ou seulement les anciens (Ollama peut les laisser de côté) ?
+ * Mesuré avec le compte exact d'Ollama, réparti selon la longueur de chaque partie. `null` : le dernier message tient.
+ */
+function lastMessageOverflow(body: Record<string, unknown>, numCtx: number, tokens: number | null): { chars: number; max: number } | null {
+  const messages = (body.messages as OllamaMessage[] | undefined) ?? []
+  const last = messages.map((m) => m.role).lastIndexOf('user')
+  if (last < 0) return null
+  const estimated = estimateRequestTokens({ messages, tools: body.tools })
+  const real = (part: unknown): number => (estimateRequestTokens(part) * (tokens ?? estimated)) / Math.max(1, estimated)
+  const chars = messages[last].content.length
+  const own = real(messages[last].content)
+  const instructions = real({ messages: messages.filter((m) => m.role === 'system'), tools: body.tools })
+  const room = numCtx - MIN_REPLY_ROOM - instructions
+  if (own <= room || chars === 0) return null
+  // Arrondi vers le bas à deux chiffres : « environ 480 000 caractères ».
+  const max = Math.max(0, (room / own) * chars)
+  const unit = 10 ** Math.max(0, Math.floor(Math.log10(Math.max(1, max))) - 1)
+  return { chars, max: Math.floor(max / unit) * unit }
+}
+
 async function requestChat(
   body: Record<string, unknown>,
   model: string,
   signal?: AbortSignal,
   onToken?: (delta: string) => void,
   onThinking?: (delta: string) => void,
-  onMetrics?: (metrics: ChatMetrics) => void
+  reportTo?: (metrics: ChatMetrics) => void
 ): Promise<OllamaMessage> {
+  let measured: ChatMetrics | undefined
+  const onMetrics = (metrics: ChatMetrics): void => {
+    measured = metrics
+    reportTo?.(metrics)
+  }
   const options = body.options as { num_ctx?: number } | undefined
   const auto = options?.num_ctx === undefined
   // Étape 299 : jamais plus que ce que le modèle lui-même accepte (voir fitToModelContext).
@@ -266,9 +325,36 @@ async function requestChat(
   /** La fenêtre suivante : le palier du dessus (automatique) ou le double (fixée par l'appelant), plafonnée. */
   const larger = async (current: number): Promise<number> =>
     fitToModelContext(model, Math.min(auto ? autoContextStep(current + 1) : current * 2, Math.max(current, CONTINUE_MAX_CTX)))
+  // Étape 608 : le début de la conversation laissé de côté par Ollama, faute de place (voir send ci-dessous).
+  let forgot = false
+  /**
+   * Étape 608 : Ollama refuse la demande trop longue au lieu de la couper en silence. Fenêtre automatique : agrandie
+   * d'après le compte EXACT (l'estimation est trop courte pour le chinois ou le japonais) ; déjà la plus grande : les
+   * anciens messages sont laissés de côté si le dernier tient en entier, sinon l'erreur dit ce que le modèle peut lire.
+   * Fenêtre fixée par l'appelant (mode Code) : c'est à lui d'en demander une plus grande.
+   */
+  const send = async (): Promise<OllamaMessage> => {
+    for (;;) {
+      try {
+        return await requestChatWith(body, model, numCtx, signal, onToken, onThinking, onMetrics)
+      } catch (err) {
+        if (!auto || (err as { name?: string } | null)?.name !== 'PromptTooLongError') throw err
+        const { tokens } = err as PromptTooLongError
+        const bigger = await fitToModelContext(model, autoContextStep((tokens ?? numCtx) + AUTO_REPLY_RESERVE))
+        if (bigger > numCtx) {
+          numCtx = bigger
+          continue
+        }
+        const overflow = lastMessageOverflow(body, numCtx, tokens)
+        if (overflow) throw new PromptTooLongError(model, numCtx, tokens, overflow)
+        forgot = true
+        return requestChatWith({ ...body, truncate: true }, model, numCtx, signal, onToken, onThinking, onMetrics)
+      }
+    }
+  }
   let message: OllamaMessage
   try {
-    message = await requestChatWith(body, model, numCtx, signal, onToken, onThinking, onMetrics)
+    message = await send()
   } catch (err) {
     // Fenêtre automatique remplie (souvent par la réflexion) : un seul nouvel essai au palier suivant, que le modèle
     // garde ensuite. Rien n'a été affiché (la fenêtre pleine n'est signalée que sans texte ni outil).
@@ -276,7 +362,7 @@ async function requestChat(
     const bigger = await fitToModelContext(model, autoContextStep(numCtx + 1))
     if (bigger <= numCtx) throw err
     numCtx = bigger
-    message = await requestChatWith(body, model, numCtx, signal, onToken, onThinking, onMetrics)
+    message = await send()
   }
   for (let attempt = 0; attempt < CONTINUE_MAX && cutReplies.has(message) && !message.tool_calls?.length; attempt++) {
     const bigger = await larger(numCtx)
@@ -289,7 +375,7 @@ async function requestChat(
     } catch (err) {
       // La suite n'a rien donné (vide, ou fenêtre encore pleine) : la réponse commencée reste ce qu'on a de mieux.
       const name = (err as { name?: string } | null)?.name
-      if (name === 'EmptyReplyError' || name === 'ContextFullError') break
+      if (name === 'EmptyReplyError' || name === 'ContextFullError' || name === 'PromptTooLongError') break
       throw err
     }
     const joined: OllamaMessage = {
@@ -300,6 +386,9 @@ async function requestChat(
     if (cutReplies.has(rest)) cutReplies.add(joined)
     message = joined
   }
+  // Étape 608 : dit à l'appelant, qui l'écrit sous la réponse (Chat) — plus jamais une coupe passée sous silence.
+  const notice: ReplyNotice | undefined = cutReplies.has(message) ? 'cut' : forgot ? 'forgot' : undefined
+  if (notice) reportTo?.({ ...(measured ?? { thinkingChars: 0 }), notice })
   return message
 }
 
@@ -327,6 +416,8 @@ async function requestChatWith(
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
+        // Étape 608 : une demande trop longue est refusée, avec son compte exact, au lieu d'être coupée en silence.
+        truncate: false,
         ...body,
         // Étape 605 : chaque résultat d'outil dit de quel outil il vient (exigé par Muse Glimmer 1.5).
         ...(Array.isArray(body.messages) ? { messages: nameToolMessages(body.messages as OllamaMessage[]) } : {}),
@@ -354,7 +445,11 @@ async function requestChatWith(
   }
 
   if (!response.ok) {
-    throw new Error(t('ollama.httpError', { status: response.status, body: await response.text() }))
+    const detail = await response.text()
+    if (response.status === 400 && PROMPT_TOO_LONG.test(detail)) {
+      throw new PromptTooLongError(model, numCtx, Number(PROMPT_TOKENS.exec(detail)?.[1]) || null)
+    }
+    throw new Error(t('ollama.httpError', { status: response.status, body: detail }))
   }
 
   if (!response.body) {
@@ -569,6 +664,8 @@ async function chatWithThinkFallback(
     // Même fenêtre, même modèle : sans `think`, qwen3.5/3.6 réfléchissent quand même (c'est leur mode par
     // défaut) et rempliraient la fenêtre exactement pareil. C'est à l'appelant d'en demander une plus grande.
     if ((firstErr as { name?: string } | null)?.name === 'ContextFullError') throw firstErr
+    // Étape 608 : la même demande, sans réflexion, serait tout aussi longue.
+    if ((firstErr as { name?: string } | null)?.name === 'PromptTooLongError') throw firstErr
     // Étape 346 : après un délai dépassé, un second essai referait attendre aussi longtemps pour rien.
     if ((firstErr as { name?: string } | null)?.name === 'OllamaTooSlowError') throw firstErr
     try {

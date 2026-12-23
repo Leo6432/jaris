@@ -140,6 +140,9 @@ async function sharedNumCtx(model: string): Promise<number> {
   }
 }
 
+/** Étape 608 : au-delà, un long texte accompagne l'image — fenêtre calculée pour lui (ollama.ts), jamais trop petite. */
+const SHORT_QUESTION_CHARS = 8000
+
 export async function describeImage(
   imageBase64: string,
   question: string,
@@ -169,7 +172,7 @@ export async function describeImage(
     model,
     false,
     signal,
-    await sharedNumCtx(model)
+    question.length > SHORT_QUESTION_CHARS ? undefined : await sharedNumCtx(model)
   )
   const content = message.content?.trim()
   if (!content) throw new Error(t('vision.empty', { model }))

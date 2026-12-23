@@ -131,5 +131,6 @@ export function describeModelCall(
   if (metrics?.promptMs !== undefined) parts.push(`lecture ${formatElapsed(metrics.promptMs)}${metrics.promptTokens !== undefined ? ` (${metrics.promptTokens} tokens)` : ''}`)
   if (metrics?.outputMs !== undefined) parts.push(`écriture ${formatElapsed(metrics.outputMs)}${metrics.outputTokens !== undefined ? ` (${metrics.outputTokens} tokens)` : ''}`)
   if (metrics?.thinkingChars) parts.push(`dont réflexion ${metrics.thinkingChars} caractères`)
+  if (metrics?.notice) parts.push(metrics.notice === 'cut' ? 'réponse coupée (fenêtre pleine)' : 'début de la conversation laissé de côté (fenêtre pleine)')
   return `Modèle ${model} : ${decision}${parts.length ? ` — ${parts.join(', ')}` : ''}`
 }

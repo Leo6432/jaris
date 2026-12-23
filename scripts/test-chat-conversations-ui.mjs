@@ -187,6 +187,9 @@ window.jaris = {
     }
     // Étape 548 : l'identifiant du document part avec la question (jamais son texte).
     if (documentId) window.__sentDocuments = (window.__sentDocuments ?? []).concat([[prompt, documentId]])
+    // Étape 608 : mémoire de travail du modèle pleine — réponse coupée, puis sa suite.
+    window.__sent = (window.__sent ?? []).concat(prompt)
+    if (prompt.startsWith('roman')) return Promise.resolve({ role: 'assistant', content: 'Il était une fois un phare, et il', notice: 'cut' })
     if (!prompt.startsWith('longue')) return Promise.resolve({ role: 'assistant', content: 'ok' })
     return new Promise((resolve) => {
       window.__stopChat = () => resolve({ role: 'assistant', content: 'Bonjour, voici le début', stopped: true })
@@ -452,6 +455,29 @@ test('« Arrêter » comme ChatGPT (étape 272) : le bouton d’envoi devient un
     assert.equal(await page.locator('.composer__send--stop').count(), 0)
     assert.equal(await page.locator('.composer__send').getAttribute('aria-label'), 'Envoyer')
     assert.equal(await page.locator('.code-panel__error, .chat-panel__error').count(), 0, 'erreur affichée pour un arrêt voulu')
+  })
+})
+
+// Étape 608 (Léo : « ça se passe quoi si le contexte est au max ? », « ajoute les deux »).
+test('réponse coupée (étape 608) : dit sous la réponse, et « Continuer » demande la suite une seule fois', options, async () => {
+  await withPage(async (page) => {
+    await page.fill('.composer__input', 'roman sur un phare')
+    await page.click('.composer__send')
+    const notice = page.locator('.chat-panel__notice')
+    await notice.waitFor()
+    assert.match(await notice.textContent(), /Réponse coupée : elle dépasse ce que le modèle peut écrire en une fois/)
+    const button = page.locator('.chat-panel__notice-button')
+    const box = await button.boundingBox()
+    assert.ok(box.height >= 28, `bouton trop petit : ${box.height}px`)
+    const overflow = await notice.evaluate((el) => el.scrollWidth - el.clientWidth)
+    assert.ok(overflow <= 0, `l’avertissement déborde de ${overflow}px`)
+    await button.click()
+    await page.waitForFunction(() => window.__sent.length === 2)
+    assert.equal(await page.evaluate(() => window.__sent[1]), "Continue ta réponse là où elle s'est arrêtée.")
+    // La suite arrivée : l'avertissement reste sous l'ancienne réponse, son bouton non.
+    await page.waitForFunction(() => document.querySelectorAll('.chat-panel__message--assistant').length === 4)
+    assert.equal(await notice.count(), 1)
+    assert.equal(await button.count(), 0, '« Continuer » ne concerne que la dernière réponse')
   })
 })
 
