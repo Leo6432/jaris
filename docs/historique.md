@@ -15492,3 +15492,19 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
   - `measure-model-memory.py --contexts` affiche aussi le point de reprise (`CHECKPOINT_GB`, shared/contextMemory.ts).
   - Tests : test-context-memory.mjs, test-context-limits.mjs, test-codegen-context.mjs, test-engine-install-retry.mjs (13
     défauts réintroduits, tous attrapés). **Pas vérifié sur un vrai Windows**, ni avec une vraie carte graphique.
+
+- **Étape 611 (0.112.2) — Le conseil de modèle dit POURQUOI, et la jauge ne promet plus « une fois plein »**. Léo, capture
+  d'Options → Modèles : « il me dit maintenant d'aller sur qwen mais il m'avait dit glimmer ». Pas un bug du choix : Muse
+  Glimmer 1.5 était conseillé tant que sa vitesse était inconnue (étape 599) ; mesuré à 4,6 tokens/s par Léo (étape 600),
+  il passe sous les 10 tokens/s de l'étape 539, et Qwen4 35B (note 25, 26,1 tokens/s) prend sa place. Mais l'écran disait
+  « Meilleur choix disponible » pour un modèle MOINS bien noté (31 affiché juste au-dessus), sans raison.
+  - `upgrades[rôle].faster` (hardwareScan.ts) : rempli seulement si le modèle en service est trop lent (`isTooSlow`, sorti
+    de `computeModelPicks`), que l'autre est mesuré plus rapide et n'est pas mieux noté. Texte `picks.upgrade.faster` :
+    « Ce modèle est lent sur ton PC. Plus rapide : qwen4 (26,1 tok/s · Note 25) — clique… ». Sinon, l'ancien texte. Le
+    choix des modèles n'a pas changé.
+  - Jauge du contexte (`context.full`) : « Une fois plein, Jaris résume le début » était faux — le résumé se fait avant
+    (conversationRecap.ts : tous les 4 échanges à 16k, ou quand la conversation ne tient plus à côté de la réponse).
+    Devient « Avant que ce soit plein, Jaris résume le début et continue. »
+  - Leçon : un changement de conseil causé par une nouvelle mesure doit être annoncé à Léo quand on la publie.
+  - Tests : test-hardwarescan-my-picks.mjs, test-my-model-picks-ui.mjs, test-context-gauge-ui.mjs (7 défauts réintroduits,
+    tous attrapés). Nouveautés : entrée regroupée avec la 0.112.1, image refaite.

@@ -892,6 +892,12 @@ function speedFor(model: string, vramGb: number | null = null): number | undefin
   return resolved.speed
 }
 
+/** Étape 539 : un modèle mesuré trop lent (sous SLOW_MODEL_SPEED tokens/s) ; vitesse inconnue = pas lent. */
+function isTooSlow(model: string, vramGb: number | null): boolean {
+  const speed = speedFor(model, vramGb)
+  return speed !== undefined && speed < SLOW_MODEL_SPEED
+}
+
 /**
  * Étape 331, Léo (« revoit tous les modèles et doit mettre s'il est Q4 ou pas ») : version compressée réellement
  * téléchargée par Jaris pour chaque modèle, lue le 19/10/2026 dans le registre lui-même (champ `file_type` de la
@@ -1399,11 +1405,6 @@ function computeModelPicks(
   /** Élevé, Vision, Code : la meilleure note parmi TOUS les modèles notés qui tiennent ; à égalité, le plus gros. */
   const bestNote = (scored: Scored[]): Scored[] => [...scored].sort((a, b) => noteOf(b) - noteOf(a) || smartestFirst(a, b))
 
-  /** Étape 539 : un modèle mesuré trop lent (sous SLOW_MODEL_SPEED tokens/s) ; vitesse inconnue = pas lent. */
-  const tooSlow = (c: { model: string }): boolean => {
-    const speed = speedFor(c.model, vramGb)
-    return speed !== undefined && speed < SLOW_MODEL_SPEED
-  }
   /** Étape 539 : en « Le plus rapide » et « Équilibré », les rôles Élevé, Vision et Code écartent les modèles trop lents. */
   const avoidSlow = memoryMode !== 'models'
 
@@ -1451,7 +1452,7 @@ function computeModelPicks(
       return note === undefined ? null : { model: c.model, vramGb: c.vramGb, note }
     }
     const allScored = fits.map(toScored).filter((c): c is Scored => c !== null)
-    const notSlow = dropSlow ? allScored.filter((c) => !tooSlow(c)) : allScored
+    const notSlow = dropSlow ? allScored.filter((c) => !isTooSlow(c.model, vramGb)) : allScored
     const scored = notSlow.length ? notSlow : allScored
 
     // Repli : aucun modèle noté ne tient (ex. pas de carte graphique du tout), ou la carte est trop petite pour le
@@ -1640,7 +1641,10 @@ export async function getMyModelPicks(profile?: Profile | null): Promise<MyModel
     const model = inUse[role]
     entries[role] = model === ideal[role].model ? ideal[role] : entryForModel(model, scores)
     if (model !== ideal[role].model) {
-      upgrades[role] = { model: ideal[role].model, blockedReason: profile?.blockedModels?.[ideal[role].model] ?? null }
+      const better = ideal[role]
+      const isFaster = (speedFor(better.model, vramGb) ?? 0) > (speedFor(model, vramGb) ?? Infinity)
+      const faster = isTooSlow(model, vramGb) && isFaster && (better.intelligence ?? 0) <= (entries[role].intelligence ?? 0)
+      upgrades[role] = { model: better.model, blockedReason: profile?.blockedModels?.[better.model] ?? null, faster: faster ? better : null }
     }
   }
   // Étape 231 : le modèle de pilotage d'écran est utilisé lui aussi — jamais proposé à la suppression. Étape 504 : plus

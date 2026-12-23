@@ -199,6 +199,43 @@ test('un meilleur modèle bloqué au téléchargement est signalé avec sa raiso
   assert.equal(picks.upgrades.medium?.blockedReason, 'bloqué par ta version d\'Ollama')
 })
 
+// Étape 611, Léo : « il me dit maintenant d'aller sur qwen mais il m'avait dit glimmer ». « Meilleur choix disponible »
+// désignait un modèle MOINS bien noté : c'est sa vitesse qui le fait conseiller (étape 539), l'écran doit pouvoir le dire.
+const UPGRADE_SPEEDS_MD = ['## Conversation', '| Modèle | Fiabilité |', '| --- | --- |', `| ${K2_TINY} | 3/6 |`, `| ${K2_SMALL} | 5/6 |`, `| ${E4B} | 6/6 |`].join('\n')
+async function upgradesFor(inUse, speeds, vramGb = 12) {
+  const scan = setup({ verifiedToolScoresMd: UPGRADE_SPEEDS_MD, vramMib: vramGb * 1024 })
+  scan.setLocalSpeedResolver((model) => (model in speeds ? { speed: speeds[model], kind: 'measured' } : { speed: null, kind: null }))
+  return (await scan.getMyModelPicks({ name: 'Léo', models: { flash: K2_SMALL, medium: inUse, large: inUse } })).upgrades
+}
+const largeUpgrade = async (inUse, speeds) => (await upgradesFor(inUse, speeds)).large
+
+test('étape 611 : modèle en service mieux noté mais trop lent : le conseil dit que l\'autre est plus rapide, avec sa vitesse et sa note', async () => {
+  const upgrade = await largeUpgrade(E4B, { [E4B]: 4.6, [K2_SMALL]: 26.1, [K2_TINY]: 60 })
+  assert.equal(upgrade?.model, K2_SMALL)
+  assert.equal(upgrade.faster?.model, K2_SMALL)
+  assert.equal(upgrade.faster.localSpeed, 26.1)
+  assert.equal(upgrade.faster.intelligence, 16.67)
+})
+
+test('étape 611 : conseil dû à la note, pas à la vitesse : jamais présenté comme « plus rapide »', async () => {
+  // Le modèle en service n'est pas lent : l'autre est conseillé pour sa note.
+  const better = await largeUpgrade(K2_SMALL, { [E4B]: 40, [K2_SMALL]: 30, [K2_TINY]: 60 })
+  assert.equal(better?.model, E4B)
+  assert.equal(better.faster, null)
+  // Lent, mais l'autre est aussi mieux noté : « meilleur choix » reste exact.
+  const both = await largeUpgrade(K2_SMALL, { [E4B]: 40, [K2_SMALL]: 5, [K2_TINY]: 60 })
+  assert.equal(both?.model, E4B)
+  assert.equal(both.faster, null)
+  // Vitesse du modèle conseillé inconnue : on ne promet pas qu'il est plus rapide.
+  const unknown = await largeUpgrade(E4B, { [E4B]: 4.6 })
+  assert.equal(unknown?.model, K2_SMALL)
+  assert.equal(unknown.faster, null)
+  // Moyen ne tient plus sur la carte (8,2 Go pour 7) mais répond à 15 tokens/s : jamais annoncé « lent ».
+  const { medium } = await upgradesFor(E4B, { [E4B]: 15, [K2_SMALL]: 40, [K2_TINY]: 60 }, 8)
+  assert.equal(medium?.model, K2_SMALL)
+  assert.equal(medium.faster, null)
+})
+
 test('sans profil (écran d\'accueil) ou profil déjà à jour : aucun meilleur choix signalé', async () => {
   const { getMyModelPicks } = setup({ verifiedToolScoresMd: VERIFIED_MD, vramMib: 12 * 1024 })
   const fresh = await getMyModelPicks()

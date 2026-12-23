@@ -138,6 +138,8 @@ test('Chat : la jauge montre la conversation affichée, et repart à zéro quand
     const text = (await panel.innerText()).replace(/\s+/g, ' ')
     assert.match(text, /32k \/ 64k/)
     assert.match(text, /Consignes et outils 4k Conversation 20k Documents, code et pages web 7k Dernière réponse 1k Libre 32k/)
+    // Étape 611 : le résumé se fait AVANT que ce soit plein (conversationRecap.ts), la phrase disait « Une fois plein ».
+    assert.match(text, /Avant que ce soit plein, Jaris résume le début et continue\./)
     // La barre : chaque partie à sa taille, la moitié en tout.
     const widths = await page.$$eval('.context-gauge__segment', (segments) => segments.map((segment) => segment.getBoundingClientRect().width))
     const bar = await page.$eval('.context-gauge__bar', (el) => el.getBoundingClientRect().width)

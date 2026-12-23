@@ -585,9 +585,11 @@ export interface MyModelPicks {
   code: ModelOverviewEntry
   /**
    * Rôles pour lesquels un meilleur modèle existe mais n'est pas celui utilisé : soit pas encore installé
-   * (il suffit de « Retester la configuration »), soit bloqué au téléchargement (`blockedReason`).
+   * (il suffit de « Retester la configuration »), soit bloqué au téléchargement (`blockedReason`). Étape 611 : `faster`
+   * quand le conseil tient à la VITESSE (le modèle utilisé est trop lent ici, sa note n'est pas moins bonne) — l'écran le
+   * dit, sinon « meilleur choix » désignait un modèle moins bien noté sans aucune raison visible.
    */
-  upgrades: Partial<Record<ModelRole, { model: string; blockedReason: string | null }>>
+  upgrades: Partial<Record<ModelRole, { model: string; blockedReason: string | null; faster: ModelOverviewEntry | null }>>
   /**
    * Étape 140, Léo : "je veut etre sur que les model visbile sont réel". Vérifié auprès d'Ollama lui-même
    * (`/api/tags`), jamais supposé : les rôles dont le modèle affiché n'est PAS réellement installé, et les

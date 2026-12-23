@@ -141,7 +141,12 @@ export default function MyModelPicks({ picks, title = t('picks.title'), onDelete
                       <td colSpan={3}>
                         {upgrade.blockedReason
                           ? t('picks.upgrade.blocked', { model: formatModelName(upgrade.model), reason: upgrade.blockedReason })
-                          : t('picks.upgrade.available', { model: formatModelName(upgrade.model) })}
+                          : upgrade.faster
+                            ? t('picks.upgrade.faster', {
+                                model: formatModelName(upgrade.model),
+                                details: [formatSpeed(upgrade.faster), formatRoleNote(upgrade.faster)].filter((part) => part !== '—').join(' · ')
+                              })
+                            : t('picks.upgrade.available', { model: formatModelName(upgrade.model) })}
                       </td>
                     </tr>
                   )}

@@ -53,7 +53,9 @@ const picks = {
   // choix BLOQUÉ au téléchargement.
   upgrades: {
     medium: { model: 'qwen3.5:9b', blockedReason: null },
-    vision: { model: 'hf.co/ggml-org/GLM-4.6V-Flash-GGUF:Q4_K_M', blockedReason: "bloqué par ta version d'Ollama" }
+    vision: { model: 'hf.co/ggml-org/GLM-4.6V-Flash-GGUF:Q4_K_M', blockedReason: "bloqué par ta version d'Ollama" },
+    // Étape 611 : Élevé trop lent ici, un modèle moins bien noté mais plus rapide est conseillé (posé par le test).
+    ...(window.__scenario === 'faster' ? { large: { model: 'qwen4:35b-a3b', blockedReason: null, faster: e('qwen4:35b-a3b', 25, 26.1) } } : {})
   },
   installCheck: '__installCheck' in window ? window.__installCheck : { notInstalled: [], otherInstalled: [] },
   pilot: window.__pilot
@@ -208,6 +210,24 @@ test('un meilleur modèle non utilisé est signalé sous sa ligne, avec la raiso
     assert.match(notes[0], /Meilleur choix disponible : qwen3\.5:9b .*Retester la configuration/)
     assert.match(notes[1], /GLM-4\.6V-Flash \(Q4_K_M\), pas encore installé — bloqué par ta version d'Ollama/)
   })
+})
+
+// Étape 611, Léo : « il me dit maintenant d'aller sur qwen mais il m'avait dit glimmer ».
+test('étape 611 : conseillé pour sa vitesse, le modèle est annoncé « plus rapide » avec sa vitesse et sa note', options, async () => {
+  for (const [lang, width, expected] of [
+    ['fr', 760, 'Ce modèle est lent sur ton PC. Plus rapide : qwen4:35b-a3b (26,1 tok/s · Note 25) — clique « Retester la configuration » pour l\'installer.'],
+    ['en', 560, 'This model is slow on your PC. Faster: qwen4:35b-a3b (26.1 tok/s · Score 25) — click “Retest the setup” to install it.']
+  ]) {
+    await withPreview(
+      async (page) => {
+        const notes = await page.$$eval('.capacity-scan__tier-upgrade', (els) => els.map((el) => el.textContent?.trim() ?? ''))
+        assert.equal(notes.length, 3)
+        assert.equal(spaces(notes[1]), expected)
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth), false)
+      },
+      width, undefined, undefined, lang, undefined, 'faster'
+    )
+  }
 })
 
 // Étape 140, Léo : "je veut etre sur que les model visbile sont réel et pas un autre model".
