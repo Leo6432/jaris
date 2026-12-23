@@ -59,6 +59,7 @@ function setup(
     path: { join: (...parts) => parts.join('/') },
     './ollama': {
       contextLimitOf: async () => null,
+      fitToModelContext: async (_model, numCtx) => numCtx,
       // Étape 291 : le modèle est-il déjà chargé ? (« Charge le modèle… » avant le premier mot)
       isModelLoaded: async () => loaded,
       chatWithOllama: async (messages, _tools, model, _think, _signal, _numCtx, onToken, onThinking) => {

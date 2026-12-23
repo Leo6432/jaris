@@ -1268,6 +1268,7 @@
   "search.reason.other": "virhe ({message})",
   "page.loadFailed": "Sivua {url} ei voi ladata: {error}",
   "page.httpError": "Sivu {url} vastasi {status}.",
+  "ollama.noMemory": "Muisti ei riitä mallin ”{model}” lataamiseen (näytönohjain tai RAM): sulje avoimet pelit tai raskaat ohjelmat ja pyydä uudelleen.",
   "ollama.contextFull": "Malli ”{model}” täytti koko työmuistinsa ({tokens} tokenia) miettimällä, ennen kuin kirjoitti vastauksensa.",
   "ollama.empty": "Tyhjä vastaus Ollamalta (onko malli ”{model}” asennettu?)",
   "ollama.listFailed": "Ollama vastasi {status} asennettuja malleja lueteltaessa",

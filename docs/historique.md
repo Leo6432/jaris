@@ -15458,3 +15458,35 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
   - Robot (`monkey-test.mjs`) : son faux `createConversation` redonnait un identifiant déjà pris après une suppression
     (« same key ») ; défaut du robot, pas de Jaris (`randomUUID`).
   - Léo a vu trois captures (la jauge, le réglage sur un PC comme le sien, le même sur un petit PC), puis « Publier ».
+
+- **Étape 610 (0.112.1) — Contexte : compter TOUT ce qu'Ollama prend, et la mémoire vraiment libre (Léo : « le calcul pour
+  chaque contexte, tu es sûr ? Faut pas qu'un PC se retrouve avec des paramètres qu'il ne peut pas assumer »).**
+  - **Le calcul de l'étape 609, comparé au vrai chargement** (Ollama 0.40.25 sous Linux, mémoire du processus, ce que le
+    contexte ajoute à 16k) : lfm3:1.7b à 256k, +3,0 Go réels pour +3,5 calculés ; K2 Horizon 3.7B à 64k, +7,2 pour +7,4 ;
+    Nanbeige 3B à 32k, +2,95 pour +3,0 ; K2 Horizon 0.9B à 128k, +6,6 pour +6,9. Toujours un peu au-dessus du réel.
+  - **Ce qu'il oubliait** : ce qu'Ollama garde en RAM en plus, absent de son plan et de sa « taille ». Les conversations
+    précédentes (jusqu'à 8 Go, quel que soit le PC : la RAM monte à chaque nouvelle demande) et les points de reprise du
+    contexte des modèles à fenêtre glissante (jusqu'à 32 ; jusqu'à 1,6 Go chacun sur gemma4:31b, déduit de son plan).
+  - **Limités selon la RAM** (`promptCacheGb`, systemResources.ts : 0,5 à 4 Go ; 4 points de reprise), par les variables
+    LLAMA_ARG_CACHE_RAM et LLAMA_ARG_CTX_CHECKPOINTS, qu'Ollama transmet à llama.cpp (`engineEnv`). Et comptés pour toute
+    taille au-dessus de la première. Mesuré, une autre demande entre chaque message : relecture en 0,2 s, comme sans
+    limite ; 8 s si on coupe tout (à ne pas faire).
+  - Au pire, sur 8 PC types et tout le catalogue, il reste 6,1 Go de RAM à Windows (hors des PC de 8 Go).
+  - **La mémoire libre** (`contextFittingNow`) : ces limites supposent que seul Jaris travaille. Avant d'AGRANDIR une
+    fenêtre, la mémoire libre est relue (jeu, navigateur) et la taille ramenée à ce qui tient. Jamais relue sinon. La
+    place des autres modèles chargés compte comme libre avec une carte graphique (Ollama les décharge quand le nouveau n'y
+    tient pas : `server/sched.go`, 0.40.25), pas sans carte. `codeWindows` donne la taille déjà ramenée : l'agent du mode
+    Code résume son travail d'après elle (sinon il aurait rempli une taille plus grande que celle ouverte).
+  - **Filet** : Ollama 0.40.25 ne vérifie rien avant de charger ; sans place, il s'arrête et répond « insufficient memory
+    (attempted to allocate 22528.00 MB) ». `MemoryRefusedError` : Jaris passe à la taille du dessous sans rien dire, et la
+    garde 10 minutes ; à la plus petite, une phrase claire (`ollama.noMemory`). Vérifié avec le vrai Ollama bridé à 10 Go :
+    64k demandé, refusé, 32k ouvert, réponse donnée.
+  - **Mode Code figé après « Arrêter »** (trouvé parce que la CI Windows de la 0.112.0 est restée bloquée 20 minutes sur
+    test-code-workspace.mjs ; annulée, **la 0.112.0 n'a donc jamais été publiée**, tout est dans la 0.112.1) : sous Windows,
+    un programme lancé pile au moment de l'arrêt échappe à `taskkill /T`, garde la sortie ouverte et écrit encore ;
+    `runCommand` attendait sa fin pour toujours. Arrêtée, une commande est maintenant rendue en 3 s au plus et sa sortie
+    fermée (le programme échappé s'arrête en écrivant ; un programme muet, lui, peut rester en arrière-plan). Reproduit
+    ici avec un programme détaché. CI : 45 minutes au maximum (`timeout-minutes`).
+  - `measure-model-memory.py --contexts` affiche aussi le point de reprise (`CHECKPOINT_GB`, shared/contextMemory.ts).
+  - Tests : test-context-memory.mjs, test-context-limits.mjs, test-codegen-context.mjs, test-engine-install-retry.mjs (13
+    défauts réintroduits, tous attrapés). **Pas vérifié sur un vrai Windows**, ni avec une vraie carte graphique.

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import test from 'node:test'
 import { loadTsModule } from './load-ts-module.mjs'
 import { loadModelChoice } from './load-model-choice.mjs'
@@ -9,6 +10,7 @@ import { loadModelChoice } from './load-model-choice.mjs'
  * de contexte s'il a un PC nul… Jaris sait ou pas le poids avec chacun des contextes ? ») : la mémoire de chaque taille,
  * et ce qu'un PC donné a le droit de choisir.
  */
+const nodeRequire = createRequire(import.meta.url)
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
 const modelContexts = loadTsModule('shared/modelContexts.ts')
 const contextMemory = loadTsModule('shared/contextMemory.ts', { './modelContexts': modelContexts })
@@ -24,11 +26,12 @@ const [LFM, NANBEIGE, GLIMMER, QWEN] = NEEDS.map(({ model }) => model)
 const fitFor = (gb, budgets) => (gb <= budgets.gpuGb ? 'gpu' : gb <= budgets.totalGb ? 'ram' : 'none')
 
 /** contextLimits.ts sur un PC donné : `gpuGb` et `totalGb`, la mémoire que les modèles peuvent y prendre. */
-function pc(gpuGb, totalGb) {
+function pc(gpuGb, totalGb, { cacheGb = 0, freeRamGb = 999, freeVramGb = 0, loaded = [], needs = NEEDS } = {}) {
   const seen = { reads: 0 }
   const module = loadTsModule('electron/services/contextLimits.ts', {
     '../../shared/contextMemory': contextMemory,
-    './systemResources': { detectRamGb: () => 32 },
+    './systemResources': { detectRamGb: () => 32, promptCacheGb: () => cacheGb, detectFreeRamGb: () => freeRamGb, CONTEXT_CHECKPOINTS: 4 },
+    './ollama': { loadedOllamaModels: async () => loaded },
     './modelChoice': loadModelChoice(),
     './hardwareScan': {
       detectGpu: async () => {
@@ -37,7 +40,8 @@ function pc(gpuGb, totalGb) {
       },
       memoryBudgets: () => ({ gpuGb, totalGb }),
       fitFor,
-      listCatalogNeeds: () => NEEDS,
+      getLiveGpuStatus: async () => ({ freeVramGb, tempC: null }),
+      listCatalogNeeds: () => needs,
       modelRoleUsage: async (profile) => ({
         models: { flash: LFM, medium: NANBEIGE, large: GLIMMER, vision: GLIMMER, code: GLIMMER, ...profile?.models },
         usage: new Map([[LFM, ['Faible']], [NANBEIGE, ['Moyen']], [GLIMMER, ['Élevé', 'Code']]])
@@ -117,4 +121,39 @@ test('la jauge connaît le vrai modèle derrière « Élevé », et la carte n�
   assert.equal(chosen.chatModel, GLIMMER)
   await Promise.all([machine.contextLimitFor(LFM, null), machine.contextLimitFor(GLIMMER, null)])
   assert.equal(machine.seen.reads, 1)
+})
+
+// Étape 610 (Léo : « faut pas qu'un PC se retrouve avec des paramètres qu'il ne peut pas assumer ») : ce qu'Ollama garde en
+// RAM en plus du modèle, et la mémoire vraiment libre.
+test('étape 610 : la place des conversations et des points de reprise gardés par Ollama est comptée', async () => {
+  const largest = async (options) => (await pc(7, 28, options).getContextSettings(null)).models.find((entry) => entry.model === NANBEIGE).largest
+  assert.equal(await largest({}), 131072, '27,1 Go tiennent tout juste dans 28')
+  assert.equal(await largest({ cacheGb: 2 }), 65536, 'mais pas avec 2 Go de conversations gardées en plus')
+  const GEMMA = 'gemma4:31b'
+  const gemma = pc(7, 40, { cacheGb: 2, needs: [{ model: GEMMA, needGb: 24 }] })
+  // 64k : 28,5 Go + 2 + 4 points de reprise de 1,68 = 37,2 ; 128k : 34,5 + 8,7 = 43,2.
+  assert.equal((await gemma.contextLimitFor(GEMMA, null)).ceiling, 65536)
+  // Un modèle déjà utilisé n'est jamais retiré pour ça : sa première taille garde le verdict du catalogue.
+  const tight = pc(7, 25, { cacheGb: 2, needs: [{ model: GEMMA, needGb: 24 }] })
+  assert.deepEqual(await tight.contextLimitFor(GEMMA, null), { ceiling: 16384, comfort: 16384, chosen: false })
+})
+
+test('étape 610 : un jeu ouvert a pris la mémoire — le contexte ne grandit que jusqu’à ce qui tient maintenant', async () => {
+  const now = (options, tokens = 131072) => pc(7, 64, options).contextFittingNow(NANBEIGE, tokens)
+  assert.equal(await now({ freeRamGb: 40, freeVramGb: 7 }), 131072)
+  assert.equal(await now({ freeRamGb: 10, freeVramGb: 1 }), 32768, '9,2 Go tiennent dans 10, pas 15,2')
+  assert.equal(await now({ freeRamGb: 10, freeVramGb: 1, loaded: [{ model: NANBEIGE, vramGb: 5, sizeGb: 6 }] }), 65536, 'sa place actuelle est rendue avant')
+  const other = { freeRamGb: 12, freeVramGb: 1, loaded: [{ model: GLIMMER, vramGb: 6, sizeGb: 20 }] }
+  assert.equal(await now(other), 131072, 'avec une carte, Ollama décharge l’autre modèle')
+  assert.equal(await pc(0, 64, other).contextFittingNow(NANBEIGE, 131072), 32768, 'sans carte, il le garde')
+  assert.equal(await now({ freeRamGb: 1, freeVramGb: 0 }), 16384, 'jamais moins que la première taille')
+  assert.equal(await now({ freeRamGb: 10, freeVramGb: 1 }, 20480), 20480, 'une taille entre deux paliers (mode Code)')
+  assert.equal(await now({ freeRamGb: 1, loaded: null }), 131072, 'Ollama ne répond pas : rien à comparer')
+  assert.equal(await pc(7, 64, { freeRamGb: 1 }).contextFittingNow('modele-perso', 65536), 65536)
+})
+
+test('étape 610 : Ollama reçoit ses limites selon la RAM du PC, et les mêmes sont comptées', () => {
+  const { promptCacheGb, CONTEXT_CHECKPOINTS } = loadTsModule('electron/services/systemResources.ts', Object.fromEntries(['child_process', 'fs', 'os', 'path', 'util'].map((name) => [name, nodeRequire(name)])))
+  assert.deepEqual([7.8, 15.8, 31.8, 63, 127].map(promptCacheGb), [0.5, 1, 2, 4, 4])
+  assert.equal(CONTEXT_CHECKPOINTS, 4)
 })

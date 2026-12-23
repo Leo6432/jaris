@@ -29,6 +29,7 @@ const modules = {
   path: { join: (...parts) => parts.join('/') },
   './ollama': {
     contextLimitOf: async () => null,
+    fitToModelContext: async (_model, numCtx) => numCtx,
       // Étape 291 : le modèle est-il déjà chargé ? (« Charge le modèle… » avant le premier mot)
       isModelLoaded: async () => true,
     chatWithOllama: async () => ({ content: '' }),

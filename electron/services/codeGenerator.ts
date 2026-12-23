@@ -2,7 +2,7 @@ import { copyFile, mkdir, readdir, readFile, rm, writeFile } from 'fs/promises'
 import { isAbsolute, join, relative, resolve, sep } from 'path'
 import { config } from '../config'
 import { contextUsageOf } from './contextUsage'
-import { chatWithOllama, contextLimitOf, getModelInfo, getModelThinking, isModelLoaded, listInstalledModels, pullModelIfMissing, ModelTooLargeError, DiskFullError, type ChatMetrics, type OllamaMessage, type OllamaTool, type ThinkLevel } from './ollama'
+import { chatWithOllama, contextLimitOf, fitToModelContext, getModelInfo, getModelThinking, isModelLoaded, listInstalledModels, pullModelIfMissing, ModelTooLargeError, DiskFullError, type ChatMetrics, type OllamaMessage, type OllamaTool, type ThinkLevel } from './ollama'
 import { chosenThink, equivalentThink, type ThinkValue } from '../../shared/effort'
 import { addCssFix, extractCssFix, fixMessages } from './appearanceFix'
 import { pickBestCodeModel } from './hardwareScan'
@@ -90,13 +90,15 @@ export async function readModelMaxContext(model: string): Promise<number | null>
 /**
  * Étape 609 : les fenêtres du mode Code pour ce modèle. Sans réglage : celles d'avant (64k pour une application,
  * `agentDefault` pour l'agent), jamais plus que ce que la mémoire de ce PC tient. Avec un contexte choisi dans Options →
- * Modèles : le sien, pour les deux — l'agent l'ouvre d'un coup, pour ne jamais recharger le modèle en route.
+ * Modèles : le sien, pour les deux — l'agent l'ouvre d'un coup, pour ne jamais recharger le modèle en route. Étape 610 :
+ * ramenées à ce que la mémoire libre permet, ici et pas seulement à l'appel : l'agent résume son travail d'après elles.
  */
 export async function codeWindows(model: string, agentDefault: number): Promise<{ modelMax: number | null; app: number; agent: number }> {
   const [modelMax, limit] = await Promise.all([readModelMaxContext(model), contextLimitOf(model)])
   const most = Math.min(modelMax ?? Number.POSITIVE_INFINITY, limit?.ceiling ?? Number.POSITIVE_INFINITY)
   const window = (byDefault: number): number => Math.min(limit?.chosen ? limit.comfort : byDefault, most)
-  return { modelMax, app: window(CODE_NUM_CTX_MAX), agent: window(agentDefault) }
+  const [app, agent] = await Promise.all([window(CODE_NUM_CTX_MAX), window(agentDefault)].map((tokens) => fitToModelContext(model, tokens)))
+  return { modelMax, app, agent }
 }
 
 /**

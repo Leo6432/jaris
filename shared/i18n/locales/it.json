@@ -1268,6 +1268,7 @@
   "search.reason.other": "errore ({message})",
   "page.loadFailed": "Impossibile caricare la pagina {url}: {error}",
   "page.httpError": "La pagina {url} ha risposto {status}.",
+  "ollama.noMemory": "Memoria insufficiente per caricare «{model}» (scheda video o RAM): chiudi i giochi o i programmi pesanti aperti, poi richiedi.",
   "ollama.contextFull": "Il modello «{model}» ha riempito tutta la sua memoria di lavoro ({tokens} token) ragionando, prima di scrivere la risposta.",
   "ollama.empty": "Risposta vuota da Ollama (il modello «{model}» è installato?)",
   "ollama.listFailed": "Ollama ha risposto {status} elencando i modelli installati",

@@ -178,6 +178,7 @@ function setupMachine({ latest = '0.40.5', installed = null, broken = [], corrup
       }
     }
     if (id === './ollamaModelsVariable') return { countOllamaModels: async () => 0 }
+    if (id === './systemResources') return { detectRamGb: () => 16, promptCacheGb: () => 1, CONTEXT_CHECKPOINTS: 4 }
     if (id === './unpackSpace') return unpackSpaceFor(free)
     if (id === './zipArchive') return zipArchiveFor(childProcess)
     if (id === 'os') return { homedir: () => join(root, 'home') }

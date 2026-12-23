@@ -1278,6 +1278,7 @@ export const fr = {
   "search.reason.other": "erreur ({message})",
   "page.loadFailed": "Impossible de charger la page {url} : {error}",
   "page.httpError": "La page {url} a répondu {status}.",
+  "ollama.noMemory": "Pas assez de mémoire pour charger « {model} » (carte graphique ou RAM) : ferme les jeux ou logiciels lourds ouverts, puis redemande.",
   "ollama.contextFull": "Le modèle « {model} » a rempli toute sa mémoire de travail ({tokens} tokens) en réfléchissant, avant d'écrire sa réponse.",
   "ollama.empty": "Réponse vide d'Ollama (modèle « {model} » bien installé ?)",
   "ollama.listFailed": "Ollama a répondu {status} en listant les modèles installés",

@@ -8,6 +8,7 @@ import { unzipTo } from './zipArchive'
 import { downloadToFile, type DownloadProgress } from './download'
 import { countOllamaModels } from './ollamaModelsVariable'
 import { jarisLocalDir } from './jarisLocalDir'
+import { CONTEXT_CHECKPOINTS, detectRamGb, promptCacheGb } from './systemResources'
 import { checkRoomToUnpack, describeUnpackFailure, type UnpackMessages } from './unpackSpace'
 import { t } from '../../shared/i18n'
 
@@ -390,10 +391,18 @@ export async function engineModelsDir(
 }
 
 /** Variables passées au moteur : son port, ses modèles. Le reste de l'environnement de Jaris est gardé. */
-export function engineEnv(modelsDir: string, base: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
+export function engineEnv(modelsDir: string, base: NodeJS.ProcessEnv = process.env, ramGb: number = detectRamGb()): NodeJS.ProcessEnv {
   // Étape 346 : OLLAMA_NOPRUNE — sans lui, Ollama efface au démarrage les morceaux d'un modèle dont le téléchargement a
   // été interrompu : relancé le lendemain, un modèle de 20 Go repartait de 0 %.
-  return { ...base, OLLAMA_HOST: `127.0.0.1:${ENGINE_PORT}`, OLLAMA_MODELS: modelsDir, OLLAMA_NOPRUNE: '1' }
+  return {
+    ...base,
+    OLLAMA_HOST: `127.0.0.1:${ENGINE_PORT}`,
+    OLLAMA_MODELS: modelsDir,
+    OLLAMA_NOPRUNE: '1',
+    // Étape 610 : lues par llama.cpp, qu'Ollama lance avec son propre environnement (promptCacheGb, systemResources.ts).
+    LLAMA_ARG_CACHE_RAM: String(promptCacheGb(ramGb) * 1024),
+    LLAMA_ARG_CTX_CHECKPOINTS: String(CONTEXT_CHECKPOINTS)
+  }
 }
 
 /**

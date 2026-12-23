@@ -1289,6 +1289,7 @@
   "search.reason.other": "eroare ({message})",
   "page.loadFailed": "Pagina {url} nu poate fi încărcată: {error}",
   "page.httpError": "Pagina {url} a răspuns {status}.",
+  "ollama.noMemory": "Memorie insuficientă pentru a încărca „{model}” (placă video sau RAM): închide jocurile sau programele grele deschise, apoi cere din nou.",
   "ollama.contextFull": "Modelul „{model}” și-a umplut toată memoria de lucru ({tokens} tokeni) gândindu-se, înainte de a-și scrie răspunsul.",
   "ollama.empty": "Răspuns gol de la Ollama (modelul „{model}” e instalat?)",
   "ollama.listFailed": "Ollama a răspuns {status} la listarea modelelor instalate",

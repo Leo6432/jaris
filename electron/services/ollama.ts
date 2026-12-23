@@ -177,6 +177,18 @@ export class PromptTooLongError extends Error {
   }
 }
 
+/**
+ * Étape 610 : Ollama n'a pas pu réserver la mémoire du modèle avec cette fenêtre. Vu avec le vrai Ollama 0.40.25 : il ne
+ * vérifie rien avant, et répond en 500 « insufficient memory (attempted to allocate 22528.00 MB) ».
+ */
+const MEMORY_REFUSED = /insufficient memory|(?:failed|unable) to allocate|out of memory|not enough memory|requires more system memory/i
+export class MemoryRefusedError extends Error {
+  constructor(model: string) {
+    super(t('ollama.noMemory', { model }))
+    this.name = 'MemoryRefusedError'
+  }
+}
+
 /** Le refus d'Ollama : « request (4024 tokens) exceeds the available context size (2048 tokens) », ou sans les comptes. */
 const PROMPT_TOO_LONG = /exceeds? (?:the )?(?:available |maximum )?context/i
 const PROMPT_TOKENS = /request \((\d+) tokens\)/i
@@ -309,6 +321,11 @@ function lastMessageOverflow(body: Record<string, unknown>, numCtx: number, toke
   return { chars, max: Math.floor(max / unit) * unit }
 }
 
+/** Étape 610 : la taille juste en dessous (jamais moins que le premier palier). */
+function autoContextBelow(numCtx: number): number {
+  return [...AUTO_CONTEXT_STEPS].reverse().find((step) => step < numCtx) ?? AUTO_CONTEXT_STEPS[0]
+}
+
 async function requestChat(
   body: Record<string, unknown>,
   model: string,
@@ -345,6 +362,12 @@ async function requestChat(
       try {
         return await requestChatWith(body, model, numCtx, signal, onToken, onThinking, onMetrics)
       } catch (err) {
+        // Étape 610 : le PC n'a pas la mémoire de cette fenêtre (rien n'est chargé, rien n'est affiché) : la taille du
+        // dessous, retenue ensuite (fitToModelContext). Déjà la plus petite : l'erreur dit quoi faire.
+        if (err instanceof MemoryRefusedError && numCtx > AUTO_CONTEXT_STEPS[0]) {
+          numCtx = autoContextBelow(numCtx)
+          continue
+        }
         if (!auto || (err as { name?: string } | null)?.name !== 'PromptTooLongError') throw err
         const { tokens } = err as PromptTooLongError
         const bigger = await fitToModelContext(model, autoContextStep((tokens ?? numCtx) + AUTO_REPLY_RESERVE))
@@ -382,7 +405,7 @@ async function requestChat(
     } catch (err) {
       // La suite n'a rien donné (vide, ou fenêtre encore pleine) : la réponse commencée reste ce qu'on a de mieux.
       const name = (err as { name?: string } | null)?.name
-      if (name === 'EmptyReplyError' || name === 'ContextFullError' || name === 'PromptTooLongError') break
+      if (name === 'EmptyReplyError' || name === 'ContextFullError' || name === 'PromptTooLongError' || name === 'MemoryRefusedError') break
       throw err
     }
     const joined: OllamaMessage = {
@@ -455,6 +478,10 @@ async function requestChatWith(
     const detail = await response.text()
     if (response.status === 400 && PROMPT_TOO_LONG.test(detail)) {
       throw new PromptTooLongError(model, numCtx, Number(PROMPT_TOKENS.exec(detail)?.[1]) || null)
+    }
+    if (response.status >= 500 && MEMORY_REFUSED.test(detail)) {
+      rememberRefused(model, numCtx)
+      throw new MemoryRefusedError(model)
     }
     throw new Error(t('ollama.httpError', { status: response.status, body: detail }))
   }
@@ -673,6 +700,8 @@ async function chatWithThinkFallback(
     if ((firstErr as { name?: string } | null)?.name === 'ContextFullError') throw firstErr
     // Étape 608 : la même demande, sans réflexion, serait tout aussi longue.
     if ((firstErr as { name?: string } | null)?.name === 'PromptTooLongError') throw firstErr
+    // Étape 610 : la mémoire manque même avec la plus petite fenêtre ; la réflexion n'y change rien.
+    if (firstErr instanceof MemoryRefusedError) throw firstErr
     // Étape 346 : après un délai dépassé, un second essai referait attendre aussi longtemps pour rien.
     if ((firstErr as { name?: string } | null)?.name === 'OllamaTooSlowError') throw firstErr
     try {
@@ -756,7 +785,11 @@ export async function preloadModel(model: string, numCtx?: number, timeoutMs = 1
       // Étape 520 (audit) : « Arrêter » n'attend plus la fin d'un chargement (jusqu'à 15 min pour un gros modèle).
       signal: signal ? AbortSignal.any([AbortSignal.timeout(timeoutMs), signal]) : AbortSignal.timeout(timeoutMs)
     })
-    if (!response.ok) return false
+    if (!response.ok) {
+      // Étape 610 : la première question demandera tout de suite la taille du dessous.
+      if (response.status >= 500 && MEMORY_REFUSED.test(await response.text().catch(() => ''))) rememberRefused(model, fitted)
+      return false
+    }
     await response.json().catch(() => null)
     return true
   } catch {
@@ -882,10 +915,28 @@ export async function contextLimitOf(model: string): Promise<ContextLimit | null
   return contextLimitSource(model).catch(() => null)
 }
 
+/** Étape 610 : la fenêtre que la mémoire LIBRE permet maintenant (contextFittingNow, contextLimits.ts). */
+let freeMemorySource: ((model: string, numCtx: number) => Promise<number>) | null = null
+export function setFreeMemorySource(source: ((model: string, numCtx: number) => Promise<number>) | null): void {
+  freeMemorySource = source
+}
+/** Fenêtres refusées faute de mémoire : pas redemandées tout de suite (la mémoire peut se libérer ensuite). */
+const REFUSED_MS = 10 * 60_000
+const refusedWindows = new Map<string, { numCtx: number; at: number }>()
+function rememberRefused(model: string, numCtx: number): void {
+  recentWindows.delete(model)
+  refusedWindows.set(model, { numCtx, at: Date.now() })
+}
+
 /** La fenêtre demandée, ramenée au maximum du modèle, à ce que la mémoire du PC tient et au réglage de la personne. */
 export async function fitToModelContext(model: string, numCtx: number): Promise<number> {
   const [native, limit] = await Promise.all([modelNativeContext(model), contextLimitOf(model)])
-  return Math.min(numCtx, native ?? Number.POSITIVE_INFINITY, limit?.ceiling ?? UNKNOWN_CONTEXT_MAX)
+  const refused = refusedWindows.get(model)
+  const belowRefused = refused && Date.now() - refused.at < REFUSED_MS ? autoContextBelow(refused.numCtx) : Number.POSITIVE_INFINITY
+  const fitted = Math.min(numCtx, native ?? Number.POSITIVE_INFINITY, limit?.ceiling ?? UNKNOWN_CONTEXT_MAX, belowRefused)
+  // La mémoire libre n'est relue que si la fenêtre GRANDIT : un modèle déjà chargé avec elle a déjà sa place.
+  if (!freeMemorySource || config.ollama.remote || fitted <= AUTO_CONTEXT_STEPS[0] || fitted <= stickyWindow(model)) return fitted
+  return Math.min(fitted, await freeMemorySource(model, fitted).catch(() => fitted))
 }
 
 export async function getModelThinking(model: string): Promise<ModelThinking | null> {

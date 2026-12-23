@@ -1268,6 +1268,7 @@
   "search.reason.other": "hiba ({message})",
   "page.loadFailed": "Az oldal nem tölthető be: {url}: {error}",
   "page.httpError": "Az oldal ({url}) válasza: {status}.",
+  "ollama.noMemory": "Nincs elég memória a(z) „{model}” betöltéséhez (videokártya vagy RAM): zárd be a megnyitott játékokat vagy nehéz programokat, majd kérd újra.",
   "ollama.contextFull": "A(z) „{model}” modell gondolkodás közben megtöltötte a teljes munkamemóriáját ({tokens} token), mielőtt megírta volna a válaszát.",
   "ollama.empty": "Üres válasz az Ollamától (telepítve van a(z) „{model}” modell?)",
   "ollama.listFailed": "Az Ollama a telepített modellek listázásakor ezt válaszolta: {status}",

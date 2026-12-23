@@ -209,10 +209,14 @@ function killTree(child: ChildProcess): void {
   }
 }
 
+/** Attente maximale de la fin d'une commande arrêtée (l'arrêt prend normalement une fraction de seconde). */
+const STOP_GRACE_MS = 3_000
+
 /**
  * Lance `command` dans `cwd`. Surveillée par INACTIVITÉ (CLAUDE.md) : sans rien écrire pendant `idleMs`, elle est
  * arrêtée (un serveur qui ne s'arrête jamais, une question qui attend une réponse) ; `signal` l'arrête aussi (bouton
- * « Arrêter »). Rend la sortie (bornée) et le code de retour.
+ * « Arrêter »). Rend la sortie (bornée) et le code de retour. Étape 610 : arrêtée, elle est TOUJOURS rendue — un programme
+ * lancé pile au moment de l'arrêt y échappe sous Windows, garde la sortie ouverte, et « close » n'arrivait jamais.
  */
 export function runCommand(command: string, cwd: string, options: { idleMs?: number; signal?: AbortSignal } = {}): Promise<CommandResult> {
   const idleMs = options.idleMs ?? 120_000
@@ -233,14 +237,28 @@ export function runCommand(command: string, cwd: string, options: { idleMs?: num
       stdio: ['ignore', 'pipe', 'pipe']
     })
     let timer: ReturnType<typeof setTimeout> | undefined
+    let stopping = false
+    const stop = (): void => {
+      if (stopping) return
+      stopping = true
+      clearTimeout(timer)
+      killTree(child)
+      timer = setTimeout(() => {
+        // Sortie fermée : un programme échappé qui écrit encore s'arrête de lui-même.
+        child.stdout?.destroy()
+        child.stderr?.destroy()
+        finish(child.exitCode)
+      }, STOP_GRACE_MS)
+    }
     const alive = (): void => {
+      if (stopping) return
       clearTimeout(timer)
       timer = setTimeout(() => {
         timedOut = true
-        killTree(child)
+        stop()
       }, idleMs)
     }
-    const onAbort = (): void => killTree(child)
+    const onAbort = (): void => stop()
     options.signal?.addEventListener('abort', onAbort, { once: true })
     const take = (chunk: Buffer): void => {
       alive()

@@ -167,6 +167,7 @@ test('installation d’Ollama : place insuffisante → rien n’est décompress�
   const root = mkdtempSync(join(tmpdir(), 'jaris-engine-space-'))
   try {
     const engine = loadTsModule('electron/services/ollamaEngine.ts', {
+      './systemResources': { detectRamGb: () => 16, promptCacheGb: (ram) => ram / 16, CONTEXT_CHECKPOINTS: 4 },
       './jarisLocalDir': jarisLocalDirFor(),
       crypto: nodeRequire('crypto'),
       child_process: nodeRequire('child_process'),

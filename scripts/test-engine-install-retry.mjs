@@ -18,6 +18,7 @@ const { createRequire } = await import('node:module')
 const nodeRequire = createRequire(import.meta.url)
 const engine = loadTsModule('electron/services/ollamaEngine.ts', {
   './jarisLocalDir': jarisLocalDirFor(),
+  './systemResources': { detectRamGb: () => 16, promptCacheGb: (ram) => ram / 16, CONTEXT_CHECKPOINTS: 4 },
   crypto: nodeRequire('crypto'),
   child_process: nodeRequire('child_process'),
   fs: nodeRequire('fs'),
@@ -92,7 +93,10 @@ test('mise à jour : la nouvelle version est notée AVANT d’arrêter l’ancie
 })
 
 test('un téléchargement de modèle interrompu n’est pas effacé au démarrage suivant d’Ollama', () => {
-  const env = engine.engineEnv('/modeles', { PATH: 'x' })
+  const env = engine.engineEnv('/modeles', { PATH: 'x' }, 16)
+  // Étape 610 : la RAM qu'Ollama garde en plus du modèle, limitée selon le PC (8 Go et 32 points de reprise par défaut).
+  assert.equal(env.LLAMA_ARG_CACHE_RAM, '1024')
+  assert.equal(env.LLAMA_ARG_CTX_CHECKPOINTS, '4')
   assert.equal(env.OLLAMA_NOPRUNE, '1')
   assert.equal(env.OLLAMA_MODELS, '/modeles')
   assert.equal(env.PATH, 'x')
@@ -109,6 +113,7 @@ test('étape 496 : jonction vers un dossier effacé sur un disque présent → r
     const realPromises = nodeRequire('fs/promises')
     const fake = loadTsModule('electron/services/ollamaEngine.ts', {
   './jarisLocalDir': jarisLocalDirFor(),
+  './systemResources': { detectRamGb: () => 16, promptCacheGb: (ram) => ram / 16, CONTEXT_CHECKPOINTS: 4 },
       crypto: nodeRequire('crypto'),
       child_process: nodeRequire('child_process'),
       fs: { ...realFs, existsSync: (p) => (p === 'D:\\' ? driveHere : p === 'D:\\Jaris\\ollama-engine' ? false : realFs.existsSync(p)) },

@@ -1,9 +1,9 @@
-import { CONTEXT_STEPS, contextGrowthGb, contextStepsOf } from '../../shared/contextMemory'
+import { CHECKPOINT_GB, CONTEXT_STEPS, contextGrowthGb, contextStepsOf } from '../../shared/contextMemory'
 import type { ContextSettings, ContextStepChoice, ModelContextSetting, Profile } from '../../shared/ipc'
-import { detectRamGb } from './systemResources'
-import { detectGpu, fitFor, listCatalogNeeds, modelRoleUsage, memoryBudgets, type MemoryBudgets } from './hardwareScan'
+import { CONTEXT_CHECKPOINTS, detectFreeRamGb, detectRamGb, promptCacheGb } from './systemResources'
+import { detectGpu, fitFor, getLiveGpuStatus, listCatalogNeeds, modelRoleUsage, memoryBudgets, type MemoryBudgets } from './hardwareScan'
 import { choiceTarget } from './modelChoice'
-import type { ContextLimit } from './ollama'
+import { loadedOllamaModels, type ContextLimit } from './ollama'
 
 /**
  * Étape 609 (Léo : « dans paramètres, choisir le contexte max de chaque modèle… ça doit voir le matériel de l'utilisateur
@@ -19,13 +19,23 @@ const LIGHT_GROWTH = 1.1
 const CODE_APP_MAX = 65536
 const CODE_AGENT_CONTEXT = 32768
 
-/** Chaque taille de contexte du modèle, avec sa mémoire et ce qu'elle donne sur ce PC. Pure. */
-export function contextChoices(model: string, needGb: number, budgets: MemoryBudgets): ContextStepChoice[] {
-  return contextStepsOf(model).flatMap((tokens) => {
+/** La mémoire de ce PC, et ce qu'Ollama y garde en plus du modèle (promptCacheGb). */
+export interface PcMemory extends MemoryBudgets {
+  cacheGb: number
+}
+
+/**
+ * Chaque taille de contexte du modèle, avec sa mémoire et ce qu'elle donne sur ce PC. Étape 610 : une taille au-dessus de
+ * la première doit aussi laisser la place des conversations et des points de reprise qu'Ollama garde en RAM. Pure.
+ */
+export function contextChoices(model: string, needGb: number, memory: PcMemory): ContextStepChoice[] {
+  const besideGb = memory.cacheGb + CONTEXT_CHECKPOINTS * (CHECKPOINT_GB[model] ?? 0)
+  return contextStepsOf(model).flatMap((tokens, index) => {
     const growth = contextGrowthGb(model, tokens)
     if (growth === null) return []
     const gb = Math.round((needGb + growth) * 10) / 10
-    return [{ tokens, gb, fit: fitFor(gb, budgets) }]
+    const fit = fitFor(gb, memory)
+    return [{ tokens, gb, fit: index > 0 && fit === 'ram' && gb + besideGb > memory.totalGb ? 'none' : fit }]
   })
 }
 
@@ -78,14 +88,15 @@ function chosenFor(profile: Profile | null | undefined, model: string): number |
  * en arrière-plan toutes les 10 minutes, sans jamais faire attendre une demande.
  */
 const RECHECK_MS = 10 * 60_000
-let cached: { budgets: MemoryBudgets; at: number } | null = null
-let reading: Promise<MemoryBudgets> | null = null
+let cached: { budgets: PcMemory; at: number } | null = null
+let reading: Promise<PcMemory> | null = null
 
-export function pcMemoryBudgets(): Promise<MemoryBudgets> {
-  const read = (): Promise<MemoryBudgets> =>
+export function pcMemoryBudgets(): Promise<PcMemory> {
+  const read = (): Promise<PcMemory> =>
     (reading ??= detectGpu()
       .then(({ vramGb }) => {
-        const budgets = memoryBudgets(vramGb, detectRamGb())
+        const ramGb = detectRamGb()
+        const budgets = { ...memoryBudgets(vramGb, ramGb), cacheGb: promptCacheGb(ramGb) }
         cached = { budgets, at: Date.now() }
         return budgets
       })
@@ -103,6 +114,34 @@ export async function contextLimitFor(model: string, profile: Profile | null): P
   if (!need) return null
   const choices = contextChoices(need.model, need.needGb, await pcMemoryBudgets())
   return choices.length ? contextLimits(choices, chosenFor(profile, need.model)) : null
+}
+
+/** Mémoire libre jamais prise par un plus grand contexte : Windows et les autres logiciels respirent (Go). */
+const FREE_MARGIN_GB = 1
+
+/**
+ * Étape 610 : les limites ci-dessus comptent sur un PC où seul Jaris travaille. Un jeu ou un navigateur ouvert peut avoir
+ * pris la place : avant d'AGRANDIR le contexte d'un modèle, la mémoire LIBRE est relue, et la taille ramenée à ce qui
+ * tient maintenant (jamais moins que la première). Appelée seulement quand la fenêtre grandit (ollama.ts).
+ */
+export async function contextFittingNow(model: string, tokens: number): Promise<number> {
+  const need = listCatalogNeeds().find((entry) => entry.model === bareName(model))
+  if (!need) return tokens
+  const memory = await pcMemoryBudgets()
+  const [loaded, gpu] = await Promise.all([loadedOllamaModels(), memory.gpuGb > 0 ? getLiveGpuStatus() : null])
+  // Ollama ne répond pas : rien à comparer.
+  if (!loaded) return tokens
+  // Agrandir recharge le modèle : la place qu'il occupe déjà est rendue d'abord. Celle des autres aussi avec une carte
+  // graphique (Ollama 0.40.25 les décharge quand le nouveau n'y tient pas, server/sched.go) ; sans carte, non.
+  const heldGb = loaded
+    .filter((entry) => memory.gpuGb > 0 || bareName(entry.model) === need.model)
+    .reduce((sum, entry) => sum + entry.sizeGb, 0)
+  const roomGb = detectFreeRamGb() + (gpu?.freeVramGb ?? 0) + heldGb - FREE_MARGIN_GB
+  const choices = contextChoices(need.model, need.needGb, memory)
+  const wanted = choices.find((choice) => choice.tokens >= tokens)
+  if (!wanted || wanted.gb <= roomGb) return tokens
+  const fitting = choices.filter((choice) => choice.tokens < tokens && choice.gb <= roomGb)
+  return Math.min(tokens, (fitting[fitting.length - 1] ?? choices[0]).tokens)
 }
 
 /** Tout ce que l'écran affiche : les modèles utilisés d'abord, puis les autres qui tournent ici, du plus léger au plus lourd. */

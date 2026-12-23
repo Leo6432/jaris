@@ -38,6 +38,20 @@ export const CONTEXT_PLAN_GB: Record<string, number[]> = {
   'lfm3-vl:2b': [2.5, 2.7, 3.2, 4.1]
 }
 
+/**
+ * Étape 610 : un point de reprise du contexte (Go), gardé en RAM en plus du plan. Les modèles à fenêtre glissante ou à
+ * mémoire récurrente en ont ; les autres, aucun. Relevé par le même script (`--contexts`) ; sous 0,1 Go : pas de ligne.
+ */
+export const CHECKPOINT_GB: Record<string, number> = {
+  'gemma4:31b': 1.68,
+  'gemma4:26b': 0.42,
+  'north-mini-code-1.0': 0.38,
+  'inkling-2-mini:26b-a5b-iq4_NL': 0.34,
+  'qwen3.8:27b': 0.16,
+  'muse-glimmer-1.5:30b-q4_K': 0.12,
+  'muse-glimmer:30b': 0.12
+}
+
 /** Les tailles possibles pour ce modèle, son maximum compris ; vide si Jaris ne le connaît pas. */
 export function contextStepsOf(model: string): number[] {
   const max = MODEL_CONTEXT_TOKENS[model]

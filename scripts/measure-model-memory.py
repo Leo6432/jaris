@@ -181,6 +181,7 @@ def hollow_files(directory, model):
 
 
 def plan_of(lib_dir, model, files, context):
+    """(mémoire du plan en Go, dont le contexte en Go)."""
     # Les options d'Ollama 0.40.16 (journal du serveur, « starting llama-server »).
     args = [os.path.join(lib_dir, 'llama-server'), '--model', files['model'], '--port', '0', '--host', '127.0.0.1', '--no-webui',
             '--offline', '-c', str(context), '-np', '1', '--log-verbosity', '4', '--no-log-prefix', '--no-log-timestamps']
@@ -196,7 +197,7 @@ def plan_of(lib_dir, model, files, context):
 
     proc = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding='utf-8', errors='replace',
                             env={**os.environ, 'LD_LIBRARY_PATH': lib_dir}, preexec_fn=limit)
-    tables, mmproj, table = [], 0.0, None
+    tables, contexts, mmproj, table = [], [], 0.0, None
     deadline = time.time() + 300
     for line in proc.stdout:
         if 'memory breakdown [MiB]' in line:
@@ -206,6 +207,8 @@ def plan_of(lib_dir, model, files, context):
         row = re.search(r'\|\s+- (\S+)\s+\|.*?(\d+) =\s+(\d+) \+\s+(\d+) \+\s+(\d+)', line)
         if table is not None and row:
             table.append(int(row.group(2)))
+            if len(tables) == 1:
+                contexts.append(int(row.group(4)))
         else:
             table = None
         found = re.search(r'worst-case memory usage of mmproj is ([\d.]+) MiB', line)
@@ -219,21 +222,26 @@ def plan_of(lib_dir, model, files, context):
     if not tables:
         raise RuntimeError(f'{model} : aucun plan de mémoire lu (llama.cpp a peut-être planté)')
     drafted = draft_gb(files['draft'], context) if 'draft' in files else 0
-    return (sum(sum(t) for t in tables[:1]) + mmproj) * 1024 ** 2 / 1e9 + drafted
+    return (sum(sum(t) for t in tables[:1]) + mmproj) * 1024 ** 2 / 1e9 + drafted, sum(contexts) * 1024 ** 2 / 1e9
 
 
 def memory_plan(lib_dir, model):
     with tempfile.TemporaryDirectory() as directory:
-        return plan_of(lib_dir, model, hollow_files(directory, model), CONTEXT)
+        return plan_of(lib_dir, model, hollow_files(directory, model), CONTEXT)[0]
 
 
 def context_plans(lib_dir, model):
-    """{contexte: Go} pour chaque palier que le modèle accepte, son maximum compris (128 000 et 500 000 ne sont pas des paliers)."""
+    """{contexte: Go} pour chaque palier que le modèle accepte, son maximum compris (128 000 et 500 000 ne sont pas des paliers).
+
+    Et un point de reprise (étape 610) : la part du contexte qui ne grandit pas avec lui (fenêtre glissante, mémoire
+    récurrente). llama.cpp en garde plusieurs en RAM, hors du plan : CHECKPOINT_GB, shared/contextMemory.ts."""
     with tempfile.TemporaryDirectory() as directory:
         files = hollow_files(directory, model)
         longest = field(metadata(files['model']), 'context_length')
         steps = [c for c in CONTEXTS if c < longest] + [min(longest, CONTEXTS[-1])]
-        return {c: round(plan_of(lib_dir, model, files, c), 2) for c in steps}
+        plans = {c: plan_of(lib_dir, model, files, c) for c in steps}
+        checkpoint = max(0, 2 * plans[16384][1] - plans[32768][1]) if 32768 in plans else 0
+        return {c: round(gb, 2) for c, (gb, _) in plans.items()}, checkpoint
 
 
 if __name__ == '__main__':
@@ -245,8 +253,8 @@ if __name__ == '__main__':
     for name in names:
         try:
             if every:
-                results[name] = context_plans(sys.argv[1], name)
-                print(f'{name} : ' + ' · '.join(f'{c // 1024}k {gb:.1f}' for c, gb in results[name].items()), flush=True)
+                results[name], checkpoint = context_plans(sys.argv[1], name)
+                print(f'{name} : ' + ' · '.join(f'{c // 1024}k {gb:.1f}' for c, gb in results[name].items()) + f' · point de reprise {checkpoint:.2f}', flush=True)
             else:
                 print(f'{name} : {memory_plan(sys.argv[1], name):.2f} Go', flush=True)
         except Exception as err:  # noqa: BLE001 — un modèle en échec n'arrête pas les autres

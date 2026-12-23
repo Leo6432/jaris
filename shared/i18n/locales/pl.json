@@ -1310,6 +1310,7 @@
   "search.reason.other": "błąd ({message})",
   "page.loadFailed": "Nie można załadować strony {url}: {error}",
   "page.httpError": "Strona {url} odpowiedziała {status}.",
+  "ollama.noMemory": "Za mało pamięci, by załadować „{model}” (karta graficzna lub RAM): zamknij otwarte gry lub ciężkie programy, a potem poproś ponownie.",
   "ollama.contextFull": "Model „{model}” zapełnił całą pamięć roboczą ({tokens} tokenów), myśląc, zanim napisał odpowiedź.",
   "ollama.empty": "Pusta odpowiedź Ollamy (czy model „{model}” jest zainstalowany?)",
   "ollama.listFailed": "Ollama odpowiedziała {status} przy wyświetlaniu zainstalowanych modeli",

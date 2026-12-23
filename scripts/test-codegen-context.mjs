@@ -134,7 +134,7 @@ class FakeContextFullError extends Error {
  * `answer(numCtx, callIndex)` décide de chaque réponse simulée : une chaîne (réponse du modèle) ou `'full'`
  * (fenêtre pleine). `modelMax` : la limite que renverrait `/api/show`.
  */
-function setupCodegen(answer, { modelMax = 262144, limit = null } = {}) {
+function setupCodegen(answer, { modelMax = 262144, limit = null, fits = Infinity } = {}) {
   const numCtxs = []
   const statusLines = []
   const exports = load('../electron/services/codeGenerator.ts', {
@@ -150,6 +150,7 @@ function setupCodegen(answer, { modelMax = 262144, limit = null } = {}) {
     path: { join: (...parts) => parts.join('/'), isAbsolute: () => true, relative: () => '', resolve: (p) => p, sep: '/' },
     './ollama': {
       contextLimitOf: async () => limit,
+      fitToModelContext: async (_model, numCtx) => Math.min(numCtx, fits),
       // Étape 291 : le modèle est-il déjà chargé ? (« Charge le modèle… » avant le premier mot)
       isModelLoaded: async () => true,
       chatWithOllama: async (_messages, _tools, _model, _think, _signal, numCtx) => {
@@ -196,6 +197,8 @@ test('étape 609 : le mode Code suit le contexte choisi et la mémoire du PC', a
   assert.deepEqual(await windows({ limit: { ceiling: 32768, comfort: 16384, chosen: false } }), [32768, 32768], 'jamais plus que la mémoire du PC')
   assert.deepEqual(await windows({ limit: { ceiling: 262144, comfort: 262144, chosen: true } }), [262144, 262144])
   assert.deepEqual(await windows({ modelMax: 131072, limit: { ceiling: 262144, comfort: 262144, chosen: true } }), [131072, 131072])
+  // Étape 610 : un jeu ouvert a pris la mémoire — l'agent doit le savoir, il résume son travail d'après cette taille.
+  assert.deepEqual(await windows({ fits: 16384 }), [16384, 16384])
   // Une grosse application profite vraiment du contexte choisi, au lieu de s'arrêter à 64k.
   const app = setupCodegen(() => VALID_HTML, { limit: { ceiling: 262144, comfort: 262144, chosen: true } })
   await app.generateApp('change la couleur du bouton', bigApp(150_000))

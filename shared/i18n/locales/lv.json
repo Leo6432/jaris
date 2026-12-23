@@ -1289,6 +1289,7 @@
   "search.reason.other": "kļūda ({message})",
   "page.loadFailed": "Nevar ielādēt lapu {url}: {error}",
   "page.httpError": "Lapa {url} atbildēja {status}.",
+  "ollama.noMemory": "Nepietiek atmiņas modeļa “{model}” ielādei (videokarte vai RAM): aizver atvērtās spēles vai smagās programmas un palūdz vēlreiz.",
   "ollama.contextFull": "Modelis „{model}” domājot aizpildīja visu darba atmiņu ({tokens} tokeni), pirms uzrakstīja atbildi.",
   "ollama.empty": "Tukša Ollama atbilde (vai modelis „{model}” ir instalēts?)",
   "ollama.listFailed": "Ollama, uzskaitot instalētos modeļus, atbildēja {status}",

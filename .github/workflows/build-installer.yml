@@ -19,6 +19,8 @@ jobs:
   build:
     # Obligatoirement Windows : un installeur NSIS ne se construit pas sur Linux sans émulation.
     runs-on: windows-latest
+    # Étape 610 : un test bloqué arrêtait tout pendant des heures (15 à 20 min d'habitude).
+    timeout-minutes: 45
     permissions:
       # Nécessaire uniquement pour l'étape de publication de Release ci-dessous (création d'un tag/asset).
       contents: write

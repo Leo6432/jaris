@@ -36,6 +36,7 @@ function setup(responses) {
     path: posixPath,
     './ollama': {
       contextLimitOf: async () => null,
+      fitToModelContext: async (_model, numCtx) => numCtx,
       isModelLoaded: async () => true,
       chatWithOllama: async (messages, _tools, _model, think, _signal, numCtx, onToken) => {
         calls.push(messages)

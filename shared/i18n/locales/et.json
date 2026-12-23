@@ -1268,6 +1268,7 @@
   "search.reason.other": "viga ({message})",
   "page.loadFailed": "Lehte {url} ei saa laadida: {error}",
   "page.httpError": "Leht {url} vastas {status}.",
+  "ollama.noMemory": "Mudeli „{model}“ laadimiseks pole piisavalt mälu (graafikakaart või RAM): sulge avatud mängud või rasked programmid ja küsi uuesti.",
   "ollama.contextFull": "Mudel „{model}“ täitis mõtlemisel kogu oma töömälu ({tokens} tokenit) enne vastuse kirjutamist.",
   "ollama.empty": "Ollama tühi vastus (kas mudel „{model}“ on installitud?)",
   "ollama.listFailed": "Ollama vastas installitud mudeleid loetledes {status}",

@@ -39,6 +39,7 @@ function setup(root, responses) {
     './atomicFile': loadTsModule('electron/services/atomicFile.ts', { fs, 'fs/promises': fsPromises, path: nodePath }),
     './ollama': {
       contextLimitOf: async () => null,
+      fitToModelContext: async (_model, numCtx) => numCtx,
       isModelLoaded: async () => true,
       chatWithOllama: async (_messages, _tools, _model, _think, _signal, _numCtx, onToken) => {
         const next = responses.shift()

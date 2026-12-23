@@ -1289,6 +1289,7 @@
   "search.reason.other": "pogreška ({message})",
   "page.loadFailed": "Nije moguće učitati stranicu {url}: {error}",
   "page.httpError": "Stranica {url} odgovorila je {status}.",
+  "ollama.noMemory": "Nedovoljno memorije za učitavanje modela „{model}” (grafička kartica ili RAM): zatvori otvorene igre ili zahtjevne programe, pa zatraži ponovno.",
   "ollama.contextFull": "Model „{model}” je tijekom razmišljanja popunio cijelu radnu memoriju ({tokens} tokena) prije nego što je napisao odgovor.",
   "ollama.empty": "Prazan odgovor Ollame (je li model „{model}” instaliran?)",
   "ollama.listFailed": "Ollama je pri popisivanju instaliranih modela odgovorila {status}",

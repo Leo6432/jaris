@@ -1289,6 +1289,7 @@
   "search.reason.other": "klaida ({message})",
   "page.loadFailed": "Nepavyko įkelti puslapio {url}: {error}",
   "page.httpError": "Puslapis {url} atsakė {status}.",
+  "ollama.noMemory": "Trūksta atminties modeliui „{model}“ įkelti (vaizdo plokštės ar RAM): uždaryk atidarytus žaidimus ar sunkias programas, tada paprašyk dar kartą.",
   "ollama.contextFull": "Modelis „{model}“, mąstydamas, užpildė visą savo darbinę atmintį ({tokens} žetonų) dar prieš rašydamas atsakymą.",
   "ollama.empty": "Tuščias Ollama atsakymas (ar modelis „{model}“ įdiegtas?)",
   "ollama.listFailed": "Ollama atsakė {status}, išvardijant įdiegtus modelius",

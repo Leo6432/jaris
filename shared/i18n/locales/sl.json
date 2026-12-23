@@ -1310,6 +1310,7 @@
   "search.reason.other": "napaka ({message})",
   "page.loadFailed": "Strani {url} ni mogoče naložiti: {error}",
   "page.httpError": "Stran {url} je odgovorila {status}.",
+  "ollama.noMemory": "Premalo pomnilnika za nalaganje modela »{model}« (grafična kartica ali RAM): zapri odprte igre ali zahtevne programe, nato prosi znova.",
   "ollama.contextFull": "Model „{model}“ je med razmišljanjem zapolnil ves svoj delovni pomnilnik ({tokens} žetonov), preden je napisal odgovor.",
   "ollama.empty": "Prazen odgovor Ollame (ali je model „{model}“ nameščen?)",
   "ollama.listFailed": "Ollama je ob izpisu nameščenih modelov odgovorila {status}",

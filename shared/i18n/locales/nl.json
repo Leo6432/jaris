@@ -1268,6 +1268,7 @@
   "search.reason.other": "fout ({message})",
   "page.loadFailed": "Kan de pagina {url} niet laden: {error}",
   "page.httpError": "De pagina {url} antwoordde {status}.",
+  "ollama.noMemory": "Niet genoeg geheugen om ‘{model}’ te laden (videokaart of RAM): sluit geopende games of zware programma's en vraag het dan opnieuw.",
   "ollama.contextFull": "Het model “{model}” heeft zijn hele werkgeheugen ({tokens} tokens) gevuld met nadenken, voordat het zijn antwoord schreef.",
   "ollama.empty": "Leeg antwoord van Ollama (is het model “{model}” geïnstalleerd?)",
   "ollama.listFailed": "Ollama antwoordde {status} bij het opsommen van de geïnstalleerde modellen",

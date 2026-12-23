@@ -145,3 +145,51 @@ test('plus aucun conseil vers le réglage « longueur de mémoire », retiré : 
   }
   assert.match(i18nModule.t('ollama.tooSlow'), /modèle plus léger/)
 })
+
+test('étape 610 : mémoire refusée par Ollama — la taille du dessous, sans rien dire, et pas redemandée aussitôt', async () => {
+  modelMax = 262144
+  const refusing = (max) => (body) =>
+    body.options.num_ctx > max
+      ? new Response(JSON.stringify({ error: 'llama-server process has terminated: exit status 1: ggml_aligned_malloc: insufficient memory (attempted to allocate 22528.00 MB)' }), { status: 500 })
+      : ollamaCounting(3)(body)
+  const run = async (ollama, numCtx, content = 'bonjour') => {
+    chats.length = 0
+    const [message, error] = await ollama.chatWithOllama([{ role: 'user', content }], undefined, 'm', 'low', undefined, numCtx).then((m) => [m, null], (e) => [null, e])
+    return { reply: message?.content, error, windows: chats.map((body) => body.options.num_ctx) }
+  }
+  respond = refusing(32768)
+  const ollama = loadOllama()
+  assert.deepEqual(await run(ollama, 131072), { reply: 'ok', error: null, windows: [131072, 65536, 32768] })
+  assert.deepEqual((await run(ollama, 131072)).windows, [32768], 'directement la bonne taille ensuite')
+  assert.deepEqual((await run(loadOllama(), undefined, 'a'.repeat(70000))).windows, [65536, 32768], 'fenêtre automatique aussi')
+  const preloading = loadOllama()
+  respond = refusing(32768)
+  assert.equal(await preloading.preloadModel('m', 65536), false)
+  assert.deepEqual((await run(preloading, 65536)).windows, [32768], 'préchargement refusé : retenu aussi')
+  respond = refusing(0)
+  const none = await run(loadOllama(), undefined)
+  assert.equal(none.error?.name, 'MemoryRefusedError')
+  assert.match(none.error.message, /^Pas assez de mémoire pour charger « m ».*ferme les jeux/)
+  assert.deepEqual(none.windows, [16384], 'aucun essai de plus')
+})
+
+test('étape 610 : la mémoire libre n’est relue que si la fenêtre grandit', async () => {
+  modelMax = 262144
+  respond = ollamaCounting(3)
+  const ollama = loadOllama()
+  const asked = []
+  ollama.setFreeMemorySource(async (_model, numCtx) => {
+    asked.push(numCtx)
+    return Math.min(numCtx, 65536)
+  })
+  const open = async (numCtx) => {
+    chats.length = 0
+    await ollama.chatWithOllama([{ role: 'user', content: 'bonjour' }], undefined, 'm', 'low', undefined, numCtx)
+    return chats.at(-1).options.num_ctx
+  }
+  assert.equal(await open(16384), 16384)
+  assert.deepEqual(asked, [], 'première taille : rien à vérifier')
+  assert.equal(await open(131072), 65536)
+  assert.equal(await open(65536), 65536)
+  assert.deepEqual(asked, [131072], 'déjà chargé à cette taille : pas relue')
+})

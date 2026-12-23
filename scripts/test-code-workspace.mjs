@@ -148,6 +148,31 @@ test('runCommand : sortie et code de retour ; arrêtée faute de signe de vie ; 
     setTimeout(() => controller.abort(), 300)
     await assert.rejects(running, (err) => err.name === 'AbortError')
   } finally {
-    rmSync(cwd, { recursive: true, force: true })
+    rmSync(cwd, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
+  }
+})
+
+// Étape 610 : la CI Windows est restée bloquée 20 minutes sur « Arrêter ». Un programme lancé pile à ce moment échappait à
+// l'arrêt, gardait la sortie ouverte et continuait d'écrire : la commande n'était jamais rendue (mode Code figé).
+test('étape 610 : un programme qui échappe à l’arrêt et écrit sans fin ne bloque jamais Jaris', async () => {
+  const cwd = mkdtempSync(nodePath.join(os.tmpdir(), 'jaris-escape-'))
+  // Détaché, son parent terminé : hors de l'arbre que l'arrêt parcourt, comme dans la vraie course.
+  fs.writeFileSync(nodePath.join(cwd, 'writer.js'), "require('fs').writeFileSync('pid', String(process.pid)); setTimeout(() => process.exit(), 20000); setInterval(() => console.log(1), 50)")
+  fs.writeFileSync(nodePath.join(cwd, 'start.js'), "require('child_process').spawn(process.execPath, ['writer.js'], { detached: true, stdio: 'inherit' }).unref()")
+  try {
+    const controller = new AbortController()
+    const running = workspace.runCommand('node start.js', cwd, { signal: controller.signal })
+    for (let i = 0; i < 100 && !existsSync(nodePath.join(cwd, 'pid')); i++) await new Promise((resolve) => setTimeout(resolve, 100))
+    const stopped = Date.now()
+    controller.abort()
+    await assert.rejects(running, (err) => err.name === 'AbortError')
+    assert.ok(Date.now() - stopped < 8_000, `rendue après ${Date.now() - stopped} ms`)
+  } finally {
+    try {
+      process.kill(Number(readFileSync(nodePath.join(cwd, 'pid'), 'utf8')))
+    } catch {
+      // Déjà terminé : sa sortie a été fermée.
+    }
+    rmSync(cwd, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
   }
 })

@@ -1268,6 +1268,7 @@
   "search.reason.other": "fel ({message})",
   "page.loadFailed": "Kan inte läsa in sidan {url}: {error}",
   "page.httpError": "Sidan {url} svarade {status}.",
+  "ollama.noMemory": "Inte tillräckligt med minne för att ladda ”{model}” (grafikkort eller RAM): stäng öppna spel eller tunga program och be igen.",
   "ollama.contextFull": "Modellen ”{model}” fyllde hela sitt arbetsminne ({tokens} token) med att tänka, innan den skrev sitt svar.",
   "ollama.empty": "Tomt svar från Ollama (är modellen ”{model}” installerad?)",
   "ollama.listFailed": "Ollama svarade {status} vid listning av de installerade modellerna",

@@ -54,6 +54,18 @@ export function detectRamGb(): number {
   return totalmem() / 1024 ** 3
 }
 
+/**
+ * Étape 610 (Léo : « faut pas qu'un PC se retrouve avec des paramètres qu'il ne peut pas assumer ») : EN PLUS du modèle,
+ * Ollama garde en RAM une copie des conversations précédentes (jusqu'à 8 Go par défaut) et des points de reprise du
+ * contexte (jusqu'à 32, 1,6 Go chacun sur gemma4:31b). Vu avec le vrai Ollama 0.40.25 : ni son plan de mémoire ni sa
+ * « taille » ne les comptent. Jaris les limite selon la RAM (ollamaEngine.ts) et les compte (contextLimits.ts).
+ */
+export function promptCacheGb(ramGb: number): number {
+  return Math.min(4, Math.max(0.5, Math.round(ramGb / 8) / 2))
+}
+/** Seuls les derniers servent : une conversation ne fait que s'allonger. */
+export const CONTEXT_CHECKPOINTS = 4
+
 /** Étape 600 : RAM libre maintenant (Go) — relevée avant et après le chargement d'un modèle (speedTest.ts). */
 export function detectFreeRamGb(): number {
   return freemem() / 1024 ** 3

@@ -1289,6 +1289,7 @@
   "search.reason.other": "chyba ({message})",
   "page.loadFailed": "Stránka {url} sa nedá načítať: {error}",
   "page.httpError": "Stránka {url} odpovedala {status}.",
+  "ollama.noMemory": "Nedostatok pamäte na načítanie modelu „{model}“ (grafická karta alebo RAM): zatvor otvorené hry alebo náročné programy a požiadaj znova.",
   "ollama.contextFull": "Model „{model}“ pri premýšľaní zaplnil celú svoju pracovnú pamäť ({tokens} tokenov) skôr, než napísal odpoveď.",
   "ollama.empty": "Prázdna odpoveď Ollamy (je model „{model}“ nainštalovaný?)",
   "ollama.listFailed": "Ollama pri výpise nainštalovaných modelov odpovedala {status}",

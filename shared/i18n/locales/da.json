@@ -1268,6 +1268,7 @@
   "search.reason.other": "fejl ({message})",
   "page.loadFailed": "Kan ikke indlæse siden {url}: {error}",
   "page.httpError": "Siden {url} svarede {status}.",
+  "ollama.noMemory": "Ikke nok hukommelse til at indlæse »{model}« (grafikkort eller RAM): luk åbne spil eller tunge programmer, og spørg igen.",
   "ollama.contextFull": "Modellen “{model}” fyldte hele sin arbejdshukommelse ({tokens} tokens) med at tænke, før den skrev sit svar.",
   "ollama.empty": "Tomt svar fra Ollama (er modellen “{model}” installeret?)",
   "ollama.listFailed": "Ollama svarede {status} ved visning af de installerede modeller",

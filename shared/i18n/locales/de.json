@@ -1268,6 +1268,7 @@
   "search.reason.other": "Fehler ({message})",
   "page.loadFailed": "Seite {url} kann nicht geladen werden: {error}",
   "page.httpError": "Die Seite {url} hat {status} geantwortet.",
+  "ollama.noMemory": "Nicht genug Speicher, um „{model}“ zu laden (Grafikkarte oder RAM): Schließ geöffnete Spiele oder schwere Programme und frag dann erneut.",
   "ollama.contextFull": "Das Modell „{model}“ hat beim Nachdenken sein ganzes Arbeitsgedächtnis ({tokens} Tokens) gefüllt, bevor es seine Antwort geschrieben hat.",
   "ollama.empty": "Leere Antwort von Ollama (ist das Modell „{model}“ installiert?)",
   "ollama.listFailed": "Ollama hat beim Auflisten der installierten Modelle {status} geantwortet",

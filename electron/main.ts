@@ -60,8 +60,8 @@ import {
 } from './services/dependencyServices'
 import { engineModelsDir } from './services/ollamaEngine'
 import { Agent as UndiciAgent } from 'undici'
-import { checkedContextMax, contextLimitFor, getContextSettings, pcMemoryBudgets } from './services/contextLimits'
-import { deleteModel, getModelThinking, listInstalledModels, preloadModel, setChatDispatcher, setContextLimitSource, setModelsViewRepair, waitForOllama } from './services/ollama'
+import { checkedContextMax, contextFittingNow, contextLimitFor, getContextSettings, pcMemoryBudgets } from './services/contextLimits'
+import { deleteModel, getModelThinking, listInstalledModels, preloadModel, setChatDispatcher, setContextLimitSource, setFreeMemorySource, setModelsViewRepair, waitForOllama } from './services/ollama'
 import { getMeasuredSpeeds, loadModelSpeeds } from './services/speedStore'
 import { PUBLISHED_SPEED_REFERENCE, PUBLISHED_SPEEDS } from '../shared/publishedSpeeds'
 import { buildSpeedExport, getSpeedTestModels, isSpeedTestRunning, runSpeedTest, stopSpeedTest } from './services/speedTest'
@@ -2089,6 +2089,7 @@ app.whenReady().then(async () => {
   // Étape 609 : jamais un contexte plus grand que ce que la mémoire de ce PC tient, ou que le réglage de la personne. La
   // carte est lue maintenant : la première question n'a pas à l'attendre.
   setContextLimitSource(async (model) => contextLimitFor(model, await getProfile()))
+  setFreeMemorySource(contextFittingNow)
   void pcMemoryBudgets().catch(() => {})
   // Étape 536 : en « Le plus de modèles », la mémoire libre de la carte ne fait plus prendre un modèle plus petit.
   setMemoryModeSource(() => 'balanced') // Étape 587 : « Recommandé » = l'ancien Équilibré ; les 3 choix de mémoire sont remplacés.

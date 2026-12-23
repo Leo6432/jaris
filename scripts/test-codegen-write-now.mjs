@@ -28,6 +28,7 @@ function setup(script, { thinking = { canThink: true, values: [true, false], def
     path: { join: (...parts) => parts.join('/') },
     './ollama': {
       contextLimitOf: async () => null,
+      fitToModelContext: async (_model, numCtx) => numCtx,
       isModelLoaded: async () => true,
       getModelThinking: async () => thinking,
       chatWithOllama: async (messages, _tools, _model, think, signal, _numCtx, onToken, onThinking) => {
