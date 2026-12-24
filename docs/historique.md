@@ -15532,3 +15532,35 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
     qui avait cassé pour Muse Glimmer 1.5 (étape 605). À vider après un essai de Léo dans le Chat avec un outil.
     Simulé (48 PC) : passé en automatique, il prendrait Élevé et Code sur 25 d'entre eux (environ 64 Go de RAM, ou une
     grosse carte), avec 53 Go à télécharger ; Vision reste à Muse Glimmer 1.5 (il ne lit pas les images).
+
+- **Étape 614 (0.113.0) — « Futur Jaris » remplace « Machine » : notre propre modèle arrive bientôt**. Léo :
+  « je veux que tu enlèves en bas à gauche Machine », pour y mettre l'entraînement de son propre modèle (990 millions de
+  paramètres, entraîné de zéro, dépôt jaris-WorldModel). Demande finale, après deux essais décrits plus bas : « tu vas mettre
+  dans le harness Futur Jaris, juste que le modèle arrive bientôt, il est à combien d'entraînement sur 100, et le benchmark,
+  et on l'actualise tout seul, pendant que je fais sur mon PC ou sur plusieurs GPU ».
+  - **La page** (`FuturePanel.tsx`) : « Notre propre modèle arrive bientôt. », l'entraînement sur 100 avec sa barre, « Mis à
+    jour il y a… », puis son niveau — la note de l'examen à 4 niveaux, sa courbe, Français / Compréhension / Savoir / Code,
+    et la moyenne des premiers examens contre celle des derniers (une seule note bouge d'un ou deux points au hasard des
+    771 questions). Aucun bouton : il n'y a rien à lancer.
+  - **D'où viennent les nombres** : pendant l'entraînement, le programme de Léo renvoie tout seul, au plus toutes les
+    10 minutes, un petit fichier PUBLIC de nombres (jaris-WorldModel, `jaris/annonce.py`) dans un dépôt de données sur
+    Hugging Face (`FUTURE_MODEL_URL`). `futureModel.ts` le relit quand la page s'ouvre, puis toutes les 10 minutes tant
+    qu'elle reste ouverte, jamais plus d'une fois par minute, jamais au démarrage ni en arrière-plan. Chaque champ est
+    revérifié (`readFutureModel`) ; une lecture ratée garde le dernier état connu et l'écran le dit. Rien n'est envoyé.
+  - **Ce qui est retiré** : le bouton Machine, sa page (`MachinePanel.tsx`), sa pastille, ses 19 textes (24 langues) et son
+    test d'écran. L'Analyse qui s'en servait n'est plus affichée nulle part depuis l'étape 555. **Gardés, sans écran** :
+    `remoteMachine.ts`, ses canaux et la branche « machine louée » de `benchmarkRunner.ts`/`benchmark-models.mjs` — les
+    retirer touche au test des modèles, c'est un autre chantier. La politique de confidentialité ne parle plus de machine
+    louée, et dit que la page lit un fichier public.
+  - **Les deux essais abandonnés** (écrits, testés, puis retirés de cette branche — une page qui ne sert pas n'est pas
+    livrée) : (1) chaque PC entraîne le modèle depuis Jaris (`training.ts`, PyTorch installé à la demande, démarrer, arrêter,
+    essai en direct) : Léo, « personne ne va entraîner un modèle en 78 jours » ; (2) les PC reliés à un serveur commun
+    (`jaris.poste`) : marche pour de vrai sur une machine (un serveur, deux PC), mais il faut un serveur allumé jour et
+    nuit — Hugging Face ne donne plus de machine gratuite (il répond qu'il faut son abonnement PRO), et la machine
+    gratuite d'Oracle n'a pas pu être créée. Tout le côté Python reste dans jaris-WorldModel (`grand.py`, `poste.py`,
+    `centre.py`, `parle.py`, `espace/`), mesures comprises ; le côté application est à reprendre de là le jour où un
+    serveur existe.
+  - Tests : test-future-model.mjs (5 : fichier revérifié, lecture, échecs), test-future-ui.mjs (4, navigateur),
+    test-window-chrome-ui.mjs (bouton de la barre), faux ponts du test singe, du thème clair et de la cohérence visuelle.
+  - **Pas vérifié** : la lecture du vrai fichier depuis un vrai Windows, et un entraînement réel qui le met à jour (le
+    fichier existe, à zéro : l'entraînement de 990 millions n'a pas encore tourné plus de 20 minutes).

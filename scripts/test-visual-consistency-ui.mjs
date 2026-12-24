@@ -57,7 +57,7 @@ const known = {
   getImageStudioStatus: async () => ({ supported: true, capable: true, reason: null, installed: true, qualities: [{ id: 'q4', label: 'Q4', installed: true, downloadLabel: '6,6 Go' }] }),
   getVideoStudioStatus: async () => ({ supported: true, capable: true, reason: null, qualities: [{ id: 'q', label: 'Q', installed: true, downloadLabel: '0 o' }] }),
   getMemoryGraph: async () => ({ nodes: [{ id: 'Léo', isCenter: true }, { id: 'Travail' }], links: [{ source: 'Léo', target: 'Travail' }] }),
-  machineGet: async () => ({ saved: null, connected: false, connecting: false, version: null, error: null, freeDiskGb: null, busy: null }),
+  futureModelGet: async () => ({ model: { progress: 0.123, parameters: 990723072, updatedAt: Date.now() - 300000, exams: [{ progress: 0.02, score: 6.1, levels: [7, 7, 7, 4] }, { progress: 0.12, score: 24.5, levels: [30, 25, 28, 15] }] }, failed: false }),
   // Le Classement. Étape 555 : au format réel (ModelOverviewEntry) — les notes d'Artificial Analysis à la place de la note
   // UGI et des points de duel, et des vitesses publiées (« GeForce RTX 3070 » écrit dessous) ou mesurées (« ce PC »).
   getModelOverview: async () => ({ vramGb: 8, codeModel: 'qwen2.5-coder:7b', entries: [

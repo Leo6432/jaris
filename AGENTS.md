@@ -16,7 +16,8 @@ ici, seulement une nouvelle règle générale si elle est vraiment importante.
 **Modes (barre d'icônes à gauche)** : Vocal (orbe, mot « Jaris », touche + du pavé, Ctrl+Alt+J), Chat (plusieurs
 conversations, blocs interactifs `jaris-ui`), Code (application HTML générée avec aperçu isolé, ou travail sur un
 dépôt GitHub), Image (FLUX 3 Image Klein, dessine et modifie, niveaux Q2 à Q8 selon la carte ; licence FLUX Kommunity : filtre `shared/imageSafety.ts`), Vidéo (FastWan 2.2), Classement (notes et vitesses des modèles). Plus : Cerveau
-(notes de mémoire), widget flottant (repli de la fenêtre), Options, accès depuis le téléphone.
+(notes de mémoire), Futur Jaris (notre propre modèle arrive bientôt : son entraînement et sa note, étape 614), widget flottant
+(repli de la fenêtre), Options, accès depuis le téléphone.
 **Où c'est dans le code**
 - Main Electron : `electron/main.ts` (fenêtres, widget, IPC, démarrage ; page plantée rechargée : `rendererRecovery.ts`) ; canaux et types partagés : `shared/ipc.ts`,
   `electron/preload.ts`, `src/global.d.ts` (les trois à garder synchronisés).
@@ -39,6 +40,9 @@ dépôt GitHub), Image (FLUX 3 Image Klein, dessine et modifie, niveaux Q2 à Q8
 - Code : `codeGenerator.ts`, `generatedAppPreview.ts` (protocole `jaris-preview:`), appli lancée en cachette
   `appRuntimeCheck.ts`, son affichage mesuré et corrigé `appAppearance.ts`/`appearanceFix.ts`, GitHub `github.ts`, `githubSession.ts`, `repoAgent.ts` (outils de l'agent), `editMatch.ts`. Image/Vidéo : `imageGenerator.ts`, `videoGenerator.ts` (stable-diffusion.cpp).
 - Téléphone : `phoneServer.ts` + `phoneTunnel.ts` (Tailscale Funnel, `tunnel/` en Go), page `phone/`.
+- Futur Jaris : `futureModel.ts` (lit un petit fichier public quand la page le demande), forme et vérification du fichier
+  `shared/futureModel.ts`, page `FuturePanel.tsx`. Le fichier est écrit par l'entraînement (dépôt jaris-WorldModel,
+  `jaris/annonce.py`).
 - Données : `storageRoot.ts` (racine, `OWNED_ENTRIES`), « Déplacer » `relocation.ts`/`modelsLocation.ts`,
   écritures `atomicFile.ts`, nettoyage des anciennes fonctions `legacyCleanup.ts`.
 - Écran : `src/App.tsx`, `src/components/*` (un panneau par mode, `Workspace.tsx` pour la liste à gauche,

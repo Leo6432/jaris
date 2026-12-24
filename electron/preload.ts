@@ -2,6 +2,7 @@ import type { ThinkValue } from '../shared/effort'
 import type { VideoQuality } from '../shared/videoModel'
 import type { ImageQuality } from '../shared/imageModel'
 import type { MachineView, RemoteMachineSettings } from '../shared/machine'
+import type { FutureView } from '../shared/futureModel'
 import type { ScheduledTasksView, TaskDraft } from '../shared/scheduledTasks'
 import type { ShortcutKind } from '../shared/shortcuts'
 import type { McpServerView } from '../shared/mcp'
@@ -308,6 +309,8 @@ const api = {
   machineConnect: (settings: RemoteMachineSettings): Promise<MachineView> => invoke(IPC_CHANNELS.machineConnect, settings),
   machineDisconnect: (): Promise<MachineView> => invoke(IPC_CHANNELS.machineDisconnect),
   onMachineChanged: (cb: (view: MachineView) => void) => subscribe(IPC_CHANNELS.machineChanged, cb),
+  // Étape 614 : la page « Futur Jaris ».
+  futureModelGet: (): Promise<FutureView> => invoke(IPC_CHANNELS.futureModelGet),
   // Étape 541 : tâches planifiées.
   scheduledTasksList: (): Promise<ScheduledTasksView> => invoke(IPC_CHANNELS.scheduledTasksList),
   scheduledTasksSave: (draft: TaskDraft): Promise<ScheduledTasksView> => invoke(IPC_CHANNELS.scheduledTasksSave, draft),

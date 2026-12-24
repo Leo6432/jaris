@@ -1508,6 +1508,8 @@ export const IPC_CHANNELS = {
   machineConnect: 'jaris:machine-connect',
   machineDisconnect: 'jaris:machine-disconnect',
   machineChanged: 'jaris:machine-changed',
+  /** Étape 614 : la page « Futur Jaris » — où en est notre propre modèle (futureModel.ts lit un petit fichier public). */
+  futureModelGet: 'jaris:future-model-get',
   // Étape 541 : les tâches planifiées (scheduledTasks.ts), et l'ouverture du Chat sur le résultat d'une tâche.
   scheduledTasksList: 'jaris:scheduled-tasks-list',
   scheduledTasksSave: 'jaris:scheduled-tasks-save',

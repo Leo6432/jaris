@@ -11,7 +11,7 @@ import test from 'node:test'
  * Inventaire mesuré écran par écran (contraste WCAG de tout le texte, des icônes et des contrôles, dans les deux
  * thèmes, à 760 et 1200 px) ; chaque défaut corrigé est MESURÉ ici, sur la VRAIE fenêtre de Jaris (App.tsx entier) et
  * le CSS COMPILÉ (out/), avec la vraie police Geist :
- *  - Options collé à gauche (grand vide à droite sur un écran large) alors que Machine, Duel et Classement sont centrés ;
+ *  - Options collé à gauche (grand vide à droite sur un écran large) alors que Machine (étape 614 : Futur Jaris), Duel et Classement sont centrés ;
  *  - interrupteur éteint invisible en clair (rail 1,45:1, pastille blanche 1,4:1 sur son rail) ;
  *  - barres des voix (Options → Voix) : en clair, les voix non choisies (#6b6b6b) se lisaient « noires » comme la
  *    voix choisie ;
@@ -62,7 +62,7 @@ const known = {
   listGeneratedVideos: async () => [{ fileName: 'la-mer.webm', label: 'La mer', timestamp: Date.now() }],
   getImageStudioStatus: async () => ({ supported: true, capable: true, reason: null, installed: true, qualities: [{ id: 'q4', label: 'Q4', installed: true, downloadLabel: '6,6 Go' }] }),
   getVideoStudioStatus: async () => ({ supported: true, capable: true, reason: null, qualities: [{ id: 'q', label: 'Q', installed: true, downloadLabel: '0 o' }] }),
-  machineGet: async () => ({ saved: null, connected: false, connecting: false, version: null, error: null, freeDiskGb: null, busy: null }),
+  futureModelGet: async () => ({ model: { progress: 0.123, parameters: 990723072, updatedAt: Date.now() - 300000, exams: [{ progress: 0.02, score: 6.1, levels: [7, 7, 7, 4] }, { progress: 0.12, score: 24.5, levels: [30, 25, 28, 15] }] }, failed: false }),
   listAudioInputDevices: async () => [{ index: 1, name: 'Microphone (Logitech PRO X Gaming Headset)' }],
   mcpList: async () => (flags.mcp
     ? [
@@ -166,7 +166,7 @@ const openOptions = async (page, tab) => {
 }
 
 for (const scheme of ['light', 'dark']) {
-  test(`${scheme} : Options est centré comme Machine (écran large, 1600 px)`, options, async () => {
+  test(`${scheme} : Options est centré comme Futur Jaris (écran large, 1600 px)`, options, async () => {
     await withPage(scheme, 1600, {}, async (page) => {
       const margins = (selector) =>
         page.$eval(selector, (el) => {
@@ -178,9 +178,9 @@ for (const scheme of ['light', 'dark']) {
       const voice = await margins('.options-page__content > .options-menu__section')
       assert.ok(voice.width <= 880, `colonne de réglages de ${voice.width} px`)
       assert.ok(Math.abs(voice.left - voice.right) <= 24, `Options → Voix : ${voice.left} px à gauche, ${voice.right} px à droite`)
-      await openMode(page, 'Machine')
-      const machine = await margins('.machine-page__inner')
-      assert.ok(Math.abs(machine.left - machine.right) <= 24, `Machine : ${machine.left} / ${machine.right}`)
+      await openMode(page, 'Futur Jaris')
+      const machine = await margins('.future-page__inner')
+      assert.ok(Math.abs(machine.left - machine.right) <= 24, `Futur Jaris : ${machine.left} / ${machine.right}`)
     })
   })
 

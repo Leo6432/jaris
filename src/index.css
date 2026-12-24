@@ -8699,50 +8699,6 @@ ul.reply-list--nested {
   cursor: default;
 }
 
-/* Étape 377 : la machine qui fait tourner les modèles des duels (adresse d'Ollama, carte, RAM). */
-.duel-remote__fields {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 150px 110px;
-  /* Un libellé sur deux lignes (« Mémoire de la carte graphique ») ne décale pas son champ : les champs s'alignent en bas. */
-  align-items: end;
-  gap: 10px;
-}
-
-.duel-remote__field {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-  font-size: 12px;
-  color: var(--hud-text-dim);
-}
-
-.duel-remote__field input {
-  width: 100%;
-  min-width: 0;
-  height: 38px;
-  padding: 0 12px;
-  font-size: 14px;
-  font-variant-numeric: tabular-nums;
-}
-
-.duel-remote__actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-}
-
-@container (max-width: 560px) {
-  .duel-remote__fields {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  }
-
-  .duel-remote__field--host {
-    grid-column: 1 / -1;
-  }
-}
-
 /* Étape 363 : « Au hasard / Je choisis », puis la liste de TOUS les modèles de Jaris (grisés quand le PC ne peut pas). */
 .duel-pickmode {
   margin-bottom: 4px;
@@ -10711,10 +10667,10 @@ ul.reply-list--nested {
   border: 0;
 }
 
-/* La barre du haut nomme déjà l'écran — Duel, Machine louée et Classement répétaient ce nom en grand juste dessous.
+/* La barre du haut nomme déjà l'écran — Duel, Futur Jaris et Classement répétaient ce nom en grand juste dessous.
    Le titre de la page reste pour les lecteurs d'écran (même technique que .sr-only, juste au-dessus). */
 .duel-home > .empty-state > .empty-state__title,
-.machine-page__title,
+.future-page__title,
 .options-page--models .options-page__tab-header h3 {
   position: absolute;
   width: 1px;
@@ -12613,46 +12569,26 @@ input.reply-ui__field-input {
 }
 
 /* ============================================================================
-   Étape 437 — page Machine (machine louée) et sa pastille dans la barre d'icônes.
-   Mêmes jetons que le reste de Jaris ; les champs reprennent ceux de l'ancienne boîte du Duel (.duel-remote__*).
+   Étape 614 — page « Futur Jaris » (notre propre modèle arrive bientôt). Elle remplace la page Machine de l'étape 437.
+   Mêmes jetons que le reste de Jaris ; deux cartes : son entraînement sur 100, puis son niveau à l'examen.
    ============================================================================ */
-.machine-page {
+.future-page {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
   padding: 32px 24px 40px;
   container-type: inline-size;
 }
-.machine-page__inner {
+.future-page__inner {
   max-width: 720px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
   gap: 14px;
 }
-.machine-page__title {
-  margin: 0;
-  font-size: 24px;
-  font-weight: 600;
-  color: var(--hud-text);
-}
-.machine-page__lead {
-  margin: 0;
-  font-size: 14px;
-  line-height: 1.55;
-  color: var(--hud-text-dim);
-}
-.machine-page__steps {
-  margin: 0;
-  padding-left: 22px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-size: 14px;
-  line-height: 1.5;
-  color: var(--hud-text);
-}
-.machine-page__card {
+.future-page__card {
+  /* Enfant d'une colonne qui défile : sans ça, une carte se tasse au lieu de laisser la page défiler. */
+  flex: 0 0 auto;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -12661,65 +12597,129 @@ input.reply-ui__field-input {
   border-radius: 14px;
   background: var(--hud-panel);
 }
-/* Quatre champs : l'adresse sur toute la largeur, puis carte, RAM et stockage côte à côte. */
-.machine-page__fields {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  /* Un libellé sur deux lignes (« Mémoire de la carte graphique ») ne décale plus son champ des deux autres. */
-  align-items: end;
+.future-page__heading {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--hud-text);
 }
-.machine-page__fields .duel-remote__field--host {
-  grid-column: 1 / -1;
-}
-.machine-page__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-.machine-page__status {
+.future-page__status {
   margin: 0;
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
   color: var(--hud-text);
   overflow-wrap: anywhere;
 }
-.machine-page__dot,
-.rail__machine--on::after {
+.future-page__dot {
   width: 9px;
   height: 9px;
   flex: 0 0 auto;
   border-radius: 50%;
   background: var(--hud-ok);
 }
-.machine-page__note {
+.future-page__label {
+  margin: 4px 0 -8px;
+  font-size: 13px;
+  color: var(--hud-text-dim);
+}
+.future-page__note {
   margin: 0;
   font-size: 13px;
   line-height: 1.5;
   color: var(--hud-text-dim);
   overflow-wrap: anywhere;
 }
-.machine-page__note--warn {
+.future-page__note--warn {
   color: var(--hud-gold);
 }
+/* L'entraînement sur 100 : une barre fine, toujours un peu remplie pour rester visible au tout début. */
+.future-page__bar {
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--jv-hover);
+  overflow: hidden;
+}
+.future-page__bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--hud-ok);
+}
+/* Les deux grands nombres de la page : l'entraînement sur 100, et la note à l'examen. */
+.future-page__score {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--hud-text);
+}
+.future-page__chart {
+  width: 100%;
+  height: 140px;
+  display: block;
+  border-radius: 10px;
+  background: var(--jv-hover);
+}
+.future-page__chart-line {
+  stroke: var(--hud-ok);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.future-page__chart-dot {
+  fill: var(--hud-ok);
+}
+.future-page__levels {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.future-page__levels > li {
+  display: grid;
+  grid-template-columns: minmax(0, 150px) minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--hud-text);
+}
+.future-page__level-name {
+  overflow-wrap: anywhere;
+}
+.future-page__level-bar {
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--jv-hover);
+  overflow: hidden;
+}
+.future-page__level-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--hud-accent);
+}
+.future-page__level-value {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--hud-text-dim);
+}
 @container (max-width: 520px) {
-  .machine-page__fields {
-    grid-template-columns: minmax(0, 1fr);
+  .future-page__levels > li {
+    grid-template-columns: minmax(0, 1fr) 44px;
+  }
+  .future-page__level-bar {
+    grid-column: 1 / -1;
+    grid-row: 2;
   }
 }
-/* La pastille verte sur l'icône Machine : une machine louée fait tourner les modèles. */
-.rail__machine {
+.rail__future {
   position: relative;
   display: flex;
-}
-.rail__machine--on::after {
-  content: '';
-  position: absolute;
-  top: 8px;
-  right: 14px;
-  pointer-events: none;
-  box-shadow: 0 0 0 2px var(--jv-side);
 }
 
 /* Étape 438 : « Préparer le fichier à m'envoyer » et ce qu'il a préparé. */
@@ -13040,12 +13040,6 @@ input.reply-ui__field-input {
   padding: 8px 10px 2px;
   background: transparent;
   border: 0;
-}
-
-.app-rail--open .rail__machine--on::after {
-  top: 6px;
-  right: auto;
-  left: 24px;
 }
 
 .app-main,
@@ -13574,7 +13568,7 @@ input.reply-ui__field-input {
 
 /* Étape 544 (Léo, captures) : petits défauts.
    - « Machine » : sa zone de sélection était plus étroite que Vidéo, Code, Options… — le bouton remplit sa ligne. */
-.rail__machine > .rail__item {
+.rail__future > .rail__item {
   flex: 1 1 auto;
   min-width: 0;
 }

@@ -74,9 +74,8 @@ const known = {
   // Étape 392 : une réponse du Chat qui reste en cours tant que le test ne la libère pas.
   sendChatMessage: () => new Promise((resolve) => { window.__finishChat = () => resolve({ role: 'assistant', content: 'Voilà.' }) }),
   getMemoryGraph: async () => ({ nodes: [{ id: 'Léo', isCenter: true }, { id: 'Travail' }], links: [{ source: 'Léo', target: 'Travail' }] }),
-  // Étape 437 : la page Machine et sa pastille (les vues émises par le main passent par __machineEmit).
-  machineGet: async () => ({ saved: null, connected: false, connecting: false, version: null, error: null, freeDiskGb: null, busy: null }),
-  onMachineChanged: (cb) => { (window.__machineListeners ||= []).push(cb); return () => {} },
+  // Étape 614 : la page « Futur Jaris » (elle remplace la page Machine de l'étape 437) lit où en est notre modèle.
+  futureModelGet: async () => ({ model: { progress: 0.123, parameters: 990723072, updatedAt: Date.now() - 300000, exams: [{ progress: 0.02, score: 6.1, levels: [7, 7, 7, 4] }, { progress: 0.12, score: 24.5, levels: [30, 25, 28, 15] }] }, failed: false }),
   // Étape 593 : l'état des versions — rien de lu au montage (vérification pas finie), puis diffusé par le main.
   getAppVersionStatus: async () => null,
   getOllamaVersionStatus: async () => null,
@@ -105,7 +104,6 @@ const known = {
     return { tasks: window.__tasks || [], running: null }
   }
 }
-window.__machineEmit = (view) => (window.__machineListeners || []).forEach((cb) => cb(view))
 window.jaris = new Proxy(known, {
   get(target, key) {
     if (key in target) return target[key]
@@ -319,7 +317,7 @@ test('façon ChatGPT : une seule colonne — modes en haut, liste au milieu, out
       ['Vocal', 'Chat', 'Code', 'Image', 'Vidéo', 'Classement']
     )
     assert.equal(await page.locator('.app-rail .app-rail__group--tasks .rail__item').count(), 1, 'entrée « Tâches planifiées »')
-    assert.deepEqual(await page.locator('.app-rail__group--end .rail__label').allTextContents(), ['Nouveautés', 'Machine', 'Cerveau', 'Support', 'Options'])
+    assert.deepEqual(await page.locator('.app-rail__group--end .rail__label').allTextContents(), ['Nouveautés', 'Futur Jaris', 'Cerveau', 'Support', 'Options'])
     const support = page.locator('.app-rail__group--end a.rail__item:has-text("Support")')
     assert.equal(await support.getAttribute('href'), 'https://discord.gg/dVAQV7eJtr')
     assert.equal(await support.getAttribute('target'), '_blank', 'ouvert dans le navigateur de Windows (setWindowOpenHandler)')
@@ -537,40 +535,36 @@ for (const width of [760, 1280]) {
   })
 }
 
-// Étape 437 (Léo : « un bouton à gauche, Machine ») : trouvable dans la barre d'icônes, ouvre sa page, et une pastille
-// verte dit qu'une machine louée fait tourner les modèles.
-test('étape 437 : le bouton Machine de la barre d’icônes ouvre sa page ; une pastille quand une machine est connectée', options, async () => {
+// Étape 614 (Léo : « tu enlèves en bas à gauche Machine », puis « tu vas mettre Futur Jaris, juste que le modèle arrive
+// bientôt, il est à combien d'entraînement sur 100, et le benchmark ») : à la place de Machine dans la barre d'icônes.
+test('étape 614 : « Futur Jaris » remplace Machine dans la barre d’icônes et ouvre sa page', options, async () => {
   await withPage(async (page) => {
-    const button = page.locator('.app-rail__group--end .rail__item:has-text("Machine")')
+    const button = page.locator('.app-rail__group--end .rail__item:has-text("Futur Jaris")')
     await button.waitFor()
-    assert.equal(await page.locator('.rail__machine--on').count(), 0)
+    assert.equal(await page.locator('.app-rail .rail__item:has-text("Machine")').count(), 0, 'plus de bouton Machine')
+    assert.equal(await button.getAttribute('title'), 'Notre propre modèle arrive bientôt.')
     await button.click()
-    await page.waitForSelector('.machine-page')
+    await page.waitForSelector('.future-page')
     assert.equal(await button.getAttribute('aria-current'), 'page')
-    assert.match(await page.textContent('.machine-page__title'), /Machine louée/)
+    assert.match(await page.textContent('.future-page__title'), /Futur Jaris/)
+    assert.equal(await page.getAttribute('.app-header__title', 'data-label'), 'Futur Jaris', 'la barre du haut nomme l’écran')
+    await page.waitForSelector('.future-page__score')
+    assert.match(await page.textContent('.future-page__card >> nth=0'), /Notre propre modèle arrive bientôt\..*12 sur 100/s)
     // Revenir à un mode ferme la page.
     await page.click('.app-rail .rail__item:has-text("Chat")')
-    await page.waitForSelector('.machine-page', { state: 'detached' })
-    await page.evaluate(() => window.__machineEmit({ connected: true }))
-    await page.waitForSelector('.rail__machine--on')
-    const dot = await page.$eval('.rail__machine--on', (el) => {
-      const after = getComputedStyle(el, '::after')
-      return { content: after.content, background: after.backgroundColor, width: after.width }
-    })
-    assert.equal(dot.content, '""')
-    assert.equal(dot.width, '9px')
-    assert.notEqual(dot.background, 'rgba(0, 0, 0, 0)', 'la pastille est bien colorée')
+    await page.waitForSelector('.future-page', { state: 'detached' })
   })
 })
 
 // Étape 544 (Léo, captures : « quand je clique sur Machine, la zone de sélection est plus petite que Vidéo, Code… » et
 // « Image, le g est coupé ») : toutes les lignes du bas de la colonne ont la même largeur, et aucun titre n'est coupé.
-test('étape 544 : Machine sélectionnée aussi large que les autres lignes ; aucune lettre coupée (Image, Chat)', options, async () => {
+// Étape 614 : Futur Jaris a pris la place de Machine.
+test('étape 544 : Futur Jaris sélectionné aussi large que les autres lignes ; aucune lettre coupée (Image, Chat)', options, async () => {
   await withPage(async (page) => {
-    const machine = page.locator('.app-rail__group--end .rail__item:has-text("Machine")')
-    await machine.waitFor()
-    await machine.click()
-    await page.waitForSelector('.machine-page')
+    const future = page.locator('.app-rail__group--end .rail__item:has-text("Futur Jaris")')
+    await future.waitFor()
+    await future.click()
+    await page.waitForSelector('.future-page')
     const widths = await page.$$eval('.app-rail__group--end .rail__item', (els) => els.map((el) => Math.round(el.getBoundingClientRect().width)))
     assert.ok(widths.length >= 2, `${widths.length} lignes`)
     assert.equal(new Set(widths).size, 1, `largeurs des lignes du bas : ${widths.join(', ')}`)
@@ -624,9 +618,9 @@ test('étape 546 : « Nouveautés » en bas de la colonne — pastille tant que 
     assert.deepEqual(await page.evaluate(() => window.__patched.find((c) => c.changelogSeen)), { changelogSeen: pkg.version })
     await page.waitForSelector('.rail__news--unseen', { state: 'detached' })
     // Un autre écran referme la page.
-    await page.click('.app-rail__group--end .rail__item:has-text("Machine")')
+    await page.click('.app-rail__group--end .rail__item:has-text("Futur Jaris")')
     await page.waitForSelector('.changelog-page', { state: 'detached' })
-    assert.equal(await page.locator('.machine-page').count(), 1)
+    assert.equal(await page.locator('.future-page').count(), 1)
   })
   // Déjà vue : pas de pastille.
   await withPage(async (page) => {

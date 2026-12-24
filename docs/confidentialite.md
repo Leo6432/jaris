@@ -1,6 +1,6 @@
 # Jaris — Politique de confidentialité / Privacy policy
 
-*Dernière mise à jour : 4 décembre 2026 · Last updated: December 4, 2026*
+*Dernière mise à jour : 24 décembre 2026 · Last updated: December 24, 2026*
 
 [English version below](#english)
 
@@ -30,13 +30,14 @@ perdre tes données par erreur.
 - **Téléchargements** : le moteur local (Ollama), Python, les modèles d'IA et leurs fichiers sont téléchargés depuis
   leurs sites officiels (ollama.com, huggingface.co, github.com). Ces sites voient ton adresse IP, comme pour tout
   téléchargement.
+- **Futur Jaris** : quand tu ouvres la page « Futur Jaris », Jaris lit un petit fichier public sur huggingface.co (où en
+  est l'entraînement de notre propre modèle). Ce site voit ton adresse IP, comme pour toute page web. Rien n'est envoyé.
 - **Recherche sur le Web** : quand tu poses une question qui demande Internet, ta recherche est envoyée à DuckDuckGo
   (ou Startpage) et les pages trouvées sont lues.
 - **Seulement si tu l'actives** :
   - **GitHub** : en mode Code, si tu connectes ton compte GitHub, Jaris lit et modifie les dépôts que tu choisis.
   - **Accès depuis le téléphone** : passe par un tunnel chiffré Tailscale vers ton propre ordinateur.
-  - **Services connectés (MCP)** et **machine louée** : seulement ceux que tu ajoutes toi-même ; ils reçoivent ce
-    que tu leur demandes.
+  - **Services connectés (MCP)** : seulement ceux que tu ajoutes toi-même ; ils reçoivent ce que tu leur demandes.
 
 Ces services ont leurs propres règles de confidentialité. Jaris ne leur envoie rien d'autre que ce qui est décrit ici.
 
@@ -83,12 +84,14 @@ never lost by mistake.
 
 - **Downloads**: the local engine (Ollama), Python, AI models and their files are downloaded from their official sites
   (ollama.com, huggingface.co, github.com). These sites see your IP address, as with any download.
+- **Future Jaris**: when you open the “Future Jaris” page, Jaris reads a small public file on huggingface.co (how far the
+  training of our own model is). That site sees your IP address, as with any web page. Nothing is sent.
 - **Web search**: when a question needs the Internet, your search is sent to DuckDuckGo (or Startpage) and the pages
   found are read.
 - **Only if you turn it on**:
   - **GitHub**: in Code mode, if you connect your GitHub account, Jaris reads and changes the repositories you choose.
   - **Phone access**: goes through an encrypted Tailscale tunnel to your own computer.
-  - **Connected services (MCP)** and **rented machine**: only the ones you add yourself; they receive what you ask them.
+  - **Connected services (MCP)**: only the ones you add yourself; they receive what you ask them.
 
 These services have their own privacy policies. Jaris sends them nothing beyond what is described here.
 

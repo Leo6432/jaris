@@ -7,7 +7,7 @@ import VoiceWidget from '@/components/VoiceWidget'
 import { acceleratorFromKeys, effectiveTalkShortcut } from '../shared/shortcuts'
 import { keyboardLayout, refreshKeyboardLayout } from './lib/keyboardLayout'
 import ScheduledTasksPanel from '@/components/ScheduledTasksPanel'
-import MachinePanel from '@/components/MachinePanel'
+import FuturePanel from '@/components/FuturePanel'
 import CodePanel from '@/components/CodePanel'
 import ErrorBoundary from '@/components/ErrorBoundary'
 import ImagePanel from '@/components/ImagePanel'
@@ -73,7 +73,7 @@ const MODES: Array<{ id: AppMode; label: MessageKey; title: MessageKey; panel?: 
  */
 const NARROW_WINDOW = '(max-width: 900px)'
 
-/** Étape 437 : un serveur (deux baies), pour la machine louée. */
+/** Étape 614 : une courbe qui monte (tracé « trending-up » de Lucide, ISC), pour « Futur Jaris », notre modèle en entraînement. */
 /** Étape 541 : un calendrier coché, pour les tâches planifiées. */
 /** Le crayon « nouveau » (le même que Workspace.tsx). */
 const ICON_NEW = 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z'
@@ -81,7 +81,7 @@ const ICON_TASKS = 'M8 2v4M16 2v4M3 9h18M5 4h14a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5
 const ICON_BACK = 'M15 18l-6-6 6-6'
 // Étape 597 : « Mettre à jour » dans le panneau replié — une flèche vers le bas posée sur un trait.
 const ICON_UPDATE = 'M12 3v12m0 0-4-4m4 4 4-4M5 21h14'
-const ICON_MACHINE = 'M4 4h16v6H4zM4 14h16v6H4zM8 7h.01M8 17h.01'
+const ICON_FUTURE = 'M22 7l-8.5 8.5-5-5L2 17M16 7h6v6'
 // Étape 546 : « Nouveautés » — un cadeau (une mise à jour, c'est quelque chose de neuf à découvrir).
 const ICON_NEWS = 'M3 8h18v4H3zM5 12v9h14v-9M12 8v13M12 8S10.5 3 8 3a2.5 2.5 0 0 0 0 5M12 8s1.5-5 4-5a2.5 2.5 0 0 1 0 5'
 
@@ -293,7 +293,7 @@ export default function App(): JSX.Element {
   useEffect(() => {
     const open = (): void => {
       setMemoryGraph(null)
-      setMachineShown(false)
+      setFutureShown(false)
       setNewsShown(false)
       setTasksShown(false)
       setContextAsked(true)
@@ -305,11 +305,11 @@ export default function App(): JSX.Element {
   useEffect(() => {
     if (!optionsShown) setContextAsked(false)
   }, [optionsShown])
-  // Étape 437 : la page Machine (machine louée), un écran du rail comme Options ; `machineConnected` allume sa pastille.
-  const [machineShown, setMachineShown] = useState(false)
-  // Étape 541 : la page des tâches planifiées, un écran de la colonne comme Machine ou Options.
+  // Étape 614 : la page « Futur Jaris » (elle remplace la page Machine de l'étape 437), un écran du rail comme Options.
+  const [futureShown, setFutureShown] = useState(false)
+  // Étape 541 : la page des tâches planifiées, un écran de la colonne comme Futur Jaris ou Options.
   const [tasksShown, setTasksShown] = useState(false)
-  // Étape 546 : la page « Nouveautés » (les mises à jour, src/lib/changelog.ts), un écran de la colonne comme Machine.
+  // Étape 546 : la page « Nouveautés » (les mises à jour, src/lib/changelog.ts), un écran de la colonne comme Futur Jaris.
   const [newsShown, setNewsShown] = useState(false)
   // La dernière version vue sur cette page ; `undefined` tant que le profil n'est pas relu (pas de pastille qui clignote).
   const [changelogSeen, setChangelogSeen] = useState<string | null | undefined>(undefined)
@@ -330,13 +330,12 @@ export default function App(): JSX.Element {
         setAppMode('chat')
         setOptionsShown(false)
         setMemoryGraph(null)
-        setMachineShown(false)
+        setFutureShown(false)
         setNewsShown(false)
         setTasksShown(false)
       }),
     []
   )
-  const [machineConnected, setMachineConnected] = useState(false)
   // Barre de titre dessinée par Jaris — rien tant que le main n'a pas répondu (et jamais
   // hors Windows, où la fenêtre garde sa barre de titre native).
   const [chrome, setChrome] = useState<WindowChrome | null>(null)
@@ -451,19 +450,13 @@ export default function App(): JSX.Element {
 
   // Le Cerveau s'affiche dans la zone principale, comme Options (étape 265) : en calque plein écran, il passait
   // sous les boutons réduire/agrandir/fermer de Windows, qui recouvraient « Ouvrir le dossier » et « Fermer ».
-  useEffect(() => {
-    if (MODE === 'widget') return undefined
-    void window.jaris.machineGet().then((view) => setMachineConnected(view.connected)).catch(() => {})
-    return window.jaris.onMachineChanged((view) => setMachineConnected(view.connected))
-  }, [])
-
   const openMemoryBrain = (): void => {
     setActionError(null)
     window.jaris
       .getMemoryGraph()
       .then((graph) => {
         setOptionsShown(false)
-        setMachineShown(false)
+        setFutureShown(false)
         setNewsShown(false)
         setTasksShown(false)
         setMemoryGraph(graph)
@@ -862,7 +855,7 @@ export default function App(): JSX.Element {
     // La section récente n'est visible que pour les écrans qui ont quelque chose à lister. Son conteneur
     // reste monté quand la barre se replie afin que Workspace conserve ses emplacements de portail.
     // Un écran du rail qui n'est pas un mode (Options, Cerveau) remplace le contenu sans changer le mode réel.
-    const screenShown = optionsShown || !!memoryGraph || machineShown || tasksShown || newsShown
+    const screenShown = optionsShown || !!memoryGraph || futureShown || tasksShown || newsShown
     // La colonne de liste ne montre que la liste de l'écran affiché, ou les sections d'Options. Étape 270 (Léo :
     // « pourquoi j'ai une conversation dans le mode vocal, faut pas ça à gauche ») : sans liste à lui (Agent
     // vocal, Cerveau), l'écran n'a pas de colonne — la barre d'icônes, elle, ne bouge pas.
@@ -872,7 +865,7 @@ export default function App(): JSX.Element {
       setAppMode(id)
       setOptionsShown(false)
       setMemoryGraph(null)
-      setMachineShown(false)
+      setFutureShown(false)
       setNewsShown(false)
       setTasksShown(false)
       closeSidebarIfNarrow()
@@ -880,7 +873,7 @@ export default function App(): JSX.Element {
     const openTasks = (): void => {
       setOptionsShown(false)
       setMemoryGraph(null)
-      setMachineShown(false)
+      setFutureShown(false)
       setNewsShown(false)
       setTasksShown(true)
       closeSidebarIfNarrow()
@@ -992,25 +985,26 @@ export default function App(): JSX.Element {
                     setOptionsShown(false)
                     setMemoryGraph(null)
                     setTasksShown(false)
-                    setMachineShown(false)
+                    setFutureShown(false)
                     setNewsShown(true)
                     closeSidebarIfNarrow()
                   }}
                 />
               </div>
-              {/* Étape 437 (Léo : « un bouton à gauche, Machine ») : la pastille dit qu'une machine louée fait tourner les modèles. */}
-              <div className={`rail__machine${machineConnected ? ' rail__machine--on' : ''}`}>
+              {/* Étape 614 (Léo : « tu enlèves en bas à gauche Machine », puis « tu vas mettre Futur Jaris, juste que le modèle
+                  arrive bientôt ») : notre propre modèle, où en est son entraînement. */}
+              <div className="rail__future">
                 <RailButton
-                  label={t('machine.rail')}
-                  title={t(machineConnected ? 'machine.rail.connected' : 'machine.rail.title')}
-                  icon={ICON_MACHINE}
-                  active={machineShown}
+                  label={t('future.title')}
+                  title={t('future.soon')}
+                  icon={ICON_FUTURE}
+                  active={futureShown}
                   onClick={() => {
                     setOptionsShown(false)
                     setMemoryGraph(null)
                     setTasksShown(false)
                     setNewsShown(false)
-                    setMachineShown(true)
+                    setFutureShown(true)
                     closeSidebarIfNarrow()
                   }}
                 />
@@ -1028,7 +1022,7 @@ export default function App(): JSX.Element {
                 active={optionsShown}
                 onClick={() => {
                   setMemoryGraph(null)
-                  setMachineShown(false)
+                  setFutureShown(false)
                   setNewsShown(false)
                   setTasksShown(false)
                   setOptionsShown(true)
@@ -1068,7 +1062,7 @@ export default function App(): JSX.Element {
               <span
                 className="app-header__title"
                 ref={screenShown ? undefined : setTitleSlot}
-                data-label={optionsShown ? t('options.title') : memoryGraph ? t('app.brain.title') : machineShown ? t('machine.title') : tasksShown ? t('scheduled.title') : newsShown ? t('changelog.title') : t(currentMode.title)}
+                data-label={optionsShown ? t('options.title') : memoryGraph ? t('app.brain.title') : futureShown ? t('future.title') : tasksShown ? t('scheduled.title') : newsShown ? t('changelog.title') : t(currentMode.title)}
               />
             </header>
 
@@ -1103,9 +1097,9 @@ export default function App(): JSX.Element {
               </ErrorBoundary>
             )}
 
-            {machineShown && (
-              <ErrorBoundary label={t('machine.title')}>
-                <MachinePanel />
+            {futureShown && (
+              <ErrorBoundary label={t('future.title')}>
+                <FuturePanel />
               </ErrorBoundary>
             )}
 

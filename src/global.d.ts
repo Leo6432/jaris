@@ -2,6 +2,7 @@ import type { ThinkValue } from '../shared/effort'
 import type { VideoQuality } from '../shared/videoModel'
 import type { ImageQuality } from '../shared/imageModel'
 import type { MachineView, RemoteMachineSettings } from '../shared/machine'
+import type { FutureView } from '../shared/futureModel'
 import type { ScheduledTasksView, TaskDraft } from '../shared/scheduledTasks'
 import type { ShortcutKind } from '../shared/shortcuts'
 import type { McpServerView } from '../shared/mcp'
@@ -264,6 +265,7 @@ declare global {
       machineConnect: (settings: RemoteMachineSettings) => Promise<MachineView>
       machineDisconnect: () => Promise<MachineView>
       onMachineChanged: (cb: (view: MachineView) => void) => () => void
+      futureModelGet: () => Promise<FutureView>
       scheduledTasksList: () => Promise<ScheduledTasksView>
       scheduledTasksSave: (draft: TaskDraft) => Promise<ScheduledTasksView>
       scheduledTasksDelete: (id: string) => Promise<ScheduledTasksView>

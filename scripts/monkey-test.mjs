@@ -134,7 +134,8 @@ export const FAKES: Fakes = {
   getImageStudioStatus: { startup: true, value: () => ({ supported: true, capable: true, reason: null, installed: true, qualities: [{ id: 'q4', label: 'Q4', installed: true, downloadLabel: '6,6 Go' }] }) },
   getVideoStudioStatus: { startup: true, value: () => ({ supported: true, capable: true, reason: null, qualities: [{ id: 'q6', label: 'Q6', installed: true, downloadLabel: '9 Go' }] }) },
   getMemoryGraph: { startup: true, value: () => ({ nodes: [{ id: 'Léo', isCenter: true }, { id: 'Travail' }], links: [{ source: 'Léo', target: 'Travail' }] }) },
-  machineGet: { startup: true, value: () => ({ saved: null, connected: false, connecting: false, version: null, error: null, freeDiskGb: null, busy: null }) },
+  // Étape 614 : la page « Futur Jaris » ne fait que lire où en est notre modèle.
+  futureModelGet: { startup: true, value: () => ({ model: { progress: 0.123, parameters: 990723072, updatedAt: Date.now() - 300000, exams: [{ progress: 0.02, score: 6.1, levels: [7, 7, 7, 4] }, { progress: 0.12, score: 24.5, levels: [30, 25, 28, 15] }] }, failed: false }) },
   // Étape 555 : le vrai catalogue (14 modèles notés par Artificial Analysis), leurs vitesses publiées (RTX 3070).
   getModelOverview: { startup: true, value: () => ({ vramGb: 8, codeModel: 'hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M', entries: [
     { model: "lfm3:1.7b", contextTokens: 262144, vramGb: 1.7, category: "Rapide", readsImages: false, usedIn: ["Faible"], intelligence: 6, localSpeed: 150, localSpeedKind: 'published', quantization: "Q4_K_M" },

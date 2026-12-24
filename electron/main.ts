@@ -105,6 +105,7 @@ import { explainIfAppControlBlocks } from './services/smartAppControl'
 import { restoreReminders } from './services/reminders'
 import { buildTestResultsExport, getModelsToTestDetails, isModelTestRunning, runQuickSetup, stopModelTest, stopModelTestByUser, testUnscoredModels, unscoredResultsPath } from './services/benchmarkRunner'
 import { connectMachine, disconnectMachine, loadMachineView, onMachineChanged, setMachineBusySource } from './services/remoteMachine'
+import { futureModelView } from './services/futureModel'
 import { config, runWithLocalOllama } from './config'
 import { chatSession } from './services/chatSession'
 import { PhoneAccessManager } from './services/phoneAccessManager'
@@ -2138,6 +2139,8 @@ app.whenReady().then(async () => {
   ipcMain.handle(IPC_CHANNELS.machineGet, () => loadMachineView())
   ipcMain.handle(IPC_CHANNELS.machineConnect, (_event, settings: unknown) => connectMachine(settings))
   ipcMain.handle(IPC_CHANNELS.machineDisconnect, () => disconnectMachine())
+  // Étape 614 : la page « Futur Jaris » demande où en est notre modèle ; rien ne vient de l'écran.
+  ipcMain.handle(IPC_CHANNELS.futureModelGet, () => futureModelView())
   ipcMain.handle(IPC_CHANNELS.getWidgetMode, (): WidgetMode => displayedWidgetMode)
   ipcMain.on(IPC_CHANNELS.setChatWidgetHeight, (_event, height: number | null) => {
     chatWidgetHeight = height
