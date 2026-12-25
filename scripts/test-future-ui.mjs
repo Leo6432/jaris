@@ -126,6 +126,14 @@ test('tout début, pas commencé, pas de nouvelles : la page dit ce qu’elle sa
     assert.ok((await page.$eval('.future-page__bar > span', (el) => el.getBoundingClientRect().width)) >= 2, 'la barre reste visible')
     assert.match(clean(await page.textContent('.future-page__card >> nth=1')), /2,4 sur 100/)
   })
+  // Étape 615 : presque fini n'est pas fini (arrondi, 99,5 s'affichait « 100 sur 100 »).
+  for (const [progress, shown] of [[0.9951, '99'], [0.9999, '99'], [1, '100']]) {
+    await withPage(`window.__view = ${JSON.stringify({ model: model({ progress }), failed: false })}`, async (page) => {
+      await page.waitForSelector('.future-page__score')
+      assert.equal(clean(await page.textContent('.future-page__score >> nth=0')), `${shown} sur 100`, `avancement ${progress}`)
+      assert.equal(await page.getAttribute('.future-page__bar', 'aria-valuenow'), shown)
+    })
+  }
   // Pas encore commencé.
   await withPage(`window.__view = ${JSON.stringify({ model: model({ progress: 0, exams: [], parameters: null }), failed: false })}`, async (page) => {
     await page.waitForSelector('.future-page__score')

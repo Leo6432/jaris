@@ -15564,3 +15564,12 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
     test-window-chrome-ui.mjs (bouton de la barre), faux ponts du test singe, du thème clair et de la cohérence visuelle.
   - **Pas vérifié** : la lecture du vrai fichier depuis un vrai Windows, et un entraînement réel qui le met à jour (le
     fichier existe, à zéro : l'entraînement de 990 millions n'a pas encore tourné plus de 20 minutes).
+
+- **Étape 615 (0.113.1) — « Futur Jaris » relu à la demande de Léo (« il n'y a pas de bug causé par le nouveau bouton ? »)**. Vérifié
+  sur la 0.113.0 : plus aucune trace visible de Machine ; 20 passages d'écran (chaque écran vers la page et retour, plus
+  « Nouvelle conversation ») avec une seule page et un seul bouton allumé ; de 1280×860 à 480×700 sans débordement ;
+  thèmes sombre et clair ; vrai fichier public lisible. Un seul défaut : dès 99,5 %, la page arrondissait à « 100 sur
+  100 » alors que l'entraînement n'était pas fini — « 100 » n'apparaît plus qu'à la vraie fin (test-future-ui.mjs, il mord).
+  - Vérifié avec le vrai fichier de l'entraînement, le 25/12 (il avait bougé depuis l'étape 614) : avancement 0,0147 %, trois
+    examens (0,9 puis 5,4 puis 3,4). La page affiche « 0,01 sur 100 », « Mis à jour il y a 3 heures », la note, la courbe et
+    les quatre niveaux. **Pas vérifié sur un vrai Windows.**

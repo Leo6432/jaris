@@ -12,9 +12,12 @@ import { currentLocale, formatDecimal, t } from '@/lib/i18n'
 
 const LEVEL_LABEL: MessageKey[] = ['future.level.french', 'future.level.reading', 'future.level.knowledge', 'future.level.code']
 
-/** L'entraînement sur 100 : une décimale de plus tant qu'il est tout petit, pour qu'il ne reste pas à « 0 ». */
+/**
+ * L'entraînement sur 100 : une décimale de plus tant qu'il est tout petit, pour qu'il ne reste pas à « 0 ». Étape 615 :
+ * « 100 » seulement quand il est VRAIMENT fini — arrondi, 99,5 s'affichait déjà « 100 sur 100 ».
+ */
 export function progressOutOf100(progress: number): string {
-  const value = progress * 100
+  const value = progress >= 1 ? 100 : Math.min(progress * 100, 99)
   return formatDecimal(value, value > 0 && value < 10 ? (value < 1 ? 2 : 1) : 0)
 }
 
@@ -96,7 +99,7 @@ export default function FuturePanel(): JSX.Element {
                 aria-label={t('future.training')}
                 aria-valuemin={0}
                 aria-valuemax={100}
-                aria-valuenow={Math.round(model.progress * 100)}
+                aria-valuenow={model.progress >= 1 ? 100 : Math.min(99, Math.round(model.progress * 100))}
               >
                 <span style={{ width: `${Math.max(0.5, model.progress * 100)}%` }} />
               </div>
