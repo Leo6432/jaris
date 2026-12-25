@@ -327,11 +327,10 @@ test('changer de fil pendant une réponse : elle va dans SA conversation, jamais
 // Étape 328 : un envoi pendant la lecture du fil (téléphone, widget) disparaissait de l'écran à la fin de la lecture.
 test('un message envoyé pendant la lecture du fil reste affiché après elle', async () => {
   const { chatSession } = setup([{ id: '1', timestamp: 't1', transcript: 'ancienne', reply: 'ancienne réponse' }], { historyDelayMs: 30 })
-  const [, , messages] = await Promise.all([
-    chatSession.getVisibleMessages(),
-    chatSession.send('nouvelle', () => {}, () => {}),
-    new Promise((resolve) => setTimeout(resolve, 60)).then(() => chatSession.getVisibleMessages())
-  ])
+  // Étape 618 : lu une fois l'envoi ET la lecture finis, pas après 60 ms — sur la CI Windows chargée, ce délai a expiré en
+  // même temps que les 30 ms de la lecture, avant que l'envoi ne soit affiché.
+  await Promise.all([chatSession.getVisibleMessages(), chatSession.send('nouvelle', () => {}, () => {})])
+  const messages = await chatSession.getVisibleMessages()
   assert.deepEqual(JSON.parse(JSON.stringify(messages)).map((m) => m.content), ['ancienne', 'ancienne réponse', 'nouvelle', 'réponse test'])
 })
 

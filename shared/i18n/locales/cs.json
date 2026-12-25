@@ -224,7 +224,7 @@
   "changelog.v01100.memory": "V dlouhé konverzaci si Jaris uchová shrnutí začátku, místo aby ho zapomněl.",
   "changelog.v01100.notes": "Jaris najde informaci v textu tvých poznámek, nejen v jejich názvu.",
   "changelog.v01100.look": "Režim Kód: Jaris zkontroluje vzhled vytvořené aplikace a opraví oříznutý text nebo skryté tlačítko.",
-  "changelog.v01100.nano": "Nový model: Mistral 5 Nano, nejlépe hodnocený v Jarisu (36), pro počítače s přibližně 64 GB paměti (53 GB ke stažení). Vybereš si ho v Možnosti → Modely → Vlastní.",
+  "changelog.v01100.nano": "Nový model: Mistral 5 Nano Preview, nejlépe hodnocený v Jarisu (36), pro počítače s přibližně 64 GB paměti (53 GB ke stažení). Vybereš si ho v Možnosti → Modely → Vlastní.",
   "changelog.v01100.ideas": "Nápady na kliknutí pro začátek v Chatu, Kódu a Videu.",
   "changelog.v01090.title": "Režim Kód: přepínejte konverzace, zatímco Jaris pracuje",
   "changelog.v01090.browse": "Zatímco Jaris píše aplikaci, můžete otevřít své další konverzace v režimu Kód a pak se vrátit: ta probíhající se v seznamu třpytí.",

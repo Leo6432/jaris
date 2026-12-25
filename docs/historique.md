@@ -15611,3 +15611,13 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
     haut visible, pour tous les menus de ce type).
   - Tests : test-model-picker-ui.mjs (19, navigateur), test-model-choice.mjs, test-model-makers.mjs, test-phone-page-ui.mjs,
     test-hardwarescan-my-picks.mjs. **Pas vérifié sur un vrai Windows.**
+
+- **Étape 618 (0.114.1) — « Mistral 5 Nano Preview », pas « Mistral 5 Nano »**. Léo : « tu mets mistral 5 nano mais c'est mistral 5
+  nano preview ». Vérifié sur la fiche d'Ollama : Mistral l'a sorti le 17/12 « as a preview ». Le nom vient d'un seul endroit
+  (`sourceName`, `shared/modelScores.ts`) : menu des modèles, bouton et téléphone suivent ; corrigé aussi dans la nouveauté de la
+  0.110.1 (24 langues) et sur l'image de la 0.114. Le Classement montre l'identifiant d'Ollama (`mistral-5-nano:95b-a7b`), laissé
+  tel quel : c'est le nom à télécharger. À retirer du nom le jour de la version finale.
+  - CI : la 0.114.0 est passée sur la branche qui publie, puis a échoué sur l'autre avec le même commit
+    (test-chat-session-restore.mjs, étape 328). Le test lisait le fil 60 ms après le début d'une lecture de 30 ms ; machine
+    chargée, les deux délais expirent ensemble. Jaris n'est pas en cause (l'envoi attend bien la fin de la lecture) : le test
+    attend maintenant la fin des deux, sans délai, et mord toujours.

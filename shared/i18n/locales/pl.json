@@ -225,7 +225,7 @@
   "changelog.v01100.memory": "W długiej rozmowie Jaris zachowuje streszczenie początku, zamiast o nim zapominać.",
   "changelog.v01100.notes": "Jaris znajduje informację w treści twoich notatek, a nie tylko w ich tytułach.",
   "changelog.v01100.look": "Tryb Kod: Jaris sprawdza wygląd utworzonej aplikacji i poprawia ucięty tekst lub ukryty przycisk.",
-  "changelog.v01100.nano": "Nowy model: Mistral 5 Nano, najwyżej oceniany w Jarisie (36), dla komputerów z około 64 GB pamięci (53 GB do pobrania). Do wyboru w Opcje → Modele → Własne.",
+  "changelog.v01100.nano": "Nowy model: Mistral 5 Nano Preview, najwyżej oceniany w Jarisie (36), dla komputerów z około 64 GB pamięci (53 GB do pobrania). Do wyboru w Opcje → Modele → Własne.",
   "changelog.v01100.ideas": "Pomysły do kliknięcia na początek: w Czacie, Kodzie i Wideo.",
   "changelog.v01090.title": "Tryb Kod: zmieniaj rozmowę, gdy Jaris pracuje",
   "changelog.v01090.browse": "Gdy Jaris pisze aplikację, możesz otworzyć inne rozmowy w trybie Kod, a potem wrócić: ta w toku migocze na liście.",

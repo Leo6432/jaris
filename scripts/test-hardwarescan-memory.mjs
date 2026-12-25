@@ -182,7 +182,7 @@ test('étape 599 : Muse Glimmer 1.5 — choisi tout seul dès Ollama 0.40.25 là
 // machine de mesure ne peut pas faire répondre : proposé en « Personnalisé », jamais choisi tout seul.
 test('étape 607 : Mistral 5 Nano — au catalogue avec sa note, jamais choisi tout seul, accepté en Personnalisé (sauf Vision)', async () => {
   const NANO = 'mistral-5-nano:95b-a7b-q4_K_M'
-  assert.match(readFileSync(new URL('../shared/modelScores.ts', import.meta.url), 'utf8'), /'mistral-5-nano:95b-a7b-q4_K_M': \{ sourceName: 'Mistral 5 Nano', intelligence: 36 \}/)
+  assert.match(readFileSync(new URL('../shared/modelScores.ts', import.meta.url), 'utf8'), /'mistral-5-nano:95b-a7b-q4_K_M': \{ sourceName: 'Mistral 5 Nano Preview', intelligence: 36 \}/)
   // La MEILLEURE note de tous (fictive) et un Ollama assez récent : sans la règle, c'est lui que Jaris prendrait.
   const scores = scoresModule({ [K2_TINY]: 6, [K2_SMALL]: 15, [E4B]: 20, [NORTH]: 27, 'gemma4:31b': 39, [NANO]: 99 })
   for (const [vramGb, ramGb, fit] of [[8, 63, 'ram'], [24, 63, 'ram'], [48, 127, 'ram'], [64, 127, 'gpu'], [8, 32, 'none']]) {

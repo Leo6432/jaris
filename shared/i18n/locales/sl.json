@@ -225,7 +225,7 @@
   "changelog.v01100.memory": "V dolgem pogovoru Jaris ohrani povzetek začetka, namesto da bi ga pozabil.",
   "changelog.v01100.notes": "Jaris najde informacijo v besedilu tvojih zapiskov, ne le v njihovem naslovu.",
   "changelog.v01100.look": "Način Koda: Jaris preveri videz ustvarjene aplikacije in popravi odrezano besedilo ali skrit gumb.",
-  "changelog.v01100.nano": "Nov model: Mistral 5 Nano, najbolje ocenjen v Jarisu (36), za računalnike s približno 64 GB pomnilnika (53 GB za prenos). Izbereš ga v Možnosti → Modeli → Po meri.",
+  "changelog.v01100.nano": "Nov model: Mistral 5 Nano Preview, najbolje ocenjen v Jarisu (36), za računalnike s približno 64 GB pomnilnika (53 GB za prenos). Izbereš ga v Možnosti → Modeli → Po meri.",
   "changelog.v01100.ideas": "Zamisli za klik na začetku v Klepetu, Kodi in Videu.",
   "changelog.v01090.title": "Način Koda: zamenjaj pogovor, medtem ko Jaris dela",
   "changelog.v01090.browse": "Medtem ko Jaris piše aplikacijo, lahko odpreš druge pogovore v načinu Koda in se nato vrneš: tisti, ki poteka, se lesketa na seznamu.",

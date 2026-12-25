@@ -61,6 +61,7 @@ test('le bon créateur, même quand un autre nom apparaît dans l’identifiant'
 
 test('un nom lisible, sans dépôt, qualité ni variante', () => {
   assert.equal(modelTitle('muse-glimmer-1.5:30b-q4_K'), 'Muse Glimmer 1.5')
+  assert.equal(modelTitle('mistral-5-nano:95b-a7b-q4_K_M'), 'Mistral 5 Nano Preview', 'étape 618 : version d’essai, dite partout')
   assert.equal(modelTitle('hf.co/quelquun/Un-Modele-7B-GGUF:Q4_K_M'), 'Un-Modele-7B')
   assert.equal(modelTitle('mystere:latest'), 'mystere')
   assert.equal(modelTitle('mystere:35b-a3b'), 'mystere:35b-a3b')

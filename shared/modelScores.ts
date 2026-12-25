@@ -53,8 +53,9 @@ export const MODEL_SCORES: Readonly<Record<string, ModelScore>> = {
   // Étapes 590 et 598 : capture de Léo du 19/12 (page « Muse Glimmer 1.5 », seule variante publiée : xhigh).
   'muse-glimmer-1.5:30b-q4_K': { sourceName: 'Muse Glimmer 1.5 (xhigh)', intelligence: 31 },
   // Étape 607 : 35,6 dans l'annonce de Mistral (Intelligence Index v5.0.2, tableau repris sur la fiche d'Ollama), arrondi
-  // comme les autres notes. Pas une capture de Léo : à confirmer sur sa prochaine.
-  'mistral-5-nano:95b-a7b-q4_K_M': { sourceName: 'Mistral 5 Nano', intelligence: 36 },
+  // comme les autres notes. Pas une capture de Léo : à confirmer sur sa prochaine. Étape 618 (Léo) : « Preview », Mistral ne
+  // l'a sorti qu'en version d'essai le 17/12 (fiche d'Ollama) — à retirer du nom le jour de la version finale.
+  'mistral-5-nano:95b-a7b-q4_K_M': { sourceName: 'Mistral 5 Nano Preview', intelligence: 36 },
   'lfm3:1.7b': { sourceName: 'LFM3-1.7B', intelligence: 6 },
   'nemotron-3.5-lightning:30b': { sourceName: 'Nemotron 3.5 Lightning', intelligence: 6 },
   'gemma4:e4b': { sourceName: 'Gemma 4 E4B', intelligence: 5 },

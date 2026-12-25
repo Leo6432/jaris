@@ -223,7 +223,7 @@
   "changelog.v01100.memory": "I en lang samtale gemmer Jaris et resumé af begyndelsen i stedet for at glemme den.",
   "changelog.v01100.notes": "Jaris finder en oplysning i teksten i dine noter, ikke kun i titlen.",
   "changelog.v01100.look": "Kodetilstand: Jaris tjekker, hvordan den oprettede app ser ud, og retter afskåret tekst eller en skjult knap.",
-  "changelog.v01100.nano": "Ny model: Mistral 5 Nano, den bedst bedømte i Jaris (36), til pc'er med omkring 64 GB hukommelse (53 GB at downloade). Vælg den selv i Indstillinger → Modeller → Tilpasset.",
+  "changelog.v01100.nano": "Ny model: Mistral 5 Nano Preview, den bedst bedømte i Jaris (36), til pc'er med omkring 64 GB hukommelse (53 GB at downloade). Vælg den selv i Indstillinger → Modeller → Tilpasset.",
   "changelog.v01100.ideas": "Idéer at klikke på for at komme i gang i Chat, Kode og Video.",
   "changelog.v01090.title": "Kodetilstand: skift samtale, mens Jaris arbejder",
   "changelog.v01090.browse": "Mens Jaris skriver en app, kan du åbne dine andre Kode-samtaler og derefter vende tilbage: den igangværende glimter på listen.",

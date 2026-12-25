@@ -233,7 +233,7 @@ export const fr = {
   "changelog.v01100.memory": "Dans une longue conversation, Jaris garde un résumé du début au lieu de l'oublier.",
   "changelog.v01100.notes": "Jaris retrouve une information dans le texte de tes notes, pas seulement dans leur titre.",
   "changelog.v01100.look": "Mode Code : Jaris vérifie l'affichage de l'application créée et corrige un texte coupé ou un bouton caché.",
-  "changelog.v01100.nano": "Nouveau modèle : Mistral 5 Nano, le mieux noté de Jaris (36), pour les PC avec environ 64 Go de mémoire (53 Go à télécharger). À choisir toi-même dans Options → Modèles → Personnalisé.",
+  "changelog.v01100.nano": "Nouveau modèle : Mistral 5 Nano Preview, le mieux noté de Jaris (36), pour les PC avec environ 64 Go de mémoire (53 Go à télécharger). À choisir toi-même dans Options → Modèles → Personnalisé.",
   "changelog.v01100.ideas": "Des idées à cliquer pour commencer, dans Chat, Code et Vidéo.",
   "changelog.v01090.title": "Mode Code : change de conversation pendant que Jaris travaille",
   "changelog.v01090.browse": "Pendant que Jaris écrit une application, tu peux ouvrir tes autres conversations de Code, puis revenir : celle en cours scintille dans la liste.",

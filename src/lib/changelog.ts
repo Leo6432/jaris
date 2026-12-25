@@ -50,7 +50,7 @@ import release01100 from '@/assets/changelog/0.110.1.webp'
 import release01110 from '@/assets/changelog/0.111.0.webp'
 import release01123 from '@/assets/changelog/0.112.3.webp'
 import release01132 from '@/assets/changelog/0.113.2.webp'
-import release01140 from '@/assets/changelog/0.114.0.webp'
+import release01141 from '@/assets/changelog/0.114.1.webp'
 
 /**
  * Étape 546 (Léo : « en bas à gauche, ajoute un changelog avec toutes les mises à jour, avec une image, pour présenter, et
@@ -72,9 +72,9 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
-    version: '0.114.0', // étape 617 (logo du créateur et liste de tous les modèles installés dans le sélecteur)
+    version: '0.114.1', // étape 617 (logo du créateur et liste de tous les modèles installés dans le sélecteur) + 618 (« Mistral 5 Nano Preview »)
     date: '2026-12-25',
-    image: release01140,
+    image: release01141,
     title: 'changelog.v01140.title',
     items: ['changelog.v01140.menu', 'changelog.v01140.phone']
   },

@@ -223,7 +223,7 @@
   "changelog.v01100.memory": "Pitkässä keskustelussa Jaris säilyttää yhteenvedon alusta sen sijaan, että unohtaisi sen.",
   "changelog.v01100.notes": "Jaris löytää tiedon muistiinpanojesi tekstistä, ei vain otsikosta.",
   "changelog.v01100.look": "Kooditila: Jaris tarkistaa luodun sovelluksen ulkoasun ja korjaa katkenneen tekstin tai piilossa olevan painikkeen.",
-  "changelog.v01100.nano": "Uusi malli: Mistral 5 Nano, Jariksen parhaiten arvioitu (36), tietokoneille, joissa on noin 64 Gt muistia (53 Gt ladattavaa). Valitse se itse kohdassa Asetukset → Mallit → Mukautettu.",
+  "changelog.v01100.nano": "Uusi malli: Mistral 5 Nano Preview, Jariksen parhaiten arvioitu (36), tietokoneille, joissa on noin 64 Gt muistia (53 Gt ladattavaa). Valitse se itse kohdassa Asetukset → Mallit → Mukautettu.",
   "changelog.v01100.ideas": "Napsautettavia ideoita alkuun Chatissa, Koodissa ja Videossa.",
   "changelog.v01090.title": "Kooditila: vaihda keskustelua, kun Jaris työskentelee",
   "changelog.v01090.browse": "Kun Jaris kirjoittaa sovellusta, voit avata muita Koodi-keskustelujasi ja palata sitten takaisin: käynnissä oleva kimmeltää luettelossa.",

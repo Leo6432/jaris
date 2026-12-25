@@ -224,7 +224,7 @@
   "changelog.v01100.memory": "Ilgame pokalbyje Jaris išsaugo pradžios santrauką, užuot ją pamiršęs.",
   "changelog.v01100.notes": "Jaris randa informaciją tavo užrašų tekste, o ne tik pavadinime.",
   "changelog.v01100.look": "Kodo režimas: Jaris patikrina sukurtos programos vaizdą ir pataiso nukirptą tekstą ar paslėptą mygtuką.",
-  "changelog.v01100.nano": "Naujas modelis: Mistral 5 Nano, geriausiai įvertintas Jaris modelis (36), kompiuteriams su maždaug 64 GB atminties (53 GB atsisiųsti). Pasirink jį čia: Parinktys → Modeliai → Pasirinktiniai.",
+  "changelog.v01100.nano": "Naujas modelis: Mistral 5 Nano Preview, geriausiai įvertintas Jaris modelis (36), kompiuteriams su maždaug 64 GB atminties (53 GB atsisiųsti). Pasirink jį čia: Parinktys → Modeliai → Pasirinktiniai.",
   "changelog.v01100.ideas": "Idėjos, kurias spustelėjus galima pradėti: Chat, Kode ir Video.",
   "changelog.v01090.title": "Kodo režimas: keisk pokalbį, kol Jaris dirba",
   "changelog.v01090.browse": "Kol Jaris rašo programą, gali atverti kitus Kodo pokalbius ir paskui grįžti: vykstantis pokalbis mirga sąraše.",
