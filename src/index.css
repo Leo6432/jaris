@@ -564,6 +564,11 @@ body.body--splash {
   color: var(--hud-danger);
 }
 
+.options-menu__open-failure {
+  display: block;
+  margin-top: 6px;
+}
+
 /* Code couleur ambre (avertit sans alarmer), pour le bandeau "Ollama pas à
    jour" (onglet Modèles) — bouton "Mettre à jour" (winget) + lien manuel côte à côte. */
 .options-menu__ollama-warning {

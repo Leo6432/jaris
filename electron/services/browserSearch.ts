@@ -3,6 +3,7 @@ import { existsSync } from 'fs'
 import { promisify } from 'util'
 import { shell } from 'electron'
 import { t } from '../../shared/i18n'
+import { openFailureMessage } from './openOutside'
 
 /**
  * Étape 248 (Léo, journal des demandes : « ouvre Firefox et cherche une recette de tiramisu » à la voix) : le
@@ -132,7 +133,7 @@ export async function openBrowserSearch(request: BrowserSearchRequest, deps: Bro
   try {
     await deps.openExternal(url)
   } catch (err) {
-    return t('browser.openFailed', { error: err instanceof Error ? err.message : String(err) })
+    return openFailureMessage(url, err)
   }
   const sent = t('browser.sentDefault', { what })
   return missing ? `${missing} ${sent.charAt(0).toLowerCase()}${sent.slice(1)}` : sent

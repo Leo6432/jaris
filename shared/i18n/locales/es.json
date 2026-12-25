@@ -1219,6 +1219,8 @@
   "browser.launchFailed": "No se pudo iniciar {browser} ({error}):",
   "browser.missing": "{browser} no se encuentra en este PC:",
   "browser.openFailed": "Error al abrir el navegador: {error}",
+  "browser.noDefault": "Windows no tiene ningún navegador predeterminado. Elige uno en Configuración → Aplicaciones → Aplicaciones predeterminadas.",
+  "outside.windowsSettings": "Configuración de Windows",
   "browser.sentDefault": "{what} enviada a tu navegador predeterminado.",
   "ollama.unreachable": "Jaris no logra conectar con Ollama ({host}): no está en marcha. Reinicia Jaris; si sigue pasando, reinicia tu PC.",
   "ollama.tooSlow": "El modelo tarda demasiado en responder en este PC. Elige un modelo más ligero en el selector.",

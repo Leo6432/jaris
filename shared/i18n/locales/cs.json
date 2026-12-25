@@ -1240,6 +1240,8 @@
   "browser.launchFailed": "Prohlížeč {browser} se nepodařilo spustit ({error}):",
   "browser.missing": "Prohlížeč {browser} nebyl na tomto počítači nalezen:",
   "browser.openFailed": "Otevření prohlížeče se nezdařilo: {error}",
+  "browser.noDefault": "Windows nemá žádný výchozí prohlížeč. Vyber ho v Nastavení → Aplikace → Výchozí aplikace.",
+  "outside.windowsSettings": "Nastavení Windows",
   "browser.sentDefault": "{what} odesláno do tvého výchozího prohlížeče.",
   "ollama.unreachable": "Jaris se nemůže spojit s Ollamou ({host}): neběží. Restartuj Jaris; pokud to trvá, restartuj počítač.",
   "ollama.tooSlow": "Model na tomto počítači odpovídá příliš dlouho. Vyber v nabídce lehčí model.",

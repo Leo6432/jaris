@@ -49,7 +49,7 @@ import release01090 from '@/assets/changelog/0.109.1.webp'
 import release01100 from '@/assets/changelog/0.110.1.webp'
 import release01110 from '@/assets/changelog/0.111.0.webp'
 import release01123 from '@/assets/changelog/0.112.3.webp'
-import release01131 from '@/assets/changelog/0.113.1.webp'
+import release01132 from '@/assets/changelog/0.113.2.webp'
 
 /**
  * Étape 546 (Léo : « en bas à gauche, ajoute un changelog avec toutes les mises à jour, avec une image, pour présenter, et
@@ -71,9 +71,9 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
-    version: '0.113.1', // étapes 614 et 615 (« Futur Jaris » à la place de « Machine » : notre propre modèle arrive bientôt)
+    version: '0.113.2', // étapes 614 et 615 (« Futur Jaris » à la place de « Machine » : notre propre modèle arrive bientôt) + 616 (ouverture refusée par Windows : la raison affichée)
     date: '2026-12-24',
-    image: release01131,
+    image: release01132,
     title: 'changelog.v01130.title',
     items: ['changelog.v01130.page', 'changelog.v01130.level']
   },

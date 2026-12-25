@@ -94,6 +94,7 @@ const overrides = {
   checkForUpdate: async () => ({ status: window.__appStatus ?? { current: '0.13.0', latest: '0.13.0', outdated: false }, error: null }),
   // Étape 502 : version Store — « Ouvrir le Microsoft Store » au lieu de télécharger un installeur.
   openStoreUpdates: async () => {
+    if (window.__openFails) throw new Error(window.__openFails)
     window.__storeUpdatesOpened = (window.__storeUpdatesOpened ?? 0) + 1
   },
   updateApp: async () => {
@@ -109,6 +110,7 @@ const overrides = {
     return Boolean(window.__store)
   },
   openStartupSettings: async () => {
+    if (window.__openFails) throw new Error(window.__openFails)
     window.__startupSettingsOpened = (window.__startupSettingsOpened ?? 0) + 1
   },
   // Étape 245 : retient chaque ouverture du journal des demandes (false = ouvrir, true = montrer le fichier).
@@ -381,6 +383,30 @@ test('Général : l’interrupteur « Ouvrir Jaris au démarrage de Windows » s
     await page.waitForFunction(() => window.__launchAtStartup === false)
     assert.equal(await toggle.getAttribute('aria-checked'), 'false')
   })
+})
+
+test('étape 616 : Windows refuse d’ouvrir ses Paramètres ou le Store — la raison s’affiche sous le bouton cliqué, sans erreur perdue', options, async () => {
+  await withOptions(async (page) => {
+    await page.evaluate(() => {
+      window.__lost = []
+      window.addEventListener('unhandledrejection', (event) => window.__lost.push(String(event.reason)))
+    })
+    await page.click('.options-menu__tab:has-text("Général")')
+    const failure = page.locator('.options-menu__open-failure')
+    await page.getByRole('button', { name: 'Ouvrir les réglages de Windows' }).click()
+    await failure.waitFor()
+    assert.equal(await failure.textContent(), 'Windows a refusé (0x483)')
+    assert.equal(await page.locator('.options-menu__row').filter({ has: failure }).filter({ hasText: 'Ouvrir Jaris au démarrage de Windows' }).count() > 0, true, 'à côté du bouton cliqué')
+    // Un seul message à la fois : celui du dernier bouton cliqué.
+    await page.getByRole('button', { name: 'Ouvrir le Microsoft Store' }).click()
+    await page.locator('.options-menu__store-update .options-menu__open-failure').waitFor()
+    assert.equal(await failure.count(), 1)
+    // Le message part dès que l'ouverture marche.
+    await page.evaluate(() => { window.__openFails = null })
+    await page.getByRole('button', { name: 'Ouvrir le Microsoft Store' }).click()
+    await failure.waitFor({ state: 'detached' })
+    assert.deepEqual(await page.evaluate(() => window.__lost), [])
+  }, "window.__store = true; window.__openFails = 'Windows a refusé (0x483)'; window.__appStatus = { current: '0.13.0', latest: '0.14.0', outdated: true }")
 })
 
 test('étape 491 : version Microsoft Store — démarrage réglé dans Windows (bouton), mises à jour laissées au Store', options, async () => {

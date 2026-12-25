@@ -51,7 +51,7 @@ const overrides = {
     window.__phone = enabled ? { state: 'starting', devices: window.__phone.devices } : { state: 'off', devices: window.__phone.devices }
     return window.__phone
   },
-  openPhoneAccessLink: async () => { window.__calls.push(['open']) },
+  openPhoneAccessLink: async () => { window.__calls.push(['open']); if (window.__openFails) throw new Error(window.__openFails) },
   createPhonePairing: async () => {
     window.__calls.push(['pair'])
     // Comme le vrai aller-retour vers le PC : le code naît un peu APRÈS le clic.
@@ -180,6 +180,10 @@ test('activer : étape 1 (connexion Tailscale) puis étape 2 (autoriser l’adre
     assert.equal(await page.locator('text=Étape 1 sur 2').count(), 0, 'une seule étape affichée à la fois')
     await page.click('button:has-text("Ouvrir la page d’autorisation"), button:has-text("autorisation")')
     assert.deepEqual((await calls(page)).at(-1), ['open'])
+    // Étape 616 : aucun navigateur par défaut — la raison s'affiche, au lieu d'un clic sans effet.
+    await page.evaluate(() => { window.__openFails = "Windows n'a aucun navigateur par défaut." })
+    await page.click('button:has-text("autorisation")')
+    await page.waitForSelector('.phone-access .options-menu__error:has-text("aucun navigateur par défaut")')
   })
 })
 

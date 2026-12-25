@@ -1219,6 +1219,8 @@
   "browser.launchFailed": "A(z) {browser} nem indult el ({error}):",
   "browser.missing": "A(z) {browser} nem található ezen a gépen:",
   "browser.openFailed": "A böngésző megnyitása nem sikerült: {error}",
+  "browser.noDefault": "A Windowsnak nincs alapértelmezett böngészője. Válassz egyet a Gépház → Alkalmazások → Alapértelmezett alkalmazások részen.",
+  "outside.windowsSettings": "Windows-beállítások",
   "browser.sentDefault": "{what} elküldve az alapértelmezett böngésződnek.",
   "ollama.unreachable": "A Jaris nem éri el az Ollamát ({host}): nem fut. Indítsd újra a Jarist; ha ez ismétlődik, indítsd újra a gépet.",
   "ollama.tooSlow": "A modell túl sokáig válaszol ezen a gépen. Válassz könnyebb modellt a választóban.",

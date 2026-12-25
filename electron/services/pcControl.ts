@@ -1,6 +1,6 @@
-import { shell } from 'electron'
 import { t } from '../../shared/i18n'
 import { foregroundMatchesApp, runPowerShellScript, waitForForegroundApp } from './inputControl'
+import { openOutside } from './openOutside'
 
 /**
  * Étape 508 (Léo : « oui tout », pour les outils qui manquaient à Jaris) : fermer ou remettre devant une application,
@@ -227,7 +227,7 @@ export async function windowsSetting(setting: string, value: unknown, store: boo
       const dark = value === true || DARK_ON.has(said) ? true : value === false || DARK_OFF.has(said) ? false : null
       if (dark === null) return `Valeur "${String(value ?? '')}" inconnue pour le mode sombre : true (sombre) ou false (clair).`
       if (store) {
-        await shell.openExternal(SETTINGS_PAGES.colors)
+        await openOutside(SETTINGS_PAGES.colors)
         return t('pc.darkModeStore')
       }
       const done = await runPowerShellScript(SET_DARK_MODE, { ...process.env, JARIS_LIGHT: dark ? '0' : '1' })
@@ -238,7 +238,7 @@ export async function windowsSetting(setting: string, value: unknown, store: boo
       // Étape 520 (audit) : « constructor », « __proto__ »… ne sont pas des pages.
       const page = Object.hasOwn(SETTINGS_PAGES, key) ? SETTINGS_PAGES[key] : undefined
       if (!page) return `Page "${String(value ?? '')}" inconnue. Pages disponibles : ${Object.keys(SETTINGS_PAGES).join(', ')}.`
-      await shell.openExternal(page)
+      await openOutside(page)
       return `Page de Paramètres ouverte : ${String(value)}.`
     }
     default:

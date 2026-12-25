@@ -1240,6 +1240,8 @@
   "browser.launchFailed": "Nepavyko paleisti {browser} ({error}):",
   "browser.missing": "{browser} šiame kompiuteryje nerasta:",
   "browser.openFailed": "Nepavyko atidaryti naršyklės: {error}",
+  "browser.noDefault": "Sistemoje „Windows“ nėra numatytosios naršyklės. Pasirink ją skiltyje Parametrai → Programos → Numatytosios programos.",
+  "outside.windowsSettings": "„Windows“ parametrai",
   "browser.sentDefault": "{what} perduota į tavo numatytąją naršyklę.",
   "ollama.unreachable": "Jaris nepasiekia Ollama ({host}): ji neveikia. Iš naujo paleisk Jaris; jei kartojasi, iš naujo paleisk kompiuterį.",
   "ollama.tooSlow": "Modelis šiame kompiuteryje atsako per ilgai. Pasirink lengvesnį modelį pasirinkiklyje.",

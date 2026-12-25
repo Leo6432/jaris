@@ -15573,3 +15573,20 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
   - Vérifié avec le vrai fichier de l'entraînement, le 25/12 (il avait bougé depuis l'étape 614) : avancement 0,0147 %, trois
     examens (0,9 puis 5,4 puis 3,4). La page affiche « 0,01 sur 100 », « Mis à jour il y a 3 heures », la note, la courbe et
     les quatre niveaux. **Pas vérifié sur un vrai Windows.**
+
+- **Étape 616 (0.113.2) — Windows refuse d'ouvrir une page : la raison s'affiche au lieu d'un clic sans effet**. Rapport
+  d'erreur reçu d'un PC allemand (version Store 0.113.0, transmis par Léo) : « Failed to open: Der angegebenen Datei ist keine
+  Anwendung zugeordnet. (0x483) », rejet perdu dans l'écran. 0x483 = aucune application Windows associée à l'adresse ouverte.
+  - **Ce que le rapport dit, et ne dit pas** : un bouton de l'écran dont l'ouverture est faite par le main et dont l'échec
+    n'était rattrapé par personne — trois candidats seulement : « Ouvrir les réglages de Windows » (Options → Général),
+    « Ouvrir le Microsoft Store » (même page) et la page de connexion Tailscale (Téléphone). Impossible de savoir lequel ;
+    les trois sont corrigés. La cause est dans ce Windows (navigateur, Store ou Paramètres retirés ou non associés) : Jaris
+    ne peut pas la réparer, seulement la dire.
+  - **Correctif** : `openOutside.ts`, par où passe tout ce que Jaris ouvre hors de lui. L'échec devient une phrase : ce qui ne
+    s'ouvre pas et le vrai message de Windows ; sans navigateur par défaut, où en choisir un. Montrée sous le bouton cliqué
+    (Options), dans la page Téléphone, dite par la voix (`pcControl.ts`), ou en notification quand personne n'attend la
+    réponse (lien cliqué dans une réponse, page GitHub, Tailscale ou d'un outil MCP ouverte toute seule, notification de mise
+    à jour) — ces ouvertures perdaient aussi leur échec.
+  - Rattrapé et montré, cet échec ne part donc plus dans Sentry.
+  - Tests : test-open-outside.mjs (4, dont : aucune ouverture directe ailleurs), test-options-reorganization-ui.mjs et
+    test-phone-tab-ui.mjs (navigateur, avec un pont qui refuse). **Pas vérifié sur un vrai Windows.**

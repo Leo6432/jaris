@@ -1219,6 +1219,8 @@
   "browser.launchFailed": "{browser} kon niet worden gestart ({error}):",
   "browser.missing": "{browser} niet gevonden op deze pc:",
   "browser.openFailed": "Openen van de browser mislukt: {error}",
+  "browser.noDefault": "Windows heeft geen standaardbrowser. Kies er een via Instellingen → Apps → Standaard-apps.",
+  "outside.windowsSettings": "Windows-instellingen",
   "browser.sentDefault": "{what} verzonden naar je standaardbrowser.",
   "ollama.unreachable": "Jaris kan Ollama niet bereiken ({host}): het draait niet. Start Jaris opnieuw; blijft het gebeuren, start dan je pc opnieuw.",
   "ollama.tooSlow": "Het model doet er op deze pc te lang over om te antwoorden. Kies een lichter model in de keuzelijst.",

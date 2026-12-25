@@ -1219,6 +1219,8 @@
   "browser.launchFailed": "{browser} kunde inte startas ({error}):",
   "browser.missing": "{browser} hittades inte på den här datorn:",
   "browser.openFailed": "Kunde inte öppna webbläsaren: {error}",
+  "browser.noDefault": "Windows har ingen standardwebbläsare. Välj en under Inställningar → Appar → Standardappar.",
+  "outside.windowsSettings": "Windows-inställningar",
   "browser.sentDefault": "{what} skickad till din standardwebbläsare.",
   "ollama.unreachable": "Jaris når inte Ollama ({host}): den körs inte. Starta om Jaris; om det fortsätter, starta om datorn.",
   "ollama.tooSlow": "Modellen tar för lång tid att svara på den här datorn. Välj en lättare modell i väljaren.",

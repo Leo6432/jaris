@@ -40,10 +40,10 @@ test('toutes les fenêtres passent par la même garde, et plus aucune n’ouvre 
   assert.match(guard, /will-navigate[\s\S]*isSameDocument[\s\S]*event\.preventDefault\(\)/)
   // Étape 337 : jamais pour une page de recherche cachée (webSearch.ts), même une adresse web.
   // Étape 561 : ni pour la page d'une application vérifiée en cachette (appRuntimeCheck.ts) — qui ne navigue jamais.
-  assert.match(guard, /setWindowOpenHandler[\s\S]*if \(!isSearchContents\(contents\.id\) && !isAppCheckContents\(contents\.id\) && isWebUrl\(url\)\) void shell\.openExternal\(url\)[\s\S]*action: 'deny'/)
+  assert.match(guard, /setWindowOpenHandler[\s\S]*if \(!isSearchContents\(contents\.id\) && !isAppCheckContents\(contents\.id\) && isWebUrl\(url\)\) openOutsideOrNotify\(url\)[\s\S]*action: 'deny'/)
   assert.match(guard, /will-navigate[\s\S]*?if \(isAppCheckContents\(contents\.id\)\) \{\s*event\.preventDefault\(\)\s*return\s*\}/)
   assert.equal(main.match(/setWindowOpenHandler/g).length, 1, 'un seul gestionnaire, celui de la garde')
-  assert.doesNotMatch(main, /shell\.openExternal\(details\.url\)/)
+  assert.doesNotMatch(main, /(?:shell\.openExternal|openOutside\w*)\(details\.url\)/)
 })
 
 test('la touche + n’est réservée que si elle est activée, et jamais quand Jaris a le focus', () => {

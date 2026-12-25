@@ -111,7 +111,7 @@ function loadPc({ windows = [], fail = null, store = false, foregroundOk = true 
   const calls = []
   const opened = []
   const pc = loadTsModule('electron/services/pcControl.ts', {
-    electron: { shell: { openExternal: async (url) => opened.push(url) } },
+    './openOutside': loadTsModule('electron/services/openOutside.ts', { electron: { shell: { openExternal: async (url) => opened.push(url) } } }),
     './inputControl': {
       foregroundMatchesApp: input.foregroundMatchesApp,
       waitForForegroundApp: async () => foregroundOk,

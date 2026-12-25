@@ -1261,6 +1261,8 @@
   "browser.launchFailed": "Не удалось запустить {browser} ({error}):",
   "browser.missing": "{browser} не найден на этом компьютере:",
   "browser.openFailed": "Не удалось открыть браузер: {error}",
+  "browser.noDefault": "В Windows нет браузера по умолчанию. Выбери его в Параметры → Приложения → Приложения по умолчанию.",
+  "outside.windowsSettings": "Параметры Windows",
   "browser.sentDefault": "{what}: отправлено в браузер по умолчанию.",
   "ollama.unreachable": "Jaris не может связаться с Ollama ({host}): она не запущена. Перезапусти Jaris; если повторяется, перезагрузи компьютер.",
   "ollama.tooSlow": "Модель слишком долго отвечает на этом ПК. Выбери модель полегче в списке.",

@@ -1240,6 +1240,8 @@
   "browser.launchFailed": "{browser} neizdevās palaist ({error}):",
   "browser.missing": "{browser} šajā datorā nav atrasts:",
   "browser.openFailed": "Neizdevās atvērt pārlūku: {error}",
+  "browser.noDefault": "Sistēmā Windows nav noklusējuma pārlūka. Izvēlies to sadaļā Iestatījumi → Programmas → Noklusējuma programmas.",
+  "outside.windowsSettings": "Windows iestatījumi",
   "browser.sentDefault": "{what}: nosūtīts uz tavu noklusējuma pārlūku.",
   "ollama.unreachable": "Jaris nevar sazināties ar Ollama ({host}): tā nedarbojas. Restartē Jaris; ja tas atkārtojas, restartē datoru.",
   "ollama.tooSlow": "Modelim šajā datorā atbildēt prasa pārāk ilgu laiku. Izvēlies vieglāku modeli atlasītājā.",

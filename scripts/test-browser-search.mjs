@@ -26,7 +26,8 @@ function load(path, modules = {}) {
 }
 
 const opened = []
-const browser = load('electron/services/browserSearch.ts', { electron: { shell: { openExternal: async (url) => opened.push(url) } } })
+const electron = { shell: { openExternal: async (url) => opened.push(url) } }
+const browser = load('electron/services/browserSearch.ts', { electron, './openOutside': load('electron/services/openOutside.ts', { electron }) })
 const { directBrowserSearch, searchUrl, parseRegDefault, openBrowserSearch } = browser
 
 test('les phrases de Léo sont reconnues, avec le bon navigateur et la bonne recherche', () => {

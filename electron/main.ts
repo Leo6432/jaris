@@ -188,6 +188,7 @@ import { STORE_UPDATES_URL, checkAppFreshness, checkForUpdate, getAppVersionStat
 import { createUpdateWatch } from './services/updateWatch'
 import { isPermissionAllowed } from './services/permissions'
 import { isSameDocument, isWebUrl } from './services/navigationGuard'
+import { openOutside } from './services/openOutside'
 import { isSearchContents, searchWebDetailed } from './services/webSearch'
 import { readWebPage } from './services/webPage'
 import { checkAppRuntime, isAppCheckContents, lookAtApp } from './services/appRuntimeCheck'
@@ -794,6 +795,17 @@ function warnIfStorageDiskMissing(): void {
   const message = t('storage.diskMissing', { drive })
   broadcast(IPC_CHANNELS.log, message)
   if (Notification.isSupported()) new Notification({ title: 'Jaris', body: message }).show()
+}
+
+/**
+ * Étape 616 : ouvre une page hors de Jaris quand personne n'attend la réponse (lien cliqué dans une réponse, page de
+ * connexion ouverte toute seule). Un refus de Windows se dit par une notification, au lieu d'un clic sans effet.
+ */
+function openOutsideOrNotify(url: string): void {
+  openOutside(url).catch((err: Error) => {
+    broadcast(IPC_CHANNELS.log, err.message)
+    if (Notification.isSupported()) new Notification({ title: 'Jaris', body: err.message }).show()
+  })
 }
 
 function createWidgetWindow(): BrowserWindow {
@@ -1405,7 +1417,7 @@ function getPhoneAccess(): PhoneAccessManager {
     if (status.state === 'ready' || status.state === 'error' || status.state === 'off') phoneLinksAutoOpen = false
     if (phoneLinksAutoOpen && status.actionUrl && !openedPhoneLinks.has(status.actionUrl)) {
       openedPhoneLinks.add(status.actionUrl)
-      void shell.openExternal(status.actionUrl)
+      openOutsideOrNotify(status.actionUrl)
     }
   })
   phoneAccess = manager
@@ -1855,11 +1867,11 @@ app.on('web-contents-created', (_event, contents) => {
     if (isSearchContents(contents.id)) return
     if (isSameDocument(url, contents.getURL())) return
     event.preventDefault()
-    if (isWebUrl(url)) void shell.openExternal(url)
+    if (isWebUrl(url)) openOutsideOrNotify(url)
   })
   contents.setWindowOpenHandler(({ url }) => {
     // Une page de recherche cachée n'ouvre jamais rien dans le navigateur de Windows (fenêtre surgissante, publicité).
-    if (!isSearchContents(contents.id) && !isAppCheckContents(contents.id) && isWebUrl(url)) void shell.openExternal(url)
+    if (!isSearchContents(contents.id) && !isAppCheckContents(contents.id) && isWebUrl(url)) openOutsideOrNotify(url)
     return { action: 'deny' }
   })
 })
@@ -1937,7 +1949,7 @@ app.whenReady().then(async () => {
       const updateNotice = new Notification({ title: 'Jaris', body })
       // Un clic mène là où la mise à jour se fait : le Microsoft Store, sinon Jaris (bandeau, Options → Général).
       updateNotice.on('click', () => {
-        if (kind === 'app' && store) void shell.openExternal(STORE_UPDATES_URL)
+        if (kind === 'app' && store) openOutsideOrNotify(STORE_UPDATES_URL)
         else showFullWindow()
       })
       updateNotice.show()
@@ -2106,7 +2118,7 @@ app.whenReady().then(async () => {
     decrypt: (data) => safeStorage.decryptString(data)
   })
   setMcpBrowserOpener((url) => {
-    if (isWebUrl(url)) void shell.openExternal(url)
+    if (isWebUrl(url)) openOutsideOrNotify(url)
   })
   void startMcpHub().catch((err) => console.error('[jaris] MCP : serveurs non démarrés —', err))
   ipcMain.handle(IPC_CHANNELS.mcpList, () => listMcpServers())
@@ -2169,9 +2181,9 @@ app.whenReady().then(async () => {
   ipcMain.handle(IPC_CHANNELS.getErrorReports, () => readErrorReportsState())
   ipcMain.handle(IPC_CHANNELS.setErrorReports, (_event, enabled: unknown) => setErrorReports(enabled === true))
   // Étape 491 : une adresse fixe, jamais une valeur venue de l'écran.
-  ipcMain.handle(IPC_CHANNELS.openStartupSettings, () => shell.openExternal(STORE_STARTUP_SETTINGS_URL))
+  ipcMain.handle(IPC_CHANNELS.openStartupSettings, () => openOutside(STORE_STARTUP_SETTINGS_URL))
   // Étape 502 : adresse fixe, jamais une adresse venue de l'écran.
-  ipcMain.handle(IPC_CHANNELS.openStoreUpdates, () => shell.openExternal(STORE_UPDATES_URL))
+  ipcMain.handle(IPC_CHANNELS.openStoreUpdates, () => openOutside(STORE_UPDATES_URL))
   ipcMain.handle(IPC_CHANNELS.setLaunchAtStartup, (_event, enabled: boolean) =>
     setLaunchAtStartup(app, process.platform, enabled, process.windowsStore === true)
   )
@@ -2665,7 +2677,7 @@ app.whenReady().then(async () => {
   // L'adresse vient de l'état du tunnel (déjà vérifiée : une page de tailscale.com), jamais du renderer.
   ipcMain.handle(IPC_CHANNELS.openPhoneAccessLink, async (): Promise<void> => {
     const status = await getPhoneAccess().status()
-    if (status.actionUrl) await shell.openExternal(status.actionUrl)
+    if (status.actionUrl) await openOutside(status.actionUrl)
   })
 
   /**
@@ -2806,7 +2818,7 @@ app.whenReady().then(async () => {
     const code = await startGithubLogin()
     // « Le plus facile » (Léo) : le code est déjà copié et la page GitHub déjà ouverte — il n'y a qu'à coller.
     clipboard.writeText(code.userCode)
-    void shell.openExternal(code.verificationUri)
+    openOutsideOrNotify(code.verificationUri)
     return code
   })
   ipcMain.handle(IPC_CHANNELS.githubFinishLogin, () => finishGithubLogin())

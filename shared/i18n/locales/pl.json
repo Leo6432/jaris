@@ -1261,6 +1261,8 @@
   "browser.launchFailed": "Nie udało się uruchomić przeglądarki {browser} ({error}):",
   "browser.missing": "Nie znaleziono przeglądarki {browser} na tym komputerze:",
   "browser.openFailed": "Nie udało się otworzyć przeglądarki: {error}",
+  "browser.noDefault": "Windows nie ma domyślnej przeglądarki. Wybierz ją w Ustawienia → Aplikacje → Aplikacje domyślne.",
+  "outside.windowsSettings": "Ustawienia Windows",
   "browser.sentDefault": "{what} wysłano do twojej domyślnej przeglądarki.",
   "ollama.unreachable": "Jaris nie może połączyć się z Ollamą ({host}): nie jest uruchomiona. Uruchom ponownie Jarisa; jeśli to się powtarza, uruchom ponownie komputer.",
   "ollama.tooSlow": "Model zbyt długo odpowiada na tym komputerze. Wybierz lżejszy model w selektorze.",

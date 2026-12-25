@@ -1219,6 +1219,8 @@
   "browser.launchFailed": "Não foi possível abrir {browser} ({error}):",
   "browser.missing": "{browser} não encontrado neste PC:",
   "browser.openFailed": "Falha ao abrir o navegador: {error}",
+  "browser.noDefault": "O Windows não tem nenhum navegador padrão. Escolha um em Configurações → Aplicativos → Aplicativos padrão.",
+  "outside.windowsSettings": "Configurações do Windows",
   "browser.sentDefault": "{what} enviada para o seu navegador padrão.",
   "ollama.unreachable": "O Jaris não consegue contatar o Ollama ({host}): ele não está rodando. Reinicie o Jaris; se continuar, reinicie o PC.",
   "ollama.tooSlow": "O modelo está demorando demais para responder neste PC. Escolha um modelo mais leve no seletor.",

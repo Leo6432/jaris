@@ -2,6 +2,7 @@ import { exec, spawn } from 'child_process'
 import { promisify } from 'util'
 import { shell } from 'electron'
 import { allTranslations, t } from '../../shared/i18n'
+import { openFailureMessage } from './openOutside'
 
 const execAsync = promisify(exec)
 const CACHE_TTL_MS = 5 * 60_000
@@ -396,7 +397,7 @@ export async function openApp(name: string): Promise<string> {
         await shell.openExternal(site.url)
         return t('app.siteOpened', { name: site.name })
       } catch (err) {
-        return t('app.launchFailed', { name: site.name, error: err instanceof Error ? err.message : String(err) })
+        return openFailureMessage(site.url, err)
       }
     }
     const suggestion = suggestApp(apps, name)

@@ -1240,6 +1240,8 @@
   "browser.launchFailed": "{browser} nu a putut fi pornit ({error}):",
   "browser.missing": "{browser} nu a fost găsit pe acest PC:",
   "browser.openFailed": "Deschiderea browserului a eșuat: {error}",
+  "browser.noDefault": "Windows nu are niciun browser implicit. Alege unul în Setări → Aplicații → Aplicații implicite.",
+  "outside.windowsSettings": "Setări Windows",
   "browser.sentDefault": "{what} trimisă către browserul tău implicit.",
   "ollama.unreachable": "Jaris nu poate contacta Ollama ({host}): nu rulează. Repornește Jaris; dacă se repetă, repornește PC-ul.",
   "ollama.tooSlow": "Modelul răspunde prea greu pe acest PC. Alege un model mai ușor din selector.",

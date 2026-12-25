@@ -1219,6 +1219,8 @@
   "browser.launchFailed": "Brauserit {browser} ei õnnestunud käivitada ({error}):",
   "browser.missing": "Brauserit {browser} ei leitud selles arvutis:",
   "browser.openFailed": "Brauseri avamine ebaõnnestus: {error}",
+  "browser.noDefault": "Windowsil pole vaikebrauserit. Vali see jaotises Sätted → Rakendused → Vaikerakendused.",
+  "outside.windowsSettings": "Windowsi sätted",
   "browser.sentDefault": "{what} saadetud su vaikebrauserisse.",
   "ollama.unreachable": "Jaris ei saa Ollamaga ühendust ({host}): see ei tööta. Taaskäivita Jaris; kui see kordub, taaskäivita arvuti.",
   "ollama.tooSlow": "Mudelil kulub selles arvutis vastamiseks liiga kaua. Vali valijast kergem mudel.",

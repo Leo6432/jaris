@@ -1261,6 +1261,8 @@
   "browser.launchFailed": "Brskalnika {browser} ni bilo mogoče zagnati ({error}):",
   "browser.missing": "Brskalnika {browser} na tem računalniku ni mogoče najti:",
   "browser.openFailed": "Odpiranje brskalnika ni uspelo: {error}",
+  "browser.noDefault": "Windows nima privzetega brskalnika. Izberi ga v Nastavitve → Aplikacije → Privzete aplikacije.",
+  "outside.windowsSettings": "Nastavitve sistema Windows",
   "browser.sentDefault": "{what} poslano v tvoj privzeti brskalnik.",
   "ollama.unreachable": "Jaris ne more doseči Ollame ({host}): ne teče. Znova zaženi Jaris; če se ponavlja, znova zaženi računalnik.",
   "ollama.tooSlow": "Model na tem računalniku predolgo odgovarja. V izbirniku izberi lažji model.",

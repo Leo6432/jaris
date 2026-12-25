@@ -1240,6 +1240,8 @@
   "browser.launchFailed": "Preglednik {browser} nije se mogao pokrenuti ({error}):",
   "browser.missing": "Preglednik {browser} nije pronađen na ovom računalu:",
   "browser.openFailed": "Otvaranje preglednika nije uspjelo: {error}",
+  "browser.noDefault": "Windows nema zadani preglednik. Odaberi ga u Postavke → Aplikacije → Zadane aplikacije.",
+  "outside.windowsSettings": "Postavke sustava Windows",
   "browser.sentDefault": "{what} poslano tvom zadanom pregledniku.",
   "ollama.unreachable": "Jaris ne može doći do Ollame ({host}): nije pokrenuta. Ponovno pokreni Jaris; ako se nastavi, ponovno pokreni računalo.",
   "ollama.tooSlow": "Modelu na ovom računalu treba predugo za odgovor. Odaberi lakši model u izborniku.",

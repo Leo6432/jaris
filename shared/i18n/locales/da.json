@@ -1219,6 +1219,8 @@
   "browser.launchFailed": "{browser} kunne ikke startes ({error}):",
   "browser.missing": "{browser} blev ikke fundet på denne pc:",
   "browser.openFailed": "Kunne ikke åbne browseren: {error}",
+  "browser.noDefault": "Windows har ingen standardbrowser. Vælg en under Indstillinger → Apps → Standardapps.",
+  "outside.windowsSettings": "Windows-indstillinger",
   "browser.sentDefault": "{what} sendt til din standardbrowser.",
   "ollama.unreachable": "Jaris kan ikke nå Ollama ({host}): den kører ikke. Genstart Jaris; hvis det fortsætter, så genstart din pc.",
   "ollama.tooSlow": "Modellen er for længe om at svare på denne pc. Vælg en lettere model i vælgeren.",

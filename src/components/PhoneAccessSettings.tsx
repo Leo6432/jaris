@@ -148,7 +148,7 @@ export default function PhoneAccessSettings({ autoPair = false }: { autoPair?: b
         <div className="phone-access__step phone-access__step--action">
           <strong>{t('phone.step1')}</strong>
           <p>{t('phone.step1.hint')}</p>
-          <button className="options-menu__action" onClick={() => void window.jaris.openPhoneAccessLink()}>
+          <button className="options-menu__action" onClick={() => void run(() => window.jaris.openPhoneAccessLink())}>
             {t('phone.step1.open')}
           </button>
         </div>
@@ -159,7 +159,7 @@ export default function PhoneAccessSettings({ autoPair = false }: { autoPair?: b
           <strong>{t('phone.step2')}</strong>
           <p>{t('phone.step2.hint')}</p>
           {status.actionUrl ? (
-            <button className="options-menu__action" onClick={() => void window.jaris.openPhoneAccessLink()}>
+            <button className="options-menu__action" onClick={() => void run(() => window.jaris.openPhoneAccessLink())}>
               {t('phone.step2.open')}
             </button>
           ) : (

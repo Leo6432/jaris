@@ -1229,6 +1229,8 @@ export const fr = {
   "browser.launchFailed": "{browser} n'a pas pu être lancé ({error}) :",
   "browser.missing": "{browser} introuvable sur ce PC :",
   "browser.openFailed": "Échec de l'ouverture du navigateur : {error}",
+  "browser.noDefault": "Windows n'a aucun navigateur par défaut. Choisis-en un dans Paramètres → Applications → Applications par défaut.",
+  "outside.windowsSettings": "Paramètres de Windows",
   "browser.sentDefault": "{what} envoyée à ton navigateur par défaut.",
   "ollama.unreachable": "Jaris n'arrive pas à joindre Ollama ({host}) : il n'est pas lancé. Redémarre Jaris ; si ça continue, redémarre ton PC.",
   "ollama.tooSlow": "Le modèle met trop longtemps à répondre sur ce PC. Choisis un modèle plus léger dans le sélecteur.",

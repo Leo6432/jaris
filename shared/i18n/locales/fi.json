@@ -1219,6 +1219,8 @@
   "browser.launchFailed": "Selainta {browser} ei voitu käynnistää ({error}):",
   "browser.missing": "Selainta {browser} ei löytynyt tältä tietokoneelta:",
   "browser.openFailed": "Selaimen avaaminen epäonnistui: {error}",
+  "browser.noDefault": "Windowsissa ei ole oletusselainta. Valitse se kohdassa Asetukset → Sovellukset → Oletussovellukset.",
+  "outside.windowsSettings": "Windowsin asetukset",
   "browser.sentDefault": "{what} lähetetty oletusselaimeesi.",
   "ollama.unreachable": "Jaris ei saa yhteyttä Ollamaan ({host}): se ei ole käynnissä. Käynnistä Jaris uudelleen; jos ongelma jatkuu, käynnistä tietokone uudelleen.",
   "ollama.tooSlow": "Mallilla kestää liian kauan vastata tällä tietokoneella. Valitse kevyempi malli valitsimesta.",

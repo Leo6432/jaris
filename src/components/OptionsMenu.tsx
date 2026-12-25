@@ -216,6 +216,8 @@ export default function OptionsMenu({ embedded = false, navSlot = null, showCont
   const [savingLaunchAtStartup, setSavingLaunchAtStartup] = useState(false)
   const [updatingApp, setUpdatingApp] = useState(false)
   const [appUpdateMessage, setAppUpdateMessage] = useState<string | null>(null)
+  // Étape 616 : Windows a refusé d'ouvrir ses Paramètres ou le Microsoft Store — dit sous le bouton cliqué.
+  const [openFailure, setOpenFailure] = useState<{ from: 'startup' | 'store'; message: string } | null>(null)
   /** Avancement du téléchargement en cours (étape 98) — `null` tant qu'aucun octet n'est encore arrivé. */
   const [updateProgress, setUpdateProgress] = useState<UpdateProgress | null>(null)
   const [ollamaUpdateProgress, setOllamaUpdateProgress] = useState<UpdateProgress | null>(null)
@@ -550,6 +552,11 @@ export default function OptionsMenu({ embedded = false, navSlot = null, showCont
       .then(({ message }) => setAppUpdateMessage(message))
       .catch((err: unknown) => setAppUpdateMessage(err instanceof Error ? err.message : String(err)))
       .finally(() => setUpdatingApp(false))
+  }
+
+  const openFromOptions = (from: 'startup' | 'store', open: () => Promise<void>): void => {
+    setOpenFailure(null)
+    open().catch((err: unknown) => setOpenFailure({ from, message: ipcErrorMessage(err) }))
   }
 
   /**
@@ -1267,8 +1274,16 @@ export default function OptionsMenu({ embedded = false, navSlot = null, showCont
             <SettingGroup title={t('options.startup.group')}>
               {launchAtStartup?.store ? (
                 // Étape 491 : version Microsoft Store — Windows seul règle le démarrage (voir launchAtStartup.ts).
-                <SettingRow label={t('options.startup.label')} description={t('options.startup.store')}>
-                  <button className="options-menu__action" onClick={() => void window.jaris.openStartupSettings()}>
+                <SettingRow
+                  label={t('options.startup.label')}
+                  description={
+                    <>
+                      {t('options.startup.store')}
+                      {openFailure?.from === 'startup' && <span className="options-menu__error options-menu__open-failure" role="alert">{openFailure.message}</span>}
+                    </>
+                  }
+                >
+                  <button className="options-menu__action" onClick={() => openFromOptions('startup', () => window.jaris.openStartupSettings())}>
                     {t('options.startup.openSettings')}
                   </button>
                 </SettingRow>
@@ -1361,8 +1376,9 @@ export default function OptionsMenu({ embedded = false, navSlot = null, showCont
                 <div className="options-menu__ollama-warning options-menu__store-update">
                   {t('options.update.storeOutdated', { current: appVersionStatus.current, latest: appVersionStatus.latest ?? '' })}
                   <div className="options-menu__ollama-update-actions">
-                    <button onClick={() => void window.jaris.openStoreUpdates()}>{t('options.update.openStore')}</button>
+                    <button onClick={() => openFromOptions('store', () => window.jaris.openStoreUpdates())}>{t('options.update.openStore')}</button>
                   </div>
+                  {openFailure?.from === 'store' && <span className="options-menu__error options-menu__open-failure" role="alert">{openFailure.message}</span>}
                 </div>
               )}
               {appVersionStatus?.outdated && !window.jaris.storeBuild && (
