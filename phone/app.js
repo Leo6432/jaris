@@ -1200,7 +1200,12 @@
     var role = (info.roles || []).filter(function (r) {
       return r.value === info.selected
     })[0]
-    return role ? role.label : tr('pwa.custom')
+    if (role) return role.label
+    // Étape 617 : un modèle précis, choisi ici ou sur le PC.
+    var model = (info.models || []).filter(function (m) {
+      return m.model === info.selected
+    })[0]
+    return model ? model.title : tr('pwa.custom')
   }
 
   function renderModelChip(mode) {
@@ -1290,6 +1295,18 @@
       list.appendChild(
         sheetRow(role.label, role.model + (role.installed ? '' : tr('pwa.sheet.notInstalled')), info.selected === role.value, offline || !role.installed, function () {
           choose('/api/model', { mode: mode, model: role.value })
+        })
+      )
+    })
+    // Étape 617 : comme sur le PC, les autres modèles installés (ceux des trois niveaux sont déjà au-dessus).
+    ;(info.models || []).forEach(function (other) {
+      var inRole = (info.roles || []).some(function (role) {
+        return role.model === other.model
+      })
+      if (inRole && info.selected !== other.model) return
+      list.appendChild(
+        sheetRow(other.title, other.model, info.selected === other.model, offline, function () {
+          choose('/api/model', { mode: mode, model: other.model })
         })
       )
     })

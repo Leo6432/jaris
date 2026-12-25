@@ -12,6 +12,9 @@ import test from 'node:test'
  * l'ouverture ; l'icône de raisonnement n'apparaît que si le modèle réfléchit ; la barre seulement s'il a des
  * niveaux, avec un cran par niveau RÉEL — jamais « max » sur un modèle qui n'a rien. Playwright absent : tests
  * ignorés, jamais verts en silence.
+ *
+ * Étape 617 (Léo, capture d'une autre application) : le logo du créateur et le nom lisible du modèle, une liste de TOUS
+ * les modèles installés (filtre par créateur, recherche). La réflexion n'a pas bougé : la barre, ou le cerveau.
  */
 let chromium = null
 try {
@@ -28,7 +31,7 @@ import { createRoot } from 'react-dom/client'
 import Panel from './src/components/ChatPanel'
 import ModelEffortPicker from './src/components/ModelEffortPicker'
 
-const INSTALLED = ['gemma4:12b', 'hf.co/bartowski/ai9stars_G9v3-3B-GGUF:latest', 'qwen3.8:27b']
+const INSTALLED = ['gemma4:12b', 'hf.co/bartowski/ai9stars_G9v3-3B-GGUF:latest', 'qwen3.8:27b', 'muse-glimmer-1.5:30b-q4_K', 'mystere:7b']
 window.__choices = { code: null, chat: null }
 window.__thinks = { code: null, chat: null }
 window.__calls = []
@@ -43,7 +46,9 @@ const THINKING = {
   'qwen3.8:27b': { kind: 'levels', options: ['off', 'low', 'medium', 'xhigh'].map((l) => ({ value: l === 'off' ? false : l, label: l })) },
   'gemma4:12b': { kind: 'toggle', options: [{ value: false, label: 'off' }, { value: true, label: 'on' }] },
   'hf.co/bartowski/ai9stars_G9v3-3B-GGUF:latest': { kind: 'none', options: [] },
-  'qwen2.5-coder:7b': { kind: 'none', options: [] }
+  'qwen2.5-coder:7b': { kind: 'none', options: [] },
+  'muse-glimmer-1.5:30b-q4_K': { kind: 'levels', options: ['low', 'high'].map((l) => ({ value: l, label: l })) },
+  'mystere:7b': { kind: 'none', options: [] }
 }
 
 window.jaris = {
@@ -61,13 +66,14 @@ window.jaris = {
   getModelChoice: (mode) => {
     const autoModel = mode === 'code' ? 'qwen2.5-coder:7b' : null
     const selected = window.__choices[mode] ?? null
-    const model = selected ? ROLES.find((r) => r.value === selected).model : autoModel
+    const model = selected ? (ROLES.find((r) => r.value === selected)?.model ?? selected) : autoModel
     return Promise.resolve({
       selected,
       installed: window.__ollamaDown ? null : INSTALLED,
       autoModel,
       // Comme le main (étape 201) : Rapide/Médium/Puissant pour discuter, aucun choix en Code.
       roles: mode === 'code' ? [] : ROLES,
+      models: mode === 'code' ? [] : INSTALLED.map((model) => ({ model, title: model })),
       thinking: model ? { model, ...THINKING[model], selected: window.__thinks[mode] } : null
     })
   },
@@ -78,6 +84,7 @@ window.jaris = {
   },
   setModelChoice: (mode, model) => {
     window.__calls.push([mode, model])
+    if (window.__refuse) return Promise.reject(new Error(window.__refuse))
     window.__choices[mode] = model
     window.__thinks[mode] = null
     return Promise.resolve()
@@ -201,23 +208,24 @@ test('« + » ouvre le menu Ajouter, avec l’image et le rappel Ctrl+V ; un cli
 
 async function openPicker(page, root = '#root') {
   await page.click(`${root} .effort-picker__trigger`)
-  await page.waitForSelector(`${root} .effort-picker__head`)
+  await page.waitForSelector(`${root} .effort-picker__panel`)
 }
 
 async function chooseRole(page, label, root = '#root') {
-  await page.click(`${root} .effort-picker__model-link`)
-  await page.click(`${root} .effort-picker__option:has-text("${label}")`)
+  // La liste s'ouvre tout de suite quand il n'y a pas de réflexion à régler ; sinon, par le nom du modèle.
+  if (!(await page.locator(`${root} .model-menu`).count())) await page.click(`${root} .effort-picker__model-link`)
+  await page.click(`${root} .model-menu__row:has-text("${label}")`)
   await page.waitForSelector(`${root} .effort-picker__head`)
 }
 
 const hasReasoningIcon = (page, root = '#root') => page.locator(`${root} .effort-picker__head-icon svg`).count()
 const steps = (page, root = '#root') => page.$$eval(`${root} .effort-picker__step`, (els) => els.map((el) => el.getAttribute('aria-label')))
 
-test('dès l’ouverture : le modèle est affiché ; en Chat Auto, ni icône de raisonnement ni barre', options, async () => {
+test('en Chat Auto : la liste des modèles s’ouvre tout de suite, sans icône de raisonnement ni barre', options, async () => {
   await withPage(async (page) => {
     await openPicker(page)
-    assert.equal(await page.textContent('#root .effort-picker__current'), 'Auto')
-    assert.equal(await page.textContent('#root .effort-picker__model-link'), 'Choisir un modèle', 'jamais « Auto / Auto » (étape 198)')
+    assert.equal(await page.textContent('#root .model-menu__row[aria-pressed="true"] .model-menu__name'), 'Auto')
+    assert.match(await page.textContent('#root .model-menu__row[aria-pressed="true"]'), /Jaris choisit/)
     assert.equal(await hasReasoningIcon(page), 0)
     assert.equal(await page.locator('#root .effort-picker__slider').count(), 0)
     assert.equal(await page.locator('#root .effort-picker__note').count(), 0, 'plus de phrase « En Auto… » (étape 198)')
@@ -230,8 +238,8 @@ test('modèle à niveaux (qwen3.8) : la barre avec SES niveaux, sans cerveau, ja
     await openPicker(page)
     await chooseRole(page, 'Puissant')
     await page.waitForSelector('#root .effort-picker__slider')
-    assert.equal(await page.textContent('#root .effort-picker__current'), 'Puissant', 'sans niveau choisi, le titre est le modèle')
-    assert.equal(await page.textContent('#root .effort-picker__model-link'), 'qwen3.8:27b', 'le titre n’est pas répété dessous')
+    assert.equal(await page.textContent('#root .effort-picker__current'), 'Qwen3.8 27B', 'sans niveau choisi, le titre est le modèle')
+    assert.equal(await page.textContent('#root .effort-picker__model-link'), 'Choisir un modèle', 'le titre n’est pas répété dessous')
     assert.equal(await hasReasoningIcon(page), 0, 'modèle à niveaux : la barre suffit, pas de cerveau (étape 195)')
     assert.deepEqual(await steps(page), ['off', 'low', 'medium', 'xhigh'])
 
@@ -239,15 +247,15 @@ test('modèle à niveaux (qwen3.8) : la barre avec SES niveaux, sans cerveau, ja
     await page.waitForSelector('#root .effort-picker__step--active[aria-label="medium"]')
     assert.deepEqual((await page.evaluate(() => window.__calls)).at(-1), ['think', 'chat', 'medium'])
     assert.match(await page.textContent('#root .effort-picker__current'), /^Moyen$/)
-    assert.equal(await page.textContent('#root .effort-picker__model-link'), 'Puissant· qwen3.8:27b')
-    assert.match(await page.textContent('#root .effort-picker__trigger'), /Puissant\s*Moyen/)
+    assert.equal(await page.textContent('#root .effort-picker__model-link'), 'Qwen3.8 27B· Puissant')
+    assert.match(await page.textContent('#root .effort-picker__trigger'), /Qwen3\.8 27B\s*Moyen/)
 
     await page.click('#root .effort-picker__step[aria-label="off"]')
     await page.waitForSelector('#root .effort-picker__step--active[aria-label="off"]')
     assert.deepEqual((await page.evaluate(() => window.__calls)).at(-1), ['think', 'chat', false], '« off » envoie false, pas un texte')
 
     await page.click('#root .effort-picker__reset')
-    await page.waitForFunction(() => document.querySelector('#root .effort-picker__current').textContent === 'Puissant')
+    await page.waitForFunction(() => document.querySelector('#root .effort-picker__current').textContent === 'Qwen3.8 27B')
     assert.deepEqual((await page.evaluate(() => window.__calls)).at(-1), ['think', 'chat', null])
   })
 })
@@ -282,7 +290,7 @@ test('modèle qui ne réfléchit pas : ni icône, ni barre — et changer de mod
     await page.waitForFunction(() => /Extra/.test(document.querySelector('#root .effort-picker__trigger').textContent))
 
     await chooseRole(page, 'Rapide')
-    await page.waitForFunction(() => document.querySelector('#root .effort-picker__current').textContent === 'Rapide')
+    await page.waitForFunction(() => /G9v3-3B/.test(document.querySelector('#root .effort-picker__current').textContent))
     assert.equal(await page.locator('#root .effort-picker__note').count(), 0, 'pas de petite phrase en plus (étape 196)')
     assert.equal(await hasReasoningIcon(page), 0)
     assert.equal(await page.locator('#root .effort-picker__slider, #root .effort-picker__toggle').count(), 0, 'impossible de mettre « max » sur ce modèle')
@@ -294,33 +302,152 @@ test('le nom du modèle est raccourci (pas hf.co/…/…-GGUF:Q4_K_M), le nom co
   await withPage(async (page) => {
     await openPicker(page)
     await chooseRole(page, 'Rapide')
-    const link = await page.textContent('#root .effort-picker__model-link')
-    assert.match(link, /G9v3-3B/)
-    assert.doesNotMatch(link, /hf\.co|GGUF|bartowski/)
-    assert.equal(await page.getAttribute('#root .effort-picker__model-name', 'title'), 'hf.co/bartowski/ai9stars_G9v3-3B-GGUF:latest')
+    for (const place of ['.effort-picker__current', '.effort-picker__trigger']) {
+      const name = await page.textContent(`#root ${place}`)
+      assert.match(name, /G9v3-3B/)
+      assert.doesNotMatch(name, /hf\.co|GGUF|bartowski/)
+    }
+    await page.waitForFunction(() => document.querySelector('#root .effort-picker__model-link').title === 'hf.co/bartowski/ai9stars_G9v3-3B-GGUF:latest')
     await page.click('#root .effort-picker__model-link')
-    assert.doesNotMatch(await page.textContent('#root .effort-picker__list'), /hf\.co|GGUF/)
+    assert.doesNotMatch(await page.textContent('#root .model-menu__list'), /hf\.co|GGUF/)
   })
 })
 
 test('Code : toujours le modèle Code — affiché, jamais cliquable, aucune liste (étape 201)', options, async () => {
   await withPage(async (page) => {
     await openPicker(page, '#code-picker')
-    assert.equal(await page.textContent('#code-picker .effort-picker__current'), 'Code')
-    assert.equal(await page.textContent('#code-picker .effort-picker__model-link'), 'qwen2.5-coder:7b')
-    assert.equal(await page.$eval('#code-picker .effort-picker__model-link', (el) => el.tagName), 'SPAN', 'pas un bouton')
-    await page.click('#code-picker .effort-picker__model-link')
-    assert.equal(await page.locator('#code-picker .effort-picker__option').count(), 0, 'aucune liste de modèles')
-    assert.match(await page.textContent('#code-picker .effort-picker__trigger'), /^Code/)
+    // Étape 617 : son logo et son nom, comme ailleurs.
+    assert.equal(await page.textContent('#code-picker .effort-picker__current'), 'qwen2.5-coder:7b')
+    assert.equal(await page.textContent('#code-picker .effort-picker__trigger'), 'qwen2.5-coder:7b')
+    assert.equal(await page.locator('#code-picker .effort-picker__trigger img.model-logo').count(), 1)
+    assert.equal(await page.locator('#code-picker button.effort-picker__model-link').count(), 0, 'rien à cliquer pour changer de modèle')
+    await page.click('#code-picker .effort-picker__current')
+    assert.equal(await page.locator('#code-picker .model-menu').count(), 0, 'aucune liste de modèles')
   })
 })
 
-test('Chat : seulement Rapide, Médium et Puissant — pas Code, pas Vision (étape 201)', options, async () => {
+const rowsOf = (page) => page.$$eval('#root .model-menu__row', (els) => els.map((el) => [el.querySelector('.model-menu__name').textContent, el.querySelector('.model-menu__role').textContent]))
+
+test('Chat : Auto, les modèles des trois niveaux (une ligne par modèle), puis les autres modèles installés (étape 617)', options, async () => {
   await withPage(async (page) => {
     await openPicker(page)
+    assert.deepEqual(await rowsOf(page), [
+      ['Auto', 'Jaris choisit'],
+      ['ai9stars_G9v3-3B', 'Rapide'],
+      ['gemma4:12b', 'Médium'],
+      ['Qwen3.8 27B', 'Puissant'],
+      ['Muse Glimmer 1.5', ''],
+      ['mystere:7b', '']
+    ])
+    // Chaque ligne a son logo : une image, ou le cube quand le créateur est inconnu.
+    assert.equal(await page.locator('#root .model-menu__row .model-logo').count(), 6)
+    assert.equal(await page.locator('#root .model-menu__row:has-text("mystere") .model-logo--unknown').count(), 1)
+    const broken = await page.$$eval('#root img.model-logo', (imgs) => imgs.filter((img) => !img.naturalWidth || !img.getBoundingClientRect().width).length)
+    assert.equal(broken, 0, 'toutes les images des logos se chargent')
+  })
+})
+
+test('un modèle précis : enregistré par son nom, sa réflexion proposée ensuite, et le re-choisir n’efface rien (étape 617)', options, async () => {
+  await withPage(async (page) => {
+    await openPicker(page)
+    await chooseRole(page, 'Muse Glimmer 1.5')
+    assert.deepEqual((await page.evaluate(() => window.__calls)).at(-1), ['chat', 'muse-glimmer-1.5:30b-q4_K'])
+    await page.waitForSelector('#root .effort-picker__slider')
+    await page.click('#root .effort-picker__step[aria-label="high"]')
+    await page.waitForFunction(() => /^Muse Glimmer 1\.5Élevé$/.test(document.querySelector('#root .effort-picker__trigger').textContent))
+    const calls = await page.evaluate(() => window.__calls.length)
+    await chooseRole(page, 'Muse Glimmer 1.5')
+    await page.waitForSelector('#root .effort-picker__slider')
+    assert.equal(await page.evaluate(() => window.__calls.length), calls, 'déjà choisi : rien n’est renvoyé, la réflexion reste')
     await page.click('#root .effort-picker__model-link')
-    const titles = await page.$$eval('#root .effort-picker__option-title', (els) => els.map((el) => el.textContent))
-    assert.deepEqual(titles, ['Auto', 'Rapide', 'Médium', 'Puissant'])
+    await page.click('#root .model-menu__row:has-text("Auto")')
+    await page.waitForSelector('#root .effort-picker__panel', { state: 'detached' })
+    assert.equal(await page.textContent('#root .effort-picker__trigger'), 'Auto')
+  })
+})
+
+test('le cerveau : proposé pour un modèle « avec ou sans », dès l’ouverture suivante du panneau (étape 617)', options, async () => {
+  await withPage(async (page) => {
+    await openPicker(page)
+    await chooseRole(page, 'gemma4:12b')
+    await page.waitForSelector('#root .effort-picker__brain')
+    await page.keyboard.press('Escape')
+    await openPicker(page)
+    assert.equal(await page.locator('#root .effort-picker__brain').count(), 1, 'le cerveau, pas la liste des modèles')
+    await page.click('#root .effort-picker__brain')
+    await page.waitForSelector('#root .effort-picker__brain[aria-pressed="true"]')
+    assert.deepEqual((await page.evaluate(() => window.__calls)).at(-1), ['think', 'chat', true])
+  })
+})
+
+test('les logos filtrent par créateur sans bouger sous la souris, la recherche trouve par nom et par créateur (étape 617)', options, async () => {
+  await withPage(async (page) => {
+    await openPicker(page)
+    const makers = await page.$$eval('#root .model-menu__maker', (els) => els.map((el) => el.getAttribute('aria-label')))
+    assert.deepEqual(makers, ['Tous les modèles', 'Google', 'Alibaba', 'Meta'])
+    const where = () => page.$eval('#root .model-menu__maker[aria-label="Alibaba"]', (el) => el.getBoundingClientRect().top)
+    const before = await where()
+    await page.click('#root .model-menu__maker[aria-label="Alibaba"]')
+    await page.waitForFunction(() => document.querySelectorAll('#root .model-menu__row').length === 1)
+    assert.deepEqual(await rowsOf(page), [['Qwen3.8 27B', 'Puissant']])
+    assert.equal(await where(), before)
+    await page.click('#root .model-menu__maker[aria-label="Tous les modèles"]')
+    await page.fill('#root .model-menu__input', 'meta')
+    await page.waitForFunction(() => document.querySelectorAll('#root .model-menu__row').length === 1)
+    assert.deepEqual(await rowsOf(page), [['Muse Glimmer 1.5', '']])
+    await page.fill('#root .model-menu__input', 'zzz')
+    await page.waitForSelector('#root .model-menu__none')
+    assert.match(await page.textContent('#root .model-menu__none'), /zzz/)
+    // Un champ sans cadre dans son menu : la règle générale des `input` (!important) ne doit pas s'y appliquer.
+    const box = await page.$eval('#root .model-menu__input', (el) => ({ focus: document.activeElement === el, border: getComputedStyle(el).borderTopWidth, bg: getComputedStyle(el).backgroundColor, outline: getComputedStyle(el).outlineStyle }))
+    assert.deepEqual(box, { focus: true, border: '0px', bg: 'rgba(0, 0, 0, 0)', outline: 'none' })
+  })
+})
+
+test('le menu n’est jamais coupé par un écran qui défile sous la barre de titre, comme le Vocal (étape 617)', options, async () => {
+  await withPage(async (page) => {
+    await page.setViewportSize({ width: 760, height: 600 })
+    await page.evaluate(() => {
+      const box = document.getElementById('root')
+      box.style.cssText = 'position:absolute;inset:90px 0 100px 0;height:auto;overflow-y:auto'
+    })
+    await openPicker(page)
+    await page.waitForTimeout(150)
+    const seen = await page.evaluate(() => {
+      const field = document.querySelector('#root .model-menu__input').getBoundingClientRect()
+      return { menu: document.querySelector('#root .model-menu').getBoundingClientRect().top, clip: document.getElementById('root').getBoundingClientRect().top, field: document.elementFromPoint(field.x + 20, field.y + field.height / 2)?.className }
+    })
+    assert.ok(seen.menu >= seen.clip, JSON.stringify(seen))
+    assert.equal(seen.field, 'model-menu__input', 'la recherche est visible et cliquable')
+  })
+})
+
+test('un choix refusé dit pourquoi, et le menu tient dans une fenêtre basse en défilant (étape 617)', options, async () => {
+  await withPage(async (page) => {
+    await page.evaluate(() => { window.__refuse = 'Muse Glimmer 1.5 n’est pas installé' })
+    await openPicker(page)
+    await page.click('#root .model-menu__row:has-text("Muse")')
+    await page.waitForSelector('#root .effort-picker__error')
+    assert.match(await page.textContent('#root .effort-picker__error'), /pas installé/)
+    await page.keyboard.press('Escape')
+    // Le retour en Auto refusé (disque plein…) : la liste reste ouverte et le dit aussi.
+    await openPicker(page)
+    await page.waitForSelector('#root .model-menu')
+    await page.click('#root .model-menu__row:has-text("Auto")')
+    await page.waitForSelector('#root .model-menu .effort-picker__error')
+    await page.keyboard.press('Escape')
+    await page.setViewportSize({ width: 1100, height: 330 })
+    await openPicker(page)
+    await page.waitForSelector('#root .model-menu')
+    await page.waitForTimeout(100)
+    const sizes = await page.evaluate(() => {
+      const list = document.querySelector('#root .model-menu__list')
+      const menu = document.querySelector('#root .model-menu').getBoundingClientRect()
+      list.scrollTop = 1e6
+      const last = [...document.querySelectorAll('#root .model-menu__row')].at(-1).getBoundingClientRect()
+      return { top: menu.top, bottom: menu.bottom, last: last.bottom, scrolls: list.scrollHeight > list.clientHeight }
+    })
+    assert.ok(sizes.top >= 0 && sizes.scrolls && sizes.last <= sizes.bottom, JSON.stringify(sizes))
   })
 })
 
@@ -329,7 +456,7 @@ test('le texte du bouton ne se surligne pas au double-clic, et le panneau ne sor
     assert.equal(await page.$eval('#root .effort-picker__trigger', (el) => getComputedStyle(el).userSelect), 'none')
     await page.setViewportSize({ width: 1100, height: 240 })
     await openPicker(page)
-    await page.click('#root .effort-picker__model-link')
+    await page.waitForSelector('#root .model-menu')
     await page.waitForTimeout(100)
     const top = await page.$eval('#root .effort-picker__panel', (el) => el.getBoundingClientRect().top)
     assert.ok(top >= 0, `le haut du panneau reste dans la fenêtre (${top})`)

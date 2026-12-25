@@ -15590,3 +15590,24 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
   - Rattrapé et montré, cet échec ne part donc plus dans Sentry.
   - Tests : test-open-outside.mjs (4, dont : aucune ouverture directe ailleurs), test-options-reorganization-ui.mjs et
     test-phone-tab-ui.mjs (navigateur, avec un pont qui refuse). **Pas vérifié sur un vrai Windows.**
+
+- **Étape 617 (0.114.0) — Le modèle choisi avec le logo de son créateur, parmi TOUS les modèles installés**. Léo, vidéo d'une autre
+  application à l'appui : « ça serait pas mal comme ça avec les icônes des modèles ». Premier prototype refusé sur un point (« refait,
+  mais sans le redesign d'effort »), le second accepté sur captures : « publie, et ça met le cerveau pour activer la réflexion si le
+  modèle l'accepte ».
+  - **Le bouton** : logo du créateur, nom lisible du modèle, réflexion en gris (Auto : l'orbe de Jaris). **Le panneau de réflexion
+    n'a pas bougé** : la barre pour un modèle à niveaux, le cerveau pour un modèle « avec ou sans » ; sa ligne du modèle mène à la
+    liste. En Auto, ou avec un modèle qui ne réfléchit pas, la liste s'ouvre tout de suite.
+  - **La liste** : les logos à gauche filtrent par créateur, une recherche (nom, rôle, créateur), une ligne par modèle (« Moyen ·
+    Élevé » quand il tient deux rôles), puis les autres modèles installés. Avant, seuls les trois rôles se choisissaient
+    (étape 201) ; Code garde son modèle fixe, avec son logo.
+  - **Un modèle précis** (`modelChoice.ts`) : accepté s'il est installé et sait discuter ; vision, code, recherche et viseur
+    MAI-UI écartés (`conversationModels`, frontière vérifiée contre `CONVERSATION_MODELS` de hardwareScan.ts). Enregistré SANS
+    « :latest » : les nettoyages comparent ce nom au catalogue pour ne jamais effacer un modèle choisi. Pareil sur le téléphone.
+  - Noms : `shared/modelNames.ts` (ceux du Classement). Créateurs : `src/lib/modelMakers.ts` ; un modèle ajouté au catalogue sans
+    créateur fait échouer test-model-makers.mjs. Logos : Lobe Icons (MIT) et pages Hugging Face des créateurs.
+  - Trouvé sur les captures : le contour de clavier dessinait un cadre autour de la recherche dès l'ouverture ; dans le Vocal,
+    fenêtre de 600 px de haut, le haut du menu était coupé par l'écran qui défile (`usePickerPanel.ts` compte maintenant aussi le
+    haut visible, pour tous les menus de ce type).
+  - Tests : test-model-picker-ui.mjs (19, navigateur), test-model-choice.mjs, test-model-makers.mjs, test-phone-page-ui.mjs,
+    test-hardwarescan-my-picks.mjs. **Pas vérifié sur un vrai Windows.**

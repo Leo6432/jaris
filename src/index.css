@@ -3450,7 +3450,7 @@ button:disabled {
 
 /* --- Champs de saisie ----------------------------------------------------- */
 
-input:not(.chat-widget__input):not(.search-dialog__input):not(.options-menu__model-search):not(.reply-ui__field-input):not(.duel-judge__key-input):not(.app__onboarding input):not([type='checkbox']):not([type='radio']),
+input:not(.chat-widget__input):not(.search-dialog__input):not(.model-menu__input):not(.options-menu__model-search):not(.reply-ui__field-input):not(.duel-judge__key-input):not(.app__onboarding input):not([type='checkbox']):not([type='radio']),
 textarea:not(.composer__input),
 select {
   font-family: var(--hud-font-body);
@@ -15427,4 +15427,199 @@ input.reply-ui__field-input {
   margin: 6px 0 0;
   font-size: 12.5px;
   color: var(--hud-text-faint);
+}
+
+/* ============================================================================
+   Étape 617 (Léo, capture d'une autre application) : le modèle avec le logo de son créateur, et la liste de tous les
+   modèles installés. La forme vient de la capture, les couleurs restent celles de Jaris ; la réflexion ne change pas.
+   ============================================================================ */
+.model-logo {
+  flex: none;
+  display: block;
+  object-fit: contain;
+}
+
+.model-logo--tile {
+  border-radius: 5px;
+}
+
+.model-logo--unknown {
+  color: var(--hud-text-dim);
+}
+
+.effort-picker__trigger--model .effort-picker__model {
+  min-width: 0;
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--hud-text);
+}
+
+.effort-picker__trigger--model > svg:last-child {
+  flex: none;
+}
+
+.effort-picker__panel.model-menu {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  width: 372px;
+  /* Hauteur fixe : filtrer par créateur ne doit pas déplacer les logos sous la souris. */
+  height: 392px;
+  margin-bottom: 8px;
+  padding: 0;
+  overflow: hidden;
+}
+
+.model-menu__rail {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 0;
+  padding: 8px;
+  border-right: 1px solid var(--hud-line);
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.model-menu__maker {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.model-menu__maker:hover {
+  background: var(--jv-hover);
+}
+
+.model-menu__maker[aria-pressed='true'] {
+  background: var(--jv-hover-strong);
+}
+
+.model-menu__main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.model-menu__search {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 42px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--hud-line);
+  color: var(--hud-text-faint);
+}
+
+.model-menu__input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--hud-text);
+  font-family: var(--hud-font-body);
+  font-size: 14px;
+}
+
+/* Le curseur y est dès l'ouverture : le contour de clavier dessinerait un cadre à chaque fois. */
+.model-menu__input:focus-visible {
+  outline: none;
+}
+
+.model-menu__head {
+  flex: none;
+  display: flex;
+  gap: 7px;
+  padding: 11px 14px 6px;
+  font-size: 12px;
+  color: var(--hud-text-faint);
+}
+
+.model-menu__head strong {
+  font-weight: 500;
+  color: var(--hud-text-dim);
+}
+
+.model-menu__list {
+  margin: 0;
+  padding: 0 6px 8px;
+  list-style: none;
+  overflow-y: auto;
+}
+
+.model-menu__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 38px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--hud-text);
+  font-family: var(--hud-font-body);
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.model-menu__row:not(:disabled):hover,
+.model-menu__row[aria-pressed='true'] {
+  background: var(--jv-hover);
+}
+
+.model-menu__row:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.model-menu__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.model-menu__role {
+  flex: none;
+  font-size: 12px;
+  color: var(--hud-text-faint);
+}
+
+.model-menu__none {
+  margin: 0;
+  padding: 4px 14px 14px;
+  font-size: 13px;
+  color: var(--hud-text-faint);
+}
+
+.model-menu__check {
+  flex: none;
+  display: grid;
+  width: 16px;
+  color: #0b8f7a;
+}
+
+@media (prefers-color-scheme: dark) {
+  .model-menu__check {
+    color: #33e6c8;
+  }
+
+  /* Le bleu très foncé de Qwen se lit mal sur fond noir. */
+  .model-logo--lift {
+    filter: brightness(1.9) saturate(0.85);
+  }
 }

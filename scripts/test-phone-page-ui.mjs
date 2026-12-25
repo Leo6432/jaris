@@ -35,14 +35,21 @@ function fakeModelChoices() {
     { value: 'role:medium', label: 'Moyen', model: 'qwen3.5:9b', installed: true },
     { value: 'role:large', label: 'Élevé', model: 'qwen3.8:27b', installed: false }
   ]
+  // Étape 617 : tous les modèles installés, ceux des trois niveaux compris (comme buildModelChoiceInfo).
+  const models = [
+    { model: 'qwen3.5:4b', title: 'qwen3.5:4b' },
+    { model: 'qwen3.5:9b', title: 'qwen3.5:9b' },
+    { model: 'muse-glimmer-1.5:30b-q4_K', title: 'Muse Glimmer 1.5' }
+  ]
   const info = (mode) => ({
     selected: state[mode].model,
-    installed: ['qwen3.5:4b', 'qwen3.5:9b'],
+    installed: models.map((m) => m.model),
     autoModel: null,
     roles,
+    models,
     thinking: state[mode].model
       ? {
-          model: roles.find((r) => r.value === state[mode].model).model,
+          model: roles.find((r) => r.value === state[mode].model)?.model ?? state[mode].model,
           kind: 'levels',
           options: [
             { value: false, label: 'Aucune' },
@@ -58,7 +65,7 @@ function fakeModelChoices() {
     getModelChoice: async (mode) => info(mode),
     setModelChoice: async (mode, model) => {
       calls.push(['model', mode, model])
-      if (model !== null && !roles.find((r) => r.value === model && r.installed)) throw new Error(`Le modèle du rôle ${model} n'est pas installé dans Ollama.`)
+      if (model !== null && !roles.find((r) => r.value === model && r.installed) && !models.some((m) => m.model === model)) throw new Error(`Le modèle du rôle ${model} n'est pas installé dans Ollama.`)
       state[mode] = { model, think: null }
     },
     setThinkChoice: async (mode, think) => {
@@ -497,7 +504,7 @@ test('Modèle : choisir le modèle puis la réflexion depuis le téléphone, com
     await page.click('#chat-model')
     await page.waitForSelector('#sheet:not([hidden]) .sheet__row')
     assert.match(await page.textContent('#sheet-scope'), /Chat du PC/)
-    assert.deepEqual(await page.locator('.sheet__row-label').allTextContents(), ['Auto', 'Faible', 'Moyen', 'Élevé'])
+    assert.deepEqual(await page.locator('.sheet__row-label').allTextContents(), ['Auto', 'Faible', 'Moyen', 'Élevé', 'Muse Glimmer 1.5'], 'étape 617 : les autres modèles installés après les trois niveaux')
     assert.equal(await page.isDisabled('.sheet__row:has-text("Élevé")'), true, 'un modèle pas installé ne se choisit pas')
     assert.match(await page.textContent('#sheet-think-note'), /Choisis d’abord un modèle/)
     await shot(page, 'phone-model-auto')
@@ -543,6 +550,9 @@ test('Modèle : choisir le modèle puis la réflexion depuis le téléphone, com
     await page.click('.sheet__row:has-text("Faible")')
     await page.waitForFunction(() => document.querySelector('#voice-model .model-chip__label').textContent === 'Faible')
     assert.deepEqual(models.calls.at(-1), ['model', 'voice', 'role:flash'])
+    await page.click('.sheet__row:has-text("Muse Glimmer 1.5")')
+    await page.waitForFunction(() => document.querySelector('#voice-model .model-chip__label').textContent === 'Muse Glimmer 1.5')
+    assert.deepEqual(models.calls.at(-1), ['model', 'voice', 'muse-glimmer-1.5:30b-q4_K'])
   })
 })
 

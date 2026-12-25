@@ -306,3 +306,13 @@ test("étape 141 : un modèle choisi à la main (Chat/Code/Vocal) est utilisé, 
   assert.deepEqual([...picks.installCheck.otherInstalled], [])
   assert.equal(await isUnusedInstalledModel('ministral-3:3b', profile), false)
 })
+
+test('étape 617 : le sélecteur propose exactement les modèles du catalogue qui savent discuter', async () => {
+  const { conversationModels } = await import('./load-model-choice.mjs').then((m) => m.modelChoiceModule)
+  const hs = setup({ vramMib: 24576 })
+  const catalog = Array.from(hs.listCatalogNeeds(), ({ model }) => model)
+  assert.ok(catalog.length > 15, 'le vrai catalogue')
+  // pickSafeModel ne bascule une conversation que sur un modèle fait pour ça (CONVERSATION_MODELS).
+  const canTalk = catalog.filter((model) => hs.pickSafeModel(Number.MAX_SAFE_INTEGER, [model], 'aucun') === model)
+  assert.deepEqual([...conversationModels(catalog)].sort(), [...canTalk].sort())
+})

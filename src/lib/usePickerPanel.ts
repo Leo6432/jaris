@@ -11,18 +11,23 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
  * - fermé au clic en dehors ou sur Échap, comme les menus de ChatGPT/Claude.
  * `deps` : ce qui change la taille du panneau pendant qu'il est ouvert (vue, contenu chargé…).
  */
-/** Bords gauche et droit de ce qui reste visible autour de `from` : la fenêtre, réduite par chaque parent qui coupe ce
- *  qui dépasse en largeur (overflow autre que visible). */
-function visibleBounds(from: HTMLElement | null): { left: number; right: number } {
+/** Bords gauche, droit et haut de ce qui reste visible autour de `from` : la fenêtre, réduite par chaque parent qui coupe
+ *  ce qui dépasse (overflow autre que visible). Le haut depuis l'étape 617 : l'écran vocal défile sous la barre de titre,
+ *  et y coupait le haut du menu des modèles dans une petite fenêtre. */
+function visibleBounds(from: HTMLElement | null): { left: number; right: number; top: number } {
   let left = 0
   let right = window.innerWidth
+  let top = 0
   for (let el = from?.parentElement ?? null; el && el !== document.body; el = el.parentElement) {
-    if (getComputedStyle(el).overflowX === 'visible') continue
+    const { overflowX, overflowY } = getComputedStyle(el)
     const box = el.getBoundingClientRect()
-    left = Math.max(left, box.left)
-    right = Math.min(right, box.right)
+    if (overflowX !== 'visible') {
+      left = Math.max(left, box.left)
+      right = Math.min(right, box.right)
+    }
+    if (overflowY !== 'visible') top = Math.max(top, box.top)
   }
-  return { left, right }
+  return { left, right, top }
 }
 
 export function usePickerPanel(open: boolean, setOpen: (open: boolean) => void, deps: DependencyList = []) {
@@ -45,7 +50,7 @@ export function usePickerPanel(open: boolean, setOpen: (open: boolean) => void, 
     if (centeredRight > bounds.right - margin) next = bounds.right - margin - centeredRight
     if (centeredLeft + next < bounds.left + margin) next = bounds.left + margin - centeredLeft
     if (next !== shift) setShift(next)
-    const room = rootRef.current ? Math.floor(rootRef.current.getBoundingClientRect().top - 16) : null
+    const room = rootRef.current ? Math.floor(rootRef.current.getBoundingClientRect().top - bounds.top - 16) : null
     if (room !== maxHeight) setMaxHeight(room)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, shift, maxHeight, maxWidth, ...deps])

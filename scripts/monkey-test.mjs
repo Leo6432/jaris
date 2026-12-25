@@ -168,7 +168,7 @@ export const FAKES: Fakes = {
   getModelChoice: { startup: true, value: () => ({ selected: null, installed: ['lfm3:1.7b', 'hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M'], autoModel: null, thinking: null, roles: [
     { value: 'role:flash', label: 'Faible', model: 'lfm3:1.7b', installed: true },
     { value: 'role:medium', label: 'Moyen', model: 'hf.co/IFM/K2-Horizon-3.7B-GGUF:Q4_K_M', installed: true }
-  ] }) },
+  ], models: [{ model: 'muse-glimmer-1.5:30b-q4_K', title: 'Muse Glimmer 1.5' }, { model: 'gemma4:26b', title: 'Gemma 4 26B A4B' }] }) },
   getPhoneAccess: { startup: true, value: () => ({ state: 'off', devices: [] }) },
   getModelsLocationStatus: { startup: true, value: () => ({ root: 'D:\\Jaris', items: [{ label: 'Modèles', path: 'D:\\Jaris\\models' }] }) },
   getMyModelPicks: { startup: true, value: () => {

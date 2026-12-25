@@ -93,7 +93,7 @@ export type ModelChoiceMode = 'chat' | 'code' | 'voice'
 
 /** Ce qu'affiche le sélecteur de modèle d'un mode (getModelChoice, main.ts). */
 export interface ModelChoiceInfo {
-  /** Rôle choisi (ex. role:flash), ancien modèle explicite, ou `null` = Auto. */
+  /** Rôle choisi (ex. role:flash), modèle précis (étape 617), ou `null` = Auto. */
   selected: string | null
   /** Modèles réellement installés dans Ollama et utilisables pour discuter/coder, `null` si Ollama ne répond pas. */
   installed: string[] | null
@@ -101,6 +101,8 @@ export interface ModelChoiceInfo {
   autoModel: string | null
   /** Les cinq rôles du profil de cette machine et leur modèle actuel. */
   roles: { value: string; label: string; model: string; installed: boolean }[]
+  /** Étape 617 : tous les modèles installés qui savent discuter (ceux des rôles compris), avec leur nom lisible. Vide en Code. */
+  models: { model: string; title: string }[]
   /**
    * Étape 192 : la réflexion du modèle qui sera VRAIMENT utilisé (choisi à la main, ou l'unique modèle d'Auto en
    * Code) et ses vrais choix. `null` en Chat/Vocal Auto : le modèle change selon la question, on ne peut rien

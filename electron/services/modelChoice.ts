@@ -1,10 +1,11 @@
 import type { ModelChoiceInfo, ModelChoiceMode, Profile } from '../../shared/ipc'
 import { t, type MessageKey } from '../../shared/i18n'
+import { modelTitle } from '../../shared/modelNames'
 
 /**
  * Étape 141, Léo : « ajoute dans chat code vocal, la possibilité de choisir le model ou faire auto, comme se
  * qui se passe maintenant ». Chaque mode (Chat, Code, Vocal) a son propre choix : Auto (le comportement
- * d'avant, strictement inchangé) ou un rôle lié au modèle actuellement retenu pour cette machine.
+ * d'avant, strictement inchangé), un rôle lié au modèle actuellement retenu pour cette machine, ou un modèle installé.
  *
  * Tout est volontairement PUR ici (aucun accès à Ollama ni au disque) : main.ts, assistant.ts et
  * codeGenerator.ts passent la liste des modèles installés qu'ils ont déjà, et les tests n'ont rien à simuler.
@@ -66,6 +67,19 @@ function isInstalled(model: string, installed: string[]): boolean {
 }
 
 /**
+ * Étape 617 : un modèle installé que Jaris ne propose pas pour discuter. Les modèles d'embedding, le viseur du pilotage
+ * d'écran, ceux qui ne servent qu'à regarder une image (étape 198) et le modèle de code seulement (étape 201) — la même
+ * frontière que CONVERSATION_MODELS (hardwareScan.ts), vérifiée par test-hardwarescan-my-picks.mjs.
+ */
+const NOT_FOR_CONVERSATION = /embed|mai-ui|^lfm3-vl|^gemma4:31b$|^north-mini-code/i
+
+/** Les modèles installés qui savent discuter, sans le « :latest » d'Ollama : le nom que Jaris garde partout ailleurs. */
+export function conversationModels(installed: string[]): string[] {
+  const names = installed.map((m) => m.replace(/:latest$/, '')).filter((m) => !NOT_FOR_CONVERSATION.test(m.slice(m.lastIndexOf('/') + 1)))
+  return [...new Set(names)].sort((a, b) => modelTitle(a).localeCompare(modelTitle(b)))
+}
+
+/**
  * Modèles utilisables derrière les rôles : tout ce qui est installé, SAUF les modèles d'embedding (ils ne
  * savent pas discuter, les proposer ferait échouer chaque réponse avec une erreur d'Ollama).
  */
@@ -74,7 +88,7 @@ export function selectableModels(installed: string[]): string[] {
 }
 
 /**
- * Le modèle correspondant au rôle choisi pour ce mode, ou `null` pour Auto. Un choix dont le modèle n'est plus installé
+ * Le modèle correspondant au rôle (ou au modèle, étape 617) choisi pour ce mode, ou `null` pour Auto. Un choix dont le modèle n'est plus installé
  * (supprimé depuis, dossier des modèles déplacé...) retombe sur Auto plutôt que de faire échouer chaque
  * réponse avec « modèle introuvable » — Léo n'aurait aucun moyen de comprendre pourquoi Jaris ne répond plus.
  */
@@ -95,13 +109,16 @@ export function buildModelChoiceInfo(profile: Profile | null, mode: ModelChoiceM
       const value = `role:${key}`
       const model = modelForRole(profile, value, mode)
       return model ? [{ value, label: t(label), model, installed: installed === null || isInstalled(model, selectableModels(installed)) }] : []
-    })
+    }),
+    // Étape 617 : n'importe quel modèle installé, pas seulement ceux des trois rôles. En Code, toujours aucun choix.
+    models: mode === 'code' ? [] : conversationModels(installed ?? []).map((model) => ({ model, title: modelTitle(model) }))
   }
 }
 
 /**
- * Enregistre le rôle choisi pour un mode. Sa cible est revérifiée contre la liste réelle d'Ollama ; un rôle
- * absent ou non installé n'est pas accepté. Les anciens choix par nom restent lisibles, mais plus proposés.
+ * Enregistre le choix d'un mode : un rôle (il suit alors le meilleur modèle après un nouveau test), ou depuis l'étape 617
+ * un modèle précis. Dans les deux cas le modèle est revérifié contre la liste réelle d'Ollama — la valeur vient de
+ * l'écran ou du téléphone. Enregistré sans « :latest » : c'est sous ce nom que les nettoyages reconnaissent un modèle gardé.
  */
 export function applyModelChoice(
   profile: Profile,
@@ -115,9 +132,15 @@ export function applyModelChoice(
     delete choices[mode]
   } else {
     if (mode === 'code') throw new Error(t('choice.codeFixed'))
-    const target = modelForRole(profile, model, mode)
-    if (!target || !isInstalled(target, selectableModels(installed))) throw new Error(t('choice.notInstalled', { model }))
-    choices[mode] = model
+    if (model.startsWith('role:')) {
+      const target = modelForRole(profile, model, mode)
+      if (!target || !isInstalled(target, selectableModels(installed))) throw new Error(t('choice.notInstalled', { model }))
+      choices[mode] = model
+    } else {
+      const name = model.replace(/:latest$/, '')
+      if (!conversationModels(installed).includes(name)) throw new Error(t('picker.notInstalled.title', { model: modelTitle(name) }))
+      choices[mode] = name
+    }
   }
   return { ...profile, modelChoices: choices }
 }

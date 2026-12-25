@@ -7,7 +7,7 @@ import { loadModelChoice } from './load-model-choice.mjs'
  * choisir le model ou faire auto ». Le module est pur : ce qui est testé ici est exactement ce qu'utilisent
  * main.ts (enregistrement du choix), assistant.ts (Chat/Vocal) et codeGenerator.ts (Code).
  */
-const { resolveChosenModel, selectableModels, buildModelChoiceInfo, applyModelChoice } = loadModelChoice()
+const { resolveChosenModel, selectableModels, conversationModels, buildModelChoiceInfo, applyModelChoice } = loadModelChoice()
 
 const installed = ['qwen3.5:4b', 'hf.co/bartowski/ai9stars_G9v3-3B-GGUF:latest', 'nomic-embed-text:latest', 'gemma4:12b']
 
@@ -91,4 +91,31 @@ test('étape 201 : Code ne se choisit pas, et « role:code » n’existe plus en
   assert.throws(() => applyModelChoice(profile, 'code', 'role:large', ['qwen3.5:4b']), /toujours le modèle Code/)
   assert.throws(() => applyModelChoice(profile, 'chat', 'role:code', ['gemma4:12b']))
   assert.equal(applyModelChoice(profile, 'code', null, []).modelChoices.code, undefined, 'revenir à Auto reste possible')
+})
+
+test('étape 617 : tous les modèles installés qui savent discuter, avec un nom lisible, jamais en Code', () => {
+  const own = ['muse-glimmer-1.5:30b-q4_K', 'hf.co/Nanbeige/Nanbeige4.3-3B-GGUF:Q4_K_M', 'nomic-embed-text:latest', 'hf.co/mradermacher/MAI-UI-8B-GGUF:Q4_K_M', 'lfm3-vl:2b', 'inconnu:latest']
+  const info = buildModelChoiceInfo({ models: { flash: own[1] } }, 'chat', own)
+  assert.equal(JSON.stringify(info.models), JSON.stringify([
+    { model: 'inconnu', title: 'inconnu' },
+    { model: 'muse-glimmer-1.5:30b-q4_K', title: 'Muse Glimmer 1.5' },
+    { model: 'hf.co/Nanbeige/Nanbeige4.3-3B-GGUF:Q4_K_M', title: 'Nanbeige4.3-3B' }
+  ]))
+  assert.equal(buildModelChoiceInfo({}, 'code', own).models.length, 0)
+  assert.equal(buildModelChoiceInfo({}, 'chat', null).models.length, 0, 'Ollama injoignable')
+})
+
+test('étape 617 : un modèle précis est accepté s’il est vraiment installé, et gardé sous le nom que Jaris connaît', () => {
+  const own = ['muse-glimmer-1.5:30b-q4_K', 'north-mini-code-1.0:latest', 'lfm3-vl:2b', 'inconnu:latest', 'hf.co/mradermacher/MAI-UI-8B-GGUF:Q4_K_M']
+  const chosen = applyModelChoice({}, 'voice', 'muse-glimmer-1.5:30b-q4_K', own)
+  assert.equal(chosen.modelChoices.voice, 'muse-glimmer-1.5:30b-q4_K')
+  assert.equal(resolveChosenModel(chosen, 'voice', own), 'muse-glimmer-1.5:30b-q4_K')
+  assert.equal(buildModelChoiceInfo(chosen, 'voice', own).selected, 'muse-glimmer-1.5:30b-q4_K')
+  // Sans « :latest » : les nettoyages comparent ce nom à celui du catalogue pour ne jamais effacer un modèle choisi.
+  assert.equal(applyModelChoice({}, 'chat', 'inconnu:latest', own).modelChoices.chat, 'inconnu')
+  assert.equal(resolveChosenModel({ modelChoices: { chat: 'inconnu' } }, 'chat', own), 'inconnu')
+  for (const refused of ['qwen4:35b-a3b', 'lfm3-vl:2b', 'north-mini-code-1.0', own[4], '']) {
+    assert.throws(() => applyModelChoice({}, 'chat', refused, own), /pas installé/, refused)
+  }
+  assert.throws(() => applyModelChoice({}, 'code', 'muse-glimmer-1.5:30b-q4_K', own), /toujours le modèle Code/)
 })
