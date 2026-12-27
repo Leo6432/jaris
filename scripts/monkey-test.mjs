@@ -83,7 +83,8 @@ const conversations = [
 let activeId = 'a'
 let created = 0
 const threads = {
-  a: [{ role: 'user', content: 'salut' }, { role: 'assistant', content: 'Salut Léo ! **Comment** puis-je t’aider ?', context: { model: 'lfm3:1.7b', window: 16384, used: 5200, parts: { instructions: 4500, conversation: 300, documents: 0, reply: 400 } } }],
+  // Étape 619 : une longue conversation qui finit par des questions à cocher (l'écran devenait noir au clic).
+  a: [...Array.from({ length: 10 }, (_, i) => [{ role: 'user', content: 'Essai ' + i }, { role: 'assistant', content: 'Voici une réponse. '.repeat(25) }]).flat(), { role: 'user', content: 'salut' }, { role: 'assistant', content: 'Salut Léo ! **Comment** puis-je t’aider ?` + '\\n```jaris-ui\\n{"type":"form","questions":[{"question":"Quoi ?","options":["Texte","Image"]},{"question":"Quand ?","options":["Maintenant","Demain"]}]}\\n```\\n```jaris-ui\\n{"type":"checklist","items":["Pain","Lait"]}\\n```' + String.raw`', context: { model: 'lfm3:1.7b', window: 16384, used: 5200, parts: { instructions: 4500, conversation: 300, documents: 0, reply: 400 } } }],
   b: [{ role: 'user', content: 'écris une relance' }, { role: 'assistant', content: '- point 1\n- point 2\n\n` + '```js\\nconsole.log(1)\\n```' + String.raw`' }]
 }
 const list = () => ({ conversations: conversations.map((c) => ({ ...c })), activeId })
@@ -418,6 +419,10 @@ async function session(browser, pagePath, seed, deadline, findings, coverage, ou
         rail: Boolean(document.querySelector('.app-rail')),
         fallen: [...document.querySelectorAll('.error-panel__detail')].map((el) => el.textContent),
         overflow: document.documentElement.scrollWidth - innerWidth,
+        // Étape 619 : une grande zone sans barre de défilement (overflow hidden) qui a défilé toute seule = écran noir.
+        shifted: [...document.querySelectorAll('html, body, #root, #root *')]
+          .filter((el) => el.scrollTop > 40 && el.clientHeight > 300 && ['hidden', 'visible'].includes(getComputedStyle(el).overflowY))
+          .map((el) => `${el.className || el.tagName} (${Math.round(el.scrollTop)} px)`),
         mode: document.querySelector('.rail__item[aria-current="page"], .rail__item--active')?.getAttribute('aria-label') ?? ''
       }
     }).catch(() => null)
@@ -441,6 +446,7 @@ async function session(browser, pagePath, seed, deadline, findings, coverage, ou
       record('page blanche', 'La barre de gauche a disparu (tout l’écran est tombé)', '')
       break
     }
+    for (const zone of health.shifted) record('écran décalé', `${zone.replace(/ \(.*/, '')} a défilé alors qu’il n’a pas de barre`, zone)
     if (health.overflow > 1) record('débordement', `La page déborde de ${health.overflow} px à droite (mode ${health.mode || '?'})`, '', { width: page.viewportSize()?.width })
   }
   const calls = await page.evaluate(() => ({ calls: window.__monkey.calls, unfaked: window.__monkey.unfaked })).catch(() => ({ calls: {}, unfaked: {} }))

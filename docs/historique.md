@@ -15621,3 +15621,19 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
     (test-chat-session-restore.mjs, étape 328). Le test lisait le fil 60 ms après le début d'une lecture de 30 ms ; machine
     chargée, les deux délais expirent ensemble. Jaris n'est pas en cause (l'envoi attend bien la fin de la lecture) : le test
     attend maintenant la fin des deux, sans délai, et mord toujours.
+
+- **Étape 619 (0.114.2) — Cliquer sur un choix rendait la conversation noire**. Fraewin, sur Discord (questions à cocher dans une
+  réponse) : « d'habitude pas de souci lorsque je clique sur l'une des propositions, mais là la page devient noire », « mon clic
+  n'est jamais pris en compte mais je peux réafficher le chat en cliquant sur une autre discussion ». Ce n'était pas une page
+  plantée (elle affiche un message) : la conversation avait DÉFILÉ hors de l'écran. Reproduit dans l'application compilée :
+  `.app-main` descendue de 3 121 px au clic.
+  - **Cause** : la vraie case, cachée (`position: absolute; opacity: 0`), n'avait aucun parent positionné dans sa ligne ; elle se
+    plaçait donc dans `.app-main`, à sa hauteur dans la conversation ENTIÈRE. Au clic elle reçoit le clavier, et le navigateur fait
+    défiler `.app-main` jusqu'à elle. `overflow: hidden` cache la barre mais n'interdit pas ce défilement. Conversation courte :
+    rien ne se voit, d'où « d'habitude pas de souci ». Les listes à cocher avaient le même défaut.
+  - **Corrigé deux fois** : `position: relative` sur `.reply-ui__radio` et `.reply-ui__tick` (la case reste dans sa ligne), et
+    `overflow: clip` sur `.app-main` (plus aucun écran ne peut la faire défiler, même avec un élément mal placé).
+  - Règle : un champ caché en `position: absolute` a toujours un parent positionné DANS la zone qui défile.
+  - Tests : test-window-chrome-ui.mjs (3, vrai clic dans une longue conversation, chaque correction retirée fait échouer le sien).
+    Le robot (`monkey-test.mjs`) a maintenant une longue conversation avec des questions et signale un « écran décalé » : avec
+    l'ancien style, il trouve ce défaut en une minute. **Pas vérifié sur un vrai Windows.**

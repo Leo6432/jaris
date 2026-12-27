@@ -54,7 +54,7 @@ const known = {
   getNewModels: async () => [],
   getAppVersion: async () => '0.0.0',
   listConversations: async () => ({ conversations: conv, activeId: 'b' }),
-  getChatHistory: async () => [{ role: 'user', content: 'Bonjour' }, { role: 'assistant', content: 'Bonjour Léo !' }],
+  getChatHistory: async () => flags.history ?? [{ role: 'user', content: 'Bonjour' }, { role: 'assistant', content: 'Bonjour Léo !' }],
   getGeneratedApps: async () => [{ path: '/a', label: 'Minuteur de cuisine', timestamp: Date.now() }],
   // Conversations du mode Code (code-conversations.json, tenu par le main), lues de façon SYNCHRONE : un vrai objet
   // ici, pas la promesse que le Proxy renverrait.
@@ -800,6 +800,65 @@ test('étape 553 : « Nouvelle conversation » en échec — la vraie raison s�
     await page.click('[role="alert"]:has-text("disque plein") button')
     assert.equal(await page.locator('[role="alert"]:has-text("disque plein")').count(), 0)
   }, { flags: { createFails: true } })
+})
+
+/**
+ * Étape 619 (Fraewin, sur Discord : « d'habitude pas de souci lorsque je clique sur l'une des propositions, mais là la
+ * page devient noire ») : la vraie case, cachée, se plaçait hors de la zone qui défile ; dans une longue conversation, le
+ * clic lui donnait le clavier et le navigateur faisait défiler TOUT l'écran jusqu'à elle, des milliers de pixels plus bas.
+ */
+const longThread = (block) => [
+  ...Array.from({ length: 12 }, (_, i) => [
+    { role: 'user', content: `Le scan est moche, tu peux faire mieux ? (${i})` },
+    { role: 'assistant', content: 'Voici ce que je peux essayer. '.repeat(20) }
+  ]).flat(),
+  { role: 'user', content: 'ça rend pareil' },
+  { role: 'assistant', content: `Dis-moi :\n\`\`\`jaris-ui\n${JSON.stringify(block)}\n\`\`\`` }
+]
+for (const [name, block, row, chosen] of [
+  ['questions', { type: 'form', submit: 'Envoyer', questions: [{ question: 'Le défaut ?', options: ['Flou', 'Trop sombre'] }, { question: 'Sur l’original aussi ?', options: ['Oui', 'Non'] }] }, '.reply-ui__radio', '.reply-ui__radio--chosen'],
+  ['liste à cocher', { type: 'checklist', title: 'Étapes', items: ['Installer', 'Lancer', 'Comparer'] }, '.reply-ui__tick', '.reply-ui__tick--done']
+]) {
+  test(`étape 619 : longue conversation, ${name} — un clic coche le choix et la conversation ne bouge pas`, options, async () => {
+    await withPage(async (page) => {
+      await page.click('.rail__item:has-text("Chat")')
+      const line = page.locator(row).nth(1)
+      await line.scrollIntoViewIfNeeded()
+      const places = () => page.evaluate((selector) => {
+        const top = (el) => Math.round(el.getBoundingClientRect().top)
+        return { thread: Math.round(document.querySelector('.chat-panel__thread').scrollTop), composer: top(document.querySelector('.composer')), line: top(document.querySelectorAll(selector)[1]) }
+      }, row)
+      const before = await places()
+      assert.ok(before.thread > 1000, `conversation trop courte pour montrer le défaut : ${before.thread} px`)
+      const box = await line.boundingBox()
+      await page.mouse.click(box.x + 40, box.y + box.height / 2)
+      await page.waitForSelector(chosen)
+      assert.deepEqual(await places(), before, 'l’écran a défilé au clic')
+      // La vraie case reste DANS sa ligne : c'est elle que le navigateur suit au clavier.
+      const inside = await line.evaluate((el) => {
+        const [outer, inner] = [el, el.querySelector('input')].map((node) => node.getBoundingClientRect())
+        return inner.top >= outer.top - 1 && inner.bottom <= outer.bottom + 1
+      })
+      assert.equal(inside, true, 'la vraie case est sortie de sa ligne')
+      // Au clavier (espace décoche ou garde le choix, flèche ou tabulation passe au suivant) : pareil.
+      await page.keyboard.press('Tab')
+      await page.keyboard.press('Shift+Tab')
+      assert.equal((await places()).composer, before.composer, 'l’écran a défilé au clavier')
+    }, { flags: { history: longThread(block) } })
+  })
+}
+test('étape 619 : la zone principale ne peut jamais défiler en entier, même si un écran y laisse un élément hors cadre', options, async () => {
+  await withPage(async (page) => {
+    await page.waitForSelector('.app-main')
+    const moved = await page.evaluate(() => {
+      const main = document.querySelector('.app-main')
+      const far = Object.assign(document.createElement('input'), { style: 'position:absolute;top:4000px;opacity:0' })
+      main.append(far)
+      far.focus()
+      return [...document.querySelectorAll('html, body, #root, #root *')].filter((el) => el.scrollTop > 0).map((el) => el.className || el.tagName)
+    })
+    assert.deepEqual(moved, [], 'un élément a défilé')
+  })
 })
 
 // Étape 593 (Léo : « on n'est pas prévenu quand il y a une mise à jour… », « mets version Jaris et version Ollama, la

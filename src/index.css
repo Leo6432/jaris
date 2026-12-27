@@ -3601,7 +3601,9 @@ textarea::placeholder {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  /* Étape 619 : `clip`, pas `hidden`. Avec `hidden`, le navigateur peut encore faire défiler la zone lui-même (élément hors
+     cadre qui reçoit le clavier), sans barre pour revenir : écran noir. Chaque écran a sa propre zone qui défile. */
+  overflow: clip;
 }
 
 .app-header {
@@ -10798,7 +10800,11 @@ ul.reply-list--nested {
   flex-direction: column;
   gap: 2px;
 }
+/* Étape 619 : `position: relative` garde la vraie case, cachée, DANS sa ligne. Sans lui, elle se plaçait dans .app-main,
+   des milliers de pixels sous l'écran dans une longue conversation : au clic, le navigateur y faisait défiler toute la
+   zone (« la page devient noire »). */
 .reply-ui__tick {
+  position: relative;
   display: flex;
   align-items: flex-start;
   gap: 10px;
@@ -11134,6 +11140,7 @@ input.reply-ui__field-input {
   clear: both;
 }
 .reply-ui__radio {
+  position: relative; /* étape 619, comme .reply-ui__tick */
   display: flex;
   align-items: center;
   gap: 10px;
