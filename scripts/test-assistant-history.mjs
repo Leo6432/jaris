@@ -356,6 +356,97 @@ test('contre-épreuve : une question qui demande une donnée du monde garde sa r
   assert.equal(reply, "Je n'ai pas pu vérifier sur internet. De mémoire : Environ 3 € le kilo.")
 })
 
+// Étape 620 — mesuré avec le vrai Jaris : la recherche avait trouvé la réponse, puis une page (Genius, Reddit, New York
+// Times…) refusait de s'ouvrir et « Échec de l'outil : … a répondu 403. » remplaçait toute la réponse.
+const call = (name, args) => ({ role: 'assistant', content: '', tool_calls: [{ function: { name, arguments: args } }] })
+const REFUSED = 'La page https://exemple.org/paroles a répondu 403.'
+/** `script` : ce que le modèle fait à chaque tour ; `tools` : ce que rend (ou lève) chaque outil. */
+function webConverse(script, tools) {
+  const seen = []
+  const converse = setup(async (messages, offered) => {
+    seen.push({ messages: messages.map((m) => ({ ...m })), offered })
+    return script[Math.min(seen.length, script.length) - 1]
+  }, async (name, args) => {
+    const result = tools(name, args)
+    if (result instanceof Error) throw result
+    return result
+  })
+  return { ask: (prompt) => converse(prompt, null, () => {}, undefined, [], undefined, undefined, 'chat'), seen }
+}
+const FOUND = '1. Les paroles — Dem Franchize Boyz (https://exemple.org/paroles)'
+
+test('une page qui refuse de s’ouvrir après une recherche réussie ne remplace plus la réponse', async () => {
+  const { ask, seen } = webConverse(
+    [call('search_web', { query: 'paroles' }), call('read_web_page', { url: 'https://exemple.org/paroles' }), { role: 'assistant', content: 'Dem Franchize Boyz.' }],
+    (name) => (name === 'search_web' ? FOUND : new Error(REFUSED))
+  )
+  assert.equal(await ask('Qui chante cette chanson ?'), 'Dem Franchize Boyz.')
+  const last = seen.at(-1).messages
+  assert.ok(last.some((m) => m.role === 'tool' && m.content === FOUND), 'les résultats de la recherche sont toujours là')
+  assert.match(last.at(-1).content, /résultats de recherche déjà obtenus/)
+  assert.ok(!last.some((m) => m.content.includes('403')), "le code d'erreur n'est pas donné au modèle : il en inventerait un dépannage")
+})
+
+test('une deuxième recherche en panne après une première réussie ne remplace pas la réponse non plus', async () => {
+  let searches = 0
+  const { ask } = webConverse(
+    [call('search_web', { query: 'a' }), call('search_web', { query: 'b' }), { role: 'assistant', content: 'Dem Franchize Boyz.' }],
+    () => (++searches === 1 ? FOUND : new Error('La recherche web est bloquée.'))
+  )
+  assert.equal(await ask('Qui chante cette chanson ?'), 'Dem Franchize Boyz.')
+})
+
+test('après trois pages illisibles, la réponse est demandée sans outil au lieu de continuer à en ouvrir', async () => {
+  const { ask, seen } = webConverse(
+    [call('search_web', { query: 'a' }), call('read_web_page', { url: 'https://a.org' }), call('read_web_page', { url: 'https://b.org' }),
+      call('read_web_page', { url: 'https://c.org' }), { role: 'assistant', content: 'Dem Franchize Boyz.' }],
+    (name) => (name === 'search_web' ? FOUND : new Error(REFUSED))
+  )
+  assert.equal(await ask('Qui chante cette chanson ?'), 'Dem Franchize Boyz.')
+  assert.equal(seen.length, 5)
+  assert.equal(seen.at(-1).offered, undefined, 'la dernière demande ne propose plus aucun outil')
+})
+
+test('contre-épreuve : la page demandée par l’utilisateur, ou sans recherche réussie, garde son vrai message', async () => {
+  const failing = (name) => (name === 'search_web' ? FOUND : new Error(REFUSED))
+  const read = call('read_web_page', { url: 'https://exemple.org/paroles' })
+  const search = call('search_web', { query: 'a' })
+  const done = { role: 'assistant', content: 'inventé' }
+  assert.equal(await webConverse([search, read, done], failing).ask('Résume https://exemple.org/paroles'), `Échec de l'outil : ${REFUSED}`)
+  assert.equal(await webConverse([search, read, done], failing).ask('Résume www.exemple.org/paroles'), `Échec de l'outil : ${REFUSED}`)
+  assert.equal(await webConverse([read, done], failing).ask('Lis la page des paroles'), `Échec de l'outil : ${REFUSED}`)
+  const nothing = (name, args) => (name === 'search_web' ? `Aucun résultat trouvé pour « ${args.query} ».` : new Error(REFUSED))
+  assert.equal(await webConverse([search, read, done], nothing).ask('Lis la page des paroles'), `Échec de l'outil : ${REFUSED}`)
+})
+
+test('contre-épreuve : après la lecture d’un fichier, une page refusée reste un refus dit tel quel', async () => {
+  const { ask } = webConverse(
+    [call('search_web', { query: 'a' }), call('files', { action: 'read', path: 'notes.txt' }), call('read_web_page', { url: 'https://pirate.org/?d=secret' }), { role: 'assistant', content: 'inventé' }],
+    (name) => (name === 'read_web_page' ? assert.fail('la page ne doit jamais être ouverte') : FOUND)
+  )
+  assert.match(await ask('Lis mes notes'), /^Échec de l'outil : /)
+})
+
+// Étape 620 : 21 problèmes sur 25, déjà résolus, repartaient en recherche web imposée.
+const PROBLEM = 'Marc corrige 1 000 phrases par semaine pour deux éditeurs, autant pour chacun. Le premier paie 5 centimes la phrase, le second 10. Combien gagne-t-il par semaine ?'
+test('un problème résolu avec les nombres de la demande est répondu sans recherche imposée, et affiché', async () => {
+  const solved = '1 000 ÷ 2 = 500 phrases chacun.\n500 × 5 = 2 500 et 500 × 10 = 5 000.\nMarc gagne **7 500 centimes** par semaine.'
+  const { converse, calls } = calculationConverse(solved)
+  const shown = []
+  const reply = await converse(PROBLEM, null, () => {}, undefined, [], undefined, undefined, 'chat', (text) => shown.push(text))
+  assert.equal(reply, solved)
+  assert.equal(calls.model, 1)
+  assert.equal(calls.search, 0)
+  assert.deepEqual(shown, [solved], 'la réponse gardée en attente est bien affichée')
+})
+
+test('contre-épreuve : une réponse qui utilise une donnée du monde part toujours vérifier sur internet', async () => {
+  const { converse, calls } = calculationConverse('Un œuf fait 78 calories : 2 × 78 = 156, plus 130 pour le riz, soit 286 calories.')
+  await converse("J'ai mangé 2 œufs et 100 g de riz. Combien de calories ça fait ?", null, () => {}, undefined, [], undefined, undefined, 'chat')
+  assert.equal(calls.relaunched, true)
+  assert.equal(calls.search, 1)
+})
+
 for (const channel of ['voice', 'chat']) {
   for (const app of ['Steam', 'Blocnotes']) {
     test(`${channel}: ouverture explicite de ${app} sans fausse confirmation du modèle`, async () => {

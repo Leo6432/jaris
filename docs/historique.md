@@ -15637,3 +15637,39 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
   - Tests : test-window-chrome-ui.mjs (3, vrai clic dans une longue conversation, chaque correction retirée fait échouer le sien).
     Le robot (`monkey-test.mjs`) a maintenant une longue conversation avec des questions et signale un « écran décalé » : avec
     l'ancien style, il trouve ce défaut en une minute. **Pas vérifié sur un vrai Windows.**
+
+- **Étape 620 (0.114.3) — Une page bloquée ne remplace plus la réponse ; un calcul ne part plus chercher sur internet**. Léo : « tu peux
+  mesurer un petit modèle brut et le même avec Jaris pour voir s'il est plus intelligent ». Mesuré avec le vrai `converse()`, la vraie
+  recherche web et un vrai Ollama (`lfm3:1.7b`, 80 questions tirées au sort, une passe, sans carte graphique) :
+
+  | Questions | Modèle seul | Dans Jaris |
+  |---|---|---|
+  | Maths (25) | 22 | 23 |
+  | Culture scolaire, choix A à D (20) | 11 | 8 |
+  | Questions de tous les jours (20) | 4 | 16 |
+  | Actualité 2026 (15) | 0 | 15 |
+
+  Jaris n'améliore pas le raisonnement (31 contre 33, écart dû au hasard), il informe le modèle. Deux défauts trouvés en lisant les
+  réponses, corrigés à la demande de Léo (« Corriger les 2 défauts ») :
+  - **Page bloquée** : 4 réponses sur 80 étaient « Échec de l'outil : La page … a répondu 403 » alors que la recherche avait trouvé.
+    Le court-circuit d'un outil en échec (le modèle inventait un dépannage) valait aussi pour une page que le modèle avait choisi
+    d'ouvrir. Après une recherche réussie, le modèle continue avec ses résultats (`UNREADABLE_PAGE_RESULT`), sans voir le code
+    d'erreur ; après 3 pages illisibles, la réponse est demandée sans outil. Gardent leur vrai message : une page d'un site
+    nommé par l'utilisateur, un échec sans recherche réussie avant, un refus après la lecture d'un fichier.
+  - **Recherche inutile** : 21 problèmes de maths sur 25 recevaient la relance « cherche sur internet » APRÈS une réponse juste ;
+    12 partaient vraiment chercher. `computedFromRequest` (`requestGuards.ts`) lit la réponse : si tous ses nombres sont dans la
+    demande ou s'obtiennent par le calcul (l'opération écrite est refaite), elle n'a rien à vérifier. Un seul nombre venu d'ailleurs
+    (calories d'un œuf, distance Paris-Nice) et la relance reste. Essayé sur les vraies réponses mesurées : 43 problèmes reconnus
+    sur 48 ; sur les 105 autres, 2 acceptées, la même question de calcul en Python ; sur 9 réponses à des
+    questions pièges (calories, impôts, trajets… avec des chiffres dans la demande), aucune. Première version trop large, vue à la
+    relecture : « un chat vit 15 ans » passait pour 12 + 3 ; un nombre courant (12 mois, 100 %) multiplie, il ne s'ajoute plus.
+  - Rejoué avec le Jaris corrigé (règle des calculs avant son dernier resserrement, revérifiée ensuite sur les réponses
+    enregistrées) : 5 problèmes sur 5 justes, sans recherche, 2 à 3 fois plus rapides ; toutes les pages web forcées à
+    répondre 403, trois questions sur trois ont leur bonne réponse, tirée de la recherche.
+  - Laissé tel quel : le modèle peut toujours décider lui-même de chercher pour un problème (3 fois sur 25).
+  - Piège de mesure : le `fetch` de Node coupe après 5 min sans premier mot. Sans carte graphique et avec 4 questions à la fois,
+    cela ressemblait à un défaut de Jaris (« le modèle met trop longtemps »).
+  - Piège de test : « un modèle sauté donne sa VRAIE raison » échoue sur une machine de test qui a moins de 7,8 Go libres (il garde
+    5 Go de marge) ; libérer de la place, ce n'est pas un défaut de Jaris.
+  - Tests : test-assistant-history.mjs (7), test-request-guards.mjs (2), chaque défaut remis fait échouer le sien. **Pas vérifié
+    sur un vrai Windows.**

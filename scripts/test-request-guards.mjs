@@ -9,7 +9,7 @@ import { GUARDS_COPY, guardsCopy } from './copy-request-guards.mjs'
  * les questions sur la vie de l'utilisateur. Mesuré avec un vrai petit modèle : il éteignait le PC malgré « ne le fais
  * surtout pas », et programmait « à 11 h 30 » dans 570 minutes au lieu de 90.
  */
-const { asksAboutOwnLife, refusedByRequest, reminderDelayFromRequest, withOwnNotes } = loadTsModule('electron/services/requestGuards.ts')
+const { computedFromRequest, asksAboutOwnLife, refusedByRequest, reminderDelayFromRequest, withOwnNotes } = loadTsModule('electron/services/requestGuards.ts')
 
 /** Dimanche 4 octobre 2026, heure du PC. */
 const at = (hour, minute = 0) => new Date(2026, 9, 4, hour, minute, 0, 0)
@@ -172,4 +172,30 @@ test('une question sur la vie de Léo est reconnue, une question sur le monde ne
   }
   assert.equal(withOwnNotes('Mon code ?', null), 'Mon code ?')
   assert.equal(withOwnNotes('Mon code ?', '# Wifi\nABC'), 'Mon code ?\n\n(Tes notes qui en parlent :\n# Wifi\nABC)')
+})
+
+test('une réponse calculée avec les seuls nombres de la demande est reconnue, quelle que soit son écriture', () => {
+  const cases = [
+    ['Un camion de 3 755 livres transporte des boîtes de 15 livres. Le pont supporte 5 000 livres. Combien de boîtes ?', 'Reste : 5\u202f000 − 3\u202f755 = 1\u202f245.\n\\[ \\frac{1\\,245}{15} = 83 \\]\n**83 boîtes**'],
+    ['Emma emprunte 100 € à 2 % par mois. Combien doit-elle au bout de 3 mois ?', '100 × (1 + 0,02)³ : 1,02^3 = 1,061208, donc 106,12 €.'],
+    ['Léa a trois fois plus de billes que Tom, qui en a douze. Combien en ont-ils ensemble ?', 'Léa : 3 × 12 = 36. Ensemble : 48 billes.'],
+    ['Paul paie 140 € par mois pendant 6 mois, puis 10 % de moins. Quel est le total sur un an ?', '1. 6 × 140 = 840\n2. 126 € par mois, soit 756 €\n3. Total : 1 596 €'],
+    ['Sur 20 voitures, 12 sont manuelles et 4 automatiques. Quel est le pourcentage d’automatiques ?', '(4 ÷ 20) × 100 = **20 %**.'],
+    ['Une course de 6 km à 3 km par heure, combien de temps ?', '(30 décembre 2026, 16:33) 6 ÷ 3 = 2 heures, soit 120 minutes.']
+  ]
+  for (const [request, answer] of cases) assert.ok(computedFromRequest(request, answer), `${request} → ${answer}`)
+})
+
+test('un seul nombre venu d’ailleurs, ou aucun calcul : la réponse reste à vérifier', () => {
+  const cases = [
+    ["J'ai mangé 2 œufs et 100 g de riz. Combien de calories ?", '2 œufs = 156 calories et 100 g de riz = 130 calories, soit 286.'],
+    ['De Paris à Nice à 130 km/h avec 2 pauses de 15 minutes, combien de temps ?', '932 km ÷ 130 = 7,17 heures, plus 30 minutes.'],
+    ['Je gagne 2 000 € par mois avec 2 enfants, combien d’impôts ?', '2 000 × 12 = 24 000 €, avec une tranche à 11 % au-delà de 11 497 €.'],
+    ['Qui a gagné la Coupe du monde 2026 ?', "L'Espagne, 1-0."],
+    ["Combien d'habitants à Lyon et à Marseille en 2024 ?", 'Lyon : 520 774. Marseille : 877 215.'],
+    ['J’ai 2 chats et 3 chiens, combien de temps vivent-ils ?', 'Cela dépend de la race.'],
+    ['J’ai 2 chats et 3 chiens, combien de temps vivent-ils ?', 'Un chat vit 14 ans.'],
+    ['J’ai 2 chats et 3 chiens, combien de temps vivent-ils en tout ?', '2 × 15 = 30 ans et 3 × 13 = 39 ans.']
+  ]
+  for (const [request, answer] of cases) assert.ok(!computedFromRequest(request, answer), `${request} → ${answer}`)
 })

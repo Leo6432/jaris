@@ -5,7 +5,10 @@ import { contextUsageOf } from './contextUsage'
 import { chatWithOllama, contextLimitOf, getModelThinking, listInstalledModels, loadedOllamaModels, type ChatMetrics, type OllamaMessage, type OllamaTool, type ThinkLevel } from './ollama'
 import { chosenThink, thinkLabel, type ThinkValue } from '../../shared/effort'
 import { listMemoryTitles, notesForQuestion } from './memoryStore'
-import { SEARCH_STOP_RESULT, asksAboutOwnLife, refusedByRequest, reminderDelayFromRequest, searchedEnough, withOwnNotes } from './requestGuards'
+import {
+  MAX_UNREADABLE_PAGES, SEARCH_STOP_RESULT, UNREADABLE_PAGE_RESULT, asksAboutOwnLife, computedFromRequest, refusedByRequest, reminderDelayFromRequest,
+  searchedEnough, withOwnNotes
+} from './requestGuards'
 import { getProfile } from './profileStore'
 import { TOOLS, createToolExecutor, type ImageHandler, type WebActivityHandler } from './tools'
 import { didAppLaunch, launchedAppName } from './appLauncher'
@@ -355,6 +358,12 @@ export function urlsIn(text: string): string[] {
 }
 export function cleanUrl(url: string): string {
   return url.trim().replace(/[).,;:!?\]]+$/, '').replace(/\/$/, '')
+}
+
+/** Le site d'une adresse est écrit dans la demande (« résume lemonde.fr/… », avec ou sans https://). */
+function namesSite(prompt: string, url: string): boolean {
+  const host = /^https?:\/\/(?:www\.)?([^/?#:]+)/i.exec(url.trim())?.[1].toLowerCase()
+  return host !== undefined && prompt.toLowerCase().includes(host)
 }
 
 export const LOOKUP_TOOLS = new Set(['search_web', 'read_web_page', 'recall_memory', 'get_system_stats', 'manage_reminders', 'files'])
@@ -937,6 +946,9 @@ async function conversation(
   // Étape 606 : les recherches de cette demande (requestGuards.ts, searchedEnough), et celles refusées.
   const searches = { done: 0, fruitless: 0, refused: 0 }
   const knownUrls = new Set(urlsIn(prompt))
+  // Étape 620 : une recherche de cette demande a rendu des résultats, et les pages qui n'ont pas pu être lues ensuite.
+  let searchFound = false
+  let unreadablePages = 0
   const executeTool: typeof runTool = async (name, args) => {
     if (fileRead && extra && extraNames.has(name)) throw new Error(t('files.noSendAfterRead'))
     if (fileRead && name === 'read_web_page' && !knownUrls.has(cleanUrl(String(args.url ?? '')))) throw new Error(t('files.noSendAfterRead'))
@@ -982,6 +994,7 @@ async function conversation(
       for (const url of urlsIn(String(result))) if (!asked.has(url)) knownUrls.add(url)
       searches.done++
       searches.fruitless = String(result) === t('search.noResult', { query: String(args.query ?? '') }) ? searches.fruitless + 1 : 0
+      if (!searches.fruitless) searchFound = true
     }
     if (name === 'files' && String(args.action ?? '').trim().toLowerCase() === 'read') fileRead = true
     return result
@@ -1319,7 +1332,11 @@ async function conversation(
         })
         continue
       }
-      if (wantsWebInfo && !searchCalledThisTurn && !actionToolThisTurn && !nudgedForSearch) {
+      // Étape 620 : un problème résolu avec les seuls nombres de la demande n'a rien à vérifier sur internet.
+      const needsWebCheck = wantsWebInfo && !searchCalledThisTurn && !actionToolThisTurn && !nudgedForSearch
+      if (needsWebCheck && computedFromRequest(prompt, message.content)) {
+        onLog?.('Réponse calculée avec les nombres de la demande : pas de recherche web imposée.')
+      } else if (needsWebCheck) {
         nudgedForSearch = true
         draftBeforeSearch = message.content
         onLog?.("Question de connaissance sans recherche web : relance corrective d'un tour.")
@@ -1443,6 +1460,18 @@ async function conversation(
       } catch (err) {
         if (signal?.aborted) throw err
         restrictions?.onToolFailure?.(call.function.name, err)
+        // Étape 620 (mesuré : 4 réponses sur 80 perdues) : la recherche avait trouvé, puis UNE page refusait de s'ouvrir
+        // (Genius, Reddit, New York Times : 403) et « Échec de l'outil » remplaçait toute la réponse. Le modèle continue
+        // avec ce qui a été trouvé ; l'erreur ne lui est pas donnée (il en inventerait un dépannage, voir plus bas). Une
+        // page d'un site nommé par l'utilisateur, ou refusée après la lecture d'un fichier, garde son vrai message.
+        const webDetour = searchFound && !fileRead && (call.function.name === 'search_web' ||
+          (call.function.name === 'read_web_page' && !namesSite(prompt, String(call.function.arguments.url ?? ''))))
+        if (webDetour) {
+          unreadablePages++
+          onLog?.(`${toolFailure(err)} Jaris continue avec les résultats de la recherche.`)
+          messages.push({ role: 'tool', content: UNREADABLE_PAGE_RESULT })
+          continue
+        }
         result = toolFailure(err)
         toolFailed = true
       }
@@ -1525,11 +1554,13 @@ async function conversation(
       messages.push({ role: 'tool', content: result })
     }
     // Prévenu une fois, il cherche encore : la dernière réponse lui est demandée tout de suite, sans outil.
-    if (searches.refused >= 2) break
+    if (searches.refused >= 2 || unreadablePages >= MAX_UNREADABLE_PAGES) break
   }
 
   // Étape 402 : plus d'action possible, mais ce qui a été trouvé n'est pas jeté — une dernière réponse sans outil.
-  onLog?.(`${searches.refused >= 2 ? `${searches.done} recherches` : `${MAX_TOOL_ROUNDS} actions`} faites : dernière réponse demandée, sans outil.`)
+  const reached = unreadablePages >= MAX_UNREADABLE_PAGES ? `${unreadablePages} pages illisibles`
+    : searches.refused >= 2 ? `${searches.done} recherches faites` : `${MAX_TOOL_ROUNDS} actions faites`
+  onLog?.(`${reached} : dernière réponse demandée, sans outil.`)
   messages.push({ role: 'system', content: FINAL_ANSWER_NOTE })
   const askedAt = Date.now()
   let metrics: ChatMetrics | undefined

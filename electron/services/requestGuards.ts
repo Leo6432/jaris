@@ -224,3 +224,128 @@ export const SEARCH_STOP_RESULT =
 export function searchedEnough(searches: number, fruitless: number): boolean {
   return searches >= MAX_SEARCHES || fruitless >= MAX_FRUITLESS_SEARCHES
 }
+
+/** Rendu au modèle à la place de l'erreur (403, 404…) d'une page web ou d'une recherche, quand une recherche a déjà donné des résultats. */
+export const UNREADABLE_PAGE_RESULT =
+  "Rien n'a pu être lu ici. Réponds à la question avec les résultats de recherche déjà obtenus plus haut, ou lis une autre de " +
+  "leurs adresses. Ne parle pas de cet essai ; si ces résultats ne répondent pas à la question, dis-le simplement."
+/** Au-delà, ces sites se ferment tous : la réponse est demandée avec ce qui a été trouvé. */
+export const MAX_UNREADABLE_PAGES = 3
+
+// --- Une réponse calculée avec les seuls nombres de la demande --------------------------------------------------------
+
+const QUANTITY_WORDS: Record<string, number> = {
+  deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, neuf: 9, dix: 10, onze: 11, douze: 12, treize: 13,
+  quatorze: 14, quinze: 15, seize: 16, vingt: 20, trente: 30, quarante: 40, cinquante: 50, soixante: 60, cent: 100,
+  mille: 1000, double: 2, triple: 3, moitie: 2, demi: 2, demie: 2, tiers: 3, quart: 4, quarts: 4, dizaine: 10, douzaine: 12,
+  quinzaine: 15, centaine: 100
+}
+/** Un problème a quelques nombres ; au-delà, trop de coïncidences possibles (et de temps) pour conclure. */
+const MAX_PROBLEM_NUMBERS = 60
+/** Ce que tout le monde sait sans chercher : jours, mois, heures, minutes, pour cent, conversions simples. */
+const COMMON_NUMBERS = [0, 1, 2, 7, 10, 12, 24, 52, 60, 100, 365, 1000]
+const DATE_OR_TIME =
+  /\b\d{1,2}(?:er)?\s+(?:janvier|f[ée]vrier|mars|avril|mai|juin|juillet|ao[uû]t|septembre|octobre|novembre|d[ée]cembre)(?:\s+\d{4})?|\b\d{1,2}\s?[h:]\s?\d{2}\b/gi
+
+interface NumberRead {
+  raw: string
+  /** « 1,245 » se lit 1245 (à l'anglaise) ou 1,245 : les deux lectures sont gardées. */
+  values: number[]
+  decimals: number
+}
+
+/** Le texte sans ce qui ressemble à un nombre du calcul sans en être un (dates, listes, code), formules LaTeX mises à plat. */
+function plainCalculations(text: string): string {
+  return text
+    .replace(/```[\s\S]*?```/g, ' ')
+    // Formules LaTeX des petits modèles : \frac{4}{20}, 4{,}00, 1\,245.
+    .replace(/\\[dt]?frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g, ' $1 / $2 ')
+    .replace(/\\(?:times|cdot)/g, ' × ')
+    .replace(/\\div/g, ' ÷ ')
+    .replace(/\{,\}/g, ',')
+    .replace(/\\[,;:! ]/g, '')
+    .replace(DATE_OR_TIME, ' ')
+    // Numéros d'une liste (« 1. », « **2) »).
+    .replace(/^[ \t>*#_-]*\d{1,2}[.)]\s/gm, ' ')
+    .replace(/(\d)[ \u00a0\u202f](?=\d{3}(?!\d))/g, '$1')
+    .replace(/\*{2,}/g, ' ')
+}
+
+function numbersIn(plain: string): NumberRead[] {
+  return [...plain.matchAll(/(?<![\w.,])\d+(?:[.,]\d+)*/g)].map(([raw]) => {
+    const thousands = /^\d{1,3}(?:[.,]\d{3})+$/.test(raw)
+    const decimal = Number(raw.replace(/[.,](?=.*[.,])/g, '').replace(',', '.'))
+    return {
+      raw,
+      values: thousands ? [Number(raw.replace(/[.,]/g, '')), decimal] : [decimal],
+      decimals: raw.split(/[.,]/).at(-1) === raw ? 0 : (raw.split(/[.,]/).at(-1) ?? '').length
+    }
+  })
+}
+
+/** Les opérations écrites dans la réponse (« 120 × 3 / 4 », « 30 + 34 + 32 »), unités ignorées : leurs nombres et leur résultat. */
+function writtenOperations(plain: string): { operands: NumberRead[]; result: number }[] {
+  return plain.split(/[=≈→⇒\n;:]|[.,](?!\d)/).flatMap((part) => {
+    const tokens = part.match(/\d+(?:[.,]\d+)*|[+−×÷*/]|(?<=[\s\d)])-(?=[\s\d(])/g) ?? []
+    const runs: string[][] = [[]]
+    for (const token of tokens) {
+      const run = runs[runs.length - 1]
+      // Un nombre après une opération, une opération après un nombre ; sinon un autre calcul commence.
+      if (/\d/.test(token) === (run.length % 2 === 0)) run.push(token)
+      else runs.push(/\d/.test(token) ? [token] : [])
+    }
+    return runs.filter((run) => run.length >= 3).map((run) => {
+      const operands = run.filter((_, index) => index % 2 === 0).map((number) => numbersIn(number)[0])
+      const terms = [operands[0].values[0]]
+      operands.slice(1).forEach(({ values: [value] }, index) => {
+        const operation = run[index * 2 + 1]
+        if (/[×*]/.test(operation)) terms.push((terms.pop() as number) * value)
+        else if (/[÷/]/.test(operation)) terms.push((terms.pop() as number) / value)
+        else terms.push(operation === '+' ? value : -value)
+      })
+      return { operands, result: terms.reduce((sum, term) => sum + term, 0) }
+    })
+  })
+}
+
+/**
+ * Étape 620 — mesuré avec le vrai Jaris et un petit modèle : sur 25 problèmes (« Marc édite 1 000 phrases, l'éditeur A paie
+ * 5 cents… combien gagne-t-il ? »), 21 réponses déjà calculées partaient quand même en recherche web imposée, quatre fois plus
+ * longues pour rien. true si la réponse est un calcul fait UNIQUEMENT avec les nombres de la demande : chacun de ses nombres
+ * est dans la demande, ou s'obtient en une opération à partir de ceux d'avant. Un seul nombre venu d'ailleurs (calories d'un
+ * œuf, distance Paris-Nice, tranche d'impôt) et la réponse reste à vérifier sur internet.
+ */
+export function computedFromRequest(request: string, answer: string): boolean {
+  const words = request.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[^a-z]+/)
+  const given = [
+    // Une année n'est pas une donnée du problème (« la Coupe du monde 2026 »).
+    ...numbersIn(plainCalculations(request)).filter(({ raw }) => !/^(?:19|20)\d\d$/.test(raw)).flatMap(({ values }) => values),
+    ...words.flatMap((word) => QUANTITY_WORDS[word] ?? [])
+  ]
+  const plain = plainCalculations(answer)
+  // Sans opération écrite, « ils vivent 14 ans » n'est pas un calcul.
+  const operations = writtenOperations(plain)
+  if (given.length < 2 || !operations.length) return false
+  // Les nombres du problème : ceux de la demande, puis ceux qu'on en tire. Les nombres courants (7 jours, 100 %) les
+  // multiplient ou les divisent, sans jamais s'y ajouter : 12 + 3 = 15 ferait passer « un chat vit 15 ans » pour un calcul.
+  const found = [...new Set(given)]
+  for (const number of numbersIn(plain)) {
+    const near = (result: number, { values, decimals } = number): boolean =>
+      values.some((value) => Math.abs(value - result) <= 0.5 * 10 ** -decimals + 1e-9)
+    if (found.some((known) => near(known))) continue
+    const known = [...found, ...COMMON_NUMBERS]
+    const derived =
+      operations.some(({ operands, result }) => near(result) && operands.every((operand) => known.some((value) => near(value, operand)))) ||
+      found.some((a) =>
+        near(1 + a / 100) || near(1 - a / 100) ||
+        found.some((b) => near(a + b) || near(a - b) || near(a * (1 + b / 100)) || near(a * (1 - b / 100)) || (a > 1 && a < 2 && b <= 12 && near(a ** b))) ||
+        known.some((b) => near(a * b) || near(a / b) || near(b / a) || near((a * b) / 100) || near((a / b) * 100)))
+    if (!derived) {
+      if (COMMON_NUMBERS.some((common) => near(common))) continue
+      return false
+    }
+    if (found.length >= MAX_PROBLEM_NUMBERS) return false
+    found.push(...number.values)
+  }
+  return true
+}

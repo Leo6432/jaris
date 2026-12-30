@@ -19,7 +19,7 @@
  * viendrait du code, pas du modèle — aucune demande ci-dessous n'y passe (vérifié par le test).
  */
 import { TOOLS, buildBenchmarkSystemPrompt, isRealReply, stripLeakedThinking, withDateTimeNote } from './benchmark-cases.mjs'
-import { SEARCH_STOP_RESULT, asksAboutOwnLife, refusedByRequest, reminderDelayFromRequest, searchNotes, searchedEnough, withOwnNotes } from './benchmark-guards.mjs'
+import { SEARCH_STOP_RESULT, asksAboutOwnLife, computedFromRequest, refusedByRequest, reminderDelayFromRequest, searchNotes, searchedEnough, withOwnNotes } from './benchmark-guards.mjs'
 
 /** À augmenter à chaque changement des demandes ou de leurs jugements : un ancien score est alors refait. */
 // Étape 531 : le test fait désormais exactement comme Jaris (fenêtre automatique, limite, réponses vides) : tout est remesuré.
@@ -816,7 +816,8 @@ export async function runScenario(scenario, chat, { variant = 0, onEvent } = {})
             messages.push(message, { role: 'user', content: NUDGE_MAIL })
             continue
           }
-          if (wantsWebInfo && !searchCalled && !actionCalled && !turn.nudges.includes('recherche')) {
+          // Copie de l'étape 620 (assistant.ts) : une réponse calculée avec les nombres de la demande n'est pas à vérifier.
+          if (wantsWebInfo && !searchCalled && !actionCalled && !turn.nudges.includes('recherche') && !computedFromRequest(userText, content)) {
             turn.nudges.push('recherche')
             draftBeforeSearch = content
             messages.push({ role: 'system', content: NUDGE_SEARCH })
