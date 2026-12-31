@@ -121,7 +121,11 @@ const overrides = {
     window.__launchAtStartup = enabled
     return { supported: true, enabled, blockedByWindows: false }
   },
-  getModelsLocationStatus: async () => ({
+  chooseModelsLocation: async (action) => {
+    window.__folderActions = [...(window.__folderActions ?? []), action ?? null]
+    return { success: true, message: '' }
+  },
+  getModelsLocationStatus: async () => window.__folder ?? ({
     root: null,
     items: [
       { label: 'le programme Jaris', path: 'C\\\\Jaris' },
@@ -1876,5 +1880,53 @@ test('étape 601 : poids publiés pour tous les modèles — le bouton disparaî
     await page.click('.weigh-test__panel button:has-text("Lancer le test")')
     await page.waitForFunction(() => Array.isArray(window.__weighTested))
     assert.deepEqual(await page.evaluate(() => window.__weighTested), ['nouveau:3b'])
+  })
+})
+
+// Étape 621 (Léo : « quand on désinstalle, ça doit obligatoirement tout désinstaller ») : la version Store garde tout dans
+// l'appli, que Windows efface avec elle ; un dossier resté ailleurs le dit, avec le bouton qui le ramène.
+test('version Store : Options dit si Windows effacera tout, et comment changer de disque', options, async () => {
+  const folder = (extra) => `window.__store = true; window.__folder = ${JSON.stringify({ root: 'C:\\x', items: [{ label: 'les conversations', path: 'C:\\Users\\Léo\\AppData\\Local\\Packages\\Moulard.Jaris_5g9va5hqem6jc\\LocalCache\\Jaris\\jaris-data' }], ...extra })};`
+  const cases = [
+    { name: 'dedans', extra: { outsidePackage: false }, says: /Windows l'efface en entier quand tu désinstalles Jaris/, buttons: ['Changer de disque…'] },
+    { name: 'dehors', extra: { outsidePackage: true }, says: /hors de l'appli : Windows ne l'effacera pas/, buttons: ['Changer de disque…', "Tout ranger dans l'appli"] },
+    // Partagé avec le Jaris de l'installeur .exe : le ramener viderait le dossier de l'autre.
+    { name: 'partage', extra: { outsidePackage: true, sharedWithClassic: true }, says: /hors de l'appli/, buttons: ['Changer de disque…'] }
+  ]
+  for (const { name, extra, says, buttons } of cases) {
+    await withOptions(async (page) => {
+      await page.click('.options-menu__tab:has-text("Général")')
+      const row = page.locator('.setting-row, .options-menu__row').filter({ hasText: 'Dossier de Jaris' }).last()
+      await row.waitFor()
+      assert.match(await row.innerText(), says, name)
+      assert.deepEqual(await row.locator('button').allInnerTexts(), buttons, name)
+      for (const width of [760, 1200]) {
+        await page.setViewportSize({ width, height: 900 })
+        const cut = await row.evaluate((el) => [...el.querySelectorAll('button')].some((b) => b.scrollWidth > b.clientWidth + 1 || b.getBoundingClientRect().right > innerWidth) || el.scrollWidth > el.clientWidth + 1)
+        assert.equal(cut, false, `${name} ${width} px : texte coupé`)
+      }
+      await row.getByRole('button', { name: 'Changer de disque…' }).click()
+      const steps = page.locator('.store-disk')
+      assert.equal(await steps.locator('li').count(), 3)
+      const gaps = await steps.evaluate((el) => [el.getBoundingClientRect().top - el.previousElementSibling.getBoundingClientRect().bottom, el.nextElementSibling.getBoundingClientRect().top - el.getBoundingClientRect().bottom])
+      assert.ok(gaps.every((gap) => gap >= 8), `la carte colle à ses voisines : ${gaps}`)
+      await steps.scrollIntoViewIfNeeded()
+      if (process.env.JARIS_SHOTS) await page.screenshot({ path: join(process.env.JARIS_SHOTS, `options-dossier-${name}.png`) })
+      assert.equal(await page.evaluate(() => window.__folderActions), undefined, 'rien ne se passe avant le bouton')
+      await steps.getByRole('button', { name: 'Fermer Jaris et ouvrir Windows' }).click()
+      await page.waitForFunction(() => window.__folderActions?.length === 1)
+      if (buttons.length === 2) {
+        await row.getByRole('button', { name: buttons[1] }).click()
+        await page.waitForFunction(() => window.__folderActions?.length === 2)
+        assert.equal(JSON.stringify(await page.evaluate(() => window.__folderActions)), '[null,"bringIn"]')
+      }
+    }, folder(extra))
+  }
+  // Installeur .exe : le bouton d'avant, rien de tout ça.
+  await withOptions(async (page) => {
+    await page.click('.options-menu__tab:has-text("Général")')
+    const row = page.locator('.setting-row, .options-menu__row').filter({ hasText: 'Dossier de Jaris' }).last()
+    assert.deepEqual(await row.locator('button').allInnerTexts(), ['Déplacer…'])
+    assert.doesNotMatch(await row.innerText(), /désinstalle/)
   })
 })

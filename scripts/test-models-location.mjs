@@ -114,16 +114,21 @@ const SUBDIRS = ['ollama-models', 'ollama-app', 'ollama-data', 'python-runtime',
 
 // Étape 500 (Léo, version Store : « [WinError 3] … AppData\\Local\\Jaris\\python-runtime\\…\\INSTALLERxxxx.tmp ->
 // INSTALLER ») : dans un paquet du Store, Windows range à part les nouveaux fichiers d'AppData et pip n'y renomme plus
-// ses fichiers. Les moteurs de Jaris (Python, dessin, Ollama de Jaris) vont dans %USERPROFILE%\\.jaris ; l'installeur
-// habituel garde %LOCALAPPDATA%\\Jaris.
-test('version Store : les moteurs de Jaris hors d’AppData (%USERPROFILE%\\.jaris), l’installeur habituel inchangé', () => {
+// ses fichiers. Étape 621 : la version Store range tout, sans jonction, dans le dossier privé du paquet — le seul que
+// Windows efface à la désinstallation, et par son vrai chemin pip y réussit ; l'installeur garde %LOCALAPPDATA%\\Jaris.
+test('version Store : tout directement dans le dossier du paquet, l’installeur habituel inchangé', () => {
   const env = { USERPROFILE: '/u/leo', LOCALAPPDATA: '/u/leo/AppData/Local' }
   const linkOf = (list, subdir) => list.find((b) => b.subdir === subdir).link
   const store = loadModelsLocation(env, { store: true }).bricks()
   const usual = loadModelsLocation(env).bricks()
+  const packageRoot = join('/u/leo/AppData/Local', 'Packages', 'Moulard.Jaris_5g9va5hqem6jc', 'LocalCache', 'Jaris')
+  for (const { link, subdir } of store) assert.equal(link, join(packageRoot, subdir), `Store : ${subdir}`)
+  assert.deepEqual(
+    store.map((b) => b.subdir),
+    SUBDIRS.filter((s) => s !== 'ollama-app' && s !== 'ollama-data'),
+    'l’appli Ollama de Windows n’est pas à Jaris'
+  )
   for (const subdir of ['python-runtime', 'image-generation', 'ollama-engine']) {
-    assert.equal(linkOf(store, subdir), join('/u/leo', '.jaris', subdir), `Store : ${subdir}`)
-    assert.ok(!linkOf(store, subdir).includes('AppData'), `Store : ${subdir} jamais dans AppData`)
     assert.equal(linkOf(usual, subdir), join('/u/leo/AppData/Local', 'Jaris', subdir), `installeur habituel : ${subdir}`)
   }
   // Python, Ollama de Jaris et dessin lisent le MÊME dossier que « Déplacer » (une seule source : jarisLocalDir.ts).

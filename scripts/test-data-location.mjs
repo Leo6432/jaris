@@ -52,7 +52,7 @@ function transpile(path) {
  * Charge storageRoot.ts (qui s'exécute à son chargement, comme au vrai démarrage) puis dataLocation.ts, avec
  * un `app` simulé qui retient les appels à setPath.
  */
-function loadStorage(defaultUserData, { exe = '/opt/Jaris/Jaris.exe', isPackaged = false, platform = 'linux', windowsStore, home = '/home/inexistant', dataModules = {}, storageModules = {} } = {}) {
+function loadStorage(defaultUserData, { exe = '/opt/Jaris/Jaris.exe', isPackaged = false, platform = 'linux', windowsStore, home = '/home/inexistant', localAppData, dataModules = {}, storageModules = {} } = {}) {
   const paths = { userData: defaultUserData, exe, home }
   const setPathCalls = []
   const app = {
@@ -63,7 +63,7 @@ function loadStorage(defaultUserData, { exe = '/opt/Jaris/Jaris.exe', isPackaged
       paths[name] = value
     }
   }
-  const fakeProcess = { platform, env: { SystemDrive: 'C:' }, ...(windowsStore !== undefined ? { windowsStore } : {}) }
+  const fakeProcess = { platform, env: { SystemDrive: 'C:', ...(localAppData ? { LOCALAPPDATA: localAppData } : {}) }, ...(windowsStore !== undefined ? { windowsStore } : {}) }
   const load = (path, modules) => {
     const exports = {}
     vm.runInThisContext(`(function (exports, module, require, process) { ${transpile(path)} })`)(
@@ -122,54 +122,163 @@ test('installé sur D : le dossier de Jaris se met À CÔTÉ du programme (jamai
   rmSync(root, { recursive: true, force: true })
 })
 
-test('étape 491 : version Microsoft Store — données dans le dossier de l’utilisateur (visible de l’Explorateur), jamais à côté du programme', () => {
-  const { userData, root } = setupUserData()
-  fillUserData(userData)
+// Étape 621 (Léo : « quand on désinstalle, ça doit obligatoirement tout désinstaller ») : Windows efface le dossier privé
+// d'une application du Store quand on la désinstalle, et rien d'autre. Avant (étapes 491 et 567), tout allait dans
+// %USERPROFILE%\Jaris ou D:\Jaris, que la désinstallation laissait en entier.
+const STORE_EXE = 'C:\\Program Files\\WindowsApps\\Moulard.Jaris_0.115.0.0_x64__5g9va5hqem6jc\\app\\Jaris.exe'
+
+/** Un PC avec la version Store : `former` = le dossier d'avant l'étape 621, déjà rempli. */
+function setupStore({ former = null } = {}) {
+  const { root, userData } = setupUserData()
   const home = join(root, 'Users', 'leo')
-  mkdirSync(home, { recursive: true })
-  // Installé par le Store sur D : jamais À CÔTÉ du programme, dans WindowsApps (lecture seule). Le disque D: est SIMULÉ
-  // absent : la CI Windows a un vrai D:, où la règle de l'étape 567 créait D:\Jaris pour de vrai (et faussait le test
-  // suivant). La règle « Store sur D: → D:\Jaris » est vérifiée à part, sans toucher au disque (étape 567).
-  const realFs = nodeRequire('node:fs')
-  const noDriveD = { ...realFs, existsSync: (p) => (/^D:\\?$/i.test(p) ? false : realFs.existsSync(p)) }
-  const { storageRoot, dataLocation, setPathCalls } = loadStorage(userData, { isPackaged: true, platform: 'win32', windowsStore: true, home, exe: 'D:\\WindowsApps\\Moulard.Jaris_0.69.3.0_x64__5g9va5hqem6jc\\app\\Jaris.exe', storageModules: { fs: noDriveD } })
-  const expected = join(home, 'Jaris')
-  assert.equal(storageRoot.getStorageRoot(), expected)
-  assert.ok(existsSync(expected), 'créé à la première ouverture')
-  assert.equal(dataLocation.getDataRoot(), join(expected, 'jaris-data'))
-  assert.deepEqual(setPathCalls, [['userData', join(expected, 'electron')]])
+  const localAppData = join(home, 'AppData', 'Local')
+  mkdirSync(localAppData, { recursive: true })
+  const packageRoot = join(localAppData, 'Packages', 'Moulard.Jaris_5g9va5hqem6jc', 'LocalCache', 'Jaris')
+  const old = former === null ? null : join(root, ...former)
+  if (old) {
+    for (const [file, content] of Object.entries({
+      'jaris-data/profile.json': '{"name":"Léo"}',
+      'jaris-data/memory/Adresse.md': '# Adresse',
+      'electron/Local State': 'clé',
+      'ollama-models/blobs/sha256-1': 'poids',
+      'python-runtime/tools/python.exe': 'python',
+      'image-generation/models/flux.gguf': 'dessin',
+      'downloads/Jaris-Setup-0.98.0.exe': 'installeur'
+    })) {
+      mkdirSync(join(old, file, '..'), { recursive: true })
+      writeFileSync(join(old, file), content)
+    }
+    mkdirSync(join(old, 'ollama-app'))
+  }
+  const start = (storageModules = {}) => loadStorage(userData, { isPackaged: true, platform: 'win32', windowsStore: true, home, localAppData, exe: STORE_EXE, storageModules })
+  const marker = () => JSON.parse(readFileSync(join(userData, 'storage-location.json'), 'utf8')).root
+  return { root, userData, home, localAppData, packageRoot, old, start, marker, done: () => rmSync(root, { recursive: true, force: true }) }
+}
+
+test('étape 621 : version Microsoft Store — tout dans le dossier du paquet, que Windows efface à la désinstallation', () => {
+  const pc = setupStore()
+  fillUserData(pc.userData)
+  const { storageRoot, dataLocation, setPathCalls } = pc.start()
+  assert.equal(storageRoot.getStorageRoot(), pc.packageRoot)
+  assert.equal(dataLocation.getDataRoot(), join(pc.packageRoot, 'jaris-data'))
+  assert.deepEqual(setPathCalls, [['userData', join(pc.packageRoot, 'electron')]])
+  assert.equal(storageRoot.storeRootOutsidePackage(), null)
   // Un Jaris déjà utilisé avant (même AppData) : ses données suivent, rien n'est perdu.
-  assert.equal(readFileSync(join(expected, 'jaris-data', 'profile.json'), 'utf8'), '{"name":"Léo"}')
-  // Le repère est écrit : au démarrage suivant, c'est lui qui donne l'emplacement.
-  const again = loadStorage(userData, { isPackaged: true, platform: 'win32', windowsStore: true, home })
-  assert.equal(again.storageRoot.getStorageRoot(), expected)
+  assert.equal(readFileSync(join(pc.packageRoot, 'jaris-data', 'profile.json'), 'utf8'), '{"name":"Léo"}')
+  assert.equal(pc.start().storageRoot.getStorageRoot(), pc.packageRoot, 'au démarrage suivant, le repère donne le même')
+  assert.ok(!existsSync(join(pc.home, 'Jaris')), 'plus rien dans le dossier de l’utilisateur')
+  pc.done()
   // L'installeur habituel (pas le Store) sur C : rien ne change, emplacement par défaut.
   const { userData: otherData, root: otherRoot } = setupUserData()
-  const classic = loadStorage(otherData, { isPackaged: true, platform: 'win32', home, exe: 'C:\\Users\\leo\\AppData\\Local\\Programs\\jaris\\Jaris.exe' })
+  const classic = loadStorage(otherData, { isPackaged: true, platform: 'win32', exe: 'C:\\Users\\leo\\AppData\\Local\\Programs\\jaris\\Jaris.exe' })
   assert.equal(classic.storageRoot.getStorageRoot(), null)
-  rmSync(root, { recursive: true, force: true })
   rmSync(otherRoot, { recursive: true, force: true })
 })
 
-test('étape 567 : version Store installée par Windows sur D: → tout sur D:\\Jaris ; profil déjà sur C: → gardé ; disque de Windows → dossier de l’utilisateur', () => {
-  const { storageRoot } = loadStorage(setupUserData().userData)
+test('étape 621 : le nom du dossier vient du paquet installé, avec celui du Store en secours', () => {
+  const { storeRootFor } = loadStorage(setupUserData().userData).storageRoot
+  const at = (family) => join('L', 'Packages', family, 'LocalCache', 'Jaris')
+  assert.equal(storeRootFor('L', STORE_EXE), at('Moulard.Jaris_5g9va5hqem6jc'))
+  assert.equal(storeRootFor('L', 'D:\\WindowsApps\\Moulard.Jaris_0.98.0.0_x64__abc123\\app\\Jaris.exe'), at('Moulard.Jaris_abc123'))
+  assert.equal(storeRootFor('L', 'C:\\ailleurs\\Jaris.exe'), at('Moulard.Jaris_5g9va5hqem6jc'))
+})
+
+test('étape 621 : le dossier d’avant rejoint celui du paquet au démarrage, avec ou sans repère (réinstallation)', () => {
+  for (const withMarker of [true, false]) {
+    const pc = setupStore({ former: ['Users', 'leo', 'Jaris'] })
+    if (withMarker) writeFileSync(join(pc.userData, 'storage-location.json'), JSON.stringify({ root: pc.old }))
+    const { storageRoot } = pc.start()
+    assert.equal(storageRoot.getStorageRoot(), pc.packageRoot)
+    assert.equal(pc.marker(), pc.packageRoot)
+    const read = (file) => readFileSync(join(pc.packageRoot, file), 'utf8')
+    assert.equal(read('jaris-data/memory/Adresse.md'), '# Adresse')
+    assert.equal(read('ollama-models/blobs/sha256-1'), 'poids')
+    assert.equal(read('python-runtime/tools/python.exe'), 'python')
+    assert.equal(read('electron/Local State'), 'clé', 'la clé qui déchiffre le jeton GitHub suit')
+    assert.ok(!existsSync(pc.old), 'l’ancien dossier ne reste pas, même vide')
+    pc.done()
+  }
+})
+
+test('étape 621 : dossier du paquet chiffré par Windows (autre disque) — un fichier renommé dedans est illisible, donc rien ne bouge', () => {
+  const pc = setupStore({ former: ['D', 'Jaris'] })
+  writeFileSync(join(pc.userData, 'storage-location.json'), JSON.stringify({ root: pc.old }))
+  const realFs = nodeRequire('node:fs')
+  // Mesuré avec le vrai Jaris du Store : renommage accepté, puis « UNKNOWN: unknown error, open ».
+  const moved = new Set()
+  const fs = {
+    ...realFs,
+    renameSync: (from, to) => {
+      realFs.renameSync(from, to)
+      if (to.startsWith(pc.packageRoot) && !from.startsWith(pc.packageRoot)) moved.add(to)
+    },
+    readFileSync: (path, ...rest) => {
+      if ([...moved].some((m) => String(path).startsWith(m))) throw Object.assign(new Error('UNKNOWN: unknown error, open'), { code: 'UNKNOWN' })
+      return realFs.readFileSync(path, ...rest)
+    }
+  }
+  const { storageRoot } = pc.start({ fs })
+  assert.equal(storageRoot.getStorageRoot(), pc.old, 'l’ancien dossier sert encore')
+  assert.equal(storageRoot.storeRootOutsidePackage(), pc.old, 'et Options le dit')
+  assert.equal(readFileSync(join(pc.old, 'jaris-data', 'profile.json'), 'utf8'), '{"name":"Léo"}')
+  assert.equal(readFileSync(join(pc.old, 'ollama-models', 'blobs', 'sha256-1'), 'utf8'), 'poids')
+  assert.deepEqual(realFs.readdirSync(pc.packageRoot), [], 'aucun fichier témoin oublié')
+  assert.ok(!existsSync(join(pc.old, '.essai-jaris')))
+  pc.done()
+})
+
+test('étape 621 : un seul refus (fichier ouvert) remet tout en place, puis le démarrage suivant y arrive', () => {
+  const pc = setupStore({ former: ['Users', 'leo', 'Jaris'] })
+  writeFileSync(join(pc.userData, 'storage-location.json'), JSON.stringify({ root: pc.old }))
+  const realFs = nodeRequire('node:fs')
+  const locked = {
+    ...realFs,
+    renameSync: (from, to) => {
+      if (from === join(pc.old, 'image-generation')) throw Object.assign(new Error('EXDEV'), { code: 'EXDEV' })
+      realFs.renameSync(from, to)
+    }
+  }
+  assert.equal(pc.start({ fs: locked }).storageRoot.getStorageRoot(), pc.old)
+  for (const file of ['jaris-data/profile.json', 'electron/Local State', 'ollama-models/blobs/sha256-1', 'python-runtime/tools/python.exe', 'image-generation/models/flux.gguf']) {
+    assert.ok(existsSync(join(pc.old, file)), `${file} revenu à sa place`)
+  }
+  assert.equal(pc.start().storageRoot.getStorageRoot(), pc.packageRoot)
+  assert.ok(existsSync(join(pc.packageRoot, 'image-generation', 'models', 'flux.gguf')))
+  pc.done()
+})
+
+test('étape 621 : des données des deux côtés sont réunies, jamais écrasées', () => {
+  const pc = setupStore({ former: ['Users', 'leo', 'Jaris'] })
+  mkdirSync(join(pc.packageRoot, 'jaris-data', 'memory'), { recursive: true })
+  writeFileSync(join(pc.packageRoot, 'jaris-data', 'memory', 'Neuve.md'), '# Neuve')
+  pc.start()
+  for (const note of ['Adresse.md', 'Neuve.md']) assert.ok(existsSync(join(pc.packageRoot, 'jaris-data', 'memory', note)), note)
+  pc.done()
+})
+
+test('étape 621 : l’autre Jaris (installeur .exe) est encore installé dans ce dossier : il n’est pas emporté', () => {
+  for (const program of [['Jaris'], ['..', 'Jaris']]) {
+    const pc = setupStore({ former: ['D', 'Jaris-data'] })
+    writeFileSync(join(pc.userData, 'storage-location.json'), JSON.stringify({ root: pc.old }))
+    mkdirSync(join(pc.old, ...program), { recursive: true })
+    writeFileSync(join(pc.old, ...program, 'Jaris.exe'), 'programme')
+    assert.equal(pc.start().storageRoot.getStorageRoot(), pc.old, 'partagé, comme avant')
+    assert.ok(existsSync(join(pc.old, 'jaris-data', 'profile.json')))
+    pc.done()
+  }
+})
+
+test('étape 621 : réinstallation sans repère — le profil d’avant est retrouvé dans le dossier de l’utilisateur ou à la racine du disque', () => {
+  const { formerStoreRoot } = loadStorage(setupUserData().userData).storageRoot
   const home = 'C:\\Users\\vuk'
   const exeD = 'D:\\WindowsApps\\Moulard.Jaris_0.98.0.0_x64__5g9va5hqem6jc\\app\\Jaris.exe'
-  const disks = (...present) => (path) => present.includes(path)
-  // Réglage de Windows « nouvelles applications sur D: » : Jaris le suit.
-  assert.equal(storageRoot.storeRootForInstall(home, exeD, 'C:', disks('D:\\')), 'D:\\Jaris')
-  // Réinstallation : un profil est déjà dans le dossier de l'utilisateur → jamais abandonné au profit d'un dossier vide.
-  const homeRoot = storageRoot.storeRootFor(home)
-  const profile = join(homeRoot, 'jaris-data', 'profile.json')
-  assert.equal(storageRoot.storeRootForInstall(home, exeD, 'C:', disks('D:\\', profile)), homeRoot)
-  // Seulement des restes d'un essai raté (pas de profil) : D: quand même.
-  assert.equal(storageRoot.storeRootForInstall(home, exeD, 'C:', disks('D:\\', homeRoot)), 'D:\\Jaris')
-  // Sur le disque de Windows (casse comprise), disque absent, chemin sans lettre : dossier de l'utilisateur.
-  const exeC = 'C:\\Program Files\\WindowsApps\\Moulard.Jaris\\app\\Jaris.exe'
-  assert.equal(storageRoot.storeRootForInstall(home, exeC, 'C:', disks('C:\\', 'D:\\')), homeRoot)
-  assert.equal(storageRoot.storeRootForInstall(home, exeD, 'd:', disks('D:\\')), homeRoot)
-  assert.equal(storageRoot.storeRootForInstall(home, exeD, 'C:', disks()), homeRoot)
-  assert.equal(storageRoot.storeRootForInstall(home, '\\\\serveur\\partage\\Jaris.exe', 'C:', () => true), homeRoot)
+  const having = (...dirs) => (path) => dirs.some((dir) => path === join(dir, 'jaris-data', 'profile.json'))
+  const homeRoot = join(home, 'Jaris')
+  assert.equal(formerStoreRoot(home, STORE_EXE, 'C:', having(homeRoot)), homeRoot)
+  assert.equal(formerStoreRoot(home, exeD, 'C:', having('D:\\Jaris')), 'D:\\Jaris', 'étape 567 : installée par Windows sur D:')
+  assert.equal(formerStoreRoot(home, exeD, 'C:', having(homeRoot, 'D:\\Jaris')), homeRoot)
+  assert.equal(formerStoreRoot(home, exeD, 'C:', () => false), null, 'machine neuve')
+  assert.equal(formerStoreRoot(home, exeD, 'd:', having('D:\\Jaris')), null)
 })
 
 // Étape 496 (Léo : ancien Jaris désinstallé, son dossier D:\Jaris effacé, puis la version Store) : le repère resté dans
@@ -184,7 +293,7 @@ test('étape 496 : dossier effacé sur un disque présent ≠ disque débranché
   assert.equal(markedRootDeleted('\\\\serveur\\partage\\Jaris', () => true), false, 'réseau : prudence (étape 346)')
 })
 
-test('étape 496 : version Store, ancien repère vers un dossier effacé sur D: → données dans le dossier de l’utilisateur', () => {
+test('étape 496 : version Store, ancien repère vers un dossier effacé sur D: → données dans le dossier du paquet', () => {
   for (const [driveHere, expectMissing] of [[true, null], [false, 'D:\\Jaris']]) {
     const { userData, root } = setupUserData()
     writeFileSync(join(userData, 'storage-location.json'), JSON.stringify({ root: 'D:\\Jaris' }))
@@ -192,10 +301,11 @@ test('étape 496 : version Store, ancien repère vers un dossier effacé sur D: 
     mkdirSync(home, { recursive: true })
     const realFs = nodeRequire('node:fs')
     const fs = { ...realFs, existsSync: (p) => (p === 'D:\\' ? driveHere : realFs.existsSync(p)) }
-    const { storageRoot, dataLocation } = loadStorage(userData, { isPackaged: true, platform: 'win32', windowsStore: true, home, storageModules: { fs } })
+    const { storageRoot, dataLocation } = loadStorage(userData, { isPackaged: true, platform: 'win32', windowsStore: true, home, localAppData: join(home, 'AppData', 'Local'), storageModules: { fs } })
     if (driveHere) {
-      assert.equal(storageRoot.getStorageRoot(), join(home, 'Jaris'), 'repart comme sur une machine neuve')
-      assert.equal(dataLocation.getDataRoot(), join(home, 'Jaris', 'jaris-data'))
+      const packageRoot = join(home, 'AppData', 'Local', 'Packages', 'Moulard.Jaris_5g9va5hqem6jc', 'LocalCache', 'Jaris')
+      assert.equal(storageRoot.getStorageRoot(), packageRoot, 'repart comme sur une machine neuve')
+      assert.equal(dataLocation.getDataRoot(), join(packageRoot, 'jaris-data'))
     } else {
       assert.equal(storageRoot.getStorageRoot(), null, 'disque vraiment absent : rien de recréé ailleurs')
     }
@@ -314,6 +424,24 @@ test('au démarrage suivant : l’ancien cache de Chromium et les installeurs t�
   assert.ok(existsSync(join(userData, 'storage-location.json')))
   assert.ok(!existsSync(oldRoot), 'l’ancienne racine, vide, est retirée')
   assert.ok(!existsSync(join(chosen, 'downloads')))
+  rmSync(root, { recursive: true, force: true })
+})
+
+// Étape 621 : `D:\\` choisi avec « Déplacer », et un `D:\\Downloads` déjà là — Jaris l'effaçait EN ENTIER à chaque démarrage,
+// parce que son propre dossier d'installeurs portait ce nom.
+test('un dossier « Downloads » de l’utilisateur, dans le dossier choisi, n’est jamais effacé', async () => {
+  const { userData, root } = setupUserData()
+  const chosen = join(root, 'D')
+  mkdirSync(join(chosen, 'downloads', 'Vacances'), { recursive: true })
+  for (const name of ['photo.jpg', 'Jaris-Setup-0.98.0.exe', 'Vacances/plage.jpg']) writeFileSync(join(chosen, 'downloads', name), 'x')
+  mkdirSync(join(chosen, 'jaris-downloads'))
+  writeFileSync(join(chosen, 'jaris-downloads', 'Jaris-Setup-0.114.0.exe'), 'x')
+  writeFileSync(join(userData, 'storage-location.json'), JSON.stringify({ root: chosen }))
+  const { storageRoot } = loadStorage(userData)
+  await storageRoot.cleanupStaleChromiumData()
+  assert.deepEqual(readdirSync(join(chosen, 'downloads')).sort(), ['Vacances', 'photo.jpg'], 'seul l’installeur de Jaris est parti')
+  assert.ok(existsSync(join(chosen, 'downloads', 'Vacances', 'plage.jpg')))
+  assert.ok(!existsSync(join(chosen, 'jaris-downloads')), 'le nouveau dossier, qui n’est qu’à Jaris, part en entier')
   rmSync(root, { recursive: true, force: true })
 })
 

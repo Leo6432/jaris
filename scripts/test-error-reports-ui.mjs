@@ -65,6 +65,7 @@ const known = {
   listGeneratedVideos: async () => [],
   getConversationHistory: async () => []
 }
+if (window.__store) known.storeBuild = true
 window.jaris = new Proxy(known, {
   get(target, key) {
     if (key in target) return target[key]
@@ -186,6 +187,29 @@ for (const width of [760, 1280]) {
       await page.click('.setup-disk__continue')
       await page.waitForSelector('.runtime-setup')
       assert.equal(await page.locator('.setup-disk').count(), 0)
+    })
+  })
+
+  test(`étape 621 : version Store (${width} px) — « Changer de disque… » montre comment Windows déplace Jaris`, options, async () => {
+    await withPage("window.__store = true; window.__runtimeNotReady = true; window.__reportsState = { asked: true, enabled: false }", width, async (page) => {
+      await page.waitForSelector('.setup-disk')
+      assert.equal(await page.locator('.store-disk').count(), 0)
+      await page.click('.setup-disk__change')
+      await page.waitForSelector('.store-disk')
+      assert.equal(await page.evaluate(() => window.__moves), undefined, 'rien ne se ferme avant d’avoir lu les étapes')
+      const seen = await page.locator('.store-disk__open, .setup-disk__continue').evaluateAll((els) =>
+        els.map((el) => {
+          const r = el.getBoundingClientRect()
+          return { visible: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight, bg: getComputedStyle(el).backgroundColor, cut: el.scrollWidth > el.clientWidth + 1 }
+        })
+      )
+      assert.ok(seen.every((b) => b.visible && !b.cut), JSON.stringify(seen))
+      const sizes = await page.locator('.store-disk__intro, .store-disk li').evaluateAll((els) => els.map((el) => getComputedStyle(el).fontSize))
+      assert.deepEqual([...new Set(sizes)], ['13px'], 'la phrase d’introduction ne prend pas la taille des grands paragraphes')
+      assert.match(seen[0].bg, /rgba\(0, 0, 0, 0\)|transparent/, '« Continuer » reste la seule action pleine')
+      await shot(page, `disque-store-${width}.png`)
+      await page.click('.store-disk__open')
+      await page.waitForFunction(() => window.__moves === 1)
     })
   })
 

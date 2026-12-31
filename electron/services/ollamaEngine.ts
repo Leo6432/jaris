@@ -7,7 +7,8 @@ import { join } from 'path'
 import { unzipTo } from './zipArchive'
 import { downloadToFile, type DownloadProgress } from './download'
 import { countOllamaModels } from './ollamaModelsVariable'
-import { jarisLocalDir } from './jarisLocalDir'
+import { jarisLocalDir, ollamaModelsLink } from './jarisLocalDir'
+import { shareModels } from './modelSharing'
 import { CONTEXT_CHECKPOINTS, detectRamGb, promptCacheGb } from './systemResources'
 import { checkRoomToUnpack, describeUnpackFailure, type UnpackMessages } from './unpackSpace'
 import { t } from '../../shared/i18n'
@@ -371,23 +372,50 @@ export async function removeOtherEngineVersions(root: string, keep: string): Pro
   }
 }
 
+/** Dans le dossier de modèles de la version Store : ceux de l'Ollama personnel y ont déjà été partagés. */
+const SHARED_MARKER = '.partage-fait'
+
 /**
  * Le dossier des modèles, chemin RÉEL (étape 289 : Ollama ne relit rien à travers une jonction). Entre
  * l'emplacement habituel (souvent une jonction posée par Jaris) et celui d'une variable OLLAMA_MODELS de
  * Windows, celui qui contient le plus de modèles : un utilisateur qui avait réglé son propre Ollama ailleurs ne
  * retélécharge rien. À égalité, l'emplacement habituel, celui que « Déplacer » gère.
+ *
+ * Version Store (étape 621) : le dossier de Jaris, le seul que Windows efface à la désinstallation. Les modèles d'un Ollama
+ * personnel mieux rempli y sont PARTAGÉS une seule fois (modelSharing.ts : aucun octet recopié, rien retiré à cet Ollama ;
+ * une seule fois, sinon un modèle supprimé dans Jaris reviendrait). Partage impossible (autre disque) : son dossier sert
+ * tel quel, comme avant.
  */
 export async function engineModelsDir(
-  options: { defaultDir?: string; variable?: string | undefined; count?: (dir: string) => Promise<number> } = {}
+  options: {
+    defaultDir?: string
+    variable?: string | undefined
+    count?: (dir: string) => Promise<number>
+    /** Version Store : le dossier habituel d'un Ollama personnel. `null` avec l'installeur : c'est aussi celui de Jaris. */
+    personalDir?: string | null
+    share?: (from: string, to: string) => Promise<boolean>
+  } = {}
 ): Promise<string> {
-  const defaultDir = options.defaultDir ?? join(homedir(), '.ollama', 'models')
+  const store = process.windowsStore === true
+  const defaultDir = options.defaultDir ?? ollamaModelsLink(store)
   const variable = 'variable' in options ? options.variable : process.env.OLLAMA_MODELS
+  const personalDir = 'personalDir' in options ? options.personalDir : store ? join(homedir(), '.ollama', 'models') : null
   const count = options.count ?? countOllamaModels
   await mkdir(defaultDir, { recursive: true }).catch(() => {})
   const defaultReal = await realpath(defaultDir).catch(() => defaultDir)
-  const variableReal = variable?.trim() ? await realpath(variable.trim()).catch(() => null) : null
-  if (!variableReal) return defaultReal
-  return (await count(variableReal)) > (await count(defaultReal)) ? variableReal : defaultReal
+  if (personalDir && existsSync(join(defaultReal, SHARED_MARKER))) return defaultReal
+  let best = defaultReal
+  let most = await count(defaultReal)
+  for (const dir of [variable?.trim(), personalDir]) {
+    const real = dir ? await realpath(dir).catch(() => null) : null
+    if (!real || real === defaultReal) continue
+    const models = await count(real)
+    if (models > most) [best, most] = [real, models]
+  }
+  if (best === defaultReal || !personalDir) return best
+  if (!(await (options.share ?? shareModels)(best, defaultReal))) return best
+  await writeFile(join(defaultReal, SHARED_MARKER), '').catch(() => {})
+  return defaultReal
 }
 
 /** Variables passées au moteur : son port, ses modèles. Le reste de l'environnement de Jaris est gardé. */
@@ -399,6 +427,9 @@ export function engineEnv(modelsDir: string, base: NodeJS.ProcessEnv = process.e
     OLLAMA_HOST: `127.0.0.1:${ENGINE_PORT}`,
     OLLAMA_MODELS: modelsDir,
     OLLAMA_NOPRUNE: '1',
+    // Étape 621 : Ollama écrit sa clé dans `<dossier de l'utilisateur>\.ollama` (server/auth, os.UserHomeDir). Version Store :
+    // dans la racine de Jaris, pour que la désinstallation l'efface aussi.
+    ...(process.windowsStore === true ? { USERPROFILE: join(jarisLocalDir(), 'ollama-home') } : {}),
     // Étape 610 : lues par llama.cpp, qu'Ollama lance avec son propre environnement (promptCacheGb, systemResources.ts).
     LLAMA_ARG_CACHE_RAM: String(promptCacheGb(ramGb) * 1024),
     LLAMA_ARG_CTX_CHECKPOINTS: String(CONTEXT_CHECKPOINTS)
@@ -409,7 +440,8 @@ export function engineEnv(modelsDir: string, base: NodeJS.ProcessEnv = process.e
  * Lance `ollama serve`. Sous Windows, par Start-Process -WindowStyle Hidden, puis attendu : les programmes
  * qu'Ollama lance pour chaque modèle héritent d'une console cachée au lieu d'en ouvrir une visible, et
  * `taskkill /T` sur ce PowerShell arrête tout l'arbre (leçon notée dans CLAUDE.md sur les consoles d'Ollama).
- * Le chemin passe par une variable d'environnement, jamais dans le texte du script.
+ * Le chemin passe par une variable d'environnement, jamais dans le texte du script. Le dossier d'utilisateur donné à
+ * Ollama (engineEnv) aussi : PowerShell, lui, démarre avec le vrai.
  */
 export function spawnEngine(exe: string, env: NodeJS.ProcessEnv): ChildProcess {
   if (process.platform === 'win32') {
@@ -419,9 +451,9 @@ export function spawnEngine(exe: string, env: NodeJS.ProcessEnv): ChildProcess {
         '-NoProfile',
         '-NonInteractive',
         '-Command',
-        "$ErrorActionPreference = 'Stop'; $server = Start-Process -FilePath $env:JARIS_OLLAMA_EXE -ArgumentList 'serve' -WindowStyle Hidden -PassThru; $server.WaitForExit(); exit $server.ExitCode"
+        "$ErrorActionPreference = 'Stop'; $env:USERPROFILE = $env:JARIS_OLLAMA_PROFILE; $server = Start-Process -FilePath $env:JARIS_OLLAMA_EXE -ArgumentList 'serve' -WindowStyle Hidden -PassThru; $server.WaitForExit(); exit $server.ExitCode"
       ],
-      { stdio: 'ignore', windowsHide: true, env: { ...env, JARIS_OLLAMA_EXE: exe } }
+      { stdio: 'ignore', windowsHide: true, env: { ...env, USERPROFILE: process.env.USERPROFILE, JARIS_OLLAMA_PROFILE: env.USERPROFILE, JARIS_OLLAMA_EXE: exe } }
     )
   }
   return spawn(exe, ['serve'], { stdio: 'ignore', windowsHide: true, env })

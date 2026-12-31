@@ -152,7 +152,7 @@ function setupMachine({ latest = '0.40.5', installed = null, broken = [], corrup
     vm.runInThisContext(`(function (exports, module, require, process, setTimeout, clearTimeout, Date, fetch) { ${compile(relativePath)} })`)(
       exports,
       { exports },
-      withI18n((id) => (id === './jarisLocalDir' ? jarisLocalDirFor(fakeProcess) : requireShim(id))),
+      withI18n((id) => (id === './jarisLocalDir' ? jarisLocalDirFor(fakeProcess) : id === './modelSharing' ? { shareModels: async () => false } : requireShim(id))),
       fakeProcess,
       clock.setTimeout,
       clock.clearTimeout,

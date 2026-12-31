@@ -1,4 +1,4 @@
-import { copyFile, mkdir, readdir, readFile, rm, writeFile } from 'fs/promises'
+import { mkdir, readdir, readFile, rm, writeFile } from 'fs/promises'
 import { isAbsolute, join, relative, resolve, sep } from 'path'
 import { config } from '../config'
 import { contextUsageOf } from './contextUsage'
@@ -928,7 +928,7 @@ export const APP_VERSIONS_DIR = 'versions'
 async function replaceAppVersion(appDir: string, html: string): Promise<void> {
   await mkdir(join(appDir, APP_VERSIONS_DIR), { recursive: true })
   try {
-    await copyFile(join(appDir, 'index.html'), join(appDir, APP_VERSIONS_DIR, `${Date.now()}.html`))
+    await writeFile(join(appDir, APP_VERSIONS_DIR, `${Date.now()}.html`), await readFile(join(appDir, 'index.html')))
   } catch (err) {
     // Plus de index.html (effacé à la main) : rien à garder, la nouvelle version le recrée.
     if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err

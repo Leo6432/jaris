@@ -55,13 +55,14 @@ function setup({ onSwitch = null, onCleaning = null, dataModules = {} } = {}) {
     })
     return emitter
   }
+  const storageRootModule = { current: null }
   const load = (path, modules) => {
     const exports = {}
     vm.runInThisContext(`(function (exports, module, require, process) { ${transpile(path)} })`)(
       exports,
       { exports },
       // Étape 293 : relocation.ts écrit les tailles avec le VRAI formatBytes partagé (unités traduites).
-      withI18n((name) => (name === './jarisLocalDir' ? jarisLocalDirFor(fakeProcess) : modules[name] ?? (name === '../../shared/formatBytes' ? formatBytesModule : nodeRequire(name)))),
+      withI18n((name) => (name === './jarisLocalDir' ? jarisLocalDirFor(fakeProcess, storageRootModule.current) : modules[name] ?? (name === '../../shared/formatBytes' ? formatBytesModule : nodeRequire(name)))),
       fakeProcess
     )
     return exports
@@ -72,6 +73,7 @@ function setup({ onSwitch = null, onCleaning = null, dataModules = {} } = {}) {
     '../../shared/conversationsData': conversationsDataModule,
     './atomicFile': atomicFileModule
   })
+  storageRootModule.current = storageRoot
   const dataLocation = load('../electron/services/dataLocation.ts', { electron: { app }, './storageRoot': storageRoot, ...dataModules })
   const modelsLocation = load('../electron/services/modelsLocation.ts', { child_process: { spawn } })
   const relocation = load('../electron/services/relocation.ts', {
@@ -79,6 +81,7 @@ function setup({ onSwitch = null, onCleaning = null, dataModules = {} } = {}) {
     './storageRoot': storageRoot,
     './dataLocation': dataLocation,
     './modelsLocation': modelsLocation,
+    './storeLayout': load('../electron/services/storeLayout.ts', { './modelsLocation': modelsLocation, './modelSharing': { shareModels: async () => false } }),
     './download': {
       downloadToFile: async (url, destination) => {
         downloads.push(url)
@@ -429,4 +432,25 @@ test('étape 567 : version Store — seules les données partent, jamais d’ins
     assert.equal(readFileSync(join(newRoot, 'jaris-data', 'profile.json'), 'utf8'), '{"name":"Léo"}', 'les données partent dans les deux cas')
     rmSync(t.base, { recursive: true, force: true })
   }
+})
+
+test('étape 621 : un dossier déjà rempli choisi avec « Déplacer » → un sous-dossier Jaris, jamais mélangé aux fichiers de l’utilisateur', async () => {
+  const t = setup()
+  const { folderForJaris } = t.relocation
+  const make = (name, ...files) => {
+    const dir = join(t.base, name)
+    mkdirSync(dir, { recursive: true })
+    for (const file of files) mkdirSync(join(dir, file), { recursive: true })
+    return dir
+  }
+  const disk = make('disque', 'Downloads', 'Jeux')
+  assert.equal(await folderForJaris(disk), join(disk, 'Jaris'))
+  const empty = make('vide')
+  assert.equal(await folderForJaris(empty), empty)
+  const former = make('ancien', 'jaris-data', 'ollama-models')
+  assert.equal(await folderForJaris(former), former, 'un ancien dossier de Jaris est repris tel quel')
+  const named = make('Jaris-data', 'reste')
+  assert.equal(await folderForJaris(named), named)
+  assert.match(readFileSync(new URL('../electron/main.ts', import.meta.url), 'utf8'), /newDir = await folderForJaris\(result\.filePaths\[0\]\)/)
+  rmSync(t.base, { recursive: true, force: true })
 })

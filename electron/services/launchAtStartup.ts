@@ -37,6 +37,9 @@ function isSupported(api: LoginItemApi, platform: string): boolean {
  */
 export const STORE_STARTUP_SETTINGS_URL = 'ms-settings:startupapps'
 
+/** Étape 621 : la liste des applications de Windows, où « Déplacer » change une application du Store de disque. */
+export const STORE_MOVE_SETTINGS_URL = 'ms-settings:appsfeatures'
+
 export function getLaunchAtStartup(api: LoginItemApi, platform: string, store = false): LaunchAtStartupStatus {
   if (store) return { supported: true, enabled: false, blockedByWindows: false, store: true }
   if (!isSupported(api, platform)) return { supported: false, enabled: false, blockedByWindows: false }

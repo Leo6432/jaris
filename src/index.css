@@ -8414,6 +8414,69 @@ ul.reply-list--nested {
   background: var(--jv-hover);
 }
 
+/* Étape 621 : version Store — comment Windows change Jaris de disque (premier écran et Options). */
+.store-disk {
+  width: 100%;
+  max-width: 420px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 1px solid var(--hud-line-strong);
+  color: var(--hud-text);
+  font-size: 13px;
+  line-height: 1.45;
+  text-align: left;
+}
+
+/* Dans Options, la carte est entre deux lignes de réglage. */
+.options-menu__group .store-disk {
+  margin: 12px 0;
+}
+
+.store-disk ol,
+.store-disk p.store-disk__intro {
+  margin: 0;
+}
+
+.store-disk p.store-disk__intro {
+  max-width: none;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--hud-text);
+}
+
+.store-disk ol {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-left: 20px;
+  color: var(--hud-text-dim);
+}
+
+.store-disk button.store-disk__open {
+  height: auto;
+  min-width: 0;
+  padding: 7px 14px;
+  font-family: var(--hud-font-body);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--hud-text);
+  background: transparent;
+  border: 1px solid var(--hud-line-strong);
+  border-radius: 999px;
+  box-shadow: none;
+}
+
+.store-disk button.store-disk__open:hover:not(:disabled) {
+  opacity: 1;
+  color: var(--hud-text);
+  background: var(--jv-hover);
+}
+
 /* Écran de configuration : la légende de la carte des modèles est longue, et « Continuer » — la seule action qui fait
    avancer — passait sous le bas de la fenêtre. Il reste au bas de l'écran pendant qu'on fait défiler, sur un fondu
    du fond (le texte s'efface dessous au lieu de passer derrière le bouton) — celui des pages, comme .app-shell__setup :

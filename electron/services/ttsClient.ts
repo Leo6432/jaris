@@ -6,6 +6,7 @@ import type { Readable, Writable } from 'stream'
 import { config } from '../config'
 import { pythonScriptsDir } from '../paths'
 import { resolvePythonBin } from './pythonRuntime'
+import { voiceModelsEnv } from './jarisLocalDir'
 import { currentLanguage, t } from '../../shared/i18n'
 import { failureDetail } from '../../shared/failureDetail'
 
@@ -92,7 +93,7 @@ export class TtsClient extends EventEmitter {
           '--language',
           config.tts.language
         ],
-        { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true }
+        { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, env: voiceModelsEnv() }
       ) as TtsServerProcess
       this.proc = proc
 

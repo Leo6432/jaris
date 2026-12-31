@@ -135,7 +135,7 @@ declare global {
       getAppVersion: () => Promise<string>
       checkForUpdate: () => Promise<UpdateCheckResult>
       getModelsLocationStatus: () => Promise<ModelsLocationStatus>
-      chooseModelsLocation: () => Promise<{ success: boolean; message: string }>
+      chooseModelsLocation: (action?: 'bringIn') => Promise<{ success: boolean; message: string }>
       onModelsLocationProgress: (cb: (message: string) => void) => () => void
       getRuntimeSetupStatus: () => Promise<RuntimeSetupStatus>
       runRuntimeSetup: () => Promise<RuntimeSetupStatus>

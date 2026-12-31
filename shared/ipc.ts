@@ -410,6 +410,10 @@ export interface ModelsLocationStatus {
   /** Étape 567 : le dossier de Jaris (racine, sinon le dossier des données) et la place libre de son disque. */
   dir?: string
   freeBytes?: number | null
+  /** Étape 621, version Store : ce dossier n'est pas celui que Windows efface à la désinstallation (storageRoot.ts). */
+  outsidePackage?: boolean
+  /** Et il sert aussi au Jaris de l'installeur .exe : il reste où il est tant que celui-ci est installé. */
+  sharedWithClassic?: boolean
 }
 
 /** Un micro détecté par PortAudio (sounddevice --list-devices), pour le sélecteur d'Options → Voix. */

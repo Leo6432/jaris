@@ -35,6 +35,7 @@ import { ipcErrorMessage } from '../lib/ipcError'
 import { LANGUAGES, languageInfo, type LanguageSetting } from '../../shared/i18n/languages'
 import type { MessageKey } from '../../shared/i18n'
 import { PRIVACY_URL } from '../lib/support'
+import StoreDiskSteps from './StoreDiskSteps'
 
 interface VoiceOption {
   id: string
@@ -226,6 +227,7 @@ export default function OptionsMenu({ embedded = false, navSlot = null, showCont
   const [modelsLocation, setModelsLocation] = useState<ModelsLocationStatus | null>(null)
   const [movingModelsLocation, setMovingModelsLocation] = useState(false)
   const [modelsLocationMessage, setModelsLocationMessage] = useState<string | null>(null)
+  const [storeDiskSteps, setStoreDiskSteps] = useState(false)
   const audioRef = useRef<HTMLAudioElement>(null)
   const audioUrlRef = useRef<string | null>(null)
   const [retestingConfig, setRetestingConfig] = useState(false)
@@ -378,7 +380,7 @@ export default function OptionsMenu({ embedded = false, navSlot = null, showCont
     })
   }, [])
 
-  const handleChooseModelsLocation = (): void => {
+  const handleChooseModelsLocation = (action?: 'bringIn'): void => {
     setModelsLocationMessage(null)
     setMovingModelsLocation(true)
     // « Déplacer » change le dossier de Chromium et efface l'ancien, avec son stockage : les conversations du mode
@@ -389,7 +391,7 @@ export default function OptionsMenu({ embedded = false, navSlot = null, showCont
           setModelsLocationMessage(t('options.folder.codeNotSaved'))
           return
         }
-        return window.jaris.chooseModelsLocation().then(({ success, message }) => {
+        return window.jaris.chooseModelsLocation(action).then(({ success, message }) => {
           if (message) setModelsLocationMessage(message)
           if (success) return window.jaris.getModelsLocationStatus().then(setModelsLocation)
         })
@@ -1448,13 +1450,31 @@ export default function OptionsMenu({ embedded = false, navSlot = null, showCont
               )}
               {!updatingOllama && ollamaUpdateMessage && <p className="options-menu__ollama-update-note">{ollamaUpdateMessage}</p>}
 
+              {/* Étape 621 : version Store, tout est dans l'appli (effacé avec elle) et c'est Windows qui la change de disque. */}
               <SettingRow
                 label={t('options.folder.label')}
+                description={
+                  !window.jaris.storeBuild || !modelsLocation
+                    ? undefined
+                    : t(modelsLocation.outsidePackage ? 'options.folder.storeOutside' : 'options.folder.storeInside')
+                }
               >
-                <button className="options-menu__action" onClick={handleChooseModelsLocation} disabled={movingModelsLocation}>
-                  {movingModelsLocation ? t('options.folder.moving') : t('options.folder.move')}
-                </button>
+                {window.jaris.storeBuild && (
+                  <button className="options-menu__action" onClick={() => setStoreDiskSteps((open) => !open)} aria-expanded={storeDiskSteps} disabled={movingModelsLocation}>
+                    {t('setup.disk.change')}
+                  </button>
+                )}
+                {(!window.jaris.storeBuild || (modelsLocation?.outsidePackage && !modelsLocation.sharedWithClassic)) && (
+                  <button
+                    className="options-menu__action"
+                    onClick={() => handleChooseModelsLocation(window.jaris.storeBuild ? 'bringIn' : undefined)}
+                    disabled={movingModelsLocation}
+                  >
+                    {movingModelsLocation ? t('options.folder.moving') : t(window.jaris.storeBuild ? 'options.folder.bringIn' : 'options.folder.move')}
+                  </button>
+                )}
               </SettingRow>
+              {storeDiskSteps && <StoreDiskSteps onOpen={() => handleChooseModelsLocation()} busy={movingModelsLocation} />}
               {modelsLocation && (
                 <ul className="options-menu__models-location-list">
                   {modelsLocation.items.map((item) => {

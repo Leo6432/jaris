@@ -1,5 +1,5 @@
 import { app } from 'electron'
-import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync } from 'fs'
+import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, rmdirSync, statSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { dirname, extname, join, resolve, win32 } from 'path'
 import {
@@ -21,10 +21,13 @@ import {
 } from '../../shared/conversationsData'
 import type { ConversationEntry } from '../../shared/ipc'
 import {
+  RENAME_RETRY_DELAYS_MS,
   UNREADABLE_DATA_DIR,
   isTemporaryDataName,
+  isTransientFsError,
   readFileWithRetriesSync,
   renameWithRetriesSync,
+  sleepSync,
   unreadableCopyName,
   writeFileAtomicSync
 } from './atomicFile'
@@ -55,7 +58,10 @@ const LEGACY_MARKER_NAME = 'data-location.json'
 
 export const DATA_SUBDIR = 'jaris-data'
 export const ELECTRON_SUBDIR = 'electron'
-export const DOWNLOADS_SUBDIR = 'downloads'
+export const DOWNLOADS_SUBDIR = 'jaris-downloads'
+/** Son nom jusqu'à l'étape 621, et les seuls fichiers que Jaris y ait mis. Voir removeDownloadsSync. */
+const FORMER_DOWNLOADS_SUBDIR = 'downloads'
+const FORMER_DOWNLOADS = /^(?:Jaris-Setup-[\d.]+\.exe|OllamaSetup\.exe|JarisOllamaSetup\.log)$/i
 /** Nom du dossier créé à côté du programme quand Jaris est installé sur un autre disque que C. */
 export const AUTO_ROOT_NAME = 'Jaris-data'
 
@@ -268,40 +274,153 @@ interface StorageMarker {
   staleElectronDir?: unknown
 }
 
+/** Le dossier que la version Store utilisait avant l'étape 621, dans celui de l'utilisateur ou à la racine d'un disque. */
+export const STORE_ROOT_NAME = 'Jaris'
+/** Nom du paquet du Store (appx.identityName + empreinte de l'éditeur) : celui de son dossier privé dans AppData. */
+export const STORE_PACKAGE_FAMILY = 'Moulard.Jaris_5g9va5hqem6jc'
+
+/**
+ * Étape 621 (Léo : « quand on désinstalle, ça doit obligatoirement tout désinstaller ») : aucun code d'une application du
+ * Store ne tourne pendant sa désinstallation, mais Windows efface lui-même son dossier privé (`%LOCALAPPDATA%\Packages\
+ * <famille>`), gardé pendant les mises à jour — mesuré sur un vrai Windows (scripts/ci-store-uninstall.ps1). TOUT ce que
+ * Jaris écrit y vit donc : données, modèles, moteurs. Remplace `%USERPROFILE%\Jaris` (étape 491), que la
+ * désinstallation laissait en entier. L'Explorateur ouvre ce dossier par son vrai chemin, contrairement à un chemin
+ * d'AppData redirigé. Quand Windows range l'application sur un autre disque, ce dossier y est aussi : le même chemin y
+ * mène (point de jonction posé par Windows).
+ */
+export function storeRootFor(localAppData: string, exePath = ''): string {
+  // « …\WindowsApps\Moulard.Jaris_0.98.0.0_x64__5g9va5hqem6jc\app\Jaris.exe » : nom_version_architecture_ressource_éditeur.
+  const name = /[\\/]([^\\/_]+)_[^\\/_]+_[^\\/_]+_[^\\/_]*_([a-z0-9]+)[\\/]/i.exec(exePath)
+  return join(localAppData, 'Packages', name ? `${name[1]}_${name[2]}` : STORE_PACKAGE_FAMILY, 'LocalCache', STORE_ROOT_NAME)
+}
+
+/** Le dossier de Jaris dans CE paquet du Store. */
+export function storePackageRoot(): string {
+  return storeRootFor(process.env.LOCALAPPDATA ?? join(app.getPath('home'), 'AppData', 'Local'), app.getPath('exe'))
+}
+
+/**
+ * Où une version Store d'avant l'étape 621 a pu laisser un profil, quand aucun repère ne le dit (réinstallation : Windows
+ * efface le repère avec le paquet) : `%USERPROFILE%\Jaris` (étape 491), ou `<disque>:\Jaris` quand l'application était
+ * installée sur un autre disque (étape 567). `null` si aucun profil n'y est.
+ */
+export function formerStoreRoot(home: string, exePath: string, systemDrive: string, exists: (path: string) => boolean = existsSync): string | null {
+  const drive = win32.parse(exePath).root.slice(0, 2).toUpperCase()
+  const candidates = [join(home, STORE_ROOT_NAME)]
+  if (/^[A-Z]:$/.test(drive) && drive !== systemDrive.slice(0, 2).toUpperCase()) candidates.push(win32.join(`${drive}\\`, STORE_ROOT_NAME))
+  return candidates.find((dir) => exists(join(dir, DATA_SUBDIR, 'profile.json'))) ?? null
+}
+
+/**
+ * Tout ce que Jaris range dans sa racine, dans l'ordre où la version Store le reprend : le dossier de Chromium d'abord
+ * (tenu ouvert par un autre Jaris encore en marche, il fait renoncer avant d'avoir rien touché), les données en dernier.
+ * Les briques lourdes sont celles de `bricks()` (modelsLocation.ts, vérifié par test-store-layout.mjs), sauf le programme
+ * Ollama de Windows et ses journaux, qui ne sont pas à Jaris.
+ */
+export const ROOT_SUBDIRS = [
+  ELECTRON_SUBDIR,
+  'ollama-models',
+  'ollama-engine',
+  'ollama-home',
+  'python-runtime',
+  'huggingface-cache',
+  'supertonic-cache',
+  'image-generation',
+  DATA_SUBDIR
+]
+
+function isEmptyDirSync(dir: string): boolean {
+  try {
+    return readdirSync(dir).length === 0
+  } catch {
+    return false
+  }
+}
+
+/** Renommage réessayé sur un refus passager, mais JAMAIS recopié : sur un autre disque, ce seraient des dizaines de Go. */
+function renameOnlySync(from: string, to: string): void {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      renameSync(from, to)
+      return
+    } catch (err) {
+      if (!isTransientFsError(err) || attempt >= RENAME_RETRY_DELAYS_MS.length) throw err
+      sleepSync(RENAME_RETRY_DELAYS_MS[attempt])
+    }
+  }
+}
+
+/** Un fichier renommé de `from` vers `to` s'y relit-il ? */
+function survivesMoveSync(from: string, to: string, move: (from: string, to: string) => void): boolean {
+  const probe = '.essai-jaris'
+  try {
+    writeFileSync(join(from, probe), probe)
+    move(join(from, probe), join(to, probe))
+    return readFileSync(join(to, probe), 'utf-8') === probe
+  } catch {
+    return false
+  } finally {
+    for (const dir of [from, to]) rmSync(join(dir, probe), { force: true })
+  }
+}
+
+/**
+ * Étape 621 : un dossier d'avant (`%USERPROFILE%\Jaris`, `D:\Jaris`, ou choisi avec « Déplacer ») rejoint celui du paquet,
+ * AVANT que quoi que ce soit n'y soit ouvert. Seulement des renommages : instantané sur le même disque, refusé sur un
+ * autre (jamais une copie de dizaines de Go au démarrage, vers un disque peut-être plein). Un seul refus remet tout en
+ * place, et l'ancien dossier sert encore cette fois ; nouvel essai au démarrage suivant. Une reprise interrompue (coupure)
+ * se termine de la même façon. Vrai quand plus rien de Jaris n'est dans `from`.
+ *
+ * Mesuré avec le vrai Jaris du Store : hors du disque de Windows, le dossier d'un paquet est chiffré par Windows, et un
+ * fichier RENOMMÉ dedans devient illisible (« not encrypted as expected ») — toutes les données auraient été perdues. D'où
+ * l'essai avec un fichier témoin avant de toucher à quoi que ce soit (survivesMoveSync) ; dans ce cas l'ancien dossier
+ * reste en service, et Options → « Tout ranger dans l'appli » le recopie (relocation.ts).
+ */
+export function adoptStoreRootSync(from: string, to: string, move: (from: string, to: string) => void = renameOnlySync): boolean {
+  const moved: string[] = []
+  try {
+    mkdirSync(to, { recursive: true })
+    if (!survivesMoveSync(from, to, move)) return false
+    for (const name of ROOT_SUBDIRS) {
+      const source = join(from, name)
+      const dest = join(to, name)
+      if (!existsSync(source)) continue
+      if (isEmptyDirSync(dest)) rmdirSync(dest)
+      if (!existsSync(dest)) {
+        move(source, dest)
+        moved.push(name)
+      } else if (name === DATA_SUBDIR) {
+        // Des données des deux côtés : réunies selon leurs règles (REBRANCH_RULES), jamais l'une par-dessus l'autre.
+        moveOwnedEntriesSync(source, dest)
+      }
+    }
+    return true
+  } catch (err) {
+    console.error('[jaris] Ancien dossier de Jaris gardé où il est pour cette fois (un fichier est ouvert ?) :', err)
+    for (const name of moved.reverse()) {
+      try {
+        renameSync(join(to, name), join(from, name))
+      } catch (undoError) {
+        console.error(`[jaris] ${name} n'a pas pu être remis en place, repris au prochain démarrage :`, undoError)
+      }
+    }
+    return false
+  }
+}
+
+/**
+ * L'autre Jaris (installeur .exe) est-il encore installé dans ce dossier, ou juste à côté ? Alors il s'en sert aussi : la
+ * version Store le partage au lieu de l'emporter.
+ */
+export function classicJarisUses(root: string, exists: (path: string) => boolean = existsSync): boolean {
+  return exists(join(root, 'Jaris', 'Jaris.exe')) || exists(join(dirname(root), 'Jaris', 'Jaris.exe'))
+}
+
 /**
  * Le dossier de stockage automatique quand le PROGRAMME a été installé sur un autre disque que celui de
  * Windows : `D:\Jaris\Jaris.exe` -> `D:\Jaris-data`. `null` si le programme est sur le disque système.
  * Pur (chemins Windows explicites) pour être testé sans Windows.
  */
-/**
- * Étape 491 : la version Microsoft Store (paquet MSIX) ne laisse pas ses données dans AppData. Windows y range tout
- * nouveau fichier d'un paquet dans un dossier privé, invisible de l'Explorateur : « Ouvrir le dossier » des images,
- * des vidéos ou des applications montrerait un dossier vide. Ses données vont donc dans %USERPROFILE%\Jaris — jamais
- * dans Documents, souvent synchronisé par OneDrive alors que les modèles pèsent des dizaines de Go.
- */
-export const STORE_ROOT_NAME = 'Jaris'
-
-export function storeRootFor(home: string): string {
-  return join(home, STORE_ROOT_NAME)
-}
-
-/**
- * Étape 567 (Léo : « si l'utilisateur a mis D: dans les paramètres du Store, Jaris doit se fier à ce réglage et tout mettre
- * sur D: ») : Windows peut installer les applications du Store sur un autre disque (Paramètres → Système → Stockage →
- * « Emplacement d'enregistrement des nouvelles applications »). La version Store suit alors ce choix : ses données vont
- * dans `<disque>:\Jaris` — jamais dans WindowsApps (lecture seule). Sur le disque de Windows, rien ne change
- * (`%USERPROFILE%\Jaris`, étape 491). Un profil déjà présent dans `%USERPROFILE%\Jaris` (réinstallation) est toujours
- * gardé : jamais des données abandonnées sur C: au profit d'un dossier vide sur D:. Appelé seulement sans repère : une
- * installation existante garde son dossier.
- */
-export function storeRootForInstall(home: string, exePath: string, systemDrive: string, exists: (path: string) => boolean = existsSync): string {
-  const homeRoot = storeRootFor(home)
-  if (exists(join(homeRoot, DATA_SUBDIR, 'profile.json'))) return homeRoot
-  const drive = win32.parse(exePath).root.slice(0, 2).toUpperCase()
-  if (!/^[A-Z]:$/.test(drive) || drive === systemDrive.slice(0, 2).toUpperCase() || !exists(`${drive}\\`)) return homeRoot
-  return win32.join(`${drive}\\`, STORE_ROOT_NAME)
-}
-
 export function autoRootForInstall(exePath: string, systemDrive: string): string | null {
   const drive = win32.parse(exePath).root.slice(0, 2).toUpperCase()
   if (!/^[A-Z]:$/.test(drive) || drive === systemDrive.slice(0, 2).toUpperCase()) return null
@@ -846,13 +965,12 @@ function bootstrap(): string | null {
   // débranché. Seul un disque absent garde la règle de l'étape 346 (ne rien recréer, le dire) ; un dossier effacé
   // sur un disque présent est oublié, et Jaris repart comme sur une machine neuve. Rien n'est effacé.
   if (root && !existsSync(root) && markedRootDeleted(root, existsSync)) root = null
+  const store = process.windowsStore === true
+  const packageRoot = store ? storePackageRoot() : null
   let isNewAutoRoot = false
   if (!root && process.platform === 'win32' && app.isPackaged) {
-    // Version Store : jamais à côté du programme (dossier WindowsApps, en lecture seule), voir storeRootFor.
-    root =
-      process.windowsStore === true
-        ? storeRootForInstall(app.getPath('home'), app.getPath('exe'), process.env.SystemDrive ?? 'C:')
-        : autoRootForInstall(app.getPath('exe'), process.env.SystemDrive ?? 'C:')
+    const systemDrive = process.env.SystemDrive ?? 'C:'
+    root = store ? (formerStoreRoot(app.getPath('home'), app.getPath('exe'), systemDrive) ?? packageRoot) : autoRootForInstall(app.getPath('exe'), systemDrive)
     isNewAutoRoot = root !== null
   }
   if (!root) return null
@@ -867,6 +985,11 @@ function bootstrap(): string | null {
         return null
       }
       mkdirSync(root, { recursive: true })
+    }
+    let formerRoot: string | null = null
+    if (packageRoot && !sameDir(root, packageRoot) && !classicJarisUses(root) && adoptStoreRootSync(root, packageRoot)) {
+      formerRoot = root
+      root = packageRoot
     }
     const electronDir = join(root, ELECTRON_SUBDIR)
     const staleElectronDir = readStaleElectronDir(DEFAULT_USER_DATA)
@@ -886,11 +1009,24 @@ function bootstrap(): string | null {
       console.error('[jaris] Clé de chiffrement de Chromium non reprise :', err)
     }
     writeMarker(DEFAULT_USER_DATA, root, staleElectronDir)
+    if (formerRoot) removeFormerRootSync(formerRoot)
     app.setPath('userData', electronDir)
     return root
   } catch (err) {
     console.error('[jaris] Racine de stockage inutilisable, emplacement par défaut conservé :', err)
     return null
+  }
+}
+
+/** Ce qui reste d'un dossier repris par la version Store : ses installeurs téléchargés, puis lui-même s'il est vide. */
+function removeFormerRootSync(root: string): void {
+  try {
+    removeDownloadsSync(root)
+    // Les dossiers de l'appli Ollama de Windows, posés vides sur une machine qui ne l'a pas.
+    for (const name of [DATA_SUBDIR, 'ollama-app', 'ollama-data']) if (isEmptyDirSync(join(root, name))) rmdirSync(join(root, name))
+    if (isEmptyDirSync(root)) rmdirSync(root)
+  } catch {
+    // Un dossier ouvert dans l'Explorateur, par exemple : il est vide, sans conséquence.
   }
 }
 
@@ -908,6 +1044,15 @@ export function getStorageRoot(): string | null {
   return storageRoot
 }
 
+/**
+ * Étape 621 : version Store, le dossier de Jaris n'est pas dans celui du paquet (autre disque, ou partagé avec l'autre
+ * Jaris) — Windows ne l'effacera pas à la désinstallation. `null` quand tout est au bon endroit.
+ */
+export function storeRootOutsidePackage(): string | null {
+  if (process.windowsStore !== true || !storageRoot) return null
+  return sameDir(storageRoot, storePackageRoot()) ? null : storageRoot
+}
+
 /** Pour les tests uniquement. */
 export function setStorageRootForTests(root: string | null): void {
   storageRoot = root
@@ -922,6 +1067,20 @@ export function downloadsDir(): string {
   const dir = join(storageRoot, DOWNLOADS_SUBDIR)
   mkdirSync(dir, { recursive: true })
   return dir
+}
+
+/**
+ * Les installeurs téléchargés par Jaris dans `root`. Étape 621 : leur dossier s'appelait `downloads` et était effacé EN
+ * ENTIER à chaque démarrage. Si Léo choisissait avec « Déplacer » un dossier qui en contenait déjà un (`D:\` et son
+ * `D:\Downloads`, le dossier de l'utilisateur), tous ses téléchargements partaient avec. Le nouveau nom n'est qu'à Jaris ;
+ * dans l'ancien, seuls ses propres fichiers sont retirés, puis le dossier s'il est vide.
+ */
+export function removeDownloadsSync(root: string): void {
+  rmSync(join(root, DOWNLOADS_SUBDIR), { recursive: true, force: true })
+  const former = join(root, FORMER_DOWNLOADS_SUBDIR)
+  if (!existsSync(former)) return
+  for (const name of readdirSync(former)) if (FORMER_DOWNLOADS.test(name)) rmSync(join(former, name), { force: true })
+  if (isEmptyDirSync(former)) rmdirSync(former)
 }
 
 /**
@@ -951,5 +1110,9 @@ export async function cleanupStaleChromiumData(): Promise<void> {
     }
   }
   // Installeurs téléchargés lors de la session précédente (Ollama 1,5 Go, Jaris…) : plus rien ne les utilise.
-  await rm(join(storageRoot, DOWNLOADS_SUBDIR), { recursive: true, force: true }).catch(() => {})
+  try {
+    removeDownloadsSync(storageRoot)
+  } catch {
+    // Un fichier encore ouvert (antivirus) : au prochain démarrage.
+  }
 }

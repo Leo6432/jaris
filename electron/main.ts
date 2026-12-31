@@ -1,7 +1,7 @@
 import { app, clipboard, dialog, ipcMain, nativeImage, nativeTheme, safeStorage, session, shell, BrowserWindow, globalShortcut, screen, Tray, Menu, Notification } from 'electron'
 // Étape 143 : EN PREMIER — redirige le dossier interne de Chromium et les données vers le dossier de Jaris
 // (installé sur D, ou déplacé) avant que quoi que ce soit ne calcule un chemin ou ne prenne le verrou d'instance.
-import { PHONE_TUNNEL_DIR, cleanupStaleChromiumData, getMissingStorageRoot } from './services/storageRoot'
+import { PHONE_TUNNEL_DIR, classicJarisUses, cleanupStaleChromiumData, getMissingStorageRoot, storePackageRoot, storeRootOutsidePackage } from './services/storageRoot'
 import { readErrorReportsState, reportEngineFailure, reportRendererGone, reportSetupFailure, reportVoiceStartFailure, setErrorReports, startErrorReports } from './services/errorReports'
 import { isImageFormat, isImageQuality, pickImageModel } from '../shared/imageModel'
 import { PILOT_MODEL, PILOT_MODEL_LABEL, pickPilotModel } from '../shared/pilotModel'
@@ -40,7 +40,8 @@ import {
 import { removeLeftoverClaudeKey, removeLeftoverCodeSkillsGuide, removeLeftoverMontage, removeLeftoverSearxng, removeLeftoverTerminalBench, removeLeftoverVideoDuel } from './services/legacyCleanup'
 import { spawn } from 'child_process'
 import { basename, extname, join } from 'path'
-import { copyFile, mkdtemp, readFile, rm, writeFile } from 'fs/promises'
+import { createReadStream } from 'fs'
+import { mkdtemp, readFile, rm, writeFile } from 'fs/promises'
 import { decodePngDataUrl, defaultImageFileName, withPngExtension } from './services/imageSave'
 import {
   ensureOllamaInstalled,
@@ -83,7 +84,7 @@ import { resolveSpeed } from '../shared/localSpeed'
 import { StartupProgress } from './services/startupProgress'
 import { applyModelChoice, buildModelChoiceInfo, choiceTarget, MODEL_CHOICE_MODES, resolveChosenModel } from './services/modelChoice'
 import { chosenThink, isAcceptedThink, thinkOptions, thinkingKind, type StoredThinkChoice } from '../shared/effort'
-import { getStorageStatus, programMoveCommandLine, reconcileStorage, relocateEverything } from './services/relocation'
+import { folderForJaris, getStorageStatus, programMoveCommandLine, reconcileStorage, relocateEverything } from './services/relocation'
 import { alignOllamaModelsVariable, repairOllamaModelsView, windowsModelsViewDeps } from './services/ollamaModelsVariable'
 import {
   getAllCandidateModelIds,
@@ -182,6 +183,7 @@ import {
   LOGIN_REVEAL_GRACE_MS,
   setLaunchAtStartup,
   wasLaunchedAtLogin,
+  STORE_MOVE_SETTINGS_URL,
   STORE_STARTUP_SETTINGS_URL
 } from './services/launchAtStartup'
 import { STORE_UPDATES_URL, checkAppFreshness, checkForUpdate, getAppVersionStatus, getInstalledVersion, getStartupCheckError, updateApp } from './services/appUpdater'
@@ -2252,22 +2254,38 @@ app.whenReady().then(async () => {
     return result
   })
   ipcMain.handle(IPC_CHANNELS.getModelsLocationStatus, () => getStorageStatus())
-  ipcMain.handle(IPC_CHANNELS.chooseModelsLocation, async () => {
-    const dialogOptions = {
-      properties: ['openDirectory' as const, 'createDirectory' as const],
-      title: t('main.dialog.chooseFolder')
+  ipcMain.handle(IPC_CHANNELS.chooseModelsLocation, async (_event, action?: 'bringIn') => {
+    let newDir: string
+    if (process.windowsStore === true) {
+      // Étape 621 : la version Store garde tout dans le dossier que Windows efface à la désinstallation. Un dossier resté
+      // dehors (choisi avant, sur un autre disque) y est ramené ; pour changer de disque, c'est Windows qui déplace
+      // l'application avec ses données (Paramètres → Applications → Jaris → Déplacer), Jaris fermé.
+      const outside = storeRootOutsidePackage()
+      if (action !== 'bringIn') {
+        await openOutside(STORE_MOVE_SETTINGS_URL)
+        quitting = true
+        setTimeout(() => app.quit(), 800)
+        return { success: true, message: '' }
+      }
+      if (!outside || classicJarisUses(outside)) return { success: false, message: '' }
+      newDir = storePackageRoot()
+    } else {
+      const dialogOptions = {
+        properties: ['openDirectory' as const, 'createDirectory' as const],
+        title: t('main.dialog.chooseFolder')
+      }
+      // try/finally : un échec du dialogue laissait sinon `dialogOpen` bloqué à true pour toute la session,
+      // et la fenêtre de réglages ne se serait plus JAMAIS repliée en widget en changeant d'application.
+      dialogOpen = true
+      let result
+      try {
+        result = fullWindow ? await dialog.showOpenDialog(fullWindow, dialogOptions) : await dialog.showOpenDialog(dialogOptions)
+      } finally {
+        dialogOpen = false
+      }
+      if (result.canceled || !result.filePaths[0]) return { success: false, message: '' }
+      newDir = await folderForJaris(result.filePaths[0])
     }
-    // try/finally : un échec du dialogue laissait sinon `dialogOpen` bloqué à true pour toute la session,
-    // et la fenêtre de réglages ne se serait plus JAMAIS repliée en widget en changeant d'application.
-    dialogOpen = true
-    let result
-    try {
-      result = fullWindow ? await dialog.showOpenDialog(fullWindow, dialogOptions) : await dialog.showOpenDialog(dialogOptions)
-    } finally {
-      dialogOpen = false
-    }
-    if (result.canceled || !result.filePaths[0]) return { success: false, message: '' }
-    const newDir = result.filePaths[0]
 
     const log = (message: string): void => broadcast(IPC_CHANNELS.modelsLocationProgress, message)
     // Ollama et les sidecars Python doivent tous les deux libérer leurs fichiers avant de déplacer quoi
@@ -3027,7 +3045,9 @@ app.whenReady().then(async () => {
     }
     if (!target) return { saved: false }
     try {
-      await copyFile(source, /\.webm$/i.test(target) ? target : `${target}.webm`)
+      // Lu puis écrit, jamais copyFile : hors du disque de Windows, le dossier de la version Store est chiffré par Windows,
+      // et la copie directe d'un de ses fichiers vers un autre dossier est refusée (mesuré, étape 621).
+      await writeFile(/\.webm$/i.test(target) ? target : `${target}.webm`, createReadStream(source))
       return { saved: true }
     } catch (err) {
       return { saved: false, error: t('main.saveVideoFailed', { error: err instanceof Error ? err.message : String(err) }) }

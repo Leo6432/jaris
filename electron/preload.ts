@@ -161,7 +161,7 @@ const api = {
   getAppVersion: (): Promise<string> => invoke(IPC_CHANNELS.getAppVersion),
   checkForUpdate: (): Promise<UpdateCheckResult> => invoke(IPC_CHANNELS.checkForUpdate),
   getModelsLocationStatus: (): Promise<ModelsLocationStatus> => invoke(IPC_CHANNELS.getModelsLocationStatus),
-  chooseModelsLocation: (): Promise<{ success: boolean; message: string }> => invoke(IPC_CHANNELS.chooseModelsLocation),
+  chooseModelsLocation: (action?: 'bringIn'): Promise<{ success: boolean; message: string }> => invoke(IPC_CHANNELS.chooseModelsLocation, action),
   onModelsLocationProgress: (cb: (message: string) => void) => subscribe(IPC_CHANNELS.modelsLocationProgress, cb),
   getRuntimeSetupStatus: (): Promise<RuntimeSetupStatus> => invoke(IPC_CHANNELS.getRuntimeSetupStatus),
   runRuntimeSetup: (): Promise<RuntimeSetupStatus> => invoke(IPC_CHANNELS.runRuntimeSetup),

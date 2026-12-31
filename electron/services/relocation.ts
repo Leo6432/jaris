@@ -17,10 +17,13 @@ import {
   undoSwitches,
   currentRealDir,
   dropDeadJunctions,
-  type CommittedMove
+  type CommittedMove,
+  type PreparedMove
 } from './modelsLocation'
-import { DATA_SUBDIR, DOWNLOADS_SUBDIR, getStorageRoot } from './storageRoot'
+import { settleStoreLayout, usedByAnother } from './storeLayout'
+import { DATA_SUBDIR, DOWNLOADS_SUBDIR, classicJarisUses, getStorageRoot, removeDownloadsSync, storeRootOutsidePackage } from './storageRoot'
 import { t } from '../../shared/i18n'
+import type { ModelsLocationStatus } from '../../shared/ipc'
 import { formatBytes } from '../../shared/formatBytes'
 
 /**
@@ -87,6 +90,17 @@ export function validateNewRoot(newRoot: string, forbiddenParents: string[]): vo
   }
 }
 
+/**
+ * Étape 621 : le dossier choisi avec « Déplacer » contient déjà des fichiers de l'utilisateur (`D:\`, un dossier de
+ * travail…) : Jaris se range dans un sous-dossier à lui, comme son installeur, et ne mélange jamais ses fichiers aux siens —
+ * sinon l'un de ses sous-dossiers pouvait porter le nom d'un des siens (`Downloads`, `electron`).
+ */
+export async function folderForJaris(chosen: string): Promise<string> {
+  const entries = await readdir(chosen).catch(() => [] as string[])
+  const alreadyJaris = entries.includes(DATA_SUBDIR) || /^jaris/i.test(win32.basename(chosen))
+  return !entries.length || alreadyJaris ? chosen : join(chosen, PROGRAM_SUBDIR)
+}
+
 export interface RelocationDeps {
   onProgress: (message: string) => void
 }
@@ -102,6 +116,16 @@ export interface RelocationResult {
 
 function formatGb(bytes: number): string {
   return formatBytes(bytes)
+}
+
+/** Version Store : les anciens dossiers, une fois la nouvelle racine en service. Renvoie ceux que Windows refuse d'effacer. */
+async function removeMoved(plans: PreparedMove[]): Promise<string[]> {
+  const leftovers: string[] = []
+  for (const { real, target, brick } of plans) {
+    if (!real || real === target || (await usedByAnother(brick.subdir, real))) continue
+    await rm(real, { recursive: true, force: true }).catch(() => leftovers.push(real))
+  }
+  return leftovers
 }
 
 async function removeIfEmpty(dir: string): Promise<void> {
@@ -139,8 +163,8 @@ export async function relocateEverything(newRoot: string, deps: RelocationDeps):
   const plans = await planMoves(newRoot)
   // Étape 567 : la version Store ne déplace jamais son programme — Windows le gère (Paramètres → Applications →
   // Déplacer). Sinon l'installeur classique téléchargé ici installait un DEUXIÈME Jaris à côté de celui du Store.
-  const programTarget =
-    app.isPackaged && process.windowsStore !== true && !isInside(exePath, newRoot) ? join(newRoot, PROGRAM_SUBDIR) : null
+  const store = process.windowsStore === true
+  const programTarget = app.isPackaged && !store && !isInside(exePath, newRoot) ? join(newRoot, PROGRAM_SUBDIR) : null
 
   const needed =
     (await bytesToCopy(plans)) + (await folderSize(getDataRoot())) + (programTarget ? PROGRAM_INSTALLER_BYTES : 0)
@@ -195,7 +219,8 @@ export async function relocateEverything(newRoot: string, deps: RelocationDeps):
   onProgress(t('move.switching'))
   let done: CommittedMove[]
   try {
-    done = await switchAll(plans)
+    // Version Store (étape 621) : pas de jonction à poser, Jaris lit directement sa nouvelle racine.
+    done = store ? [] : await switchAll(plans)
   } catch (err) {
     await discardEverything()
     throw new Error(t('move.rolledBack', { error: err instanceof Error ? err.message : String(err) }))
@@ -211,11 +236,16 @@ export async function relocateEverything(newRoot: string, deps: RelocationDeps):
 
   // --- 4. Effacement des anciens emplacements (les données, elles, à l'étape 5) ---
   onProgress(t('move.cleaning'))
-  const leftovers = await finalizeAll(done)
+  const leftovers = store ? await removeMoved(plans) : await finalizeAll(done)
   if (previousRoot) {
     // Pas les dossiers d'un Docker installé par une ancienne version (étape 337) : Docker Desktop y tourne peut-être
     // encore, pour Léo ou pour autre chose — Jaris ne s'en sert plus, mais ne le casse pas.
-    await rm(join(previousRoot, DOWNLOADS_SUBDIR), { recursive: true, force: true }).catch(() => {})
+    try {
+      removeDownloadsSync(previousRoot)
+    } catch {
+      // Un fichier encore ouvert : sans conséquence, l'installeur y reste.
+    }
+    await rm(join(previousRoot, 'ollama-home'), { recursive: true, force: true }).catch(() => {})
   }
 
   // --- 5. Dernières modifications, puis effacement des anciennes données ---
@@ -263,6 +293,9 @@ export function reconcileStorage(log: (message: string) => void, stopOllama: () 
     await dropDeadJunctions().catch(() => [])
     const root = getStorageRoot()
     if (!root) return
+    // Étape 621 : la version Store range tout directement dans sa racine, et retire les jonctions des versions d'avant.
+    // Sauf dans un dossier partagé avec l'autre Jaris (installeur .exe), qui passe encore par elles.
+    if (process.windowsStore === true) return classicJarisUses(root) ? undefined : settleStoreLayout(root)
     const plans = await planMoves(root)
     if (!plans.length) return
     const needed = await bytesToCopy(plans)
@@ -294,7 +327,7 @@ export function reconcileStorage(log: (message: string) => void, stopOllama: () 
 }
 
 /** Où vit réellement chaque partie de Jaris, lu sur le disque (Options → Modèles). */
-export async function getStorageStatus(): Promise<{ root: string | null; items: { label: string; path: string }[]; dir: string; freeBytes: number | null }> {
+export async function getStorageStatus(): Promise<ModelsLocationStatus> {
   const items: { label: string; path: string }[] = []
   if (app.isPackaged) items.push({ label: t('brick.program'), path: win32.dirname(app.getPath('exe')) })
   items.push({ label: t('brick.data'), path: getDataRoot() })
@@ -303,5 +336,6 @@ export async function getStorageStatus(): Promise<{ root: string | null; items: 
   // disque C: — 12 Go libres »).
   const root = getStorageRoot()
   const dir = root ?? getDataRoot()
-  return { root, items, dir, freeBytes: await freeBytes(dir) }
+  const outside = storeRootOutsidePackage()
+  return { root, items, dir, freeBytes: await freeBytes(dir), outsidePackage: outside !== null, sharedWithClassic: outside !== null && classicJarisUses(outside) }
 }

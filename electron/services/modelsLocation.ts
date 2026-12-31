@@ -1,5 +1,5 @@
 import { existsSync } from 'fs'
-import { cp, lstat, mkdir, readdir, readlink, rename, rm, stat, statfs, unlink } from 'fs/promises'
+import { cp, lstat, mkdir, readdir, readlink, realpath, rename, rm, stat, statfs, unlink } from 'fs/promises'
 import { spawn } from 'child_process'
 import { dirname, join } from 'path'
 import { t } from '../../shared/i18n'
@@ -26,6 +26,9 @@ import { jarisLocalDir } from './jarisLocalDir'
  *   2. basculer : chaque dossier d'origine est renommé en `.jaris-old` et la jonction posée à sa place — un
  *      échec remet tout comme avant, dossier par dossier, dans l'ordre inverse ;
  *   3. finaliser : les `.jaris-old` et les anciens dossiers ne sont effacés que quand TOUT a basculé.
+ *
+ * Étape 621, version Store : aucune jonction. Chaque brique est directement dans la racine de Jaris (jarisLocalDir.ts), que
+ * Windows efface à la désinstallation ; les jonctions des versions d'avant sont retirées (storeLayout.ts).
  */
 
 export interface Brick {
@@ -34,11 +37,21 @@ export interface Brick {
   subdir: string
 }
 
+/** Les briques rangées directement dans la racine de Jaris (version Store) ; ni l'appli Ollama de Windows ni ses journaux. */
+export function storeBricks(root: string): Brick[] {
+  return classicBricks()
+    .filter((brick) => brick.subdir !== 'ollama-app' && brick.subdir !== 'ollama-data')
+    .map((brick) => ({ ...brick, link: join(root, brick.subdir) }))
+}
+
 export function bricks(): Brick[] {
+  return process.windowsStore === true ? storeBricks(jarisLocalDir()) : classicBricks()
+}
+
+/** Les emplacements habituels de Windows (`jaris` : le dossier des moteurs, `~/.jaris` pour les anciennes versions Store). */
+export function classicBricks(jaris: string = jarisLocalDir()): Brick[] {
   const profile = process.env.USERPROFILE ?? ''
   const local = process.env.LOCALAPPDATA ?? process.env.APPDATA ?? ''
-  // Étape 500 : les moteurs de Jaris (Python, dessin, Ollama de Jaris) sont hors d'AppData dans la version Store.
-  const jaris = jarisLocalDir()
   return [
     { label: t('brick.ollamaModels'), link: join(profile, '.ollama', 'models'), subdir: 'ollama-models' },
     { label: t('brick.ollamaApp'), link: join(local, 'Programs', 'Ollama'), subdir: 'ollama-app' },
@@ -157,7 +170,8 @@ export async function freeBytes(path: string): Promise<number | null> {
   let probe = path
   while (!existsSync(probe) && dirname(probe) !== probe) probe = dirname(probe)
   try {
-    const info = await statfs(probe)
+    // Le disque où les fichiers iront VRAIMENT : le dossier du paquet Store peut mener à un autre disque (étape 621).
+    const info = await statfs(await realpath(probe))
     return info.bavail * info.bsize
   } catch {
     return null

@@ -18,6 +18,7 @@ const { createRequire } = await import('node:module')
 const nodeRequire = createRequire(import.meta.url)
 const engine = loadTsModule('electron/services/ollamaEngine.ts', {
   './jarisLocalDir': jarisLocalDirFor(),
+  './modelSharing': { shareModels: async () => false },
   './systemResources': { detectRamGb: () => 16, promptCacheGb: (ram) => ram / 16, CONTEXT_CHECKPOINTS: 4 },
   crypto: nodeRequire('crypto'),
   child_process: nodeRequire('child_process'),
@@ -113,6 +114,7 @@ test('étape 496 : jonction vers un dossier effacé sur un disque présent → r
     const realPromises = nodeRequire('fs/promises')
     const fake = loadTsModule('electron/services/ollamaEngine.ts', {
   './jarisLocalDir': jarisLocalDirFor(),
+  './modelSharing': { shareModels: async () => false },
   './systemResources': { detectRamGb: () => 16, promptCacheGb: (ram) => ram / 16, CONTEXT_CHECKPOINTS: 4 },
       crypto: nodeRequire('crypto'),
       child_process: nodeRequire('child_process'),

@@ -7,6 +7,7 @@ import type { Readable, Writable } from 'stream'
 import { config } from '../config'
 import { pythonScriptsDir } from '../paths'
 import { resolvePythonBin } from './pythonRuntime'
+import { voiceModelsEnv } from './jarisLocalDir'
 import type { AudioInputDevice } from '../../shared/ipc'
 import { t } from '../../shared/i18n'
 
@@ -140,7 +141,7 @@ export class VoiceClient extends EventEmitter {
         args.push('--wakeword-disabled')
       }
 
-      const proc = spawn(resolvePythonBin(), args, { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true })
+      const proc = spawn(resolvePythonBin(), args, { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, env: voiceModelsEnv() })
       this.proc = proc
       // Un sidecar (re)démarré repart en écoute : l'état voulu est réappliqué tout de suite (lu par voice_server.py
       // dès qu'il a fini de charger, les lignes attendent dans le tube d'ici là).
@@ -342,7 +343,8 @@ export function listAudioInputDevices(): Promise<AudioInputDevice[]> {
   return new Promise((resolve, reject) => {
     const proc = spawn(resolvePythonBin(), ['-u', voiceServerScript(), '--list-devices'], {
       stdio: ['ignore', 'pipe', 'pipe'],
-      windowsHide: true
+      windowsHide: true,
+      env: voiceModelsEnv()
     })
 
     let stdout = ''
