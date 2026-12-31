@@ -15673,3 +15673,35 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
     5 Go de marge) ; libérer de la place, ce n'est pas un défaut de Jaris.
   - Tests : test-assistant-history.mjs (7), test-request-guards.mjs (2), chaque défaut remis fait échouer le sien. **Pas vérifié
     sur un vrai Windows.**
+
+- **Étape 621 (0.115.0) — Désinstaller Jaris efface TOUT, dans les deux versions**. Léo : « on est d'accord que quand une personne
+  désinstalle Jaris, tout est désinstallé ? » Non : conversations, modèles et moteurs restaient (choix d'avant, « ne jamais perdre les
+  données par erreur »). Un bouton « Tout effacer » a été commencé puis abandonné : « mais quand on désinstalle, ça doit obligatoirement
+  tout désinstaller normal ». Cette demande annule l'ancien choix. Une mise à jour, une réinstallation et « Déplacer » gardent tout.
+  - **Version Store** : aucun code de l'application ne tourne pendant la désinstallation, mais Windows efface lui-même le dossier privé
+    du paquet (`%LOCALAPPDATA%\Packages\Moulard.Jaris_5g9va5hqem6jc`). La racine de Jaris y est donc (`storePackageRoot`,
+    `storageRoot.ts`) ; l'ancien `%USERPROFILE%\Jaris` y est repris au démarrage. `storeLayout.ts` retire les jonctions des
+    versions d'avant (moteurs, voix et modèles sont lus directement dans la racine, `jarisLocalDir.ts`) et rend à un Ollama
+    personnel ses modèles par des liens durs (`modelSharing.ts`, aucun octet recopié). Changer de disque = le « Déplacer » de WINDOWS,
+    qui emporte le dossier du paquet : `StoreDiskSteps.tsx` montre les 3 étapes (1er écran et Options). Un dossier resté sur un autre
+    disque le dit dans Options → Général, avec « Tout ranger dans l'appli ».
+  - **Version `.exe`** : le désinstalleur (`installer/jaris.nsh`, `customUnInstall`) lance `installer/erase-jaris.mjs` avec le Node de
+    Jaris.exe, avant d'effacer le programme. Son premier écran le dit, en 26 langues (celles d'electron-builder ; une langue oubliée
+    arrête la construction, `-WX`). Seulement sans `/KEEP_APP_DATA` ET sans `--updated` (deux gardes : les mises à jour passent les deux).
+  - **Jamais touché** : un Ollama installé à part (programme et modèles : dossier commun, impossible de dire lesquels sont à qui), les
+    modèles Hugging Face et le jeton des autres logiciels, les fichiers voisins dans le dossier choisi, un dossier dont l'autre version
+    de Jaris se sert encore. Un disque débranché n'est pas effacé.
+  - **Bug trouvé en chemin, plus grave que la demande** : au démarrage, Jaris effaçait en entier le sous-dossier `downloads` de sa
+    racine. Avec « Déplacer » vers `D:\`, c'était le `D:\Downloads` de l'utilisateur. Son dossier s'appelle maintenant
+    `jaris-downloads`, l'ancien ne perd que les fichiers que Jaris y mettait, et `folderForJaris` crée un sous-dossier `Jaris` quand
+    le dossier choisi contient déjà des fichiers.
+  - Pièges Windows, vus sur la vraie machine : un paquet rangé hors du disque de Windows a son dossier chiffré par Windows (EFS) — un
+    fichier renommé ou lié depuis l'extérieur y est illisible, une copie est bonne ; `copyFile` vers l'extérieur échoue, lire puis
+    écrire marche. Le désinstalleur NSIS se copie dans le dossier temporaire et rend la main aussitôt : attendre `Un_*.exe`.
+    electron-builder laisse aussi `%LOCALAPPDATA%\jaris-updater` (~100 Mo).
+  - Piège des faux ponts en `Proxy` : une clé inconnue y est une fonction, donc « vraie » (`storeBuild`) ; toujours la déclarer.
+    Les chemins temporaires de la CI Windows sont des noms courts (`RUNNER~1`) : passer par `realpathSync.native` avant de comparer.
+  - Tests : test-store-layout.mjs, test-uninstall-exe.mjs, test-data-location.mjs, chaque défaut remis fait échouer le sien. Et la CI
+    fait maintenant l'essai POUR DE VRAI à chaque version (`scripts/ci-uninstall.ps1`) : installer, mettre à jour, désinstaller les deux
+    versions sur Windows, avec des fichiers d'autres logiciels à côté. **Vérifié sur le Windows de GitHub, pas sur un PC avec de vrais
+    modèles.**

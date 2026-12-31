@@ -41,6 +41,8 @@ const engineModules = () => ({
   './unpackSpace': {},
   './zipArchive': {}
 })
+// Le nom long du dossier temporaire : sous Windows, la CI donne un nom court (`RUNNER~1`) que realpath développe.
+const tempDir = (prefix) => fs.realpathSync.native(mkdtempSync(prefix))
 const BLOB = `sha256-${'a'.repeat(64)}`
 const link = (target, at) => {
   mkdirSync(dirname(at), { recursive: true })
@@ -60,7 +62,7 @@ const isLink = (file) => {
 
 /** Un PC où une version Store d'avant avait tout rangé dans `Jaris`, avec ses jonctions, puis l'a rejoint le paquet. */
 function setup({ personal = false, adopted = true, hub = [] } = {}) {
-  const base = mkdtempSync(join(os.tmpdir(), 'jaris-store-'))
+  const base = tempDir(join(os.tmpdir(), 'jaris-store-'))
   const profile = join(base, 'user')
   const old = join(base, 'user', 'Jaris')
   const root = adopted ? join(base, 'paquet', 'Jaris') : old
@@ -96,7 +98,7 @@ function setup({ personal = false, adopted = true, hub = [] } = {}) {
 }
 
 test('la reprise au démarrage emporte chaque dossier que Jaris utilise', () => {
-  const home = mkdtempSync(join(os.tmpdir(), 'jaris-store-'))
+  const home = tempDir(join(os.tmpdir(), 'jaris-store-'))
   const { ROOT_SUBDIRS } = loadTsModule('electron/services/storageRoot.ts', {
     electron: { app: { isPackaged: false, getPath: () => home, setPath: () => {} } },
     fs, os, path,
@@ -211,7 +213,7 @@ test('les modèles que Jaris reconnaît comme siens sont ceux que sa voix télé
 })
 
 test('shareModels : au premier refus, tout ce qui a été créé est retiré, et l’original n’a pas bougé', async () => {
-  const base = mkdtempSync(join(os.tmpdir(), 'jaris-share-'))
+  const base = tempDir(join(os.tmpdir(), 'jaris-share-'))
   const [from, to] = [join(base, 'a'), join(base, 'b')]
   const second = `sha256-${'b'.repeat(64)}`
   put(join(from, 'blobs', BLOB), 'un')
@@ -248,7 +250,7 @@ test('voix : ses modèles dans la racine de Jaris, quels que soient les réglage
 })
 
 test('Ollama de Jaris (version Store) : ses modèles dans son dossier, ceux d’un Ollama personnel partagés une seule fois', async () => {
-  const base = mkdtempSync(join(os.tmpdir(), 'jaris-models-'))
+  const base = tempDir(join(os.tmpdir(), 'jaris-models-'))
   const [mine, theirs] = [join(base, 'Jaris', 'ollama-models'), join(base, 'user', '.ollama', 'models')]
   const count = async (dir) => (existsSync(join(dir, 'blobs')) ? readdirSync(join(dir, 'blobs')).length : 0)
   const { engineModelsDir } = loadTsModule('electron/services/ollamaEngine.ts', engineModules())
@@ -285,7 +287,7 @@ test('la clé de l’Ollama de Jaris (version Store) ne va pas dans ~/.ollama', 
 
 /** « Tout ranger dans l'appli » : le vrai déplacement, d'un dossier hors du paquet vers celui du paquet. */
 function setupBringIn({ personal = false } = {}) {
-  const base = mkdtempSync(join(os.tmpdir(), 'jaris-dedans-'))
+  const base = tempDir(join(os.tmpdir(), 'jaris-dedans-'))
   const old = join(base, 'D', 'Jaris')
   const target = join(base, 'paquet', 'Jaris')
   const profile = join(base, 'user')
@@ -372,7 +374,7 @@ test('« Tout ranger dans l’appli » : les modèles que lit un Ollama personne
 
 // Le moteur démarre avec le dossier d'utilisateur de Jaris, par PowerShell : la vraie commande, avec Node à la place d'Ollama.
 test('sous Windows, Ollama reçoit bien le dossier où écrire sa clé', { skip: process.platform !== 'win32' }, async () => {
-  const dir = mkdtempSync(join(os.tmpdir(), 'jaris-cle-'))
+  const dir = tempDir(join(os.tmpdir(), 'jaris-cle-'))
   const home = join(dir, 'Dossier de Jaris é', 'ollama-home')
   mkdirSync(home, { recursive: true })
   writeFileSync(join(dir, 'serve.js'), "require('fs').writeFileSync('recu.txt', process.env.USERPROFILE)")

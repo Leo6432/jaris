@@ -45,6 +45,9 @@ dépôt GitHub), Image (FLUX 3 Image Klein, dessine et modifie, niveaux Q2 à Q8
   `jaris/annonce.py`).
 - Données : `storageRoot.ts` (racine, `OWNED_ENTRIES`), « Déplacer » `relocation.ts`/`modelsLocation.ts`,
   écritures `atomicFile.ts`, nettoyage des anciennes fonctions `legacyCleanup.ts`.
+- Désinstaller efface TOUT (étape 621), sans toucher aux autres logiciels : version Store = tout dans le dossier du paquet, que
+  Windows efface (`storeLayout.ts`, `modelSharing.ts`) ; `.exe` = `installer/jaris.nsh` + `installer/erase-jaris.mjs`. Essayé pour
+  de vrai par la CI (`scripts/ci-uninstall.ps1`) : tout nouvel emplacement écrit par Jaris y passe aussi.
 - Écran : `src/App.tsx`, `src/components/*` (un panneau par mode, `Workspace.tsx` pour la liste à gauche,
   `Composer.tsx` pour le champ de saisie), style `src/index.css`, textes `shared/i18n` (24 langues).
 
