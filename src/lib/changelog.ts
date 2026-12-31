@@ -51,6 +51,7 @@ import release01110 from '@/assets/changelog/0.111.0.webp'
 import release01123 from '@/assets/changelog/0.112.3.webp'
 import release01132 from '@/assets/changelog/0.113.2.webp'
 import release01143 from '@/assets/changelog/0.114.3.webp'
+import release01150 from '@/assets/changelog/0.115.0.webp'
 
 /**
  * Étape 546 (Léo : « en bas à gauche, ajoute un changelog avec toutes les mises à jour, avec une image, pour présenter, et
@@ -71,6 +72,13 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '0.115.0', // étape 621 (désinstaller efface tout, les deux versions ; Store : tout dans le dossier du paquet)
+    date: '2026-12-31',
+    image: release01150,
+    title: 'changelog.v01150.title',
+    items: ['changelog.v01150.uninstall', 'changelog.v01150.disk']
+  },
   {
     version: '0.114.3', // étape 617 (logo du créateur et liste de tous les modèles installés dans le sélecteur) + 618 (« Mistral 5 Nano Preview ») + 619 (écran noir au clic sur une question) + 620 (page bloquée, calculs sans recherche imposée)
     date: '2026-12-27',
