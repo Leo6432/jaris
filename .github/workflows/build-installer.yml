@@ -273,6 +273,8 @@ jobs:
             Write-Host "pip dans AppData neuf : code $old ; dans un AppData laissé par l'ancien Jaris : code $mixed ; dans le dossier du paquet : code $new"
             if ("$new".Trim() -ne '0') { throw "pip échoue dans le dossier du paquet (code $new) : la voix de la version Store ne s'installerait pas." }
           }
+          # Ce dossier d'essai n'est pas de Jaris : la vérification de la désinstallation, plus bas, le prendrait pour un reste.
+          if (Test-Path "$env:LOCALAPPDATA\JarisProbeMixed") { Remove-Item "$env:LOCALAPPDATA\JarisProbeMixed" -Recurse -Force }
           # Étape 525 (Léo, version Store : test de code impossible, Edge « fermé dès son lancement (code 0) ») : le
           # navigateur du test de code ouvert DANS le paquet (même conteneur que Jaris : -PreventBreakaway), avec le
           # module de test de ce commit — profil dans le dossier temporaire (ancien chemin, informatif) puis dans le
