@@ -103,13 +103,27 @@ try {
   Set-Content "$work\disque.txt" -Encoding ascii -Value @("create vdisk file=`"$vhd`" maximum=8000 type=expandable", "select vdisk file=`"$vhd`"", 'attach vdisk', 'create partition primary', 'format fs=ntfs quick label=essai', 'assign letter=V')
   diskpart /s "$work\disque.txt" | Out-Null
   Write-Host "  V: $((Get-Volume -DriveLetter V).FileSystem) ; D: $((Get-Volume -DriveLetter D).FileSystem)"
+  # 0x800701C5 = ERROR_CAPAUTHZ_NOT_AUTHORIZED : paquet signé par nous (pas par le Store) hors du disque de Windows.
+  $unlock = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock'
+  New-Item $unlock -Force | Out-Null
+  Set-ItemProperty $unlock AllowAllTrustedApps 1 -Type DWord
+  Set-ItemProperty $unlock AllowDevelopmentWithoutDevLicense 1 -Type DWord
   Add-AppxVolume -Path 'V:' | Out-Null
   Get-AppxVolume | ForEach-Object { Write-Host "  volume $($_.PackageStorePath) $($_.Name)" }
   $target = Get-AppxVolume | Where-Object { $_.PackageStorePath -like 'V:*' } | Select-Object -First 1
-  Move-AppxPackage -Package (Get-AppxPackage Moulard.Jaris).PackageFullName -Volume $target
+  try { Move-AppxPackage -Package (Get-AppxPackage Moulard.Jaris).PackageFullName -Volume $target }
+  catch {
+    Write-Host "  déplacement refusé : $(($_.Exception.Message -split "`n")[0..2] -join ' ')"
+    # Autre chemin : installé directement sur ce disque (réglage de Windows « nouvelles applications »).
+    Get-AppxPackage Moulard.Jaris | Remove-AppxPackage
+    Add-AppxPackage -Path "$work\v1.msix" -Volume $target
+    Remplir
+  }
   Write-Host "Programme maintenant dans : $((Get-AppxPackage Moulard.Jaris).InstallLocation)"
   Etat 'après le changement de disque'
   Get-ChildItem 'V:\WpSystem' -Recurse -Depth 5 -Force -ErrorAction SilentlyContinue | Select-Object -First 12 | ForEach-Object { Write-Host "  $($_.FullName)" }
+  Write-Host "  chiffrement (EFS) : note=$((Get-Item "$store\LocalCache\Jaris\jaris-data\note.txt" -Force -ErrorAction SilentlyContinue).Attributes) ; gros=$((Get-Item "$store\LocalCache\Jaris\ollama-models\blobs\gros" -Force -ErrorAction SilentlyContinue).Attributes) ; LocalCache=$((Get-Item "$store\LocalCache" -Force -ErrorAction SilentlyContinue).Attributes) -> $((Get-Item "$store\LocalCache" -Force -ErrorAction SilentlyContinue).Target)"
+  icacls 'V:\WpSystem' | ForEach-Object { Write-Host "  $_" }
   New-Item -ItemType Directory -Force 'V:\Jaris\jaris-data' | Out-Null
   Set-Content 'V:\Jaris\jaris-data\ancien.txt' 'ancien dossier'
   Set-Content "$work\ranger.js" -Encoding utf8 -Value @(
@@ -122,6 +136,7 @@ try {
   InPackage 'ranger' @("`"$((Get-Command node).Source)`" `"$work\ranger.js`" 2> `"$work\ranger.err`"")
   Write-Host "  renommage V:\Jaris vers le dossier du paquet : $(Get-Content "$work\ranger.txt" -ErrorAction SilentlyContinue) $(Get-Content "$work\ranger.err" -ErrorAction SilentlyContinue)"
   Write-Host "  relu : $(Get-Content "$store\LocalCache\Jaris2\jaris-data\ancien.txt" -ErrorAction SilentlyContinue)"
+  Write-Host "  chiffrement après renommage : $((Get-Item "$store\LocalCache\Jaris2\jaris-data\ancien.txt" -Force -ErrorAction SilentlyContinue).Attributes)"
   InPackage 'ecrire' @("echo depuis V> `"$store\LocalCache\Jaris\jaris-data\apres.txt`"", "copy `"$store\LocalCache\Jaris\jaris-data\note.txt`" `"$work\relu.txt`"")
   Write-Host "  relu dans le paquet : $(Get-Content "$work\relu.txt" -ErrorAction SilentlyContinue)"
   Get-AppxPackage Moulard.Jaris | Remove-AppxPackage
