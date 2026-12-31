@@ -282,7 +282,7 @@ export const STORE_PACKAGE_FAMILY = 'Moulard.Jaris_5g9va5hqem6jc'
 /**
  * Étape 621 (Léo : « quand on désinstalle, ça doit obligatoirement tout désinstaller ») : aucun code d'une application du
  * Store ne tourne pendant sa désinstallation, mais Windows efface lui-même son dossier privé (`%LOCALAPPDATA%\Packages\
- * <famille>`), gardé pendant les mises à jour — mesuré sur un vrai Windows (scripts/ci-store-uninstall.ps1). TOUT ce que
+ * <famille>`), gardé pendant les mises à jour — mesuré sur un vrai Windows (scripts/ci-uninstall.ps1). TOUT ce que
  * Jaris écrit y vit donc : données, modèles, moteurs. Remplace `%USERPROFILE%\Jaris` (étape 491), que la
  * désinstallation laissait en entier. L'Explorateur ouvre ce dossier par son vrai chemin, contrairement à un chemin
  * d'AppData redirigé. Quand Windows range l'application sur un autre disque, ce dossier y est aussi : le même chemin y

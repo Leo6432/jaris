@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import * as child_process from 'node:child_process'
 import * as crypto from 'node:crypto'
 import * as fs from 'node:fs'
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
@@ -15,7 +16,7 @@ import { loadTsModule } from './load-ts-module.mjs'
  * n'efface que le dossier privé du paquet : tout doit y être, et rien ne doit rester ailleurs, surtout pas une jonction
  * morte dans ~/.ollama ou ~/.cache. Mais ce qui n'est pas à Jaris (Ollama personnel, modèles d'autres logiciels) reste à
  * son propriétaire. Vrais fichiers, vrais liens ; la même chose est vérifiée sur un vrai Windows par
- * scripts/ci-store-uninstall.ps1.
+ * scripts/ci-uninstall.ps1.
  */
 const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8')
 const atomicFile = loadTsModule('electron/services/atomicFile.ts', { fs, 'fs/promises': fsPromises, path })
@@ -367,4 +368,21 @@ test('« Tout ranger dans l’appli » : les modèles que lit un Ollama personne
   } finally {
     pc.done()
   }
+})
+
+// Le moteur démarre avec le dossier d'utilisateur de Jaris, par PowerShell : la vraie commande, avec Node à la place d'Ollama.
+test('sous Windows, Ollama reçoit bien le dossier où écrire sa clé', { skip: process.platform !== 'win32' }, async () => {
+  const dir = mkdtempSync(join(os.tmpdir(), 'jaris-cle-'))
+  const home = join(dir, 'Dossier de Jaris é', 'ollama-home')
+  mkdirSync(home, { recursive: true })
+  writeFileSync(join(dir, 'serve.js'), "require('fs').writeFileSync('recu.txt', process.env.USERPROFILE)")
+  const engine = loadTsModule('electron/services/ollamaEngine.ts', {
+    ...engineModules(),
+    child_process: { ...child_process, spawn: (exe, args, options) => child_process.spawn(exe, args, { ...options, cwd: dir }) }
+  })
+  const proc = engine.spawnEngine(process.execPath, { ...process.env, USERPROFILE: home })
+  const code = await new Promise((resolve) => proc.on('close', resolve))
+  assert.equal(code, 0)
+  assert.equal(readFileSync(join(dir, 'recu.txt'), 'utf8'), home)
+  rmSync(dir, { recursive: true, force: true })
 })

@@ -61,6 +61,9 @@ extraResources:
     to: bin/jaris-tunnel.exe
   - from: phone
     to: phone
+  # Étape 621 : ce que le désinstalleur lance pour tout effacer (installer/jaris.nsh).
+  - from: installer/erase-jaris.mjs
+    to: uninstall/erase-jaris.mjs
   # Icône Windows (fenêtres, barre des tâches, zone de notification) : un vrai .ico multi-tailles, hors de
   # l'archive asar — nativeImage ne lit pas toujours un .ico depuis l'intérieur d'un asar. Même chemin
   # relatif qu'en dev (build/icon.ico), résolu par resourcesRoot().

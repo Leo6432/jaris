@@ -15,7 +15,7 @@ import { getStorageRoot, storePackageRoot } from './storageRoot'
  * Étape 500 (Léo, version Store : « [WinError 3] Le chemin d'accès spécifié est introuvable: '…\AppData\Local\Jaris\
  * python-runtime\…\INSTALLER91qogle4.tmp' -> '…\INSTALLER' ») : dans un paquet du Store, Windows range à part tout NOUVEAU
  * fichier écrit dans AppData, et le renommage de pip échouait dans cette vue fusionnée. Le dossier privé du paquet, donné
- * par son vrai chemin, n'est pas redirigé : pip y réussit (vérifié à chaque version, scripts/ci-store-uninstall.ps1).
+ * par son vrai chemin, n'est pas redirigé : pip y réussit (vérifié à chaque version, scripts/ci-uninstall.ps1).
  */
 export function jarisLocalDir(
   store: boolean = process.windowsStore === true,

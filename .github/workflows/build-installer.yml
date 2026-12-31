@@ -212,15 +212,15 @@ jobs:
           Start-Sleep -Seconds 20
           $proc = Get-Process -Name Jaris -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '*WindowsApps*' }
           if (-not $proc) { throw "La version Store de Jaris ne tourne pas 20 s après son lancement : plantage au démarrage." }
-          # La version Store range ses données hors d'AppData (sinon l'Explorateur ne les verrait pas) : preuve
-          # que Jaris s'est reconnu comme version Store.
-          if (-not (Test-Path "$env:USERPROFILE\Jaris")) { throw "Dossier $env:USERPROFILE\Jaris absent : Jaris ne s'est pas reconnu comme version Store (ou a cru le disque D: débranché à cause de l'ancien repère)." }
-          # Étape 500 : la jonction morte de l'ancien Jaris (étape 496) ne gêne plus la version Store, qui installe ses
-          # moteurs dans %USERPROFILE%\.jaris et n'utilise plus %LOCALAPPDATA%\Jaris (jarisLocalDir.ts).
+          # Étape 621 : la version Store range tout dans le dossier de son paquet, que Windows efface à la désinstallation
+          # (storageRoot.ts) : preuve que Jaris s'est reconnu comme version Store.
+          $storeRoot = "$env:LOCALAPPDATA\Packages\$($pkg.PackageFamilyName)\LocalCache\Jaris"
+          if (-not (Test-Path $storeRoot)) { throw "Dossier $storeRoot absent : Jaris ne s'est pas reconnu comme version Store (ou a cru le disque D: débranché à cause de l'ancien repère)." }
+          if (Test-Path "$env:USERPROFILE\Jaris") { throw "Jaris a encore rangé des fichiers dans $env:USERPROFILE\Jaris, que la désinstallation laisserait." }
           Write-Host "Version Store installée ($($pkg.PackageFullName)), lancée, toujours en marche après 20 s."
           # Étape 500 : dans le paquet, pip échouait chez Léo dans AppData (« [WinError 3] … INSTALLERxxxx.tmp ->
           # INSTALLER », Windows range à part les nouveaux fichiers d'AppData). Les moteurs de la version Store vont donc
-          # dans %USERPROFILE%\.jaris. Preuve ici, DANS le contexte du paquet (Invoke-CommandInDesktopPackage) : un
+          # dans le dossier privé du paquet, que Windows ne redirige pas (étape 621). Preuve ici, DANS le contexte du paquet (Invoke-CommandInDesktopPackage) : un
           # environnement Python et un `pip install` dans AppData (informatif : montre le défaut), puis au nouvel
           # emplacement (doit réussir).
           $python = (Get-Command python -ErrorAction SilentlyContinue).Source
@@ -232,7 +232,7 @@ jobs:
             "set OUT=$probeOut",
             'call :probe "%LOCALAPPDATA%\JarisProbe" old',
             'call :pip "%LOCALAPPDATA%\JarisProbeMixed" mixed',
-            'call :probe "%USERPROFILE%\.jaris-probe" new',
+            "call :probe `"$storeRoot\essai-pip`" new",
             'echo done> "%OUT%\done.txt"',
             'exit /b 0',
             ':probe',
@@ -270,8 +270,8 @@ jobs:
             $old = (Get-Content "$probeOut\old.code" -ErrorAction SilentlyContinue | Select-Object -First 1)
             $new = (Get-Content "$probeOut\new.code" -ErrorAction SilentlyContinue | Select-Object -First 1)
             $mixed = (Get-Content "$probeOut\mixed.code" -ErrorAction SilentlyContinue | Select-Object -First 1)
-            Write-Host "pip dans AppData neuf : code $old ; dans un AppData laissé par l'ancien Jaris : code $mixed ; dans %USERPROFILE%\.jaris (nouveau) : code $new"
-            if ("$new".Trim() -ne '0') { throw "pip échoue aussi hors d'AppData dans le paquet (code $new) : le correctif de l'étape 500 ne suffit pas." }
+            Write-Host "pip dans AppData neuf : code $old ; dans un AppData laissé par l'ancien Jaris : code $mixed ; dans le dossier du paquet : code $new"
+            if ("$new".Trim() -ne '0') { throw "pip échoue dans le dossier du paquet (code $new) : la voix de la version Store ne s'installerait pas." }
           }
           # Étape 525 (Léo, version Store : test de code impossible, Edge « fermé dès son lancement (code 0) ») : le
           # navigateur du test de code ouvert DANS le paquet (même conteneur que Jaris : -PreventBreakaway), avec le
@@ -311,6 +311,12 @@ jobs:
           $proc | Stop-Process -Force
           Start-Sleep -Seconds 2
           Remove-AppxPackage -Package $pkg.PackageFullName
+
+      # Étape 621 : les deux versions, remplies, mises à jour puis désinstallées pour de vrai (rien ne reste, rien d'autre
+      # n'est touché).
+      - name: Vérifie que la désinstallation efface tout, et qu'une mise à jour garde tout
+        shell: pwsh
+        run: ./scripts/ci-uninstall.ps1 -Setup (Get-Item release\Jaris-Setup-*.exe).FullName -Msix (Get-Item release\Jaris-Store-*.msix).FullName
 
       # Récupérable depuis l'onglet Actions de GitHub, sur chaque commit poussé : c'est le moyen le plus
       # rapide de tester une version en cours de développement sur un vrai PC Windows.
