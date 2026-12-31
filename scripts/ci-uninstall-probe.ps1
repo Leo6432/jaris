@@ -26,7 +26,7 @@ Write-Host "  $($package.PackageFullName) ; signature $($package.SignatureKind) 
 
 Write-Host '##### 2. Remplissage, puis « Déplacer » de Windows'
 $dir = "$store\LocalCache\Jaris"
-InPackage 'remplir' @("mkdir `"$dir\jaris-data`"", "echo conversation> `"$dir\jaris-data\note.txt`"", "fsutil file createnew `"$dir\gros`" 300000000")
+InPackage 'remplir' @("mkdir `"$dir\jaris-data`"", "mkdir `"$env:USERPROFILE\Pictures`"", "echo conversation> `"$dir\jaris-data\note.txt`"", "fsutil file createnew `"$dir\gros`" 300000000")
 $vhd = "$env:RUNNER_TEMP\essai.vhdx"
 Set-Content "$work\disque.txt" -Encoding ascii -Value @("create vdisk file=`"$vhd`" maximum=8000 type=expandable", "select vdisk file=`"$vhd`"", 'attach vdisk', 'create partition primary', 'format fs=ntfs quick label=essai', 'assign letter=V')
 diskpart /s "$work\disque.txt" | Out-Null
@@ -49,10 +49,22 @@ const to = p.join(cache, 'Jaris2')
 try { fs.renameSync('V:\\Jaris', to); console.log('renomme') } catch (e) { console.log(e.message) }
 try { console.log('relu :', fs.readFileSync(p.join(to, 'jaris-data', 'ancien.txt'), 'utf8')) } catch (e) { console.log(e.message) }
 try { fs.writeFileSync(p.join(to, 'jaris-data', 'neuf.txt'), 'neuf'); console.log('ecrit') } catch (e) { console.log(e.message) }
-fs.promises.realpath(p.join(to, 'jaris-data')).then((r) => console.log('vrai chemin :', r), (e) => console.log(e.message))
+const note = p.join(cache, 'Jaris', 'jaris-data', 'note.txt')
+const out = process.argv[2]
+const essai = (nom, faire) => { try { console.log(nom, ':', faire()) } catch (e) { console.log(nom, ':', e.message) } }
+essai('copyFile dehors', () => { fs.copyFileSync(note, p.join(out, 'copie.txt')); return fs.readFileSync(p.join(out, 'copie.txt'), 'utf8') })
+essai('cp dehors', () => { fs.cpSync(note, p.join(out, 'cp.txt')); return fs.readFileSync(p.join(out, 'cp.txt'), 'utf8') })
+essai('lu puis ecrit dehors', () => { fs.writeFileSync(p.join(out, 'ecrit.txt'), fs.readFileSync(note)); return fs.readFileSync(p.join(out, 'ecrit.txt'), 'utf8') })
+fs.mkdirSync('V:\\Ancien\\sous', { recursive: true }); fs.writeFileSync('V:\\Ancien\\sous\\a.txt', 'venu de V')
+essai('cp dedans', () => { fs.cpSync('V:\\Ancien', p.join(cache, 'Jaris', 'copie'), { recursive: true }); return fs.readFileSync(p.join(cache, 'Jaris', 'copie', 'sous', 'a.txt'), 'utf8') })
+essai('lien dur', () => { fs.linkSync(note, p.join(cache, 'Jaris', 'lien.txt')); return fs.readFileSync(p.join(cache, 'Jaris', 'lien.txt'), 'utf8') })
+essai('lien dur dehors', () => { fs.linkSync(note, 'V:\\lien-dehors.txt'); return fs.readFileSync('V:\\lien-dehors.txt', 'utf8') })
+essai('renomme dehors', () => { fs.renameSync(p.join(cache, 'Jaris', 'lien.txt'), 'V:\\sorti.txt'); return fs.readFileSync('V:\\sorti.txt', 'utf8') })
 '@
   Set-Content "$work\ranger.js" -Value $js -Encoding utf8
-  InPackage 'ranger' @("`"$((Get-Command node).Source)`" `"$work\ranger.js`"", "type `"$dir\jaris-data\note.txt`"")
+  InPackage 'ranger' @("`"$((Get-Command node).Source)`" `"$work\ranger.js`" `"$env:USERPROFILE\Pictures`"", "type `"$dir\jaris-data\note.txt`"")
+  foreach ($f in 'copie', 'cp', 'ecrit') { Write-Host "  $f.txt vu par un autre programme : $(Lire "$env:USERPROFILE\Pictures\$f.txt")" }
+  foreach ($f in 'V:\lien-dehors.txt', 'V:\sorti.txt') { Write-Host "  $f vu par un autre programme : $(Lire $f)" }
   Write-Host "  après, dehors : $(Lire "$store\LocalCache\Jaris2\jaris-data\ancien.txt")"
 }
 
@@ -61,3 +73,4 @@ Get-AppxPackage Moulard.Jaris | Remove-AppxPackage
 Start-Sleep -Seconds 5
 Write-Host "  dossier du paquet : existe=$(Test-Path $store)"
 Write-Host "  fichiers restés sur V: : $(@(Get-ChildItem 'V:\' -Recurse -File -Force -ErrorAction SilentlyContinue | Where-Object FullName -notlike 'V:\System*').Count)"
+foreach ($f in 'copie', 'cp', 'ecrit') { Write-Host "  $f.txt après désinstallation : $(Lire "$env:USERPROFILE\Pictures\$f.txt")" }
