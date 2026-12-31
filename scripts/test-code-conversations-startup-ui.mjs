@@ -31,6 +31,7 @@ import App from './src/App'
 
 const calls = (window.__calls = { load: 0, imports: [], order: [] })
 const known = {
+  storeBuild: false, // jamais la valeur par défaut du Proxy (une fonction, donc « vrai »)
   getProfile: async () => ({ name: 'Léo', capacityScanDone: true, models: {} }),
   getRuntimeSetupStatus: async () => ({ ready: true, missing: [] }),
   getSetupStatus: async () => ({ ready: true, missing: [] }),

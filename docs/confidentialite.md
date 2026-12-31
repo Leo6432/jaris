@@ -1,6 +1,6 @@
 # Jaris — Politique de confidentialité / Privacy policy
 
-*Dernière mise à jour : 24 décembre 2026 · Last updated: December 24, 2026*
+*Dernière mise à jour : 31 décembre 2026 · Last updated: December 31, 2026*
 
 [English version below](#english)
 
@@ -16,14 +16,20 @@ exception, **seulement si tu l'acceptes**, ce sont les rapports d'erreurs anonym
 - **Le micro** : pour entendre le mot « Jaris » et tes demandes. Le son est transformé en texte sur ton ordinateur.
 - **L'écran** : seulement quand tu demandes à Jaris de regarder ou de piloter ton écran. Les captures sont analysées
   par un modèle installé sur ton ordinateur.
-- **Ce que Jaris enregistre**, uniquement sur ton ordinateur, dans son dossier de données (par défaut
-  `C:\Users\<toi>\Jaris` pour la version Microsoft Store) : tes conversations, les notes de mémoire, ton profil (prénom,
+- **Ce que Jaris enregistre**, uniquement sur ton ordinateur, dans son dossier de données (Options → Général →
+  « Dossier de Jaris » l'affiche et l'ouvre) : tes conversations, les notes de mémoire, ton profil (prénom,
   préférences), tes rappels, le journal de tes demandes, les images, vidéos et applications créées, tes anciens votes
   des duels de modèles, et les réglages. Les clés et jetons que tu donnes (GitHub, services connectés) sont
   **chiffrés par Windows**.
 
-Tu peux tout effacer à tout moment en supprimant ce dossier. Désinstaller Jaris ne l'efface pas, pour ne jamais
-perdre tes données par erreur.
+**Désinstaller Jaris efface tout** (depuis la version 0.115) : tes conversations, tes réglages, les images et vidéos
+créées, les modèles et les moteurs téléchargés. C'est définitif : enregistre ailleurs, avant, ce que tu veux garder.
+Une mise à jour, elle, garde tout. Deux cas restent à ta main :
+
+- si tu as aussi installé **Ollama** toi-même, il garde ses modèles. Avec la version `.exe`, ceux téléchargés par Jaris
+  sont dans le même dossier et y restent ;
+- version Microsoft Store : si ton dossier de Jaris est sur un autre disque, hors de l'application, Windows ne l'efface
+  pas. Options → Général → « Dossier de Jaris » le dit et propose de tout ranger dans l'application.
 
 ### Quand Jaris se connecte à Internet
 
@@ -72,13 +78,19 @@ anonymous error reports described below.
 - **Microphone**: to hear the word “Jaris” and your requests. Audio is turned into text on your computer.
 - **Screen**: only when you ask Jaris to look at or control your screen. Screenshots are analyzed by a model installed
   on your computer.
-- **What Jaris stores**, only on your computer, in its data folder (by default `C:\Users\<you>\Jaris` for the
-  Microsoft Store version): your conversations, memory notes, profile (first name, preferences), reminders, request
+- **What Jaris stores**, only on your computer, in its data folder (shown and opened by Options → General →
+  “Jaris folder”): your conversations, memory notes, profile (first name, preferences), reminders, request
   log, the images, videos and apps it creates, your past model-duel votes, and settings. Keys and tokens you provide
   (GitHub, connected services) are **encrypted by Windows**.
 
-You can delete everything at any time by deleting this folder. Uninstalling Jaris does not delete it, so your data is
-never lost by mistake.
+**Uninstalling Jaris deletes everything** (since version 0.115): your conversations, your settings, the images and videos
+it created, and the downloaded models and engines. This is permanent: save elsewhere, beforehand, anything you want to
+keep. An update keeps everything. Two cases are left to you:
+
+- if you also installed **Ollama** yourself, it keeps its models. With the `.exe` version, the ones downloaded by Jaris are
+  in the same folder and stay there;
+- Microsoft Store version: if your Jaris folder is on another drive, outside the app, Windows does not delete it.
+  Options → General → “Jaris folder” says so and offers to move everything into the app.
 
 ### When Jaris connects to the Internet
 

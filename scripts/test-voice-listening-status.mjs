@@ -37,7 +37,8 @@ const modules = {
   path: await import('node:path'),
   '../config': { config: { voice: { inputDevice: '' } } },
   '../paths': { pythonScriptsDir: () => '/python' },
-  './pythonRuntime': { resolvePythonBin: () => 'python' }
+  './pythonRuntime': { resolvePythonBin: () => 'python' },
+  './jarisLocalDir': { voiceModelsEnv: () => process.env }
 }
 const module = { exports: {} }
 vm.runInThisContext(`(function (exports, module, require) { ${source} })`)(module.exports, module, (name) => {

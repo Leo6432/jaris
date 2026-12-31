@@ -52,12 +52,15 @@ function Clear-Pc {
 
 # Les fichiers d'autres logiciels, à côté de ceux de Jaris.
 $others = @("$hub\models--autre--logiciel\blobs\a", "$env:TEMP\autre-logiciel.tmp")
-function Put-Others { $others | ForEach-Object { Put $_ 'aux autres' } }
-function Check-Others { foreach ($file in $others) { Check ((Get-Content $file -ErrorAction SilentlyContinue) -eq 'aux autres') "gardé, à un autre logiciel : $file" } }
+function Put-Others($files = $others) { $files | ForEach-Object { Put $_ 'aux autres' } }
+function Check-Others($files = $others) { foreach ($file in $files) { Check ((Get-Content $file -ErrorAction SilentlyContinue) -eq 'aux autres') "gardé, à un autre logiciel : $file" } }
 
 # Tout ce qui porte encore le nom de Jaris sur le PC.
 function Check-Nothing([string[]]$places) {
-  foreach ($place in $places) { Check (-not (Present $place)) "plus rien : $place" }
+  foreach ($place in $places) {
+    Check (-not (Present $place)) "plus rien : $place"
+    Get-ChildItem $place -Recurse -Force -ErrorAction SilentlyContinue | Select-Object -First 15 | ForEach-Object { Write-Host "        $($_.FullName)" }
+  }
   foreach ($base in $env:APPDATA, $env:LOCALAPPDATA, $env:USERPROFILE, $env:TEMP, "$env:APPDATA\Microsoft\Windows\Start Menu\Programs", "$env:USERPROFILE\Desktop", "$env:LOCALAPPDATA\Packages") {
     Get-ChildItem $base -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name -match 'jaris' } | ForEach-Object { Check $false "reste : $($_.FullName)" }
   }
@@ -147,7 +150,9 @@ $disk = if (Test-Path 'D:\') { 'D:' } else { $env:SystemDrive }
 $root = "$disk\EssaiJaris"
 Put "$env:APPDATA\Jaris\storage-location.json" (@{ root = $root } | ConvertTo-Json)
 Install-Exe "/S /currentuser /D=$root\Jaris"
-Put-Others
+# Le cache Hugging Face est rangé lui aussi dans la racine au démarrage : le modèle d'un autre logiciel l'y garderait, exprès
+# (test-uninstall-exe.mjs). Ici, rien ne la retient : elle doit disparaître.
+Put-Others $others[1]
 $bricks = @{
   "$env:USERPROFILE\.ollama\models" = 'ollama-models'
   "$env:LOCALAPPDATA\Jaris\python-runtime" = 'python-runtime'
@@ -163,7 +168,7 @@ Check (Test-Path "$root\electron") 'Jaris a bien lu son dossier sur ce disque'
 Start-Leftover "$root\python-runtime\tools\python.exe"
 Uninstall-Exe
 Check-Nothing (@($root, "$env:APPDATA\Jaris", "$env:LOCALAPPDATA\Jaris", "$env:USERPROFILE\.ollama") + $bricks.Keys)
-Check-Others
+Check-Others $others[1]
 Check (-not [Environment]::GetEnvironmentVariable('OLLAMA_MODELS', 'User')) 'la variable OLLAMA_MODELS de Jaris'
 
 Write-Host '##### 3. Version Microsoft Store'

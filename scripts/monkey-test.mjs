@@ -228,6 +228,8 @@ window.open = () => null
 window.jaris = new Proxy({}, {
   get(_target, key) {
     if (typeof key !== 'string' || key === 'then') return undefined
+    // Étape 621 : une graine sur deux, la version Microsoft Store (réglages et écran du disque différents).
+    if (key === 'storeBuild') return window.__store === true
     if (key.startsWith('on')) return (callback) => { (monkey.listeners[key] ??= []).push(callback); return () => { monkey.listeners[key] = (monkey.listeners[key] ?? []).filter((c) => c !== callback) } }
     return (...args) => {
       monkey.calls[key] = (monkey.calls[key] ?? 0) + 1
@@ -315,6 +317,7 @@ async function session(browser, pagePath, seed, deadline, findings, coverage, ou
   const width = pick(WIDTHS)
   const colorScheme = rng() < 0.5 ? 'dark' : 'light'
   const page = await browser.newPage({ viewport: { width, height: 800 }, colorScheme })
+  await page.addInitScript(`window.__store = ${seed % 2 === 0}`)
   const actions = []
   const record = (kind, message, stack, extra = {}) => {
     const sig = signature(kind, message, stack)

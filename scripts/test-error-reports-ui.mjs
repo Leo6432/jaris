@@ -65,7 +65,7 @@ const known = {
   listGeneratedVideos: async () => [],
   getConversationHistory: async () => []
 }
-if (window.__store) known.storeBuild = true
+known.storeBuild = Boolean(window.__store) // jamais la valeur par défaut du Proxy (une fonction, donc « vrai »)
 window.jaris = new Proxy(known, {
   get(target, key) {
     if (key in target) return target[key]

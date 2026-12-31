@@ -19,6 +19,7 @@ const { TtsClient, TTS_IDLE_MS } = loadTsModule('electron/services/ttsClient.ts'
   '../config': { config: { tts: { voice: 'M1', language: 'fr' } } },
   '../paths': { pythonScriptsDir: () => '/python' },
   './pythonRuntime': { resolvePythonBin: () => 'python' },
+  './jarisLocalDir': { voiceModelsEnv: () => process.env },
   '../../shared/failureDetail': loadTsModule('shared/failureDetail.ts')
 })
 
