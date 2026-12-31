@@ -98,7 +98,7 @@ Get-PSDrive -PSProvider FileSystem | ForEach-Object { Write-Host "  disque $($_.
 try {
   Add-AppxPackage -Path "$work\v1.msix"
   Remplir
-  $volume = Add-AppxVolume -Path 'D:\'
+  Add-AppxVolume -Path 'D:' | Out-Null
   Get-AppxVolume | ForEach-Object { Write-Host "  volume $($_.PackageStorePath) $($_.Name)" }
   $target = Get-AppxVolume | Where-Object { $_.PackageStorePath -like 'D:*' } | Select-Object -First 1
   Move-AppxPackage -Package (Get-AppxPackage Moulard.Jaris).PackageFullName -Volume $target
@@ -112,6 +112,6 @@ try {
   Etat 'après la DÉSINSTALLATION (disque D)'
   Get-ChildItem 'D:\WpSystem' -Recurse -File -Force -ErrorAction SilentlyContinue | Select-Object -First 10 | ForEach-Object { Write-Host "  reste $($_.FullName)" }
 } catch {
-  Write-Warning "Changement de disque : $($_.Exception.Message)"
+  Write-Warning "Changement de disque : $($_.Exception.Message) (ligne $($_.InvocationInfo.ScriptLineNumber))"
   Get-AppxPackage Moulard.Jaris | Remove-AppxPackage -ErrorAction SilentlyContinue
 }
