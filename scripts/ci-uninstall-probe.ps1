@@ -98,19 +98,36 @@ Get-PSDrive -PSProvider FileSystem | ForEach-Object { Write-Host "  disque $($_.
 try {
   Add-AppxPackage -Path "$work\v1.msix"
   Remplir
-  Add-AppxVolume -Path 'D:' | Out-Null
+  # Un vrai disque NTFS à part (disque virtuel) : le D: des machines de GitHub refuse les paquets (0x800701C5).
+  $vhd = "$env:RUNNER_TEMP\essai.vhdx"
+  Set-Content "$work\disque.txt" -Encoding ascii -Value @("create vdisk file=`"$vhd`" maximum=8000 type=expandable", "select vdisk file=`"$vhd`"", 'attach vdisk', 'create partition primary', 'format fs=ntfs quick label=essai', 'assign letter=V')
+  diskpart /s "$work\disque.txt" | Out-Null
+  Write-Host "  V: $((Get-Volume -DriveLetter V).FileSystem) ; D: $((Get-Volume -DriveLetter D).FileSystem)"
+  Add-AppxVolume -Path 'V:' | Out-Null
   Get-AppxVolume | ForEach-Object { Write-Host "  volume $($_.PackageStorePath) $($_.Name)" }
-  $target = Get-AppxVolume | Where-Object { $_.PackageStorePath -like 'D:*' } | Select-Object -First 1
+  $target = Get-AppxVolume | Where-Object { $_.PackageStorePath -like 'V:*' } | Select-Object -First 1
   Move-AppxPackage -Package (Get-AppxPackage Moulard.Jaris).PackageFullName -Volume $target
   Write-Host "Programme maintenant dans : $((Get-AppxPackage Moulard.Jaris).InstallLocation)"
   Etat 'après le changement de disque'
-  Get-ChildItem 'D:\WpSystem' -Recurse -Depth 5 -Force -ErrorAction SilentlyContinue | Select-Object -First 12 | ForEach-Object { Write-Host "  $($_.FullName)" }
-  InPackage 'ecrire' @("echo depuis D> `"$store\LocalCache\Jaris\jaris-data\apres.txt`"", "copy `"$store\LocalCache\Jaris\jaris-data\note.txt`" `"$work\relu.txt`"")
+  Get-ChildItem 'V:\WpSystem' -Recurse -Depth 5 -Force -ErrorAction SilentlyContinue | Select-Object -First 12 | ForEach-Object { Write-Host "  $($_.FullName)" }
+  New-Item -ItemType Directory -Force 'V:\Jaris\jaris-data' | Out-Null
+  Set-Content 'V:\Jaris\jaris-data\ancien.txt' 'ancien dossier'
+  Set-Content "$work\ranger.js" -Encoding utf8 -Value @(
+    "const fs = require('fs'), p = require('path')",
+    "const cache = p.join(process.env.LOCALAPPDATA, 'Packages', '$family', 'LocalCache')",
+    "const real = fs.realpathSync.native(cache)",
+    "let r = 'lien simple'; try { fs.renameSync('V:\\Jaris', p.join(cache, 'Jaris2')) } catch (e) { r = e.code }",
+    "fs.writeFileSync('$($work.Replace('\','\\'))\\ranger.txt', JSON.stringify({ real, r, dev: [String(fs.statSync(cache, { bigint: true }).dev), String(fs.statSync('V:\\', { bigint: true }).dev), String(fs.statSync('C:\\', { bigint: true }).dev)] }))"
+  )
+  InPackage 'ranger' @("`"$((Get-Command node).Source)`" `"$work\ranger.js`" 2> `"$work\ranger.err`"")
+  Write-Host "  renommage V:\Jaris vers le dossier du paquet : $(Get-Content "$work\ranger.txt" -ErrorAction SilentlyContinue) $(Get-Content "$work\ranger.err" -ErrorAction SilentlyContinue)"
+  Write-Host "  relu : $(Get-Content "$store\LocalCache\Jaris2\jaris-data\ancien.txt" -ErrorAction SilentlyContinue)"
+  InPackage 'ecrire' @("echo depuis V> `"$store\LocalCache\Jaris\jaris-data\apres.txt`"", "copy `"$store\LocalCache\Jaris\jaris-data\note.txt`" `"$work\relu.txt`"")
   Write-Host "  relu dans le paquet : $(Get-Content "$work\relu.txt" -ErrorAction SilentlyContinue)"
   Get-AppxPackage Moulard.Jaris | Remove-AppxPackage
   Start-Sleep -Seconds 5
-  Etat 'après la DÉSINSTALLATION (disque D)'
-  Get-ChildItem 'D:\WpSystem' -Recurse -File -Force -ErrorAction SilentlyContinue | Select-Object -First 10 | ForEach-Object { Write-Host "  reste $($_.FullName)" }
+  Etat 'après la DÉSINSTALLATION (disque V)'
+  Get-ChildItem 'V:\WpSystem' -Recurse -File -Force -ErrorAction SilentlyContinue | Select-Object -First 10 | ForEach-Object { Write-Host "  reste $($_.FullName)" }
 } catch {
   Write-Warning "Changement de disque : $($_.Exception.Message) (ligne $($_.InvocationInfo.ScriptLineNumber))"
   Get-AppxPackage Moulard.Jaris | Remove-AppxPackage -ErrorAction SilentlyContinue
