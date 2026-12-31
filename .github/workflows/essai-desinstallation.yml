@@ -1,5 +1,5 @@
 # Étape 621 : essai temporaire, sur un vrai Windows, de ce que la désinstallation de la version Store efface.
-# Ne construit et ne publie rien (paquet de la dernière Release).
+# Ne construit et ne publie rien (paquet du Microsoft Store).
 name: Essai désinstallation
 on:
   push:
@@ -10,12 +10,8 @@ permissions:
 jobs:
   essai:
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
       - shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release download v0.114.3 --pattern 'Jaris-Store-*.msix' --dir msix
-          ./scripts/ci-uninstall-probe.ps1 -Msix (Get-Item msix\Jaris-Store-*.msix).FullName
+        run: ./scripts/ci-uninstall-probe.ps1 -ProductId 9MW4KQRBLSPD
