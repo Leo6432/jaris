@@ -14,7 +14,8 @@ import ts from 'typescript'
  * fichier et lancé avec des doublures pour les fenêtres, le pipeline et les notifications — pas seulement une
  * recherche de motifs dans le source (test-widget-mode.mjs s'en charge).
  */
-const main = readFileSync(new URL('../electron/main.ts', import.meta.url), 'utf8')
+// La CI lit le dépôt sous Windows, en CRLF : sans ça, la fin d'une fonction (« \n}\n ») n'y est pas trouvée.
+const main = readFileSync(new URL('../electron/main.ts', import.meta.url), 'utf8').replace(/\r\n/g, '\n')
 
 function fixture({ mode = 'voice', fullVisible = false, fullFocused = fullVisible, pipelineState = 'ready', now = 1_000_000 } = {}) {
   const start = main.indexOf('function openChatWidgetBar()')
