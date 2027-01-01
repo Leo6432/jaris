@@ -21,6 +21,7 @@ import OptionsMenu from '@/components/OptionsMenu'
 import { playSoundCueIfEnabled } from '@/lib/soundDesign'
 import { migrateLegacyCodeConversations } from '@/lib/codeConversations'
 import { shownEmotion, useJarisStore, type JarisEmotion } from '@/store/useJarisStore'
+import { USER_NAME_MAX, cleanUserName } from '../shared/userName'
 import type { AppVersionStatus, MemoryGraph, OllamaVersionStatus, WidgetMode, WindowChrome } from '../shared/ipc'
 import ModelEffortPicker from '@/components/ModelEffortPicker'
 import { SearchRegistryContext, ShellSlotsContext, type SearchMode, type SearchSource } from '@/lib/shellContext'
@@ -241,7 +242,8 @@ export default function App(): JSX.Element {
   }, [iconEmotion])
 
   // undefined = pas encore chargé, null = pas de profil (premier lancement)
-  const [profileName, setProfileName] = useState<string | null | undefined>(undefined)
+  const profileName = useJarisStore((state) => state.userName)
+  const setProfileName = useJarisStore((state) => state.setUserName)
   const [capacityScanDone, setCapacityScanDone] = useState<boolean | undefined>(undefined)
   const [runtimeReady, setRuntimeReady] = useState<boolean | undefined>(undefined)
   const [nameInput, setNameInput] = useState('')
@@ -538,7 +540,7 @@ export default function App(): JSX.Element {
 
   const handleOnboardingSubmit = (event: React.FormEvent): void => {
     event.preventDefault()
-    const name = nameInput.trim()
+    const name = cleanUserName(nameInput)
     if (!name) return
     setOnboardingError(null)
     window.jaris
@@ -800,6 +802,7 @@ export default function App(): JSX.Element {
               value={nameInput}
               onChange={(event) => setNameInput(event.target.value)}
               placeholder={t('app.onboarding.name')}
+              maxLength={USER_NAME_MAX}
             />
             <button type="submit">{t('app.onboarding.start')}</button>
             {/* Dès le tout premier écran : la langue de Windows est déjà appliquée, mais on peut en choisir une autre. */}

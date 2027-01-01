@@ -40,7 +40,11 @@ const conv = [
 const known = {
   getProfile: async () => (flags.noProfile ? null : { name: 'Léo', capacityScanDone: !flags.scan, models: {}, changelogSeen: flags.changelogSeen }),
   // Étape 546 : ce que l'écran enregistre dans le profil (la page « Nouveautés » marque la dernière version vue).
-  patchProfile: async (change) => { (window.__patched ||= []).push(change); return null },
+  patchProfile: async (change) => {
+    if (window.__patchFails) throw new Error('Disque plein : réglage non enregistré.')
+    ;(window.__patched ||= []).push(change)
+    return null
+  },
   getRuntimeSetupStatus: async () => (flags.runtime ? { ready: false, missing: ['Python'] } : { ready: true, missing: [] }),
   getSetupStatus: async () => ({ ready: true, missing: [] }),
   getWindowChrome: async () => ({ titleBar: true }),
@@ -556,6 +560,57 @@ test('étape 614 : « Futur Jaris » remplace Machine dans la barre d’icônes 
     await page.click('.app-rail .rail__item:has-text("Chat")')
     await page.waitForSelector('.future-page', { state: 'detached' })
   })
+})
+
+// Étape 623 (Léo : « pouvoir aller dans les options et changer le prénom ») : trouvé, changé, et affiché partout aussitôt.
+test('étape 623 : le prénom se change dans Options → Général, et les accueils suivent sans relancer Jaris', options, async () => {
+  for (const width of [1000, 760]) {
+    await withPage(async (page) => {
+      // Le Chat est ouvert AVANT : il reste monté, caché, et doit suivre aussi.
+      await page.click('.app-rail .rail__item:has-text("Chat")')
+      await page.waitForSelector('.chat-panel .composer textarea')
+      await page.click('.app-rail .rail__item:has-text("Options")')
+      await page.locator('.options-menu__tab:has-text("Général")').click()
+      const field = page.getByRole('textbox', { name: 'Ton prénom' })
+      const save = page.locator('.options-menu__name button')
+      assert.equal(await field.inputValue(), 'Léo', 'le prénom actuel est déjà dans le champ')
+      assert.equal(await save.isDisabled(), true, 'rien à enregistrer')
+      await field.fill('   ')
+      assert.equal(await save.isDisabled(), true, 'un prénom vide ne s’enregistre pas')
+
+      // Rien ne dépasse de la carte, et le bouton est sur la même ligne que le champ.
+      const box = await page.evaluate(() => {
+        const rect = (selector) => document.querySelector(selector).getBoundingClientRect()
+        const card = document.querySelector('.options-menu__name').closest('.options-menu__group').getBoundingClientRect()
+        const input = rect('.options-menu__name input')
+        const button = rect('.options-menu__name button')
+        return { card: card.right, button: button.right, gap: Math.abs(input.top + input.height / 2 - button.top - button.height / 2), width: input.width, heights: [input.height, button.height] }
+      })
+      assert.ok(box.button <= box.card - 8, `le bouton dépasse de la carte à ${width} px : ${JSON.stringify(box)}`)
+      assert.ok(box.gap < 1.5 && box.width >= 110, JSON.stringify(box))
+
+      await page.evaluate(() => { window.__patchFails = true })
+      await field.fill('Camille')
+      await field.press('Enter')
+      await page.getByText('Disque plein : réglage non enregistré.').waitFor()
+      assert.equal(await field.inputValue(), 'Camille', 'le texte tapé reste là pour réessayer')
+
+      await page.evaluate(() => { window.__patchFails = false })
+      await save.click()
+      await page.getByText(/C.est noté, Camille/).waitFor()
+      assert.deepEqual(await page.evaluate(() => window.__patched.filter((change) => 'name' in change)), [{ name: 'Camille' }])
+      assert.equal(await save.isDisabled(), true)
+      await page.screenshot({ path: shot(`prenom-options-${width}.png`) })
+
+      // Étape 542 : les Options ont leur propre colonne, on en sort par « Retour à Jaris ».
+      await page.click('.app-rail .rail__item:has-text("Retour à Jaris")')
+      await page.click('.app-rail .rail__item:has-text("Vocal")')
+      assert.match(await page.textContent('.voice-screen .app__status'), /Camille/)
+      await page.click('.app-rail .rail__item:has-text("Chat")')
+      await page.screenshot({ path: shot(`prenom-chat-${width}.png`) })
+      assert.match(await page.textContent('.chat-panel .empty-state__title'), /Camille/)
+    }, { width, flags: { history: [] } })
+  }
 })
 
 // Étape 622 : la fenêtre reste ouverte derrière l'application utilisée. « + » la remet devant (main) et on écrit aussitôt,

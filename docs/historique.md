@@ -15722,3 +15722,17 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
   - Tests : test-onboarding-finish.mjs et test-wake-availability.mjs exécutent le vrai code de `main.ts`, test-window-chrome-ui.mjs
     vérifie le curseur dans un vrai navigateur ; chaque défaut remis fait échouer le sien. test-native-dialog-guard.mjs supprimé (il
     n'imposait que l'ancien garde), test-quit-blur-guard.mjs devient test-quit-options-state.mjs. **Pas vérifié sur un vrai Windows.**
+
+- **Étape 623 (0.115.2) — Changer son prénom dans les Options**. Léo : « pouvoir aller dans les options et changer le prénom, car on
+  peut juste le configurer au début et plus après ». Options → Général, première carte (`UserNameField.tsx`) : champ déjà rempli,
+  Entrée ou « Enregistrer », « C'est noté, … ! ». Vide : impossible à enregistrer (main.ts garde aussi l'ancien, un profil sans
+  prénom relancerait l'écran de premier lancement). Une seule ligne, 40 caractères (`shared/userName.ts`, aussi au premier
+  lancement) : le prénom part dans les consignes du modèle.
+  - **Le prénom est aussi le TITRE de la note de l'utilisateur** (centre du Cerveau, `reviewNote` y écrit ce que Jaris retient).
+    `renameOwnNote` (memoryStore.ts) la fait suivre : copie complète sous le nouveau nom, puis effacement de l'ancienne. Une note
+    déjà à ce nom (un ami ?) n'est jamais mélangée ni remplacée : chacune reste alors en place. À la casse près, rien ne bouge
+    (même fichier sous Windows) et `buildMemoryGraphWithUser` n'en fait qu'un rond.
+  - Le prénom affiché était lu une seule fois par écran (App.tsx ET ChatPanel.tsx, jamais démonté) : il vit maintenant dans
+    `useJarisStore` (`userName`), une seule source, donc les accueils suivent sans relancer Jaris.
+  - Tests : test-user-name.mjs (vrai disque, vrai gestionnaire de main.ts) et test-window-chrome-ui.mjs (vrai navigateur, 1000 et
+    760 px) ; chaque défaut remis fait échouer le sien. **Pas vérifié sur un vrai Windows.**

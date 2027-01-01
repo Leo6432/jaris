@@ -36,6 +36,8 @@ import { LANGUAGES, languageInfo, type LanguageSetting } from '../../shared/i18n
 import type { MessageKey } from '../../shared/i18n'
 import { PRIVACY_URL } from '../lib/support'
 import StoreDiskSteps from './StoreDiskSteps'
+import UserNameField from './UserNameField'
+import { useJarisStore } from '@/store/useJarisStore'
 
 interface VoiceOption {
   id: string
@@ -192,6 +194,7 @@ export default function OptionsMenu({ embedded = false, navSlot = null, showCont
   const [tab, setTab] = useState<Tab>(showContext ? 'modeles' : 'voix')
   const [error, setError] = useState<string | null>(null)
   const [profile, setProfile] = useState<Profile | null>(null)
+  const setUserName = useJarisStore((state) => state.setUserName)
   const [voiceIndex, setVoiceIndex] = useState(DEFAULT_VOICE_INDEX)
   const [previewing, setPreviewing] = useState(false)
   const [history, setHistory] = useState<ConversationEntry[] | null>(null)
@@ -671,24 +674,24 @@ export default function OptionsMenu({ embedded = false, navSlot = null, showCont
    * Change de haut-parleur : contrairement au micro, pas de redémarrage nécessaire — juste enregistré dans
    * le profil, relu à chaque nouvelle réponse par le widget avant de lire l'audio (voir App.tsx, setSinkId).
    */
-  const chooseOutputDevice = (deviceId: string): Promise<void> => saveProfileFlag({ audioOutputDeviceId: deviceId })
+  const chooseOutputDevice = (deviceId: string): Promise<boolean> => saveProfileFlag({ audioOutputDeviceId: deviceId })
 
   /** Design sonore (étape 31) : absent/true par défaut (voir App.tsx), false pour tout couper. */
-  const toggleSoundEffects = (enabled: boolean): Promise<void> => saveProfileFlag({ soundEffectsEnabled: enabled })
+  const toggleSoundEffects = (enabled: boolean): Promise<boolean> => saveProfileFlag({ soundEffectsEnabled: enabled })
 
   /** Correcteur de ce que tu as dit (étape 207) : relu à chaque phrase par le pipeline vocal, sans redémarrage. */
-  const toggleVoiceCorrection = (enabled: boolean): Promise<void> => saveProfileFlag({ voiceCorrectionEnabled: enabled })
+  const toggleVoiceCorrection = (enabled: boolean): Promise<boolean> => saveProfileFlag({ voiceCorrectionEnabled: enabled })
 
   /**
    * Étape 328 : seuls les champs changés partent, appliqués côté main sur le profil RELU — jamais la copie gardée
    * depuis l'ouverture d'Options, qui effaçait ce que Jaris avait changé entre-temps (modèles, micro, choix du Chat).
    * Le profil renvoyé remplace ensuite cette copie, à jour.
    */
-  const saveProfileFlag = async (change: Partial<Profile>): Promise<void> => {
+  const saveProfileFlag = async (change: Partial<Profile>): Promise<boolean> => {
     if (!profile) {
       // Profil pas encore relu : dit pourquoi le clic n'a rien changé, au lieu de ne rien faire en silence.
       if (profileLoadError.current) setError(profileLoadError.current)
-      return
+      return false
     }
     const previous = Object.fromEntries(Object.keys(change).map((key) => [key, profile[key as keyof Profile]])) as Partial<Profile>
     setError(null)
@@ -696,12 +699,21 @@ export default function OptionsMenu({ embedded = false, navSlot = null, showCont
     try {
       const fresh = await window.jaris.patchProfile(change)
       if (fresh) setProfile(fresh)
+      return true
     } catch (err) {
       // Non enregistré : le réglage revient sur la valeur réellement gardée (sinon l'interrupteur montrerait un état
       // que Jaris n'applique pas), et le message dit pourquoi.
       setProfile((prev) => (prev ? { ...prev, ...previous } : prev))
       setError(ipcErrorMessage(err))
+      return false
     }
+  }
+
+  /** Étape 623 : enregistré, le nouveau prénom s'affiche aussitôt dans les accueils (useJarisStore). */
+  const saveUserName = async (name: string): Promise<boolean> => {
+    const saved = await saveProfileFlag({ name })
+    if (saved) setUserName(name)
+    return saved
   }
 
   /**
@@ -710,7 +722,7 @@ export default function OptionsMenu({ embedded = false, navSlot = null, showCont
    * vocal nécessaire, contrairement à toggleWakeword juste en dessous.
    */
 
-  const toggleActivationOrbClick = (enabled: boolean): Promise<void> => saveProfileFlag({ activationOrbClickEnabled: enabled })
+  const toggleActivationOrbClick = (enabled: boolean): Promise<boolean> => saveProfileFlag({ activationOrbClickEnabled: enabled })
 
   /**
    * Contrairement aux deux bascules ci-dessus, le mot d'activation redémarre le pipeline vocal (voir
@@ -1236,6 +1248,8 @@ export default function OptionsMenu({ embedded = false, navSlot = null, showCont
             {/* Étape 165 (Léo : « dès que le PC démarre on voit la fenêtre Jaris et pas le fond d'écran, et
                 pour l'activer/désactiver »). L'état affiché est celui que Windows a réellement enregistré,
                 relu après chaque bascule (voir launchAtStartup.ts), jamais supposé. */}
+            {profile && <UserNameField name={profile.name} onSave={saveUserName} />}
+
             <SettingGroup title={t('language.label')}>
               <SettingRow label={t('language.label')} description={savingLanguage ? t('language.saving') : undefined}>
                 <select

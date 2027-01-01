@@ -436,6 +436,28 @@ body.body--splash {
   opacity: 0.6;
 }
 
+/* Étape 623 : le prénom et son bouton, sur la ligne du réglage. Fenêtre étroite : c'est le champ qui rétrécit. */
+.options-menu__row:not(.options-menu__row--stacked) > .options-menu__row-control:has(> .options-menu__name) {
+  flex-shrink: 1;
+  min-width: 0;
+}
+
+.options-menu__name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+}
+
+.options-menu__name input {
+  flex: 0 1 200px;
+  width: 200px;
+  min-width: 0;
+  padding: 7px 12px;
+  font-size: 13px;
+}
+
 /* Détail dépliable sous la ligne "Tester le micro" (barres + verdict) : n'apparaît que pendant un test ou
    juste après, pour ne pas laisser un bloc vide entre deux réglages le reste du temps. */
 .options-menu__mic-test-detail {

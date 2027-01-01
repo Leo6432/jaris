@@ -1,4 +1,4 @@
-import { mkdir, readFile, readdir, stat } from 'fs/promises'
+import { mkdir, readFile, readdir, rm, stat } from 'fs/promises'
 import { join } from 'path'
 import type { MemoryGraph, MemoryGraphLink } from '../../shared/ipc'
 import { readFileWithRetries, writeFileAtomic } from './atomicFile'
@@ -107,6 +107,39 @@ export async function rememberNote(title: string, content: string, replace = fal
 /** Le fichier d'une note listée dans le dossier, sous son nom RÉEL (pas recalculé : une ancienne note garde le sien). */
 function listedNotePath(listedTitle: string): string {
   return join(memoryDir, `${listedTitle}.md`)
+}
+
+/**
+ * Étape 623 : le prénom a changé (Options → Général). La note à ce nom — ce que Jaris sait de l'utilisateur, au centre du
+ * Cerveau — suit, sinon elle deviendrait une note comme une autre et la suite s'écrirait dans une seconde. Une note déjà à
+ * ce nouveau nom (un ami, peut-être) n'est jamais mélangée ni remplacée : tout reste alors en place. `false` = rien à
+ * déplacer.
+ */
+export async function renameOwnNote(from: string, to: string): Promise<boolean> {
+  // Un seul changement de nom à la fois : chacun tient deux notes, deux changements croisés s'attendraient sans fin.
+  return exclusiveNote('changement de prénom', async () => {
+    const key = (title: string): string => sanitizeTitle(title).toLowerCase()
+    // À la casse près, c'est le même fichier pour Windows : rien à déplacer.
+    if (key(from) === key(to)) return false
+    const titles = await listMemoryTitles()
+    const source = titles.find((title) => title.toLowerCase() === key(from))
+    if (source === undefined) return false
+    const sourcePath = listedNotePath(source)
+    const targetPath = notePath(to)
+    return exclusiveNote(sourcePath, () =>
+      exclusiveNote(targetPath, async () => {
+        if ((await listMemoryTitles()).some((title) => title.toLowerCase() === key(to))) return false
+        const content = await readFileWithRetries(sourcePath)
+        if (content === null) return false
+        const heading = `# ${source}`
+        const first = content.split(/\r?\n/, 1)[0]
+        // Écrite en entier sous le nouveau nom AVANT d'effacer l'ancienne : une coupure laisse deux notes, jamais zéro.
+        await writeFileAtomic(targetPath, first === heading ? `# ${sanitizeTitle(to)}${content.slice(first.length)}` : content)
+        await rm(sourcePath)
+        return true
+      })
+    )
+  })
 }
 
 /** Assez pour quelques notes ordinaires ; une note démesurée ne remplit pas la mémoire du modèle à elle seule. */

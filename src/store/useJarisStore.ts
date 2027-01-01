@@ -26,6 +26,12 @@ interface JarisState {
   reply: string | null
   logs: string[]
   setupStatus: VoiceSetupStatusPayload | null
+  /**
+   * Étape 623 : le prénom affiché (accueils du Chat et de l'Agent vocal), au même endroit pour tous les écrans — changé
+   * dans les Options, il change partout aussitôt. undefined = pas encore lu, null = premier lancement.
+   */
+  userName: string | null | undefined
+  setUserName: (name: string | null) => void
   /** Change l'émotion affichée. */
   setEmotion: (emotion: JarisEmotion) => void
   setTranscript: (text: string) => void
@@ -41,6 +47,9 @@ export const useJarisStore = create<JarisState>((set) => ({
   reply: null,
   logs: [],
   setupStatus: null,
+  userName: undefined,
+
+  setUserName: (userName) => set({ userName }),
 
   setEmotion: (emotion) => {
     // De retour à idle (fin de la réponse parlée, une fois le settle delay passé côté pipeline) : on

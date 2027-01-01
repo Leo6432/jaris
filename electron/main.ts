@@ -158,7 +158,7 @@ import { circleCancel, circleCaptureOpen, circleDone, circleFrameFor, startCircl
 import type { LanguageSetting } from '../shared/i18n/languages'
 import { VoicePipeline } from './services/voicePipeline'
 import { listAudioInputDevices } from './services/voiceClient'
-import { ensureMemoryDir, getMemoryDir, getMemoryGraph, readNoteForDisplay } from './services/memoryStore'
+import { ensureMemoryDir, getMemoryDir, getMemoryGraph, readNoteForDisplay, renameOwnNote } from './services/memoryStore'
 import { cancelMemoryExtraction, clearPendingMemoryExchanges } from './services/memoryExtractor'
 import {
   clearConversationHistory,
@@ -205,6 +205,7 @@ import {
   undoLocalFolderChanges
 } from './services/folderSession'
 import { isLocalFolderName, localFolderName } from '../shared/localFolderName'
+import { cleanUserName } from '../shared/userName'
 import {
   IPC_CHANNELS,
   IMAGE_TYPES_BY_EXTENSION,
@@ -508,10 +509,15 @@ async function buildMemoryGraphWithUser(): Promise<MemoryGraph> {
   const [graph, profile] = await Promise.all([getMemoryGraph(), getProfile()])
   if (!profile?.name) return graph
 
-  const otherNodes = graph.nodes.filter((node) => node.id !== profile.name)
+  // À la casse près (étape 623) : « léo » devenu « Léo » dans les Options reste la même note, pas un second rond.
+  const ownId = (id: string): string => (id.toLowerCase() === profile.name.toLowerCase() ? profile.name : id)
+  const otherNodes = graph.nodes.filter((node) => ownId(node.id) !== profile.name)
   return {
     nodes: [{ id: profile.name, isCenter: true }, ...otherNodes],
-    links: [...otherNodes.map((node) => ({ source: profile.name, target: node.id })), ...graph.links]
+    links: [
+      ...otherNodes.map((node) => ({ source: profile.name, target: node.id })),
+      ...graph.links.map((link) => ({ source: ownId(link.source), target: ownId(link.target) }))
+    ]
   }
 }
 
@@ -1921,8 +1927,18 @@ app.whenReady().then(async () => {
     applyProfileSettings(profile)
   })
   ipcMain.handle(IPC_CHANNELS.patchProfile, async (_event, change: Partial<Profile>): Promise<Profile | null> => {
-    const updated = await patchProfile(change)
-    if (updated) applyProfileSettings(updated)
+    let formerName = ''
+    const updated = await patchProfile((current) => {
+      formerName = current.name
+      // Étape 623 : le prénom se change dans Options → Général ; vide, l'ancien reste.
+      return 'name' in change ? { ...change, name: cleanUserName(change.name) || current.name } : change
+    })
+    if (!updated) return null
+    applyProfileSettings(updated)
+    if (updated.name !== formerName) {
+      // Le prénom est déjà changé : une note momentanément verrouillée reste lisible sous l'ancien nom, rien n'est perdu.
+      await renameOwnNote(formerName, updated.name).catch((err) => console.error('[jaris] Note au prénom pas renommée :', err))
+    }
     return updated
   })
   // Étape 542 : raccourcis réglables et « Montrer à Jaris » (écran figé : seule sa fenêtre est écoutée, circleCapture.ts).

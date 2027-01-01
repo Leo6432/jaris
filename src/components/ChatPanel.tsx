@@ -15,6 +15,7 @@ import { formatChatProgress } from '@/lib/formatChatProgress'
 import { ELAPSED_HINT_MS, formatDuration } from '@/lib/formatCodeGenProgress'
 import { useElapsedMs } from '@/lib/useElapsedMs'
 import { pickedFileToImageAttachment, type ImageAttachment } from '@/lib/imageAttachment'
+import { useJarisStore } from '@/store/useJarisStore'
 import type { ChatMessage, ConversationList, PickedChatDocument, WebActivity } from '../../shared/ipc'
 import ModelEffortPicker from './ModelEffortPicker'
 import ContextGauge from './ContextGauge'
@@ -219,10 +220,7 @@ export default function ChatPanel(): JSX.Element {
   ]
 
   /** Étape 426 : le prénom de Léo dans l'accueil (« Que puis-je faire pour toi, Léo ? »), comme ChatGPT. */
-  const [userName, setUserName] = useState('')
-  useEffect(() => {
-    void window.jaris.getProfile().then((profile) => setUserName(profile?.name?.trim() ?? '')).catch(() => {})
-  }, [])
+  const userName = useJarisStore((state) => state.userName)
 
   const saveImage = async (dataUrl: string, index: number): Promise<void> => {
     const result = await window.jaris.saveGeneratedImage(dataUrl)

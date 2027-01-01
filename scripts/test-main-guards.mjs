@@ -65,7 +65,7 @@ test('la touche + n’est réservée que si elle est activée, et jamais quand J
   for (const channel of ['IPC_CHANNELS.saveProfile,', 'IPC_CHANNELS.patchProfile,']) {
     const at = main.indexOf(channel)
     assert.ok(at > -1, channel)
-    assert.match(main.slice(at, at + 400), /applyProfileSettings\(/, `${channel} remet les raccourcis à jour`)
+    assert.match(main.slice(at, at + 800), /applyProfileSettings\(/, `${channel} remet les raccourcis à jour`)
   }
   const profileSettings = main.slice(main.indexOf('function applyProfileSettings('), main.indexOf('function applyShortcutSettings('))
   assert.match(profileSettings, /applyShortcutSettings\(profile\)/)

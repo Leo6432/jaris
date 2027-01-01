@@ -73,6 +73,7 @@ const TEST_PNG = grayPng(256)
 const ENTRY = `
 import { createRoot } from 'react-dom/client'
 import Panel from './src/components/ChatPanel'
+import { useJarisStore } from './src/store/useJarisStore'
 
 const THREADS = {
   a: [
@@ -201,6 +202,8 @@ window.jaris = {
   }
 }
 
+// Étape 623 : le prénom est lu une fois par App.tsx et partagé par tous les écrans (useJarisStore).
+useJarisStore.getState().setUserName('Léo')
 createRoot(document.getElementById('root')).render(<Panel />)
 `
 
