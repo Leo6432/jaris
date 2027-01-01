@@ -272,6 +272,7 @@ declare global {
       scheduledTasksRunNow: (id: string) => Promise<ScheduledTasksView>
       onScheduledTasksChanged: (cb: (view: ScheduledTasksView) => void) => () => void
       onOpenChatConversation: (cb: () => void) => () => void
+      onFocusChatInput: (cb: () => void) => () => void
       setShortcut: (kind: ShortcutKind, accelerator: string | null) => Promise<Profile | null>
       setShortcutRecording: (recording: boolean) => void
       getCircleFrame: () => Promise<string | null>

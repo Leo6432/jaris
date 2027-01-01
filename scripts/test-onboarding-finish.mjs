@@ -12,7 +12,7 @@ import ts from 'typescript'
  * la réduit ou qu'on passe sur une autre application.
  *
  * Pas de Windows ni de vraie fenêtre Electron ici : on exécute le VRAI code de main.ts (le gestionnaire de fin de
- * configuration, les handlers 'blur'/'minimize' de la fenêtre, showFullWindow, showWidgetWindow…) avec de fausses
+ * configuration, le handler 'minimize' de la fenêtre, showFullWindow, showWidgetWindow…) avec de fausses
  * fenêtres qui retiennent ce qu'on leur a demandé.
  */
 const main = readFileSync(new URL('../electron/main.ts', import.meta.url), 'utf8').replace(/\r\n/g, '\n')
@@ -24,7 +24,7 @@ function topLevelFunction(name) {
   return main.slice(start, main.indexOf('\n}\n', start) + 2)
 }
 
-/** Un handler posé sur la fenêtre principale dans createFullWindow (`win.on('blur', ...)`). */
+/** Un handler posé sur la fenêtre principale dans createFullWindow (`win.on('minimize', ...)`). */
 function fullWindowHandler(event) {
   const create = main.indexOf('function createFullWindow(')
   const start = main.indexOf(`  win.on('${event}', () => {`, create)
@@ -37,8 +37,6 @@ function onboardingHandler() {
   assert.ok(start >= 0, 'gestionnaire de fin de configuration introuvable')
   return main.slice(start, main.indexOf('\n  })\n', start) + 5)
 }
-
-const GRACE_MS = Number(/const STARTUP_REVEAL_GRACE_MS = ([\d_]+)/.exec(main)?.[1].replace(/_/g, ''))
 
 function fakeWindow(name, { visible = false, focused = false } = {}) {
   const win = {
@@ -57,8 +55,10 @@ function fakeWindow(name, { visible = false, focused = false } = {}) {
     restore() { win.calls.push('restore') },
     moveTop() { win.calls.push('moveTop') },
     setAlwaysOnTop() {},
+    isFocused: () => win.focused,
     on(event, handler) { win.handlers[event] = handler },
-    webContents: { send() {}, invalidate() {} }
+    sent: [],
+    webContents: { send: (channel) => win.sent.push(channel), invalidate() {} }
   }
   return win
 }
@@ -69,26 +69,20 @@ function fakeWindow(name, { visible = false, focused = false } = {}) {
  * de démarrage ne retient l'affichage (`startupRevealed` vaut vrai au premier lancement).
  */
 function firstLaunch() {
-  let clock = 1_000_000
   const timers = []
   const createdWidgets = []
   const ipcHandlers = {}
   const fullWindow = fakeWindow('principale', { visible: true, focused: true })
   const context = {
-    Date: { now: () => clock },
     setTimeout: (fn) => { timers.push(fn); return timers.length },
     clearTimeout: () => {},
     ipcMain: { on: (channel, handler) => { ipcHandlers[channel] = handler } },
-    IPC_CHANNELS: { onboardingFinished: 'onboarding-finished', widgetMode: 'widget-mode' },
-    STARTUP_REVEAL_GRACE_MS: GRACE_MS,
-    WIDGET_AFTER_BLUR_DELAY_MS: 80,
+    IPC_CHANNELS: { onboardingFinished: 'onboarding-finished', widgetMode: 'widget-mode', focusChatInput: 'focus-chat-input' },
     onboardingDone: false,
     startupRevealed: true,
     quitting: false,
-    dialogOpen: false,
     optionsOpen: false,
     activeMode: 'voice',
-    revealGraceUntil: 0,
     lastEmotion: 'idle',
     displayedWidgetMode: 'voice',
     pilotTasks: 0,
@@ -109,11 +103,10 @@ function firstLaunch() {
     applyListeningForActiveMode: () => {}
   }
   const source = [
-    ...['showFullWindow', 'hasWidgetToShow', 'modeWithoutWidget', 'currentWidgetMode', 'revealWidgetAfterLeaving', 'showWidgetWindow'].map(topLevelFunction),
+    ...['showFullWindow', 'hasWidgetToShow', 'modeWithoutWidget', 'currentWidgetMode', 'fullWindowInFront', 'showWidgetWindow', 'openChatWidgetBar'].map(topLevelFunction),
     // Les handlers de la fenêtre sont posés sur la fausse fenêtre principale, comme createFullWindow le fait.
     'const win = fullWindow',
     fullWindowHandler('minimize'),
-    fullWindowHandler('blur'),
     onboardingHandler()
   ].join('\n')
   vm.runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText, context)
@@ -122,14 +115,12 @@ function firstLaunch() {
     fullWindow,
     createdWidgets,
     finishOnboarding: () => ipcHandlers['onboarding-finished'](),
-    advance: (ms) => { clock += ms },
     /** Les minuteurs en attente, y compris ceux qu'ils programment eux-mêmes (vérification 400 ms plus tard). */
     flushTimers: () => { while (timers.length) timers.shift()() }
   }
 }
 
 test('« Continuer » ne cache plus la fenêtre : elle reste ouverte et au premier plan', () => {
-  assert.ok(GRACE_MS > 0, 'STARTUP_REVEAL_GRACE_MS introuvable dans main.ts')
   const s = firstLaunch()
   s.finishOnboarding()
   assert.equal(s.context.onboardingDone, true)
@@ -154,20 +145,6 @@ test('le widget est préparé, caché, et une seule fois', () => {
   assert.equal(s.createdWidgets.length, 1)
 })
 
-test('dès la fin de la configuration, passer sur une autre application replie Jaris dans le widget préparé', () => {
-  const s = firstLaunch()
-  s.finishOnboarding()
-  // Une seconde après « Continuer », l'utilisateur clique sur son navigateur : c'est un vrai changement d'application.
-  s.advance(1_000)
-  s.fullWindow.handlers.blur()
-  assert.equal(s.fullWindow.visible, false, 'changer d’application doit replier Jaris')
-  s.flushTimers()
-  const widget = s.createdWidgets[0]
-  assert.equal(widget.visible, true, 'le widget doit prendre le relais')
-  assert.ok(widget.calls.includes('showInactive'), 'le widget ne doit pas reprendre le focus à l’autre application')
-  assert.equal(s.createdWidgets.length, 1, 'c’est le widget préparé qui sert, pas un nouveau')
-})
-
 test('dès la fin de la configuration, réduire la fenêtre montre aussi le widget', () => {
   const s = firstLaunch()
   s.finishOnboarding()
@@ -176,17 +153,53 @@ test('dès la fin de la configuration, réduire la fenêtre montre aussi le widg
   assert.equal(s.createdWidgets[0].visible, true)
 })
 
-// Le délai de grâce de l'étape 296 couvre un vrai passage de premier plan (écran de démarrage détruit, grande fenêtre
-// affichée). Ici, aucune fenêtre ne change de mains : la fenêtre a déjà le focus et le widget naît caché. Un délai
-// ferait ignorer un vrai changement d'application juste après « Continuer » : Jaris resterait derrière l'autre
-// application, sans widget, jusqu'à ce qu'on revienne dessus.
-test('« Continuer » ne pose aucun délai de grâce : un changement d’application aussitôt après n’est pas ignoré', () => {
+// Étape 622 (un utilisateur à deux écrans : « j'aimerais pouvoir laisser la fenêtre de chat de Jaris ouverte lorsque je
+// clique sur une autre fenêtre ») : rien dans la fenêtre ne réagit plus à la perte de focus.
+test('cliquer sur une autre application laisse la fenêtre de Jaris ouverte', () => {
+  const create = topLevelFunction('createFullWindow')
+  assert.doesNotMatch(create, /\.on\('blur'/, 'la fenêtre se replierait de nouveau quand on clique ailleurs')
+  assert.match(create, /\.on\('minimize'/, 'seul « Réduire » la remplace par le widget')
+})
+
+test('« + » en Chat, Jaris ouvert derrière une autre application : il passe devant, prêt à écrire, sans widget en plus', () => {
   const s = firstLaunch()
   s.finishOnboarding()
-  assert.equal(s.context.revealGraceUntil, 0, 'la fin de la configuration ne doit pas poser de délai de grâce')
-  s.advance(200)
-  s.fullWindow.handlers.blur()
-  assert.equal(s.fullWindow.visible, false, 'un changement d’application juste après « Continuer » doit replier Jaris')
-  s.flushTimers()
-  assert.equal(s.createdWidgets[0].visible, true, 'le widget préparé doit prendre le relais')
+  s.context.activeMode = 'chat'
+  s.fullWindow.focused = false
+  s.context.openChatWidgetBar()
+  assert.equal(s.fullWindow.focused, true, '« + » ne faisait rien : la fenêtre est restée derrière')
+  assert.deepEqual(s.fullWindow.sent, ['focus-chat-input'], 'le curseur doit aller dans le champ du Chat')
+  assert.equal(s.createdWidgets[0].visible, false, 'jamais les deux à la fois')
+})
+
+test('« + » en Chat pendant les Options : Jaris passe devant, les Options restent ouvertes', () => {
+  const s = firstLaunch()
+  s.finishOnboarding()
+  Object.assign(s.context, { activeMode: 'chat', optionsOpen: true })
+  s.fullWindow.focused = false
+  s.context.openChatWidgetBar()
+  assert.equal(s.fullWindow.focused, true)
+  assert.deepEqual(s.fullWindow.sent, [], 'écrire dans le Chat fermerait les Options')
+})
+
+test('« + » en Chat, Jaris réduit : la barre du widget s’ouvre, comme avant', () => {
+  const s = firstLaunch()
+  s.finishOnboarding()
+  s.context.activeMode = 'chat'
+  s.fullWindow.handlers.minimize()
+  s.context.openChatWidgetBar()
+  assert.equal(s.fullWindow.visible, false)
+  assert.equal(s.createdWidgets[0].visible, true)
+  assert.equal(s.context.displayedWidgetMode, 'chat')
+})
+
+// Ouverte ne veut plus dire vue : ce qui ne s'affiche que dans la fenêtre doit passer par une notification de Windows
+// quand elle est derrière une autre application.
+test('une fenêtre ouverte mais derrière une autre ne compte pas comme « devant »', () => {
+  const s = firstLaunch()
+  assert.equal(s.context.fullWindowInFront(), true)
+  s.fullWindow.focused = false
+  assert.equal(s.context.fullWindowInFront(), false)
+  assert.match(main, /bannerVisible: fullWindowInFront,/, 'mise à jour annoncée seulement dans une fenêtre cachée')
+  assert.match(topLevelFunction('reportWakeUnavailable'), /if \(fullWindowInFront\(\)\) return/, 'raison d’une écoute impossible invisible')
 })

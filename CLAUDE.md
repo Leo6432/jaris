@@ -143,8 +143,9 @@ node scripts/chat-bench/run.mjs --model lfm3:1.7b --out x.jsonl   # Chat/Vocal a
 - Ajouter un affichage, c'est aussi retirer celui qu'il remplace, et gérer qui le fait disparaître.
 - Garder l'identité de Jaris : l'orbe au bord irrégulier (`JarisOrb`), sa palette. Une capture d'une autre
   appli donne la forme, jamais les couleurs. Refonte visuelle : montrer des captures à Léo AVANT de livrer.
-- Fenêtres : un handler `'blur'` doit ignorer fermeture, dialogue natif, Options ouvertes. Ouvrir la nouvelle
-  fenêtre AVANT de fermer l'ancienne. Dialogue natif = via le main (garde `dialogOpen`).
+- Fenêtres : Jaris reste ouvert quand on clique ailleurs, seul « Réduire » le remplace par le widget (étape 622). Ouverte
+  ne veut pas dire vue : pour savoir si l'utilisateur voit la fenêtre, `fullWindowInFront()`, jamais `isVisible()`. Ouvrir
+  la nouvelle fenêtre AVANT de fermer l'ancienne. Dialogue natif = via le main.
 - Tout texte affiché passe par le catalogue `shared/i18n` (24 langues, `t()`/`tn()`), pluriels via
   `Intl.PluralRules`, espaces de bord comprises. L'image et la vidéo partent toujours en anglais.
 

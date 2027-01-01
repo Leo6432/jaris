@@ -212,6 +212,7 @@
   "changelog.v01150.title": "Deinstalacija Jarisa briše sve",
   "changelog.v01150.uninstall": "Deinstalacija Jarisa sada uklanja sve s tvog računala: razgovore, postavke, modele i pogone. Ažuriranje sve zadržava.",
   "changelog.v01150.disk": "Verzija iz trgovine Microsoft Store: Windows premješta Jarisa na drugi disk, sa svime što sadrži. Mogućnosti → Općenito ti pokazuje kako.",
+  "changelog.v01150.window": "Jaris ostaje otvoren kad klikneš na drugi prozor. U widget se pretvara samo kad ga smanjiš.",
   "changelog.v01140.title": "Odaberi svoj model, s logotipom",
   "changelog.v01140.menu": "U chatu i glasovnom načinu možeš koristiti bilo koji model instaliran na računalu. Svaki ima logotip svojeg tvorca, uz filtar i pretraživanje.",
   "changelog.v01140.phone": "Isti odabir možeš napraviti i s mobitela.",

@@ -211,6 +211,7 @@
   "changelog.v01150.title": "Desinstalar o Jaris apaga tudo",
   "changelog.v01150.uninstall": "Desinstalar o Jaris agora remove tudo do seu PC: conversas, configurações, modelos e motores. Uma atualização mantém tudo.",
   "changelog.v01150.disk": "Versão da Microsoft Store: é o Windows que muda o Jaris de disco, com tudo o que ele contém. Opções → Geral mostra como.",
+  "changelog.v01150.window": "O Jaris continua aberto quando você clica em outra janela. Ele só vira o widget quando você o minimiza.",
   "changelog.v01140.title": "Escolha seu modelo, com o logotipo dele",
   "changelog.v01140.menu": "No Chat e na Voz, você pode usar qualquer modelo instalado no seu PC. Cada um mostra o logotipo de quem o criou, com filtro e busca.",
   "changelog.v01140.phone": "A mesma escolha pode ser feita pelo celular.",

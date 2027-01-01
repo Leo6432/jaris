@@ -213,6 +213,7 @@
   "changelog.v01150.title": "Odinstalowanie Jarisa usuwa wszystko",
   "changelog.v01150.uninstall": "Odinstalowanie Jarisa usuwa teraz wszystko z twojego komputera: rozmowy, ustawienia, modele i silniki. Aktualizacja zachowuje wszystko.",
   "changelog.v01150.disk": "Wersja z Microsoft Store: to Windows przenosi Jarisa na inny dysk, z całą zawartością. Opcje → Ogólne pokazuje, jak to zrobić.",
+  "changelog.v01150.window": "Jaris zostaje otwarty, gdy klikniesz inne okno. Zmienia się w widżet tylko wtedy, gdy go zminimalizujesz.",
   "changelog.v01140.title": "Wybierz swój model, z jego logo",
   "changelog.v01140.menu": "Na czacie i w trybie głosowym możesz użyć dowolnego modelu zainstalowanego na komputerze. Każdy ma logo swojego twórcy, jest też filtr i wyszukiwarka.",
   "changelog.v01140.phone": "Ten sam wybór jest dostępny z telefonu.",

@@ -212,6 +212,7 @@
   "changelog.v01150.title": "Jaris atinstalēšana izdzēš visu",
   "changelog.v01150.uninstall": "Atinstalējot Jaris, no tava datora tagad tiek noņemts viss: sarunas, iestatījumi, modeļi un dzinēji. Atjauninājums visu saglabā.",
   "changelog.v01150.disk": "Microsoft Store versija: Windows pārvieto Jaris uz citu disku ar visu saturu. Opcijas → Vispārīgi parāda, kā.",
+  "changelog.v01150.window": "Jaris paliek atvērts, kad noklikšķini uz cita loga. Par logrīku tas kļūst tikai tad, kad to minimizē.",
   "changelog.v01140.title": "Izvēlies modeli pēc logotipa",
   "changelog.v01140.menu": "Tērzēšanā un balss režīmā vari izmantot jebkuru datorā instalēto modeli. Katram ir tā veidotāja logotips, kā arī filtrs un meklēšana.",
   "changelog.v01140.phone": "To pašu var izvēlēties arī tālrunī.",

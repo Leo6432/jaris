@@ -211,6 +211,7 @@
   "changelog.v01150.title": "A Jaris eltávolítása mindent töröl",
   "changelog.v01150.uninstall": "A Jaris eltávolítása mostantól mindent eltüntet a gépedről: a beszélgetéseket, a beállításokat, a modelleket és a motorokat. A frissítés mindent megtart.",
   "changelog.v01150.disk": "Microsoft Store-verzió: a Windows helyezi át a Jarist másik meghajtóra, mindennel együtt. Opciók → Általános: itt látod, hogyan.",
+  "changelog.v01150.window": "A Jaris nyitva marad, amikor egy másik ablakra kattintasz. Csak akkor vált widgetre, ha kis méretűre teszed.",
   "changelog.v01140.title": "Válaszd ki a modelledet, logóval",
   "changelog.v01140.menu": "A Csevegésben és a Hangban a gépedre telepített bármelyik modellt használhatod. Mindegyiknél ott a készítője logója, szűrővel és kereséssel.",
   "changelog.v01140.phone": "Ugyanezt a telefonról is kiválaszthatod.",

@@ -15705,3 +15705,20 @@ du Classement : « il servait juste à mesurer la vitesse… donc il sert plus �
     fait maintenant l'essai POUR DE VRAI à chaque version (`scripts/ci-uninstall.ps1`) : installer, mettre à jour, désinstaller les deux
     versions sur Windows, avec des fichiers d'autres logiciels à côté. **Vérifié sur le Windows de GitHub, pas sur un PC avec de vrais
     modèles.**
+
+- **Étape 622 (0.115.1) — Jaris reste ouvert quand on clique sur une autre fenêtre**. Un utilisateur à deux écrans : « j'aimerais
+  pouvoir laisser la fenêtre de chat de Jaris ouverte lorsque je clique sur une autre fenêtre… c'est peu pratique de devoir cliquer sur
+  l'icône message à chaque fois ». Léo : « il a raison, au pire il se met en widget quand on diminue la page, et quand on part ça
+  reste ». Cette demande ANNULE l'étape 73 (perte de focus = widget) et ce qui en découlait : délai d'affichage (176), délai de grâce
+  au démarrage (165, 296), garde `dialogOpen` autour de chaque dialogue natif (93, 185). Tout ce code est retiré de `main.ts`. Seul le
+  bouton « Réduire » remplace la fenêtre par le widget ; le pilotage d'écran et « Montrer à Jaris » la replient toujours eux-mêmes.
+  - **Ce que ça changeait sans se voir** : « fenêtre visible » voulait dire « Léo la regarde ». Ce n'est plus vrai, elle peut être
+    entièrement cachée derrière une autre application. `fullWindowInFront()` (elle a le focus) décide maintenant : la mise à jour
+    annoncée et la raison d'une écoute impossible passent par une notification de Windows dès que Jaris n'est pas devant.
+  - **« + » en mode Chat** n'aurait rien fait, fenêtre ouverte derrière une autre (la barre du widget ne s'affiche jamais en même
+    temps qu'elle) : Jaris passe devant, curseur dans le champ (`focusChatInput`). Options ouvertes : il passe devant, sans les fermer.
+  - Mode Vocal, fenêtre ouverte mais couverte : Jaris écoute et répond, sans petit orbe en haut de l'écran (il faut réduire pour
+    l'avoir). Accepté par la demande de Léo ; la fenêtre ne saute pas devant l'application utilisée.
+  - Tests : test-onboarding-finish.mjs et test-wake-availability.mjs exécutent le vrai code de `main.ts`, test-window-chrome-ui.mjs
+    vérifie le curseur dans un vrai navigateur ; chaque défaut remis fait échouer le sien. test-native-dialog-guard.mjs supprimé (il
+    n'imposait que l'ancien garde), test-quit-blur-guard.mjs devient test-quit-options-state.mjs. **Pas vérifié sur un vrai Windows.**

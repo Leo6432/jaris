@@ -2,7 +2,7 @@
  * Étape 256 — Jaris s'écarte pendant qu'il pilote l'écran (étape 263 : seulement quand la tâche reprend l'écran ; en
  * arrière-plan, la fenêtre visée est capturée seule et Jaris reste où il est). Léo parlait depuis la fenêtre de Jaris : la capture
  * montrait Jaris, et un clic visant la page derrière tombait sur Jaris. Au début d'une tâche, la grande fenêtre se
- * replie (en widget, comme quand on clique ailleurs) ; le widget, lui, reste à l'écran pour Léo mais devient
+ * replie (en widget, comme avec « Réduire ») ; le widget, lui, reste à l'écran pour Léo mais devient
  * invisible aux captures et transparent aux clics. Il retrouve son état normal à la fin.
  *
  * Les fenêtres appartiennent à main.ts, qui fournit ces deux gestes ; computerUse.ts ne fait que les demander. Un

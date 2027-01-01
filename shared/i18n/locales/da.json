@@ -211,6 +211,7 @@
   "changelog.v01150.title": "Når du afinstallerer Jaris, slettes alt",
   "changelog.v01150.uninstall": "Når du afinstallerer Jaris, fjernes nu alt fra din pc: samtaler, indstillinger, modeller og motorer. En opdatering beholder alt.",
   "changelog.v01150.disk": "Microsoft Store-versionen: Det er Windows, der flytter Jaris til et andet drev med alt indhold. Indstillinger → Generelt viser dig hvordan.",
+  "changelog.v01150.window": "Jaris forbliver åben, når du klikker på et andet vindue. Den bliver kun til widgetten, når du minimerer den.",
   "changelog.v01140.title": "Vælg din model, med logo",
   "changelog.v01140.menu": "I Chat og Stemme kan du bruge enhver model, der er installeret på din pc. Hver model har sin skabers logo, med filter og søgning.",
   "changelog.v01140.phone": "Du kan træffe det samme valg fra telefonen.",

@@ -212,6 +212,7 @@
   "changelog.v01150.title": "Dezinstalarea lui Jaris șterge tot",
   "changelog.v01150.uninstall": "Dezinstalarea lui Jaris elimină acum tot de pe PC-ul tău: conversații, setări, modele și motoare. O actualizare păstrează tot.",
   "changelog.v01150.disk": "Versiunea Microsoft Store: Windows mută Jaris pe alt disc, cu tot ce conține. Opțiuni → General îți arată cum.",
+  "changelog.v01150.window": "Jaris rămâne deschis când dai clic pe altă fereastră. Devine widget doar când îl minimizezi.",
   "changelog.v01140.title": "Alege-ți modelul, cu logoul lui",
   "changelog.v01140.menu": "În Chat și în Voce poți folosi orice model instalat pe PC. Fiecare are logoul creatorului său, cu filtru și căutare.",
   "changelog.v01140.phone": "Aceeași alegere se poate face și de pe telefon.",

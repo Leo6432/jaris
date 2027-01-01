@@ -221,6 +221,7 @@ export const fr = {
   "changelog.v01150.title": "Désinstaller Jaris efface tout",
   "changelog.v01150.uninstall": "Désinstaller Jaris retire maintenant tout de ton PC : conversations, réglages, modèles et moteurs. Une mise à jour, elle, garde tout.",
   "changelog.v01150.disk": "Version Microsoft Store : c'est Windows qui change Jaris de disque, avec tout ce qu'il contient. Options → Général te montre comment.",
+  "changelog.v01150.window": "Jaris reste ouvert quand tu cliques sur une autre fenêtre. Il ne devient le widget que quand tu le réduis.",
   "changelog.v01140.title": "Choisis ton modèle, avec son logo",
   "changelog.v01140.menu": "Dans le Chat et le Vocal, tu peux prendre n'importe quel modèle installé sur ton PC. Chacun a le logo de son créateur, avec un filtre et une recherche.",
   "changelog.v01140.phone": "Le même choix se fait aussi depuis le téléphone.",

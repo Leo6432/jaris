@@ -17,7 +17,7 @@ import ts from 'typescript'
  *   rien pouvoir montrer serait un Jaris qui a l'air cassé ;
  * - Code -> aucune fenêtre du tout.
  *
- * Test STRUCTUREL, comme test-quit-blur-guard.mjs et test-native-dialog-guard.mjs : il n'y a ni Windows ni
+ * Test STRUCTUREL, comme test-quit-options-state.mjs : il n'y a ni Windows ni
  * vraie fenêtre Electron dans cet environnement, donc ce qui est vérifiable ici, c'est que le câblage
  * existe — que le comportement réel corresponde reste à confirmer en usage réel.
  */
@@ -100,15 +100,9 @@ test('l’écoute vocale ne reprend au repli QUE depuis le mode Agent vocal', ()
     'l’écoute doit rester suspendue au repli depuis Chat/Code : la barre de texte ne montre pas qu’on est ' +
       'entendu, et en mode Code il n’y a même plus de fenêtre pour le montrer'
   )
-  for (const event of ['minimize', 'blur']) {
-    const handler = new RegExp(`win\\.on\\(['"]${event}['"],[\\s\\S]{0,400}?\\}\\);`).exec(mainSource)
-    assert.ok(handler, `handler '${event}' introuvable dans main.ts`)
-    assert.match(
-      handler[0],
-      /applyListeningForActiveMode\(\)/,
-      `le handler '${event}' force encore la reprise de l’écoute sans regarder le mode actif`
-    )
-  }
+  const handler = /win\.on\(['"]minimize['"],[\s\S]{0,400}?\}\);/.exec(mainSource)
+  assert.ok(handler, "handler 'minimize' introuvable dans main.ts")
+  assert.match(handler[0], /applyListeningForActiveMode\(\)/, 'réduire force encore la reprise de l’écoute sans regarder le mode actif')
 })
 
 test('une émotion du pipeline vocal ne redimensionne jamais le widget texte', () => {
@@ -145,7 +139,7 @@ test('le rendu Chat possède un état inactif et + le remplace par la barre', ()
   assert.match(appSource, /widgetMode === ['"]chat-idle['"][\s\S]{0,300}?inactive=/)
   // La touche + passe par openChatWidgetBar, qui déplie la barre (le clic ramène l'application, étape 338).
   assert.match(mainSource, /activeMode === ['"]chat['"]\)\s*\{\s*openChatWidgetBar\(\)/)
-  assert.match(mainSource, /function openChatWidgetBar\(\)[\s\S]{0,180}?showWidgetWindow\(true\)/)
+  assert.match(mainSource, /function openChatWidgetBar\(\)[\s\S]{0,500}?showWidgetWindow\(true\)/)
   assert.match(mainSource, /displayedWidgetMode === ['"]chat['"][\s\S]{0,80}?widgetWindow\.focus\(\)/)
 })
 
@@ -200,22 +194,10 @@ test('le Chat relit son fil en redevenant visible (une question posée depuis le
   )
 })
 
-// Étape 176, Léo : « si je clique sur une autre application il disparaît sans widget… il montre le widget
-// que quand je diminue la page avec le bouton ». Même code des deux côtés : seule la perte de focus arrive
-// EN PLEIN changement de fenêtre active de Windows.
-test('perte de focus : le widget s’affiche APRÈS la bascule de Windows, sans voler le focus, et c’est vérifié', () => {
-  const blur = /win\.on\(['"]blur['"],[\s\S]{0,600}?\}\);/.exec(mainSource)?.[0] ?? ''
-  assert.match(blur, /win\.hide\(\)/)
-  assert.match(blur, /setTimeout\(\(\) => revealWidgetAfterLeaving\(win\)/, 'le widget ne doit plus s’afficher pendant la bascule')
-  assert.doesNotMatch(blur, /showWidgetWindow\(\)/, 'plus d’affichage direct dans le handler blur')
-
-  const reveal = /function revealWidgetAfterLeaving\([\s\S]*?\n}\n/.exec(mainSource)?.[0] ?? ''
-  assert.match(reveal, /showWidgetWindow\(\)[\s\S]*setTimeout\([\s\S]*widgetWindow\.isVisible\(\)[\s\S]*showWidgetWindow\(\)/,
-    'le widget doit être revérifié, et réaffiché s’il manque')
-  assert.match(reveal, /win\.isVisible\(\)\)\s*return/, 'jamais de widget si la grande fenêtre est revenue entre-temps')
-
+// Étape 176 : hors barre Chat, le widget ne reprend pas le focus à l'application utilisée.
+test('le widget s’affiche sans voler le focus', () => {
   const show = /function showWidgetWindow\([\s\S]*?\n}\n/.exec(mainSource)?.[0] ?? ''
-  assert.match(show, /showInactive\(\)/, 'hors barre Chat, le widget ne doit pas reprendre le focus à l’appli cliquée')
+  assert.match(show, /showInactive\(\)/)
 })
 
 // Étape 177, Léo : Windows + Maj + S sur la page Agent vocal → « après il y a aucun widget » ; et « dans code et
@@ -230,14 +212,12 @@ test('le widget ne devient jamais une fenêtre transparente vide : calcul de rec
   assert.match(show, /webContents\.invalidate\(\)/)
 })
 
-test('sans widget (Code, Options), réduire ou changer d’appli laisse Jaris dans la barre des tâches', () => {
+test('sans widget (Code, Options), réduire laisse Jaris dans la barre des tâches', () => {
   assert.match(mainSource, /function hasWidgetToShow\(\)[\s\S]{0,120}?!modeWithoutWidget\(\) && !optionsOpen/)
   // Étape 200 : le mode Image (à la place du Montage) n'a pas de widget non plus (écran de travail, comme Code).
   assert.match(mainSource, /function modeWithoutWidget\(\)[\s\S]{0,120}?activeMode === ['"]code['"] \|\| activeMode === ['"]image['"] \|\| activeMode === ['"]video['"]/)
-  for (const event of ['minimize', 'blur']) {
-    const handler = new RegExp(`win\\.on\\(['"]${event}['"],[\\s\\S]{0,400}?\\}\\);`).exec(mainSource)?.[0] ?? ''
-    assert.match(handler, /!hasWidgetToShow\(\)\)\s*return/, `'${event}' ne doit rien cacher quand aucun widget ne remplace Jaris`)
-  }
+  const handler = /win\.on\(['"]minimize['"],[\s\S]{0,400}?\}\);/.exec(mainSource)?.[0] ?? ''
+  assert.match(handler, /!hasWidgetToShow\(\)\)\s*return/, 'réduire ne doit rien cacher quand aucun widget ne remplace Jaris')
   const full = /function showFullWindow\(\)[\s\S]*?\n}\n/.exec(mainSource)?.[0] ?? ''
   assert.match(full, /isMinimized\(\)\)\s*fullWindow\.restore\(\)/, 'une fenêtre réduite dans la barre des tâches doit se rouvrir')
 })
@@ -287,10 +267,10 @@ test('« + » et « Parler à Jaris » : la disponibilité de l’écoute est v�
   assert.match(mainSource, /function listeningUnavailable\(\)[\s\S]{0,120}?pipeline \? pipeline\.listeningUnavailable\(\) : t\(['"]main\.voiceNotReady['"]\)/)
 })
 
-test('la raison va à l’écran vocal, et en notification de Windows quand Jaris est réduit', () => {
+test('la raison va à l’écran vocal, et en notification de Windows quand Jaris n’est pas devant', () => {
   const report = /function reportWakeUnavailable\([\s\S]*?\n}\n/.exec(mainSource)?.[0] ?? ''
   assert.match(report, /broadcast\(IPC_CHANNELS\.wakeAvailability, \{ reason, attempt: true \}/)
-  assert.match(report, /fullWindow\.isVisible\(\)[^\n]*\)\s*return[\s\S]*new Notification\(/, 'la notification ne doit partir que si la grande fenêtre est cachée')
+  assert.match(report, /if \(fullWindowInFront\(\)\)\s*return[\s\S]*new Notification\(/, 'la notification ne doit partir que si la grande fenêtre n’est pas devant')
   assert.match(report, /WAKE_NOTICE_REPEAT_MS/, 'une même raison ne doit pas être notifiée à chaque pression de +')
   // Effacée quand l'écoute redevient possible : l'état réel du programme d'écoute est relayé jusqu'à l'écran.
   assert.match(mainSource, /pipeline\.on\(['"]listeningStatus['"],[\s\S]{0,160}?IPC_CHANNELS\.wakeAvailability, \{ reason, attempt: false \}/)
@@ -312,7 +292,7 @@ test('un clic sur le petit indicateur du Chat ramène l’application, + ouvre l
   assert.match(mainSource, /ipcMain\.on\(IPC_CHANNELS\.openSettings, \(\) => showFullWindow\(\)\)/)
   const open = /function openChatWidgetBar\(\)[\s\S]*?\n}\n/.exec(mainSource)?.[0] ?? ''
   // Les gardes (mode Chat seulement, jamais par-dessus la grande fenêtre) sont EXÉCUTÉES par test-wake-availability.mjs.
-  assert.match(open, /activeMode !== ['"]chat['"][\s\S]{0,200}?showWidgetWindow\(true\)/, 'forme native, région cliquable et contenu dérivés du même état')
+  assert.match(open, /activeMode !== ['"]chat['"][\s\S]{0,400}?showWidgetWindow\(true\)/, 'forme native, région cliquable et contenu dérivés du même état')
   assert.doesNotMatch(open, /chatPointerWasInside/, 'le relevé du pointeur ne doit être armé qu’après une vraie entrée')
   const wake = /function triggerVisibleWake\(patient = false\)[\s\S]*?\n}\n/.exec(mainSource)?.[0] ?? ''
   assert.match(wake, /activeMode === ['"]chat['"]\)\s*\{\s*openChatWidgetBar\(\)/, '+ ouvre la barre du Chat')

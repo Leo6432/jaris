@@ -1523,6 +1523,8 @@ export const IPC_CHANNELS = {
   scheduledTasksRunNow: 'jaris:scheduled-tasks-run-now',
   scheduledTasksChanged: 'jaris:scheduled-tasks-changed',
   openChatConversation: 'jaris:open-chat-conversation',
+  // Étape 622 : « + » pressé alors que le Chat est ouvert derrière une autre application — curseur dans le champ.
+  focusChatInput: 'jaris:focus-chat-input',
   // Étape 542 : raccourcis réglables (shared/shortcuts.ts) et « Montrer à Jaris » (entourer une zone de l'écran).
   setShortcut: 'jaris:set-shortcut',
   shortcutRecording: 'jaris:shortcut-recording',

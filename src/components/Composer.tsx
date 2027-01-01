@@ -301,12 +301,7 @@ export default function Composer({
   }
 
   /**
-   * Le sélecteur de fichier est ouvert par le MAIN process (étape 93), plus par un `<input type="file">`
-   * caché : le dialogue natif que Chromium ouvrait pour cet input prenait le focus OS, ce qui repliait Jaris
-   * en widget en plein milieu du choix de l'image ("quand je clique sur image ça met jaris en widget et
-   * m'ouvre bien mes fichier", Léo en usage réel). Seul le main process peut encadrer ce dialogue du garde
-   * qui existe déjà pour ce cas exact (`dialogOpen`, voir main.ts).
-   *
+   * Le sélecteur de fichier est ouvert par le MAIN process (étape 93), jamais par un `<input type="file">` caché.
    * Les octets reviennent bruts : la réduction reste ici, par exactement le même chemin que le collage et le
    * glisser-déposer ci-dessus.
    */

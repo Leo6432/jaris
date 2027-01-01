@@ -210,9 +210,7 @@ const api = {
   createConversation: (): Promise<ConversationList> => invoke(IPC_CHANNELS.createConversation),
   selectConversation: (id: string): Promise<ConversationList> => invoke(IPC_CHANNELS.selectConversation, id),
   deleteConversation: (id: string): Promise<ConversationList> => invoke(IPC_CHANNELS.deleteConversation, id),
-  // Sélecteur d'image ouvert par le MAIN process (étape 93) et pas par un <input type="file"> : seul le main
-  // peut encadrer le dialogue natif du garde `dialogOpen`, sans lequel Jaris se replie en widget dès que ce
-  // dialogue prend le focus. Renvoie null si l'utilisateur annule.
+  // Sélecteur d'image ouvert par le MAIN process (étape 93). Renvoie null si l'utilisateur annule.
   pickImageFile: (): Promise<PickedImageFile | null> => invoke(IPC_CHANNELS.pickImageFile),
   saveGeneratedImage: (dataUrl: string): Promise<SaveImageResult> => invoke(IPC_CHANNELS.saveGeneratedImage, dataUrl),
   // Mode Image (étape 200) : seuls des NOMS de fichiers voyagent, jamais un chemin.
@@ -318,6 +316,7 @@ const api = {
   scheduledTasksRunNow: (id: string): Promise<ScheduledTasksView> => invoke(IPC_CHANNELS.scheduledTasksRunNow, id),
   onScheduledTasksChanged: (cb: (view: ScheduledTasksView) => void) => subscribe(IPC_CHANNELS.scheduledTasksChanged, cb),
   onOpenChatConversation: (cb: () => void) => subscribe(IPC_CHANNELS.openChatConversation, cb),
+  onFocusChatInput: (cb: () => void) => subscribe(IPC_CHANNELS.focusChatInput, cb),
   // Étape 542 : raccourcis réglables et « Montrer à Jaris ».
   setShortcut: (kind: ShortcutKind, accelerator: string | null): Promise<Profile | null> => invoke(IPC_CHANNELS.setShortcut, kind, accelerator),
   setShortcutRecording: (recording: boolean): void => ipcRenderer.send(IPC_CHANNELS.shortcutRecording, recording),

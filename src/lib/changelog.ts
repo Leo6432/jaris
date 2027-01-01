@@ -73,11 +73,11 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
-    version: '0.115.0', // étape 621 (désinstaller efface tout, les deux versions ; Store : tout dans le dossier du paquet)
-    date: '2026-12-31',
+    version: '0.115.1', // étape 621 (désinstaller efface tout, les deux versions ; Store : tout dans le dossier du paquet) + 622 (Jaris reste ouvert quand on clique ailleurs)
+    date: '2027-01-01',
     image: release01150,
     title: 'changelog.v01150.title',
-    items: ['changelog.v01150.uninstall', 'changelog.v01150.disk']
+    items: ['changelog.v01150.window', 'changelog.v01150.uninstall', 'changelog.v01150.disk']
   },
   {
     version: '0.114.3', // étape 617 (logo du créateur et liste de tous les modèles installés dans le sélecteur) + 618 (« Mistral 5 Nano Preview ») + 619 (écran noir au clic sur une question) + 620 (page bloquée, calculs sans recherche imposée)

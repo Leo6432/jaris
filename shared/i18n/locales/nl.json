@@ -211,6 +211,7 @@
   "changelog.v01150.title": "Jaris verwijderen wist alles",
   "changelog.v01150.uninstall": "Jaris verwijderen haalt nu alles van je pc: gesprekken, instellingen, modellen en engines. Een update bewaart alles.",
   "changelog.v01150.disk": "Microsoft Store-versie: Windows verplaatst Jaris naar een andere schijf, met alles erin. Opties → Algemeen laat zien hoe.",
+  "changelog.v01150.window": "Jaris blijft open als je op een ander venster klikt. Het wordt alleen nog de widget als je het minimaliseert.",
   "changelog.v01140.title": "Kies je model, met zijn logo",
   "changelog.v01140.menu": "In Chat en Spraak kun je elk model gebruiken dat op je pc is geïnstalleerd. Elk model toont het logo van zijn maker, met een filter en een zoekveld.",
   "changelog.v01140.phone": "Dezelfde keuze maak je ook vanaf je telefoon.",

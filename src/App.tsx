@@ -324,18 +324,29 @@ export default function App(): JSX.Element {
     void window.jaris.patchProfile({ changelogSeen: LATEST_CHANGELOG_VERSION }).catch(() => undefined)
   }
   // Étape 541 : clic sur la notification d'une tâche planifiée — le main a déjà choisi sa conversation, on montre le Chat.
+  const showChat = (): void => {
+    setAppMode('chat')
+    setOptionsShown(false)
+    setMemoryGraph(null)
+    setFutureShown(false)
+    setNewsShown(false)
+    setTasksShown(false)
+  }
+  useEffect(() => window.jaris.onOpenChatConversation?.(showChat), [])
+  // Étape 622 : « + » pressé depuis une autre application, Jaris ouvert derrière — le main l'a remis devant, il ne reste
+  // qu'à écrire. Le curseur est posé dans un effet : le Chat est alors vraiment affiché (un champ caché refuse le focus).
+  const [chatCalls, setChatCalls] = useState(0)
   useEffect(
     () =>
-      window.jaris.onOpenChatConversation?.(() => {
-        setAppMode('chat')
-        setOptionsShown(false)
-        setMemoryGraph(null)
-        setFutureShown(false)
-        setNewsShown(false)
-        setTasksShown(false)
+      window.jaris.onFocusChatInput?.(() => {
+        showChat()
+        setChatCalls((calls) => calls + 1)
       }),
     []
   )
+  useEffect(() => {
+    if (chatCalls) document.querySelector<HTMLTextAreaElement>('.chat-panel .composer textarea')?.focus()
+  }, [chatCalls])
   // Barre de titre dessinée par Jaris — rien tant que le main n'a pas répondu (et jamais
   // hors Windows, où la fenêtre garde sa barre de titre native).
   const [chrome, setChrome] = useState<WindowChrome | null>(null)

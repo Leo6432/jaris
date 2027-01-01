@@ -212,6 +212,7 @@
   "changelog.v01150.title": "Pašalinus Jaris ištrinama viskas",
   "changelog.v01150.uninstall": "Pašalinus Jaris, iš tavo kompiuterio dabar dingsta viskas: pokalbiai, nustatymai, modeliai ir varikliai. Atnaujinimas viską išsaugo.",
   "changelog.v01150.disk": "„Microsoft Store“ versija: Jaris į kitą diską su visu turiniu perkelia „Windows“. Parinktys → Bendra parodo, kaip.",
+  "changelog.v01150.window": "Jaris lieka atvertas, kai spusteli kitą langą. Valdikliu jis virsta tik tada, kai jį sumažini.",
   "changelog.v01140.title": "Pasirink modelį pagal logotipą",
   "changelog.v01140.menu": "Pokalbyje ir balso režime gali naudoti bet kurį kompiuteryje įdiegtą modelį. Prie kiekvieno yra jo kūrėjo logotipas, taip pat filtras ir paieška.",
   "changelog.v01140.phone": "Tą patį gali pasirinkti ir telefone.",

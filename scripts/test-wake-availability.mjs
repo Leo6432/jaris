@@ -16,15 +16,18 @@ import ts from 'typescript'
  */
 const main = readFileSync(new URL('../electron/main.ts', import.meta.url), 'utf8')
 
-function fixture({ mode = 'voice', fullVisible = false, pipelineState = 'ready', now = 1_000_000 } = {}) {
+function fixture({ mode = 'voice', fullVisible = false, fullFocused = fullVisible, pipelineState = 'ready', now = 1_000_000 } = {}) {
   const start = main.indexOf('function openChatWidgetBar()')
   const end = main.indexOf('/** Dès que la souris quitte la barre Chat')
   assert.ok(start > 0 && end > start, 'openChatWidgetBar … triggerVisibleWake introuvables dans main.ts')
-  const source = `${main.slice(start, end)}
+  const frontStart = main.indexOf('function fullWindowInFront(')
+  assert.ok(frontStart > 0, 'fullWindowInFront introuvable dans main.ts')
+  const source = `${main.slice(frontStart, main.indexOf('\n}\n', frontStart) + 2)}
+${main.slice(start, end)}
 exports.triggerVisibleWake = triggerVisibleWake
 exports.openChatWidgetBar = openChatWidgetBar`
 
-  const calls = { shown: [], broadcasts: [], notifications: [], triggers: 0 }
+  const calls = { shown: [], fronted: 0, broadcasts: [], notifications: [], triggers: 0 }
   const reasons = { loading: 'voice.starting', failed: 'voice.startFailed', off: 'voice.notRunning', ready: null }
   const state = { current: pipelineState }
   const pipeline =
@@ -41,12 +44,14 @@ exports.openChatWidgetBar = openChatWidgetBar`
     startupRevealed: true,
     activeMode: mode,
     modeWithoutWidget: () => mode === 'code' || mode === 'image' || mode === 'video',
-    fullWindow: { isDestroyed: () => false, isVisible: () => fullVisible, isMinimized: () => false },
+    fullWindow: { isDestroyed: () => false, isVisible: () => fullVisible, isMinimized: () => false, isFocused: () => fullFocused, webContents: { send: () => {} } },
+    optionsOpen: false,
+    showFullWindow: () => { calls.fronted += 1 },
     showWidgetWindow: (forceExpanded = false) => calls.shown.push(forceExpanded),
     pipeline,
     t: (key) => key,
     broadcast: (channel, payload) => calls.broadcasts.push(`${channel} ${JSON.stringify(payload)}`),
-    IPC_CHANNELS: { wakeAvailability: 'jaris:wake-availability' },
+    IPC_CHANNELS: { wakeAvailability: 'jaris:wake-availability', focusChatInput: 'jaris:focus-chat-input' },
     Notification,
     Date: { now: () => context.__now },
     __now: now
@@ -78,11 +83,26 @@ for (const pipelineState of ['loading', 'failed', 'off', null]) {
   })
 }
 
-test('fenêtre de Jaris affichée : la raison va à l’écran vocal, sans notification en plus', () => {
+test('fenêtre de Jaris devant : la raison va à l’écran vocal, sans notification en plus', () => {
   const f = fixture({ pipelineState: 'loading', fullVisible: true })
   f.triggerVisibleWake()
   assert.equal(f.calls.broadcasts.length, 1)
   assert.equal(f.calls.notifications.length, 0)
+})
+
+// Étape 622 : la fenêtre reste ouverte quand on passe sur une autre application, donc elle peut être cachée derrière.
+test('fenêtre de Jaris ouverte mais derrière une autre application : Windows dit aussi la raison', () => {
+  const f = fixture({ pipelineState: 'loading', fullVisible: true, fullFocused: false })
+  f.triggerVisibleWake()
+  assert.equal(f.calls.broadcasts.length, 1)
+  assert.equal(f.calls.notifications.length, 1, '« + » ne ferait rien de visible')
+})
+
+test('écoute prête, fenêtre ouverte derrière une autre application : Jaris écoute, et la fenêtre ne bouge pas', () => {
+  const f = fixture({ fullVisible: true, fullFocused: false })
+  f.triggerVisibleWake()
+  assert.equal(f.calls.triggers, 1)
+  assert.equal(f.calls.fronted, 0, 'parler à Jaris ne doit pas prendre la place de l’application utilisée')
 })
 
 test('la même raison n’est pas renotifiée à chaque pression de « + » ; une nouvelle raison, ou 30 s plus tard, si', () => {

@@ -180,7 +180,6 @@ import { createPilotCursor } from './services/pilotCursor'
 import { DOCUMENT_EXTENSIONS, extractDocumentFromBytes, extractDocumentText, isDocumentName, type DocumentText } from './services/documentText'
 import {
   getLaunchAtStartup,
-  LOGIN_REVEAL_GRACE_MS,
   setLaunchAtStartup,
   wasLaunchedAtLogin,
   STORE_MOVE_SETTINGS_URL,
@@ -345,21 +344,10 @@ let codeGenWriteNow: AbortController | null = null
 let imageStudioAbort: AbortController | null = null
 /** Et pour le mode Vidéo (étape 203). */
 let videoStudioAbort: AbortController | null = null
-/** Vrai pendant qu'un vrai dialogue natif Windows est ouvert sur fullWindow (ex: chooseModelsLocation) : le
- * dialogue prend le focus OS, ce qui déclenche 'blur' sur fullWindow comme un changement d'appli normal —
- * sans ce garde, le handler 'blur' plus bas cacherait fullWindow (et son dialogue enfant orphelin avec) alors
- * que Léo n'a fait que cliquer dans une fenêtre de sélection de dossier qui fait partie de Jaris. */
-let dialogOpen = false
-/** Vrai tant que la page Options (OptionsMenu.tsx) est ouverte dans fullWindow — elle vit dans la fenêtre
- * normale, pas une fenêtre à part, donc rien ne la distinguait jusqu'ici du reste de l'app pour 'blur'.
- * Léo : "quand on est dans les option, jaris ne doit pas partir en widget quand on part" — repli en widget
- * jugé perturbant en pleine configuration (Options a son propre bouton "Fermer", pas besoin du repli en
- * plus). Mis à jour par IPC_CHANNELS.setOptionsOpen, envoyé par OptionsMenu.tsx à chaque ouverture/fermeture. */
+/** Vrai tant que la page Options (OptionsMenu.tsx) est ouverte dans fullWindow (elle n'a pas de fenêtre à elle). Léo :
+ * « quand on est dans les options, Jaris ne doit pas partir en widget ». Mis à jour par IPC_CHANNELS.setOptionsOpen,
+ * envoyé par OptionsMenu.tsx à chaque ouverture/fermeture. */
 let optionsOpen = false
-/** Horodatage jusqu'auquel 'blur' ne replie pas la fenêtre juste après son apparition au démarrage : 30 s après
- * un lancement par Windows à l'ouverture de session (LOGIN_REVEAL_GRACE_MS, launchAtStartup.ts), quelques secondes
- * après un lancement normal (STARTUP_REVEAL_GRACE_MS, étape 296). 0 = aucun délai en cours. */
-let revealGraceUntil = 0
 
 // Plus haut que large : le contenu (orbe + texte) reste ancré en haut de la fenêtre (voir .app--widget en
 // CSS), donc collé au vrai bord haut de l'écran (étape 68, façon "notch"). Le reste de la hauteur, vide et
@@ -628,43 +616,9 @@ function createFullWindow(showWhenReady = true): BrowserWindow {
     showWidgetWindow()
     applyListeningForActiveMode()
   })
-  // Léo a signalé qu'en changeant simplement d'application (ex: passer sur le navigateur) SANS cliquer sur
-  // réduire, rien n'indiquait plus que Jaris tournait ("jaris est ouvert mais pas en haut") — contrairement à
-  // l'intention d'origine de l'étape 19 ("visible même quand une autre appli a le focus"), jusqu'ici seul
-  // 'minimize' déclenchait le repli en widget, jamais une simple perte de focus. 'blur' traite maintenant ce
-  // cas exactement comme minimize (même repli) — sauf pendant un vrai dialogue natif de Jaris (`dialogOpen`,
-  // ex: chooseModelsLocation), qui prend aussi le focus OS sans que Léo ait quitté Jaris pour autant.
-  //
-  // `quitting` fait partie du même garde, trouvé en creusant "je clique sur mis à jour et ça fait 100% puis
-  // plus rien" : fermer une fenêtre lui fait perdre le focus AVANT de se fermer pour de bon, donc 'blur' se
-  // déclenche aussi pendant la séquence de app.quit() (mise à jour de Jaris, croix, "Quitter" du menu). Sans
-  // ce garde, ce 'blur' recréait le widget en PLEIN milieu de la fermeture — un widgetWindow tout juste
-  // recréé (s'il venait d'être fermé par ce même app.quit()) redevient une fenêtre bien vivante, et
-  // Electron ne quitte jamais tant qu'il reste une fenêtre ouverte : la mise à jour ne se lançait donc
-  // jamais, sans la moindre erreur visible. `quitting` passe à `true` par tous les chemins de fermeture
-  // volontaire AVANT le moindre appel à `app.quit()` (voir sa déclaration plus haut) : le consulter ici
-  // suffit, pas besoin d'un drapeau dédié de plus.
-  //
-  // `optionsOpen` : Léo, juste après - "quand on est dans les option, jaris ne doit pas partir en widget
-  // quand on part". La page Options (OptionsMenu.tsx) vit dans fullWindow, pas une fenêtre à part : sans ce
-  // garde, cliquer sur une autre appli en pleine configuration (ex: vérifier un réglage ailleurs) repliait
-  // Jaris en widget, perdant l'accès direct à la page Options (repliée avec le reste de la fenêtre derrière
-  // le petit widget) — Options a déjà son propre bouton "Fermer" pour signaler qu'on a vraiment fini.
-  win.on('blur', () => {
-    if (!onboardingDone || dialogOpen || quitting || !hasWidgetToShow()) return
-    // Étape 165 : juste après l'ouverture de session, l'Explorateur et les autres programmes de démarrage
-    // prennent le focus — ce n'est pas Léo qui change d'appli, la fenêtre doit rester affichée. Étape 296 : même
-    // chose juste après l'écran de démarrage, où Windows termine encore de passer le premier plan à cette fenêtre.
-    if (Date.now() < revealGraceUntil) return
-    win.hide()
-    applyListeningForActiveMode()
-    // Étape 176 (Léo : « si je clique sur une autre application il disparaît sans widget… il montre le
-    // widget que quand je diminue la page avec le bouton ») : réduire marchait, perdre le focus non, alors
-    // que les deux appelaient exactement le même code. Seule différence : ici, on est EN PLEIN changement de
-    // fenêtre active de Windows (l'autre appli prend la main). Afficher le widget à cet instant précis
-    // entrait en conflit avec cette bascule. On attend qu'elle soit finie, puis on vérifie qu'il est là.
-    setTimeout(() => revealWidgetAfterLeaving(win), WIDGET_AFTER_BLUR_DELAY_MS)
-  })
+  // Étape 622 (un utilisateur à deux écrans, puis Léo : « il se met en widget quand on diminue la page, et quand on part
+  // ça reste ») : perdre le focus ne replie plus Jaris, la fenêtre reste ouverte là où elle est. SEUL « Réduire » la
+  // remplace par le widget (l'étape 73 la repliait aussi quand on cliquait ailleurs).
 
   loadRenderer(win, 'full')
   applyTaskbarIcon(win, iconEmotion)
@@ -674,8 +628,7 @@ function createFullWindow(showWhenReady = true): BrowserWindow {
 /**
  * Widget flottant façon J.A.R.V.I.S. (étape 19) : sans bordure, transparent, toujours au-dessus des autres
  * fenêtres, en haut au centre de l'écran (étape 68) — visible même quand une autre appli (navigateur, jeu...)
- * a le focus, y compris en changeant simplement d'appli SANS minimiser (voir `win.on('blur', ...)` dans
- * createFullWindow). C'est bien la présence permanente attendue hors de l'application : petit orbe inactif
+ * a le focus. Il remplace la grande fenêtre quand on la RÉDUIT, et seulement là (étape 622) : petit orbe inactif
  * en Vocal, petit indicateur inactif en Chat, aucune forme en Code. Le + déplie l'écoute vocale ou la barre
  * de saisie Chat ; « Jaris » déplie aussi le widget vocal, qui revient ensuite à son petit état au repos.
  */
@@ -689,8 +642,6 @@ const SPLASH_HEIGHT = 420
 const SPLASH_EXIT_MS = 1500
 /** Filet : une fenêtre de Jaris qui ne finirait jamais de se charger ne doit pas bloquer l'affichage. */
 const SPLASH_WINDOWS_LOAD_LIMIT_MS = 15_000
-/** Étape 296 : après l'écran de démarrage, une perte de focus pendant ce délai ne replie pas Jaris en widget. */
-const STARTUP_REVEAL_GRACE_MS = 5_000
 
 /**
  * Étape 294 — l'écran de démarrage, façon ChatGPT : une petite carte au centre de l'écran (l'orbe de Jaris et ce qui
@@ -752,12 +703,9 @@ function windowLoaded(win: BrowserWindow): Promise<void> {
  *
  * Étape 296 (Léo, après la 0.34.2 : « j'ouvre, ça se met toujours directement en widget ») : la fenêtre s'ouvrait
  * bien, puis se repliait aussitôt. L'écran de démarrage était détruit AVANT d'afficher la fenêtre : pendant cet
- * instant, Windows donne le premier plan à une autre application, la fenêtre de Jaris arrive sans focus ou le
- * perd aussitôt, et son 'blur' la replie en widget comme si Léo avait changé d'appli. Seul le lancement à
- * l'ouverture de session avait une protection (délai de grâce + premier plan forcé). Désormais, pour TOUT
- * lancement : la fenêtre est affichée et mise au premier plan PENDANT que l'écran de démarrage a encore le focus
- * (le passage se fait d'une fenêtre de Jaris à l'autre), avec le même délai de grâce, et l'écran de démarrage
- * n'est fermé qu'ensuite.
+ * instant, Windows donne le premier plan à une autre application, et la fenêtre de Jaris arrive derrière elle. Depuis,
+ * pour TOUT lancement : la fenêtre est affichée et mise au premier plan PENDANT que l'écran de démarrage a encore le
+ * focus (le passage se fait d'une fenêtre de Jaris à l'autre), et l'écran de démarrage n'est fermé qu'ensuite.
  */
 function revealAfterStartup(revealAtLogin: boolean): void {
   if (startupRevealed) return
@@ -767,9 +715,6 @@ function revealAfterStartup(revealAtLogin: boolean): void {
     splashWindow = null
     const win = fullWindow
     if (!quitting && win && !win.isDestroyed()) {
-      // Le délai de grâce part de l'affichage, pas du lancement : à l'ouverture de session, les autres programmes
-      // prennent encore le focus à ce moment-là.
-      revealGraceUntil = Date.now() + (revealAtLogin ? LOGIN_REVEAL_GRACE_MS : STARTUP_REVEAL_GRACE_MS)
       if (revealAtLogin) win.maximize()
       // Brièvement au premier plan forcé : Windows peut refuser le focus à une fenêtre qui s'ouvre sans clic, et
       // elle resterait derrière les autres.
@@ -936,7 +881,16 @@ function showFullWindow(): void {
  * partout").
  */
 /**
- * Étape 177 : Jaris ne disparaît de la barre des tâches (réduire, perte de focus) QUE s'il laisse un widget à
+ * La grande fenêtre est-elle devant l'utilisateur ? Étape 622 : elle reste ouverte quand on clique ailleurs, donc
+ * « visible » ne suffit plus — elle peut être entièrement cachée derrière une autre application, et ce qui ne s'affiche
+ * que chez elle (bandeau, raison d'une écoute impossible) ne serait vu de personne.
+ */
+function fullWindowInFront(): boolean {
+  return !!fullWindow && !fullWindow.isDestroyed() && fullWindow.isFocused()
+}
+
+/**
+ * Étape 177 : Jaris ne disparaît de la barre des tâches (bouton réduire) QUE s'il laisse un widget à
  * sa place. En mode Code (aucun widget, à dessein) et pendant les Options (Léo : « quand on est dans les
  * options, Jaris ne doit pas partir »), il reste une fenêtre normale : sinon, seule l'icône près de l'horloge
  * permettait de le retrouver.
@@ -949,23 +903,6 @@ function hasWidgetToShow(): boolean {
 function modeWithoutWidget(): boolean {
   // Le Classement non plus : un tableau à lire.
   return activeMode === 'code' || activeMode === 'image' || activeMode === 'video' || activeMode === 'ranking'
-}
-
-/** Délai avant d'afficher le widget après une perte de focus : juste le temps que Windows finisse la bascule. */
-const WIDGET_AFTER_BLUR_DELAY_MS = 80
-
-/**
- * Étape 176 : affiche le widget une fois la bascule de Windows terminée, puis VÉRIFIE qu'il est bien là et le
- * réaffiche une fois sinon — un widget qui manque laisse Jaris invisible, seulement joignable près de l'horloge.
- */
-function revealWidgetAfterLeaving(win: BrowserWindow): void {
-  if (quitting || win.isDestroyed() || win.isVisible()) return
-  showWidgetWindow()
-  setTimeout(() => {
-    if (quitting || modeWithoutWidget() || win.isDestroyed() || win.isVisible()) return
-    if (widgetWindow && !widgetWindow.isDestroyed() && widgetWindow.isVisible()) return
-    showWidgetWindow()
-  }, 400)
 }
 
 /**
@@ -1066,7 +1003,13 @@ function openChatWidgetBar(): void {
   // Un indicateur resté à l'écran d'un mode précédent (clic juste avant un changement de mode) ne doit jamais
   // ouvrir la barre du Chat hors du mode Chat, ni par-dessus la grande fenêtre (les deux ne s'affichent jamais ensemble).
   if (!startupRevealed || activeMode !== 'chat') return
-  if (fullWindow && !fullWindow.isDestroyed() && fullWindow.isVisible()) return
+  if (fullWindow && !fullWindow.isDestroyed() && fullWindow.isVisible()) {
+    // Étape 622 : elle est ouverte, mais une autre application a le clavier (la touche n'est réservée que dans ce cas).
+    // Elle passe devant, prête à écrire ; les Options restent ouvertes si on y était.
+    showFullWindow()
+    if (!optionsOpen) fullWindow.webContents.send(IPC_CHANNELS.focusChatInput)
+    return
+  }
   showWidgetWindow(true)
 }
 
@@ -1082,12 +1025,12 @@ let lastWakeNotice = { reason: '', at: 0 }
 /**
  * Étape 325 : « Parler à Jaris », l'orbe et « + » ne faisaient RIEN quand l'écoute n'était pas prête — et « + »
  * dépliait même le widget vocal pour rien (une grande zone invisible qui capte les clics en haut de l'écran, le
- * pipeline ne passant jamais à l'écoute). La raison va à l'écran vocal, près du bouton ; si la grande fenêtre est
- * cachée (Jaris réduit), une notification de Windows la dit, le widget restant replié.
+ * pipeline ne passant jamais à l'écoute). La raison va à l'écran vocal, près du bouton ; si la grande fenêtre n'est
+ * pas devant (réduite, ou derrière une autre application), une notification de Windows la dit, le widget restant replié.
  */
 function reportWakeUnavailable(reason: string): void {
   broadcast(IPC_CHANNELS.wakeAvailability, { reason, attempt: true } satisfies WakeAvailabilityPayload)
-  if (fullWindow && !fullWindow.isDestroyed() && fullWindow.isVisible() && !fullWindow.isMinimized()) return
+  if (fullWindowInFront()) return
   const now = Date.now()
   if (reason === lastWakeNotice.reason && now - lastWakeNotice.at < WAKE_NOTICE_REPEAT_MS) return
   lastWakeNotice = { reason, at: now }
@@ -1133,7 +1076,7 @@ function collapseChatWidget(): void {
 
 /**
  * Étape 256 — les gestes de pilotWindows.ts : écarter Jaris pendant qu'il pilote l'écran. La grande fenêtre se
- * replie exactement comme quand on clique ailleurs (en widget, ou réduite s'il n'y a pas de widget à montrer) ; elle
+ * replie exactement comme avec le bouton « Réduire » (en widget, ou réduite s'il n'y a pas de widget à montrer) ; elle
  * ne revient pas d'elle-même à la fin, sinon elle recouvrirait le résultat que Léo vient de demander. Le widget
  * reste affiché, mais invisible aux captures (même protection que l'animation de scan, scanOverlay.ts) et
  * transparent aux clics : le pilote ne doit ni le voir ni cliquer dessus.
@@ -1940,7 +1883,7 @@ app.whenReady().then(async () => {
     checkApp: () => checkForUpdate(),
     checkOllama: () => recheckOllamaVersion(),
     prepareOllama: () => prepareOllamaUpdate(),
-    bannerVisible: () => Boolean(fullWindow && !fullWindow.isDestroyed() && fullWindow.isVisible() && !fullWindow.isMinimized()),
+    bannerVisible: fullWindowInFront,
     onAppStatus: (status) => broadcast(IPC_CHANNELS.appVersionStatusChanged, status),
     // La vraie raison reste lisible (journal des demandes) : la vérification du Store n'a jamais pu être essayée ici.
     onError: (kind, error) => void appendJournal([updateErrorLine(kind === 'app' ? 'Jaris' : 'Ollama', error)]),
@@ -2274,15 +2217,7 @@ app.whenReady().then(async () => {
         properties: ['openDirectory' as const, 'createDirectory' as const],
         title: t('main.dialog.chooseFolder')
       }
-      // try/finally : un échec du dialogue laissait sinon `dialogOpen` bloqué à true pour toute la session,
-      // et la fenêtre de réglages ne se serait plus JAMAIS repliée en widget en changeant d'application.
-      dialogOpen = true
-      let result
-      try {
-        result = fullWindow ? await dialog.showOpenDialog(fullWindow, dialogOptions) : await dialog.showOpenDialog(dialogOptions)
-      } finally {
-        dialogOpen = false
-      }
+      const result = fullWindow ? await dialog.showOpenDialog(fullWindow, dialogOptions) : await dialog.showOpenDialog(dialogOptions)
       if (result.canceled || !result.filePaths[0]) return { success: false, message: '' }
       newDir = await folderForJaris(result.filePaths[0])
     }
@@ -2503,14 +2438,8 @@ app.whenReady().then(async () => {
       defaultPath: join(app.getPath('documents'), `jaris-vitesses-${day}.json`),
       filters: [{ name: t('main.dialog.speedsFilter'), extensions: ['json'] }]
     }
-    dialogOpen = true
-    let target: string | undefined
-    try {
-      const result = fullWindow ? await dialog.showSaveDialog(fullWindow, dialogOptions) : await dialog.showSaveDialog(dialogOptions)
-      target = result.canceled ? undefined : result.filePath
-    } finally {
-      dialogOpen = false
-    }
+    const result = fullWindow ? await dialog.showSaveDialog(fullWindow, dialogOptions) : await dialog.showSaveDialog(dialogOptions)
+    const target = result.canceled ? undefined : result.filePath
     if (!target) return { saved: false }
     try {
       await writeFile(/\.json$/i.test(target) ? target : `${target}.json`, built.json, 'utf-8')
@@ -2532,14 +2461,8 @@ app.whenReady().then(async () => {
       defaultPath: join(app.getPath('documents'), `jaris-tests-${day}.jsonl.gz`),
       filters: [{ name: t('main.dialog.testsFilter'), extensions: ['gz'] }]
     }
-    dialogOpen = true
-    let target: string | undefined
-    try {
-      const result = fullWindow ? await dialog.showSaveDialog(fullWindow, dialogOptions) : await dialog.showSaveDialog(dialogOptions)
-      target = result.canceled ? undefined : result.filePath
-    } finally {
-      dialogOpen = false
-    }
+    const result = fullWindow ? await dialog.showSaveDialog(fullWindow, dialogOptions) : await dialog.showSaveDialog(dialogOptions)
+    const target = result.canceled ? undefined : result.filePath
     if (!target) return { saved: false }
     try {
       await writeFile(/\.gz$/i.test(target) ? target : `${target}.gz`, built.data)
@@ -2619,7 +2542,7 @@ app.whenReady().then(async () => {
     )
   })
   // Étape 548 (Léo : « PDF / Word dans le Chat »), étape 550 (« pas un bouton image et un autre PDF, juste image et
-  // fichiers ») : UN sélecteur natif (même garde dialogOpen) pour une image ou un document. Une image revient brute (l'écran
+  // fichiers ») : UN sélecteur natif pour une image ou un document. Une image revient brute (l'écran
   // la réduit, comme un collage) ; un document est lu ICI, et l'écran n'en reçoit qu'un identifiant et le nom.
   ipcMain.handle(IPC_CHANNELS.pickChatFile, async (): Promise<PickedChatFile | null> => {
     const dialogOptions = {
@@ -2627,14 +2550,8 @@ app.whenReady().then(async () => {
       title: t('main.dialog.pickChatFile'),
       filters: [{ name: t('main.dialog.imagesAndDocuments'), extensions: [...Object.keys(IMAGE_TYPES_BY_EXTENSION), ...DOCUMENT_EXTENSIONS] }]
     }
-    dialogOpen = true
-    let chosen: string | undefined
-    try {
-      const result = fullWindow ? await dialog.showOpenDialog(fullWindow, dialogOptions) : await dialog.showOpenDialog(dialogOptions)
-      chosen = result.canceled ? undefined : result.filePaths[0]
-    } finally {
-      dialogOpen = false
-    }
+    const result = fullWindow ? await dialog.showOpenDialog(fullWindow, dialogOptions) : await dialog.showOpenDialog(dialogOptions)
+    const chosen = result.canceled ? undefined : result.filePaths[0]
     if (!chosen) return null
     const extension = extname(chosen).slice(1).toLowerCase()
     if (isDocumentName(chosen)) return { kind: 'document', document: rememberDocument(await extractDocumentText(chosen)) }
@@ -2698,26 +2615,7 @@ app.whenReady().then(async () => {
     if (status.actionUrl) await openOutside(status.actionUrl)
   })
 
-  /**
-   * Sélecteur d'image du Chat et du mode Code (étape 93).
-   *
-   * Le bouton "joindre une image" ouvrait jusqu'ici un `<input type="file">` caché côté renderer. Le
-   * dialogue natif que Chromium ouvre alors prend le focus OS, donc `fullWindow` reçoit 'blur' — et le
-   * handler 'blur' (createFullWindow) repliait Jaris en widget en plein milieu du choix du fichier :
-   * "quand je clique sur image ça met jaris en widget et m'ouvre bien mes fichier" (Léo, usage réel).
-   * Le garde qui existe déjà pour ce cas exact (`dialogOpen`, posé autour de chooseModelsLocation) ne
-   * pouvait pas s'appliquer : un dialogue ouvert par le renderer n'est jamais vu par le main process.
-   *
-   * D'où ce passage par `dialog.showOpenDialog` ici : le drapeau est posé et retiré autour du seul appel
-   * qui ouvre vraiment le dialogue, dans le process qui le contrôle — aucun état "replié plus jamais"
-   * possible, contrairement à un renderer qui préviendrait de l'ouverture puis de la fermeture (un
-   * dialogue annulé sans évènement, une fenêtre rechargée, et le drapeau resterait bloqué à true).
-   *
-   * Le fichier n'est ici QUE lu : la réduction reste côté renderer (src/lib/imageAttachment.ts), par le
-   * même chemin que le collage et le glisser-déposer.
-   */
-  // Étape 185 : « Enregistrer sous » d'une image dessinée. Même garde dialogOpen que pickImageFile juste en
-  // dessous : sans lui, la fenêtre de Windows faisait perdre le focus à Jaris, qui se repliait en widget.
+  // Étape 185 : « Enregistrer sous » d'une image dessinée.
   ipcMain.handle(IPC_CHANNELS.saveGeneratedImage, async (_event, dataUrl: string): Promise<SaveImageResult> => {
     const bytes = decodePngDataUrl(String(dataUrl))
     if (!bytes) return { saved: false, error: t('main.notPng') }
@@ -2726,14 +2624,8 @@ app.whenReady().then(async () => {
       defaultPath: join(app.getPath('pictures'), defaultImageFileName(new Date())),
       filters: [{ name: t('main.dialog.pngFilter'), extensions: ['png'] }]
     }
-    dialogOpen = true
-    let target: string | undefined
-    try {
-      const result = fullWindow ? await dialog.showSaveDialog(fullWindow, dialogOptions) : await dialog.showSaveDialog(dialogOptions)
-      target = result.canceled ? undefined : result.filePath
-    } finally {
-      dialogOpen = false
-    }
+    const result = fullWindow ? await dialog.showSaveDialog(fullWindow, dialogOptions) : await dialog.showSaveDialog(dialogOptions)
+    const target = result.canceled ? undefined : result.filePath
     if (!target) return { saved: false }
     try {
       await writeFile(withPngExtension(target), bytes)
@@ -2742,22 +2634,18 @@ app.whenReady().then(async () => {
       return { saved: false, error: t('main.saveImageFailed', { error: err instanceof Error ? err.message : String(err) }) }
     }
   })
+  // Sélecteur d'image du Chat et du mode Code (étape 93). Le fichier n'est ici QUE lu : la réduction reste côté renderer
+  // (src/lib/imageAttachment.ts), par le même chemin que le collage et le glisser-déposer.
   ipcMain.handle(IPC_CHANNELS.pickImageFile, async (): Promise<PickedImageFile | null> => {
     const dialogOptions = {
       properties: ['openFile' as const],
       title: t('main.dialog.pickImage'),
       filters: [{ name: t('app.mode.image.panel'), extensions: Object.keys(IMAGE_TYPES_BY_EXTENSION) }]
     }
-    dialogOpen = true
-    let chosen: string | undefined
-    try {
-      const result = fullWindow
-        ? await dialog.showOpenDialog(fullWindow, dialogOptions)
-        : await dialog.showOpenDialog(dialogOptions)
-      chosen = result.canceled ? undefined : result.filePaths[0]
-    } finally {
-      dialogOpen = false
-    }
+    const result = fullWindow
+      ? await dialog.showOpenDialog(fullWindow, dialogOptions)
+      : await dialog.showOpenDialog(dialogOptions)
+    const chosen = result.canceled ? undefined : result.filePaths[0]
     if (!chosen) return null
 
     const extension = extname(chosen).slice(1).toLowerCase()
@@ -2848,20 +2736,15 @@ app.whenReady().then(async () => {
   ipcMain.handle(IPC_CHANNELS.githubOpenRepo, (_event, fullName: string, branch?: string) =>
     isLocalFolderName(fullName) ? openLocalFolder(fullName) : openGithubRepo(fullName, branch)
   )
-  // Étape 563 : choisir le dossier d'un projet (dialogue natif, même garde dialogOpen que les autres).
+  // Étape 563 : choisir le dossier d'un projet (dialogue natif).
   ipcMain.handle(IPC_CHANNELS.pickCodeFolder, async (): Promise<string | null> => {
     const dialogOptions = { properties: ['openDirectory' as const], title: t('code.folder.pickTitle') }
-    dialogOpen = true
-    try {
-      const result = fullWindow ? await dialog.showOpenDialog(fullWindow, dialogOptions) : await dialog.showOpenDialog(dialogOptions)
-      if (result.canceled || !result.filePaths[0]) return null
-      // Le dossier choisi ici devient le seul chemin que l'agent peut ouvrir (folderSession.ts) ; un disque entier ou
-      // tout le dossier personnel est refusé avec la raison.
-      await rememberChosenFolder(result.filePaths[0])
-      return localFolderName(result.filePaths[0])
-    } finally {
-      dialogOpen = false
-    }
+    const result = fullWindow ? await dialog.showOpenDialog(fullWindow, dialogOptions) : await dialog.showOpenDialog(dialogOptions)
+    if (result.canceled || !result.filePaths[0]) return null
+    // Le dossier choisi ici devient le seul chemin que l'agent peut ouvrir (folderSession.ts) ; un disque entier ou
+    // tout le dossier personnel est refusé avec la raison.
+    await rememberChosenFolder(result.filePaths[0])
+    return localFolderName(result.filePaths[0])
   })
   ipcMain.handle(IPC_CHANNELS.githubRunAgent, async (event, fullName: string, request: string, imageBase64?: string, history?: unknown) => {
     codeGenAbort?.abort()
@@ -3027,7 +2910,6 @@ app.whenReady().then(async () => {
     if (fileName) shell.showItemInFolder(generatedVideoPath(String(fileName)))
     else await shell.openPath(generatedVideosDir())
   })
-  // Même garde dialogOpen que « Enregistrer l'image » : sinon la fenêtre de Windows replie Jaris en widget.
   ipcMain.handle(IPC_CHANNELS.saveGeneratedVideo, async (_event, fileName: string): Promise<SaveImageResult> => {
     const source = generatedVideoPath(String(fileName))
     const dialogOptions = {
@@ -3035,14 +2917,8 @@ app.whenReady().then(async () => {
       defaultPath: join(app.getPath('videos'), String(fileName).replace(/^[\d-]+T[\d-]+-/, '')),
       filters: [{ name: t('main.dialog.webmFilter'), extensions: ['webm'] }]
     }
-    dialogOpen = true
-    let target: string | undefined
-    try {
-      const result = fullWindow ? await dialog.showSaveDialog(fullWindow, dialogOptions) : await dialog.showSaveDialog(dialogOptions)
-      target = result.canceled ? undefined : result.filePath
-    } finally {
-      dialogOpen = false
-    }
+    const result = fullWindow ? await dialog.showSaveDialog(fullWindow, dialogOptions) : await dialog.showSaveDialog(dialogOptions)
+    const target = result.canceled ? undefined : result.filePath
     if (!target) return { saved: false }
     try {
       // Lu puis écrit, jamais copyFile : hors du disque de Windows, le dossier de la version Store est chiffré par Windows,

@@ -211,6 +211,7 @@
   "changelog.v01150.title": "Uninstalling Jaris erases everything",
   "changelog.v01150.uninstall": "Uninstalling Jaris now removes everything from your PC: conversations, settings, models and engines. An update keeps everything.",
   "changelog.v01150.disk": "Microsoft Store version: Windows moves Jaris to another drive, with everything in it. Options → General shows you how.",
+  "changelog.v01150.window": "Jaris stays open when you click on another window. It only turns into the widget when you minimize it.",
   "changelog.v01140.title": "Choose your model, with its logo",
   "changelog.v01140.menu": "In Chat and Voice, you can use any model installed on your PC. Each one shows its maker’s logo, with a filter and a search.",
   "changelog.v01140.phone": "You can make the same choice from your phone.",

@@ -289,9 +289,8 @@ export default function OptionsMenu({ embedded = false, navSlot = null, showCont
   }, [])
 
   // Prévient main.ts (`optionsOpen`) à chaque ouverture/fermeture — Léo : "quand on est dans les option,
-  // jaris ne doit pas partir en widget quand on part". Cette page vit dans fullWindow (pas une fenêtre à
-  // part), donc rien côté main ne savait jusqu'ici la distinguer du reste de l'app pour le handler 'blur'
-  // (repli en widget sur perte de focus). Effet de nettoyage (composant jamais démonté en pratique, mais un
+  // jaris ne doit pas partir en widget quand on part". Cette page vit dans fullWindow (pas une fenêtre à part) :
+  // réduite, elle reste dans la barre des tâches, et l'écoute est en pause. Effet de nettoyage (composant jamais démonté en pratique, mais un
   // `true` oublié à `false` bloquerait le repli en widget pour toute la session) plutôt qu'un simple appel
   // dans les deux handlers `onClick` d'ouverture/fermeture, pour ne dépendre que d'UNE seule source de
   // vérité (`open`) au lieu de deux endroits à synchroniser à la main.

@@ -63,10 +63,3 @@ export function setLaunchAtStartup(api: LoginItemApi, platform: string, enabled:
 export function wasLaunchedAtLogin(argv: readonly string[]): boolean {
   return argv.includes(LOGIN_LAUNCH_ARG)
 }
-
-/**
- * Après un lancement au démarrage, la perte de focus ne replie pas la fenêtre en widget pendant ce délai :
- * pendant l'ouverture de session, l'Explorateur et les autres programmes de démarrage prennent le focus tour
- * à tour — sans ce délai, la fenêtre se replierait aussitôt et on retrouverait le fond d'écran.
- */
-export const LOGIN_REVEAL_GRACE_MS = 30_000

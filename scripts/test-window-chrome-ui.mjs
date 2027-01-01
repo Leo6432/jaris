@@ -87,6 +87,8 @@ const known = {
   updateApp: () => { window.__updateCalls = [...(window.__updateCalls ?? []), 'jaris']; return new Promise((resolve) => { window.__finishUpdate = resolve }) },
   updateOllama: () => { window.__updateCalls = [...(window.__updateCalls ?? []), 'ollama']; return new Promise((resolve) => { window.__finishUpdate = resolve }) },
   onUpdateProgress: (cb) => { window.__updateProgress = cb; return () => {} },
+  // Étape 622 : « + » pressé, Jaris ouvert derrière une autre application.
+  onFocusChatInput: (cb) => { window.__focusChat = cb; return () => {} },
   // Étape 541 : les tâches planifiées, tenues ici comme le ferait le main (ce que l'écran envoie est gardé dans __saved).
   scheduledTasksList: async () => ({ tasks: window.__tasks || [], running: null }),
   scheduledTasksSave: async (draft) => {
@@ -553,6 +555,27 @@ test('étape 614 : « Futur Jaris » remplace Machine dans la barre d’icônes 
     // Revenir à un mode ferme la page.
     await page.click('.app-rail .rail__item:has-text("Chat")')
     await page.waitForSelector('.future-page', { state: 'detached' })
+  })
+})
+
+// Étape 622 : la fenêtre reste ouverte derrière l'application utilisée. « + » la remet devant (main) et on écrit aussitôt,
+// même si elle montrait un autre écran ou si le Chat n'avait encore jamais été ouvert.
+test('étape 622 : « + » depuis une autre application ouvre le Chat, curseur dans le champ', options, async () => {
+  await withPage(async (page) => {
+    await page.locator('.app-rail__group--end .rail__item:has-text("Futur Jaris")').click()
+    await page.waitForSelector('.future-page')
+    assert.equal(await page.locator('.chat-panel').count(), 0, 'le Chat ne doit pas encore avoir été ouvert, sinon ce test ne prouve rien')
+    await page.evaluate(() => window.__focusChat())
+    await page.waitForSelector('.future-page', { state: 'detached' })
+    await page.waitForFunction(() => document.activeElement?.matches('.chat-panel .composer textarea'), null, { timeout: 3000 })
+    await page.keyboard.type('bonjour')
+    assert.equal(await page.inputValue('.chat-panel .composer textarea'), 'bonjour', 'le texte tapé doit arriver dans le champ du Chat')
+    // Une seconde fois, Chat déjà affiché mais curseur ailleurs.
+    await page.evaluate(() => document.activeElement.blur())
+    await page.evaluate(() => window.__focusChat())
+    await page.waitForFunction(() => document.activeElement?.matches('.chat-panel .composer textarea'), null, { timeout: 3000 })
+    await page.keyboard.type(' Jaris')
+    assert.equal(await page.inputValue('.chat-panel .composer textarea'), 'bonjour Jaris')
   })
 })
 
